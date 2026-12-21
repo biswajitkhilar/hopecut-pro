@@ -81,6 +81,8 @@ impl FilmcraftApp {
             history_prompt: None,
             forms: Default::default(),
             mask_pen: None,
+            #[cfg(feature = "rotoscope")]
+            rotoscope: panels::rotoscope::State::default(),
             eyedropper: Default::default(),
             graphics_tools: Default::default(),
             theme,

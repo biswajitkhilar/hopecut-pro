@@ -19,7 +19,7 @@ filmcraft-engine = { workspace = true }
 # The host messages (storytold/craft-libs): one contract and one bridge for the web builds.
 # The page command API (storytold/craft-libs#413): the request plumbing behind window.filmcraft.
 craft = { workspace = true, features = ["automation", "platform-browser", "web-api", "web-host", "font-catalog"] }
-filmcraft-ui-egui = { workspace = true }
+filmcraft-ui-egui = { workspace = true, default-features = false }
 filmcraft-media = { workspace = true }
 filmcraft-codecs = { workspace = true }
 filmcraft-frame = { workspace = true }

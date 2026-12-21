@@ -50,6 +50,22 @@ jobs:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices --target x86_64-pc-windows-msvc
 
+      - name: Add the verified local AI runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'onnxruntime-win-x64-1.31.0.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'onnxruntime-1.31.0'
+          Invoke-WebRequest -Uri 'https://github.com/microsoft/onnxruntime/releases/download/v1.31.0/onnxruntime-win-x64-1.31.0.zip' -OutFile $archive
+          $archiveHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($archiveHash -ne '3958d8a44984160692c1b4ffd0de3cb48f8c39f9d34bb31e433db06e30b82195') { throw 'ONNX Runtime archive checksum did not match.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+          $dll = Get-ChildItem -LiteralPath $extract -Recurse -File -Filter 'onnxruntime.dll' | Select-Object -First 1
+          if (-not $dll) { throw 'The verified ONNX Runtime archive has no runtime DLL.' }
+          $dllHash = (Get-FileHash -LiteralPath $dll.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($dllHash -ne '0c42dc4e278f0968fdf9ebf1b1e54a74c657a9942e70803e453c91993451cf4c') { throw 'ONNX Runtime DLL checksum did not match.' }
+          Copy-Item -LiteralPath $dll.FullName -Destination 'target/x86_64-pc-windows-msvc/release/onnxruntime.dll'
+
       - name: Save binaries for the signing job
         uses: actions/upload-artifact@v4
         with:
@@ -57,6 +73,7 @@ jobs:
           path: |
             target/x86_64-pc-windows-msvc/release/filmcraft.exe
             target/x86_64-pc-windows-msvc/release/filmcraft-cli.exe
+            target/x86_64-pc-windows-msvc/release/onnxruntime.dll
           if-no-files-found: error
           retention-days: 1
 

@@ -59,6 +59,8 @@ pub mod project_views;
 pub(crate) mod recovery;
 pub mod reference;
 pub mod remix;
+#[cfg(feature = "rotoscope")]
+pub mod rotoscope;
 pub(crate) mod save_prompts;
 pub mod scopes;
 pub mod script;
@@ -214,6 +216,8 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
         PanelKind::Script => script::show(app, ui, rect),
         PanelKind::EssentialSound => essential_sound::show(app, ui),
         PanelKind::TextToSpeech => tts::show(app, ui),
+        #[cfg(feature = "rotoscope")]
+        PanelKind::Rotoscope => rotoscope::show(app, ui, rect),
         PanelKind::ProjectNotes => notes::show(app, ui),
         other => {
             let text = tlf!("{panel} — coming in a later milestone", panel = crate::i18n::I18N.t(crate::i18n::lang(), other.title()));

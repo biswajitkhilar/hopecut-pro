@@ -1,0 +1,21 @@
+[package]
+name = "filmcraft-rotoscope"
+description = "Local promptable video rotoscoping using SAM 2.1"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+filmcraft-geom = { workspace = true }
+filmcraft-project = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["png"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"] }
+sha2 = "0.10"
+thiserror = { workspace = true }
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false }
+rustls-rustcrypto = "0.0.2-alpha"

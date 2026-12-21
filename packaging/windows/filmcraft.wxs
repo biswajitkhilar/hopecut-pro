@@ -23,6 +23,9 @@
       <?if $(var.HasCraftFontLicences) = 1 ?>
       <ComponentGroupRef Id="CraftFontLicences" />
       <?endif?>
+      <?if $(var.HasRotoRuntime) = 1 ?>
+      <ComponentGroupRef Id="RotoscopeRuntime" />
+      <?endif?>
       <ComponentGroupRef Id="HopeCUTProFiles" />
     </Feature>
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
@@ -33,6 +36,12 @@
   </Package>
 
   <Fragment>
+    <ComponentGroup Id="RotoscopeRuntime" Directory="INSTALLFOLDER">
+      <Component Id="HopeCUTRotoRuntime" Guid="D87758F8-2267-4F9E-9B07-BFC236834977">
+        <File Id="HopeCUTOnnxRuntime" Source="$(var.BinDir)\onnxruntime.dll" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
     <?if $(var.HasCraftFontLicences) = 1 ?>
     <ComponentGroup Id="CraftFontLicences" Directory="INSTALLFOLDER">
       <Files Include="$(var.DocsDir)\**" />
@@ -43,6 +52,8 @@
         <File Id="HopeCUTProNotice" Source="$(var.BinDir)\NOTICE" KeyPath="no" />
         <File Id="HopeCUTProMitLicense" Source="$(var.BinDir)\LICENSE-MIT" KeyPath="no" />
         <File Id="HopeCUTProApacheLicense" Source="$(var.BinDir)\LICENSE-APACHE" KeyPath="no" />
+        <File Id="HopeCUTSam2License" Source="$(var.BinDir)\LICENSE-SAM2.txt" KeyPath="no" />
+        <File Id="HopeCUTOnnxRuntimeLicense" Source="$(var.BinDir)\LICENSE-ONNXRUNTIME.txt" KeyPath="no" />
         <File Id="HopeCUTProExe" Source="$(var.BinDir)\hopecut-pro.exe" KeyPath="yes">
           <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="HopeCUT Pro" Description="HopeCUT Pro video editor" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="HopeCUTProIcon.ico" IconIndex="0" />
         </File>

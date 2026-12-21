@@ -299,6 +299,9 @@ pub struct FilmcraftApp {
     pub(crate) forms: panels::command_forms::OpenForms,
     /// The mask pen in progress.
     pub(crate) mask_pen: Option<panels::masks::MaskPen>,
+    /// Local prompt points and result for the Rotoscope panel.
+    #[cfg(feature = "rotoscope")]
+    pub(crate) rotoscope: panels::rotoscope::State,
     /// The armed eyedropper.
     pub(crate) eyedropper: panels::eyedropper::EyedropperSession,
     /// The graphics tools' state.

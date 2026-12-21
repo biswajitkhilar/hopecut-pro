@@ -5,7 +5,7 @@
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
     hopecut-pro-<version>-windows-<arch>.msi            Windows Installer package
-    hopecut-pro-<version>-windows-<arch>-portable.zip   hopecut-pro.exe + hopecut-pro-cli.exe + portable.txt
+    hopecut-pro-<version>-windows-<arch>-portable.zip   HopeCUT Pro binaries, local AI runtime and notices
 
   The binaries link the C runtime statically (+crt-static), so neither the MSI nor the portable
   zip needs the Visual C++ redistributable. Signing is delegated to sign.ps1 (skipped with a
@@ -114,13 +114,24 @@ Copy-Item -LiteralPath (Join-Path $Root 'LICENSE-MIT') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Root 'LICENSE-APACHE') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Bin 'filmcraft.exe') -Destination (Join-Path $Stage 'hopecut-pro.exe')
 Copy-Item -LiteralPath (Join-Path $Bin 'filmcraft-cli.exe') -Destination (Join-Path $Stage 'hopecut-pro-cli.exe')
+$RotoLicences = Join-Path $Root 'crates\rotoscope\licenses'
+Copy-Item -LiteralPath (Join-Path $RotoLicences 'LICENSE-SAM2.txt') -Destination (Join-Path $Stage 'LICENSE-SAM2.txt')
+Copy-Item -LiteralPath (Join-Path $RotoLicences 'LICENSE-ONNXRUNTIME.txt') -Destination (Join-Path $Stage 'LICENSE-ONNXRUNTIME.txt')
+$RotoRuntime = Join-Path $Bin 'onnxruntime.dll'
+$HasRotoRuntime = 0
+if (-not (Test-Path -LiteralPath $RotoRuntime -PathType Leaf)) {
+  throw 'The Rotoscope ONNX Runtime DLL is missing from the release binaries.'
+}
+Copy-Item -LiteralPath $RotoRuntime -Destination (Join-Path $Stage 'onnxruntime.dll')
+$HasRotoRuntime = 1
 
 $SignScript = Join-Path $PSScriptRoot 'sign.ps1'
-$StageExes = @((Join-Path $Stage 'hopecut-pro.exe'), (Join-Path $Stage 'hopecut-pro-cli.exe'))
+$StageBinaries = @((Join-Path $Stage 'hopecut-pro.exe'), (Join-Path $Stage 'hopecut-pro-cli.exe'))
+if ($HasRotoRuntime -eq 1) { $StageBinaries += Join-Path $Stage 'onnxruntime.dll' }
 if ($RequireSigning) {
-  & $SignScript -Required -Files $StageExes
+  & $SignScript -Required -Files $StageBinaries
 } else {
-  & $SignScript -Files $StageExes
+  & $SignScript -Files $StageBinaries
 }
 
 # ---- font notices for the MSI ------------------------------------------------------------------
@@ -142,7 +153,7 @@ Invoke-Native 'WiX UI extension' { wix extension add -g WixToolset.UI.wixext/5.0
 Invoke-Native 'wix build' {
   wix build (Join-Path $PSScriptRoot 'filmcraft.wxs') -arch $Arch -ext WixToolset.UI.wixext `
     -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\hopecut-pro.ico')" `
-    -d "DocsDir=$Docs" -d "HasCraftFontLicences=$HasCraftFontLicences" `
+    -d "DocsDir=$Docs" -d "HasCraftFontLicences=$HasCraftFontLicences" -d "HasRotoRuntime=$HasRotoRuntime" `
     -o $Msi
 }
 # Check the compiled scope, path and registration contract before signing.
@@ -160,6 +171,11 @@ $Portable = Join-Path $TargetDir "windows-package\hopecut-pro-$Version-windows-$
 Remove-Item -Recurse -Force $Portable -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Portable | Out-Null
 Copy-Item (Join-Path $Stage '*.exe') $Portable
+if ($HasRotoRuntime -eq 1) {
+  Copy-Item -LiteralPath (Join-Path $Stage 'onnxruntime.dll') -Destination $Portable
+}
+Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-SAM2.txt') -Destination $Portable
+Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-ONNXRUNTIME.txt') -Destination $Portable
 # The marker that makes HopeCUT Pro keep its data in .\data next to the exe instead of %APPDATA%.
 Set-Content -Encoding ascii -Path (Join-Path $Portable 'portable.txt') -Value @(
   'HopeCUT Pro portable: preferences, presets, logs and crash recovery are kept in the data folder',
