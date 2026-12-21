@@ -1,0 +1,148 @@
+name: HopeCUT Pro Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hopecut-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the tagged version
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check the tag version
+        shell: pwsh
+        run: |
+          $tagVersion = $env:GITHUB_REF_NAME.Substring(1)
+          $inPackage = $false
+          $packageVersion = $null
+          foreach ($line in Get-Content Cargo.toml) {
+            if ($line -match '^\s*\[') {
+              $inPackage = ($line.Trim() -eq '[workspace.package]')
+              continue
+            }
+            if ($inPackage -and $line -match '^\s*version\s*=\s*"([^"]+)"') {
+              $packageVersion = $Matches[1]
+              break
+            }
+          }
+          if ($packageVersion -ne $tagVersion) {
+            throw "Git tag $env:GITHUB_REF_NAME does not match workspace version $packageVersion."
+          }
+
+      - name: Build unsigned Windows binaries
+        shell: pwsh
+        env:
+          FILMCRAFT_BUILD_CHANNEL: stable
+          FILMCRAFT_REQUIRE_WINRES: "1"
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices --target x86_64-pc-windows-msvc
+
+      - name: Save binaries for the signing job
+        uses: actions/upload-artifact@v4
+        with:
+          name: hopecut-windows-binaries
+          path: |
+            target/x86_64-pc-windows-msvc/release/filmcraft.exe
+            target/x86_64-pc-windows-msvc/release/filmcraft-cli.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-and-publish:
+    needs: build-windows
+    runs-on: windows-latest
+    steps:
+      - name: Check out the tagged version
+        uses: actions/checkout@v4
+
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+
+      - name: Download unsigned binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: hopecut-windows-binaries
+          path: target/x86_64-pc-windows-msvc/release
+
+      - name: Sign, package and publish Windows assets
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:WINDOWS_CERTIFICATE -or -not $env:WINDOWS_CERTIFICATE_PASSWORD) {
+            throw 'Add WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD repository secrets before publishing an update.'
+          }
+          $tagVersion = $env:GITHUB_REF_NAME.Substring(1)
+          $inPackage = $false
+          $packageVersion = $null
+          foreach ($line in Get-Content Cargo.toml) {
+            if ($line -match '^\s*\[') {
+              $inPackage = ($line.Trim() -eq '[workspace.package]')
+              continue
+            }
+            if ($inPackage -and $line -match '^\s*version\s*=\s*"([^"]+)"') {
+              $packageVersion = $Matches[1]
+              break
+            }
+          }
+          if ($packageVersion -ne $tagVersion) {
+            throw "Git tag $env:GITHUB_REF_NAME does not match workspace version $packageVersion."
+          }
+
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'hopecut-release-signing.pfx'
+          $trustedCertificate = $null
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+            $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $trustedCertificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\Root -Password $password -Exportable
+            if (-not $trustedCertificate) { throw 'Could not load the release signer into the temporary runner trust store.' }
+
+            ./packaging/windows/package.ps1 -Arch x64 -SkipBuild
+            $dist = Join-Path (Get-Location) 'dist\release'
+            $stage = Join-Path (Get-Location) 'target\windows-package\x64'
+            $exe = Join-Path $stage 'hopecut-pro.exe'
+            $cli = Join-Path $stage 'hopecut-pro-cli.exe'
+            $msi = Join-Path $dist "hopecut-pro-$packageVersion-windows-x64.msi"
+            & ./packaging/windows/sign.ps1 -Required -Files @($exe, $cli, $msi)
+            if ($LASTEXITCODE -ne 0) { throw 'Authenticode signature verification failed.' }
+
+            $assets = @(Get-ChildItem -LiteralPath $dist -File | Where-Object { $_.Extension -in '.msi', '.zip' })
+            if ($assets.Count -lt 2) { throw 'The MSI and portable update archive were not both produced.' }
+            $checksums = foreach ($file in $assets) {
+              $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$hash *$($file.Name)"
+            }
+            [System.IO.File]::WriteAllLines((Join-Path $dist 'SHA256SUMS.txt'), $checksums, [System.Text.UTF8Encoding]::new($false))
+
+            $arguments = @('release', 'create', $env:GITHUB_REF_NAME)
+            $arguments += @($assets.FullName)
+            $arguments += @(Join-Path $dist 'SHA256SUMS.txt')
+            $arguments += @('--title', "HopeCUT Pro $packageVersion", '--generate-notes')
+            & gh @arguments
+            if ($LASTEXITCODE -ne 0) { throw "GitHub release creation failed with exit code $LASTEXITCODE." }
+          }
+          finally {
+            if ($trustedCertificate) {
+              Remove-Item -LiteralPath "Cert:\CurrentUser\Root\$($trustedCertificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
+            }
+            Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
+          }

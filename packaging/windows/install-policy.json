@@ -1,0 +1,27 @@
+{
+  "id": "hopecut-pro",
+  "name": "HopeCUT Pro",
+  "upgradeCode": "22F80C59-91BB-4724-8FC0-3E4C5933AF21",
+  "sources": [
+    "filmcraft.wxs"
+  ],
+  "icon": "assets/app-icon/hopecut-pro.ico",
+  "localization": [],
+  "extensions": [
+    "UI"
+  ],
+  "payloads": [
+    "NOTICE",
+    "hopecut-pro-cli.exe",
+    "hopecut-pro.exe"
+  ],
+  "registry": [
+    [
+      "-1",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\hopecut-pro.exe",
+      "",
+      "[#HopeCUTProExe]"
+    ]
+  ],
+  "mode": "dualScope"
+}
