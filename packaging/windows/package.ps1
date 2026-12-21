@@ -22,6 +22,7 @@
 param(
   [ValidateSet('x64', 'x86', 'arm64')] [string] $Arch = 'x64',
   [switch] $SkipBuild,
+  [switch] $RequireSigning,
   # Nightly: the isolated GUI-only channel (packaging/windows/nightly.ps1). -BuildOnly stops at
   # the unsigned intermediate, which is all that may be produced without the trusted signer.
   [switch] $Nightly,
@@ -114,7 +115,13 @@ Copy-Item -LiteralPath (Join-Path $Root 'LICENSE-APACHE') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Bin 'filmcraft.exe') -Destination (Join-Path $Stage 'hopecut-pro.exe')
 Copy-Item -LiteralPath (Join-Path $Bin 'filmcraft-cli.exe') -Destination (Join-Path $Stage 'hopecut-pro-cli.exe')
 
-& (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'hopecut-pro.exe') (Join-Path $Stage 'hopecut-pro-cli.exe')
+$SignScript = Join-Path $PSScriptRoot 'sign.ps1'
+$StageExes = @((Join-Path $Stage 'hopecut-pro.exe'), (Join-Path $Stage 'hopecut-pro-cli.exe'))
+if ($RequireSigning) {
+  & $SignScript -Required -Files $StageExes
+} else {
+  & $SignScript -Files $StageExes
+}
 
 # ---- font notices for the MSI ------------------------------------------------------------------
 # The portable ZIP already carries these notices; stage the complete files before MSI creation too.
@@ -142,7 +149,11 @@ Invoke-Native 'wix build' {
 & (Join-Path $PSScriptRoot 'check-install-policy.ps1') -MsiPath $Msi
 # wix writes its debug symbols (.wixpdb) next to the MSI; keep them out of the release assets.
 Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($Msi, '.wixpdb'))
-& (Join-Path $PSScriptRoot 'sign.ps1') $Msi
+if ($RequireSigning) {
+  & $SignScript -Required -Files @($Msi)
+} else {
+  & $SignScript -Files @($Msi)
+}
 
 # ---- portable zip ------------------------------------------------------------------------------
 $Portable = Join-Path $TargetDir "windows-package\hopecut-pro-$Version-windows-$Arch-portable"

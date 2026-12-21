@@ -116,14 +116,8 @@ jobs:
             $trustedCertificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\Root -Password $password -Exportable
             if (-not $trustedCertificate) { throw 'Could not load the release signer into the temporary runner trust store.' }
 
-            ./packaging/windows/package.ps1 -Arch x64 -SkipBuild
+            ./packaging/windows/package.ps1 -Arch x64 -SkipBuild -RequireSigning
             $dist = Join-Path (Get-Location) 'dist\release'
-            $stage = Join-Path (Get-Location) 'target\windows-package\x64'
-            $exe = Join-Path $stage 'hopecut-pro.exe'
-            $cli = Join-Path $stage 'hopecut-pro-cli.exe'
-            $msi = Join-Path $dist "hopecut-pro-$packageVersion-windows-x64.msi"
-            & ./packaging/windows/sign.ps1 -Required -Files @($exe, $cli, $msi)
-            if ($LASTEXITCODE -ne 0) { throw 'Authenticode signature verification failed.' }
 
             $assets = @(Get-ChildItem -LiteralPath $dist -File | Where-Object { $_.Extension -in '.msi', '.zip' })
             if ($assets.Count -lt 2) { throw 'The MSI and portable update archive were not both produced.' }
