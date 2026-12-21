@@ -75,7 +75,7 @@ pub struct SettingsDraft {
     /// preferences again even when the draft no longer differs from them.
     #[serde(default)]
     pub save_pending: bool,
-    /// The Appearance page's edit of the suite selection; `apply` hands it to the suite client.
+    /// An Appearance page selection waiting to be applied to the suite theme client.
     #[serde(skip)]
     pub selection: SelectionChange,
     /// What the window keeps between passes (search text, page scroll, the footer error).
@@ -599,6 +599,13 @@ impl<'a> SettingsModel<'a> {
         let saved: Vec<String> = serde_json::from_value(get(&self.draft.values, "appearance.favoriteThemes").clone()).unwrap_or_default();
         let favorites: Vec<ThemeId> = saved.iter().map(|name| appearance::theme_for(name).0).collect();
         let output = AppearancePage::new(&view, Bind::bound(&mut self.draft.selection)).favorites(&favorites).size(false).text_size(false).show(ui);
+        // Theme choices preview as soon as they are clicked. Other preference edits remain in
+        // the draft until Apply; the theme client keeps the accepted selection for persistence.
+        let selection = std::mem::take(&mut self.draft.selection);
+        if !selection.is_empty() {
+            self.app.theme.change(selection);
+            self.ctx.request_repaint();
+        }
         let mut changed = output.changed;
         if let Some(id) = output.favorite_toggled {
             let mut saved = saved;
@@ -859,8 +866,8 @@ impl PreferencesModel for SettingsModel<'_> {
     }
 
     /// The page back to its defaults, keeping the recent-projects list and the saved copy of the suite's theme
-    /// selection (`appearance.lastSuite`, which no edit of a page writes). Appearance also puts the pending suite
-    /// selection back to the default appearance, which OK then hands to the suite.
+    /// selection (`appearance.lastSuite`, which no edit of a page writes). Appearance also resets the suite client
+    /// to the default appearance immediately.
     fn reset_page(&mut self, page: &str) {
         let defaults = filmcraft_engine::autosave::Preferences::default().to_value();
         let keep = get(&self.draft.values, "general.recentProjects").clone();
@@ -869,7 +876,8 @@ impl PreferencesModel for SettingsModel<'_> {
         put(&mut self.draft.values, "general.recentProjects", keep);
         put(&mut self.draft.values, "appearance.lastSuite", suite);
         if page == "appearance" {
-            self.draft.selection = appearance::default_selection();
+            self.app.theme.change(appearance::default_selection());
+            self.ctx.request_repaint();
         }
         if page == AGENTS && self.app.synthetic_pass {
             self.draft.agents_by_control = true;

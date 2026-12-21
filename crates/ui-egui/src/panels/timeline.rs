@@ -354,6 +354,20 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
             header.max.x = header.max.x.min(row.lane_left);
             header.is_positive().then_some((header, row.kind))
         }));
+        // Separate every visible V1/V2/... and A1/A2/... track with the existing neutral UI
+        // stroke. Decorative only: hit-testing, row heights, and the timeline's colors stay put.
+        let separator_color = ui.visuals().widgets.noninteractive.bg_stroke.color;
+        for row in output
+            .rows
+            .iter()
+            .filter(|row| matches!(row.kind, craft::timeline::TrackKind::Video | craft::timeline::TrackKind::Audio) && row.visible.is_positive())
+        {
+            let y = row.visible.bottom();
+            if y >= clip.top() && y <= clip.bottom() {
+                let y = y.floor() + 0.5;
+                ui.painter().line_segment([egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)], egui::Stroke::new(1.0, separator_color));
+            }
+        }
         app.tl.rows = output.rows;
         app.tl.axis = output.axis;
         app.tl.zones = Some(output.zones);

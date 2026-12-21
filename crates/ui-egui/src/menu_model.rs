@@ -214,10 +214,10 @@ pub fn build(app: &FilmcraftApp) -> MenuBar {
     }
     // Each title is `menu.<English title>`, as production keys them.
     for menu in &mut bar.menus {
-        if menu.english.is_none() {
-            menu.english = Some(menu.title.clone());
-            menu.title = translate(&menu.title);
-        }
+        let english = menu.english.clone().unwrap_or_else(|| menu.title.clone());
+        menu.english = Some(english.clone());
+        // Keep the stable command/menu identity while showing the fuller user-facing name.
+        menu.title = translate(if english == "Graphics" { "Graphics and Titles" } else { &english });
         menu.key = Some(format!("menu.{}", menu.english.as_deref().unwrap_or(&menu.title)));
         key_rows(&mut menu.children);
         translate_titles(&mut menu.children);

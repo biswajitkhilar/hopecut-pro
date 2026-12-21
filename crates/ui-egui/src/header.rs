@@ -84,6 +84,10 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
         |ui, _| {
             let mut guard = app.borrow_mut();
             let app: &mut FilmcraftApp = &mut guard;
+            // Keep the editing menus first, like the reference header; mode tabs follow them.
+            if show_menu_bar {
+                MenuBarUi::new(&app.menu_bar).show(ui);
+            }
             // Home at the header's icon size, as the quick actions at the end (production's 14-point house), on while
             // its page shows.
             let house = IconButton::new(IconId::new("home"))
@@ -125,6 +129,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                     })
                 },
             );
+            let double_clicked = tabs.response.activation_clicks == 2;
             for event in tabs.response.events {
                 if let CollectionEvent::Selection { change: SelectionChange::Set(keys), .. } = event
                     && project_open
@@ -134,8 +139,11 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                     app.set_mode(MODES[at.min(MODES.len() - 1)]);
                 }
             }
-            if show_menu_bar {
-                MenuBarUi::new(&app.menu_bar).show(ui);
+            // Double-clicking a mode tab toggles the native window's maximized state, matching
+            // the title-bar maximize control while leaving a single click's mode switch intact.
+            if double_clicked {
+                let maximized = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
             }
         },
         |ui, _| {
