@@ -29,10 +29,13 @@ param(
 $ErrorActionPreference = 'Stop'
 
 function Assert-AuthenticodeSignature($Signature, [string] $ExpectedThumbprint, [switch] $AllowUntrusted) {
+  $status = if ($Signature) { [string]$Signature.Status } else { 'MissingSignature' }
+  $statusMessage = if ($Signature) { [string]$Signature.StatusMessage } else { 'No Authenticode signature was returned' }
   $acceptableStatuses = @('Valid')
   if ($AllowUntrusted) { $acceptableStatuses += 'NotTrusted' }
-  if (-not $Signature -or [string]$Signature.Status -notin $acceptableStatuses -or -not $Signature.SignerCertificate) {
-    throw 'Required signing must produce a valid Authenticode signature and signer certificate'
+  $untrustedRoot = $AllowUntrusted -and $status -eq 'UnknownError' -and $statusMessage -match '(?i)(root certificate.*not trusted|untrusted root|publisher.*not trusted)'
+  if (-not $Signature -or ($status -notin $acceptableStatuses -and -not $untrustedRoot) -or -not $Signature.SignerCertificate) {
+    throw "Required signing must produce an intact Authenticode signature; status=$status; message=$statusMessage"
   }
   if ($ExpectedThumbprint -and $Signature.SignerCertificate.Thumbprint -cne $ExpectedThumbprint) {
     throw 'Required signing produced a signature from a different certificate than the configured release signer'
