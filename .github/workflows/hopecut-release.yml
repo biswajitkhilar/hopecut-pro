@@ -137,8 +137,23 @@ jobs:
           )
           [IO.File]::WriteAllBytes($cerPath, $trustedCertificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
           Write-Output 'Adding the public certificate to the temporary runner trust store.'
-          & certutil.exe -user -f -addstore Root $cerPath
-          if ($LASTEXITCODE -ne 0) { throw "certutil could not trust the release signer (exit code $LASTEXITCODE)." }
+          $publicCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([IO.File]::ReadAllBytes($cerPath))
+          $store = [System.Security.Cryptography.X509Certificates.X509Store]::new(
+            [System.Security.Cryptography.X509Certificates.StoreName]::Root,
+            [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser
+          )
+          try {
+            $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+            $matches = $store.Certificates.Find(
+              [System.Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint,
+              $trustedCertificate.Thumbprint,
+              $false
+            )
+            if ($matches.Count -eq 0) { $store.Add($publicCertificate) }
+          }
+          finally {
+            $store.Close()
+          }
           [IO.File]::AppendAllText($env:GITHUB_ENV, "HOPECUT_RELEASE_CERT_THUMBPRINT=$($trustedCertificate.Thumbprint)`n", [Text.UTF8Encoding]::new($false))
           Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
           Remove-Item -LiteralPath $cerPath -Force -ErrorAction SilentlyContinue
@@ -195,5 +210,20 @@ jobs:
         shell: pwsh
         run: |
           if ($env:HOPECUT_RELEASE_CERT_THUMBPRINT) {
-            Remove-Item -LiteralPath "Cert:\CurrentUser\Root\$env:HOPECUT_RELEASE_CERT_THUMBPRINT" -Force -ErrorAction SilentlyContinue
+            $store = [System.Security.Cryptography.X509Certificates.X509Store]::new(
+              [System.Security.Cryptography.X509Certificates.StoreName]::Root,
+              [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser
+            )
+            try {
+              $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+              $matches = $store.Certificates.Find(
+                [System.Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint,
+                $env:HOPECUT_RELEASE_CERT_THUMBPRINT,
+                $false
+              )
+              foreach ($certificate in $matches) { $store.Remove($certificate) }
+            }
+            finally {
+              $store.Close()
+            }
           }
