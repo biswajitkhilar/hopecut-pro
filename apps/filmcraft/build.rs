@@ -14,6 +14,7 @@ mod build_channel;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../../assets/app-icon/hopecut-pro.ico");
+    println!("cargo:rerun-if-changed=../../assets/app-icon/filmcraft-nightly.ico");
     println!("cargo:rerun-if-env-changed=FILMCRAFT_REQUIRE_WINRES");
     println!("cargo:rerun-if-env-changed=FILMCRAFT_BUILD_CHANNEL");
     println!("cargo:rerun-if-env-changed=FILMCRAFT_VERSION");
@@ -70,8 +71,8 @@ mod windows {
     pub fn embed_resources(nightly: bool, version: &str) {
         let mut res = winresource::WindowsResource::new();
         res.set_icon(super::build_channel::windows_icon_path(nightly))
-            .set("ProductName", if nightly { "HopeCUT Pro Preview" } else { "HopeCUT Pro" })
-            .set("FileDescription", if nightly { "HopeCUT Pro video editor preview" } else { "HopeCUT Pro video editor" })
+            .set("ProductName", if nightly { "HopeCut Pro Nightly" } else { "HopeCut Pro" })
+            .set("FileDescription", if nightly { "HopeCut Pro Nightly video editor" } else { "HopeCut Pro video editor" })
             .set("LegalCopyright", "Copyright (c) 2026 WebYT. MIT OR Apache-2.0.")
             .set("OriginalFilename", "hopecut-pro.exe")
             .set("InternalName", "hopecut-pro");

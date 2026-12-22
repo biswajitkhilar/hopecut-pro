@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-  Build, sign and package HopeCUT Pro for Windows.
+  Build, sign and package HopeCut Pro for Windows.
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
-    hopecut-pro-<version>-windows-<arch>.msi            Windows Installer package
-    hopecut-pro-<version>-windows-<arch>-portable.zip   HopeCUT Pro binaries, local AI runtime and notices
+    hopecut-pro-<version>-windows-<arch>.msi            Windows Installer package (WiX v5)
+    hopecut-pro-<version>-windows-<arch>-portable.zip   hopecut-pro.exe + hopecut-pro-cli.exe, local AI runtime and notices
 
   The binaries link the C runtime statically (+crt-static), so neither the MSI nor the portable
   zip needs the Visual C++ redistributable. Signing is delegated to sign.ps1 (skipped with a
@@ -62,7 +62,7 @@ if (-not $Nightly) {
   if (-not $env:FILMCRAFT_BUILD_DATE) { $env:FILMCRAFT_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
 }
 
-Write-Output "HopeCUT Pro $Version for Windows $Arch ($Target)"
+Write-Output "HopeCut Pro $Version for Windows $Arch ($Target)"
 
 if ($Nightly) {
   & (Join-Path $PSScriptRoot 'nightly.ps1') -Arch $Arch -Version $Version -Target $Target -TargetDir $TargetDir -Dist $Dist -SkipBuild:$SkipBuild -BuildOnly:$BuildOnly
@@ -81,7 +81,9 @@ if (-not $SkipBuild) {
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
   $env:FILMCRAFT_REQUIRE_WINRES = '1'
   # Official packages include Kokoro natural voices (downloaded on first use). #2318 #3773
-  Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices --target $Target }
+  # Rotoscope (SAM 2.1 Large) is also built in; its model is downloaded on first use and
+  # its runtime DLLs are staged below from NuGet. Requires the `roto` app feature.
+  Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p hopecut-pro -p filmcraft-cli --features hopecut-pro/neural-voices,hopecut-pro/roto --target $Target }
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
@@ -96,13 +98,13 @@ function Get-PeHeader([string] $Path) {
   return @{ Machine = [BitConverter]::ToUInt16($bytes, $pe + 4); Subsystem = [BitConverter]::ToUInt16($bytes, $pe + 0x5C) }
 }
 $Machine = switch ($Arch) { 'x64' { 0x8664 } 'x86' { 0x14C } 'arm64' { 0xAA64 } }
-foreach ($check in @(@('filmcraft.exe', 2), @('filmcraft-cli.exe', 3))) {
+foreach ($check in @(@('hopecut-pro.exe', 2), @('filmcraft-cli.exe', 3))) {
   $h = Get-PeHeader (Join-Path $Bin $check[0])
   if ($h.Machine -ne $Machine) { throw "$($check[0]) is for machine 0x$('{0:X}' -f $h.Machine), expected 0x$('{0:X}' -f $Machine) ($Arch)" }
   if ($h.Subsystem -ne $check[1]) { throw "$($check[0]) has PE subsystem $($h.Subsystem), expected $($check[1])" }
   Write-Output "ok $($check[0]): $Arch, PE subsystem $($h.Subsystem)"
 }
-if ((Get-Item -LiteralPath (Join-Path $Bin 'filmcraft.exe')).VersionInfo.ProductName -eq 'HopeCUT Pro Preview') {
+if ((Get-Item -LiteralPath (Join-Path $Bin 'hopecut-pro.exe')).VersionInfo.ProductName -eq 'HopeCut Pro Nightly') {
   throw 'a nightly executable cannot be packaged as stable'
 }
 $Stage = Join-Path $TargetDir "windows-package\$Arch"
@@ -112,22 +114,61 @@ New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 Copy-Item -LiteralPath (Join-Path $Root 'NOTICE') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Root 'LICENSE-MIT') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Root 'LICENSE-APACHE') -Destination $Stage
-Copy-Item -LiteralPath (Join-Path $Bin 'filmcraft.exe') -Destination (Join-Path $Stage 'hopecut-pro.exe')
+Copy-Item -LiteralPath (Join-Path $Bin 'hopecut-pro.exe') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Bin 'filmcraft-cli.exe') -Destination (Join-Path $Stage 'hopecut-pro-cli.exe')
-$RotoLicences = Join-Path $Root 'crates\rotoscope\licenses'
-Copy-Item -LiteralPath (Join-Path $RotoLicences 'LICENSE-SAM2.txt') -Destination (Join-Path $Stage 'LICENSE-SAM2.txt')
-Copy-Item -LiteralPath (Join-Path $RotoLicences 'LICENSE-ONNXRUNTIME.txt') -Destination (Join-Path $Stage 'LICENSE-ONNXRUNTIME.txt')
-$RotoRuntime = Join-Path $Bin 'onnxruntime.dll'
-$HasRotoRuntime = 0
-if (-not (Test-Path -LiteralPath $RotoRuntime -PathType Leaf)) {
-  throw 'The Rotoscope ONNX Runtime DLL is missing from the release binaries.'
-}
-Copy-Item -LiteralPath $RotoRuntime -Destination (Join-Path $Stage 'onnxruntime.dll')
-$HasRotoRuntime = 1
 
+# ---- Rotoscope runtime (ONNX Runtime + DirectML) ------------------------------------------------
+# The Rotoscope feature (SAM 2.1 Large) loads onnxruntime.dll at run time from next to the exe.
+# DirectML was moved to sustained engineering in 2025-09: Microsoft.ML.OnnxRuntime.DirectML
+# stops at 1.24.4 (there is no 1.31 DirectML build), and Microsoft.AI.DirectML stops at
+# 1.15.4. Both versions below are pinned and were verified against the NuGet index on
+# 2026-12-22. The 1.24.4 DirectML build also runs the CPU provider, so this one DLL set
+# covers both providers. Override with $env:ONNXRUNTIME_DIRECTML_VERSION / $env:DIRECTML_VERSION.
+# The .nupkg SHA-256 hashes below are pinned (verified by downloading both packages from
+# nuget.org on 2026-12-22): a download whose hash does not match fails the build, so a
+# mutated package with the right filenames is never accepted. An override version needs
+# its hash updated here too.
+$OrtDmlVersion = if ($env:ONNXRUNTIME_DIRECTML_VERSION) { $env:ONNXRUNTIME_DIRECTML_VERSION } else { '1.24.4' }
+$DmlVersion = if ($env:DIRECTML_VERSION) { $env:DIRECTML_VERSION } else { '1.15.4' }
+$OrtDmlSha256 = '57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681'
+$DmlSha256 = '4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9'
+$RotoRuntimeDir = switch ($Arch) { 'x64' { 'win-x64' } 'x86' { 'win-x86' } 'arm64' { 'win-arm64' } }
+$DmlBinDir = switch ($Arch) { 'x64' { 'x64-win' } 'x86' { 'x86-win' } 'arm64' { 'arm64-win' } }
+$RotoTmp = Join-Path $TargetDir "windows-package\roto-nuget-$Arch"
+Remove-Item -Recurse -Force $RotoTmp -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $RotoTmp | Out-Null
+function Get-RotoNuGet([string] $Id, [string] $Version, [string] $Sha256, [string[]] $Files, [string] $Dest) {
+  $lower = $Id.ToLowerInvariant()
+  $nupkg = Join-Path $RotoTmp "$lower.$Version.nupkg"
+  $url = "https://api.nuget.org/v3-flatcontainer/$lower/$Version/$lower.$Version.nupkg"
+  Write-Output "==> downloading $Id $Version"
+  Invoke-WebRequest -Uri $url -OutFile $nupkg
+  $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $nupkg).Hash
+  if ($actual -ne $Sha256) { throw "$Id $Version sha256 mismatch: expected $Sha256, got $actual - refusing a mutated package" }
+  Write-Output "ok $Id $Version sha256=$actual"
+  $extract = Join-Path $RotoTmp "$lower.$Version"
+  Expand-Archive -Path $nupkg -DestinationPath $extract -Force
+  foreach ($f in $Files) {
+    $src = Join-Path $extract $f
+    if (-not (Test-Path -LiteralPath $src)) { throw "$Id $Version does not contain $f" }
+    Copy-Item -LiteralPath $src -Destination $Dest
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $Dest (Split-Path $f -Leaf))).Hash
+    Write-Output "ok $(Split-Path $f -Leaf) from $Id $Version sha256=$hash"
+  }
+}
+Get-RotoNuGet 'Microsoft.ML.OnnxRuntime.DirectML' $OrtDmlVersion $OrtDmlSha256 @("runtimes\$RotoRuntimeDir\native\onnxruntime.dll", "runtimes\$RotoRuntimeDir\native\onnxruntime_providers_shared.dll") $Stage
+Get-RotoNuGet 'Microsoft.AI.DirectML' $DmlVersion $DmlSha256 @("bin\$DmlBinDir\DirectML.dll") $Stage
+# Licences for the staged runtime files (the MSI picks them up from $Stage via filmcraft.wxs).
+foreach ($lic in 'LICENSE-SAM2.txt', 'LICENSE-ONNXRUNTIME.txt', 'LICENSE-DIRECTML.txt') {
+  $p = Join-Path $Root $lic
+  if (-not (Test-Path -LiteralPath $p)) { throw "missing $lic in the repo root - Rotoscope licences must ship with the runtime DLLs" }
+  Copy-Item -LiteralPath $p -Destination $Stage
+}
+# ---- end Rotoscope runtime ---------------------------------------------------------------------
+
+$HasRotoRuntime = 1
 $SignScript = Join-Path $PSScriptRoot 'sign.ps1'
-$StageBinaries = @((Join-Path $Stage 'hopecut-pro.exe'), (Join-Path $Stage 'hopecut-pro-cli.exe'))
-if ($HasRotoRuntime -eq 1) { $StageBinaries += Join-Path $Stage 'onnxruntime.dll' }
+$StageBinaries = @((Join-Path $Stage 'hopecut-pro.exe'), (Join-Path $Stage 'hopecut-pro-cli.exe'), (Join-Path $Stage 'onnxruntime.dll'), (Join-Path $Stage 'onnxruntime_providers_shared.dll'), (Join-Path $Stage 'DirectML.dll'))
 if ($RequireSigning) {
   & $SignScript -Required -Files $StageBinaries
 } else {
@@ -173,15 +214,18 @@ New-Item -ItemType Directory -Force -Path $Portable | Out-Null
 Copy-Item (Join-Path $Stage '*.exe') $Portable
 if ($HasRotoRuntime -eq 1) {
   Copy-Item -LiteralPath (Join-Path $Stage 'onnxruntime.dll') -Destination $Portable
+  Copy-Item -LiteralPath (Join-Path $Stage 'onnxruntime_providers_shared.dll') -Destination $Portable
+  Copy-Item -LiteralPath (Join-Path $Stage 'DirectML.dll') -Destination $Portable
+  Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-SAM2.txt') -Destination $Portable
+  Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-ONNXRUNTIME.txt') -Destination $Portable
+  Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-DIRECTML.txt') -Destination $Portable
 }
-Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-SAM2.txt') -Destination $Portable
-Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-ONNXRUNTIME.txt') -Destination $Portable
-# The marker that makes HopeCUT Pro keep its data in .\data next to the exe instead of %APPDATA%.
+# The marker that makes HopeCut Pro keep its data in .\data next to the exe instead of %APPDATA%.
 Set-Content -Encoding ascii -Path (Join-Path $Portable 'portable.txt') -Value @(
-  'HopeCUT Pro portable: preferences, presets, logs and crash recovery are kept in the data folder',
+  'HopeCut Pro portable: preferences, presets, logs and crash recovery are kept in the data folder',
   'next to hopecut-pro.exe. Delete this file to use the per-user application data folder instead.'
 )
-foreach ($f in 'README.md', 'LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE') {
+foreach ($f in 'README.md', 'LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE', 'LICENSE-SAM2.txt', 'LICENSE-ONNXRUNTIME.txt', 'NOTICE') {
   $p = Join-Path $Root $f
   if (Test-Path $p) { Copy-Item $p $Portable }
 }

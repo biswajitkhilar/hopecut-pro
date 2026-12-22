@@ -12,8 +12,9 @@ use crate::FilmcraftApp;
 use crate::dock::PanelKind;
 use crate::menus::{self, UI_COMMANDS};
 
-/// The nine menus, left to right.
-pub const MENUS: [&str; 9] = ["File", "Edit", "Clip", "Sequence", "Markers", "Graphics", "View", "Window", "Help"];
+/// The nine menus, left to right, in Premiere's order: the sixth reads
+/// "Graphics and Titles", not "Graphics".
+pub const MENUS: [&str; 9] = ["File", "Edit", "Clip", "Sequence", "Markers", "Graphics and Titles", "View", "Window", "Help"];
 
 /// One item of the bar as `ui.menu.list` and `examples/menu_tree.rs` list it.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
@@ -136,6 +137,14 @@ fn rows(app: &FilmcraftApp) -> Vec<Row> {
     let workspaces = crate::panels::workspaces::workspace_rows(app);
     let actions = rows.iter().position(|r| r.path == ["Window", "Workspaces"]).unwrap_or(rows.len());
     rows.splice(actions..actions, workspaces);
+    // The engine's command rows still carry the "Graphics" path; the top menu reads
+    // "Graphics and Titles", so retitle those rows here or `from_items` would orphan them
+    // (it groups rows by their first path element, which must match a top title exactly).
+    for row in &mut rows {
+        if row.path.first().map(String::as_str) == Some("Graphics") {
+            row.path[0] = "Graphics and Titles".to_string();
+        }
+    }
     rows
 }
 
@@ -453,6 +462,21 @@ mod tests {
         let editing = position(&|it: &Item| it.english.as_deref().unwrap_or(&it.label) == "Editing");
         let reset = position(&|it: &Item| it.command.id == "window.workspace.reset");
         assert!(matches!((editing, reset), (Some(e), Some(r)) if e < r), "workspaces come before the layout commands: {editing:?} {reset:?}");
+    }
+
+    /// The bar reads in Premiere's order, with "Graphics and Titles" sixth, and the
+    /// engine's Graphics rows live under it (their "Graphics" path is retitled in `rows`).
+    #[test]
+    fn the_menu_bar_reads_in_premiere_order() {
+        let _english = crate::i18n::English::hold();
+        let bar = build(&default_app());
+        let titles: Vec<&str> = bar.menus.iter().map(|m| m.english.as_deref().unwrap_or(&m.title)).collect();
+        assert_eq!(titles, ["File", "Edit", "Clip", "Sequence", "Markers", "Graphics and Titles", "View", "Window", "Help"]);
+        assert_eq!(MENUS, ["File", "Edit", "Clip", "Sequence", "Markers", "Graphics and Titles", "View", "Window", "Help"]);
+        assert!(!rows(&bar, &["Graphics and Titles"]).is_empty(), "Graphics and Titles has items");
+        let menu = shipped();
+        let ellipse = menu.iter().find(|it| it.id == "graphics.newEllipse").expect("Graphics ▸ New Layer ▸ Ellipse is in the bar");
+        assert_eq!(ellipse.path[0], "Graphics and Titles");
     }
 
     /// Edit ▸ Label rows carry the colour Settings ▸ Labels gives the label now; other Edit rows

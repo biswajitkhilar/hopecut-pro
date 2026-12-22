@@ -205,6 +205,48 @@ struct PicturePass<'a> {
     name: &'a str,
 }
 
+/// The Program monitor's empty-preview background: Off White (#F5F5F5). Painted only when no
+/// frame texture exists, so an empty preview reads as an empty preview instead of a black box;
+/// video itself is never painted over.
+const EMPTY_PREVIEW: egui::Color32 = egui::Color32::from_rgb(0xF5, 0xF5, 0xF5);
+
+/// A Rotoscope click on the Program monitor: run `roto.seed` at the clicked clip pixel of the
+/// first selected video clip under the playhead. The model must be downloaded first; without the
+/// `roto` feature the click says so instead of pretending to track.
+fn roto_seed_click(app: &mut FilmcraftApp, point: craft::behavior::kurbo::Point) {
+    if !filmcraft_engine::masks::roto_available() {
+        app.ui.status = tl!("Rotoscope is not in this build").into();
+        return;
+    }
+    let ph = app.session.playhead();
+    let Some(seq) = app.session.active_sequence() else {
+        app.ui.status = tl!("Select a video clip first").into();
+        return;
+    };
+    let Some((_, item)) = app
+        .session
+        .state
+        .selection
+        .iter()
+        .filter_map(|c| seq.find_item(*c))
+        .find(|(t, it)| ph >= it.start && ph < it.end() && seq.track(*t).is_some_and(|tr| tr.kind == filmcraft_project::TrackKind::Video))
+    else {
+        app.ui.status = tl!("Select a video clip under the playhead first").into();
+        return;
+    };
+    let item = item.clone();
+    let mt = item.effect_time_at(ph);
+    let Some(to_clip) = crate::panels::masks::clip_to_doc(app, &item, mt).map(|m| m.inverse()) else {
+        app.ui.status = tl!("The click could not be placed on the clip").into();
+        return;
+    };
+    let p = to_clip * point;
+    match app.session.execute("roto.seed", json!({"clip": item.id.0, "point": [p.x, p.y]})) {
+        Ok(_) => app.ui.status = tl!("Rotoscope tracking started").into(),
+        Err(error) => app.ui.status = error.to_string(),
+    }
+}
+
 fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePass<'_>) {
     let PicturePass { area, which, mv, frame, texture, reference, cinema, name } = picture;
     use craft::behavior::{
@@ -343,6 +385,22 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                     } else if app.ui.tool == crate::state::Tool::Hand {
                         let tool = runtime_mut(app, which).hand_tool.get_or_insert_with(|| HandTool::new(navigation));
                         hosted = Some(ToolHost::new().run(ui, &pass, tool));
+                    } else if which == Which::Program && app.ui.tool == crate::state::Tool::Rotoscope {
+                        // Click-to-seed: a primary click on the picture runs `roto.seed` at the
+                        // clicked clip pixel (the document point inverted through the clip's
+                        // placement, as the mask pen places its points).
+                        use craft::behavior::{PointerButton, PressPhase};
+                        if let PressPhase::Release { start, click: true, .. } = &pass.press.phase
+                            && start.button == PointerButton::Primary
+                            && let Some(space) = canvas_space(&body.env)
+                            && let point = space.view.to_doc(start.origin)
+                            && point.x >= 0.0
+                            && point.y >= 0.0
+                            && point.x < doc.x1
+                            && point.y < doc.y1
+                        {
+                            roto_seed_click(app, point);
+                        }
                     } else if which == Which::Source {
                         let response = ToolHost::new().run(ui, &pass, &mut runtime_mut(app, which).drag_tool);
                         if matches!(pass.press.phase, craft::behavior::PressPhase::DragStart { .. })
@@ -360,12 +418,17 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
             let mut path_keys: Vec<(Rect, String)> = Vec::new();
             // The picture's rectangle on screen, captured from the same quad that paints it: the
             // grid follows the letterbox, zoom and pan instead of marking the viewport's thirds.
+            // No frame to show on the Program monitor: the empty preview is Off White, not the
+            // canvas's dark ground. (Cinema keeps its black; the Source monitor is untouched.)
+            let empty_preview = texture.is_none() && which == Which::Program;
             let mut picture_rect = None;
             let paint = AppPaint::new(|painter: &craft::ui::primitives::ContentPainterCx<'_>, view: craft::behavior::CanvasView| {
                 let rect = Rect::from_points(&view.quad(doc));
                 picture_rect = Some(rect);
                 if cinema {
                     painter.painter.rect_filled(view.rect, 0.0, egui::Color32::BLACK);
+                } else if empty_preview {
+                    painter.painter.rect_filled(view.rect, 0.0, EMPTY_PREVIEW);
                 }
                 if let Some(texture) = texture {
                     painter.picture(texture, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), 0.0);

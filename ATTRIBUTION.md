@@ -52,6 +52,12 @@ iconography, images or other Adobe assets; open licences only; every asset attri
 | `assets/app-icon/filmcraft-1024.png` | Brandon Thomas (FilmCraft owner) | Original work: FilmCraft app icon (owl with ear tufts), drawn by the owner in ArtCraft and vectorised; 1024 px render | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/filmcraft-macos-512.png` | Brandon Thomas (FilmCraft owner) | Original work: FilmCraft app icon (owl with ear tufts), drawn by the owner in ArtCraft and vectorised; macOS runtime Dock icon (512 px) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/filmcraft.icns` | Brandon Thomas (FilmCraft owner) | Original work: FilmCraft app icon (owl with ear tufts), drawn by the owner in ArtCraft and vectorised; macOS .icns | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
+| `assets/app-icon/hopecut-pro.ico` | Biswajit (HopeCut Pro) | Original work: HopeCut Pro app icon (orange/gold film-reel H with a scissor cut), Windows .ico (16-256 px) | HopeCut Pro (owner's own work) |
+| `assets/app-icon/hopecut-pro-icon.png` | Biswajit (HopeCut Pro) | Original work: HopeCut Pro app icon, 1600x1600 PNG | HopeCut Pro (owner's own work) |
+| `assets/app-icon/hicolor/128x128/apps/com.hopecut.pro.png` | Biswajit (HopeCut Pro) | Original work: HopeCut Pro app icon, 128x128 PNG, resized from hopecut-pro-icon.png, for the update prompt | HopeCut Pro (owner's own work) |
+| `assets/app-icon/hicolor/256x256/apps/com.hopecut.pro.png` | Biswajit (HopeCut Pro) | Original work: HopeCut Pro app icon, 256x256 PNG, resized from hopecut-pro-icon.png, for the window icon | HopeCut Pro (owner's own work) |
+| `docs/brand/hopecut-pro-logo.svg` | Biswajit (HopeCut Pro) | Original work: HopeCut Pro wordmark, SVG (320x80), orange/gold film-reel H with a scissor cut + "HopeCut Pro" in dark text | HopeCut Pro (owner's own work) |
+| `docs/brand/hopecut-pro-logo-white.svg` | Biswajit (HopeCut Pro) | Original work: HopeCut Pro wordmark, white-text variant, SVG (320x80) | HopeCut Pro (owner's own work) |
 | `assets/app-icon/filmcraft.ico` | Brandon Thomas (FilmCraft owner) | Original work: FilmCraft app icon (owl with ear tufts), drawn by the owner in ArtCraft and vectorised; Windows .ico (16-256 px) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/filmcraft-nightly.png` | Brandon Thomas (FilmCraft owner) | Derived from the FilmCraft app icon: only the background contribution is recoloured for the Nightly channel (deep field `#3c2a63`); artwork, alpha and padding unchanged; native 256 px | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/filmcraft-nightly-1024.png` | Brandon Thomas (FilmCraft owner) | Nightly recolour of `filmcraft-1024.png`; 1024 px master on the Apple icon grid | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
@@ -150,16 +156,6 @@ carry each font's licence as `OFL-<family>.txt`.
 | Noto Sans Devanagari Regular (Google) | Devanagari fallback for file, clip and font names (native builds, and the web build) | OFL-1.1 |
 | Noto Sans Georgian Regular (Google) | Georgian fallback for titles (native builds) | OFL-1.1 |
 
-## First-party brand marks
-
-The ArtCraft name, wordmark and logos are trademarks of the ArtCraft Team. They are not open source and
-are not covered by the project licence; they may be used only unmodified and only in the context of
-FilmCraft, under [`docs/brand/LICENSE-brand.txt`](docs/brand/LICENSE-brand.txt). Forks and modified versions must
-remove them (`AGENTS.md`, `## This repository`: attribution).
-
-| File | Author | Source | Licence |
-|---|---|---|---|
-
 ## Third-party source code
 
 Source files that are transcribed from third-party code rather than written from scratch. Each keeps
@@ -216,6 +212,11 @@ licence texts are reproduced in NOTICE; checksums are pinned in Cargo.lock.
 | `assets/app-icon/hopecut-pro-128.png` | WebYT | Resized from the user-supplied HopeCUT Pro master icon | User permission for HopeCUT Pro branding and packaging |
 | `assets/app-icon/hopecut-pro-256.png` | WebYT | Resized from the user-supplied HopeCUT Pro master icon | User permission for HopeCUT Pro branding and packaging |
 | `assets/app-icon/hopecut-pro.ico` | WebYT | Packed from the user-supplied HopeCUT Pro icon sizes by `cargo xtask ico` | User permission for HopeCUT Pro branding and packaging |
+| ndarray | 0.17.2 | [ndarray](https://github.com/rust-ndarray/ndarray) | MIT OR Apache-2.0 (MIT option reproduced in NOTICE) |
+| ort | 2.0.0-rc.15 | [ort](https://github.com/pykeio/ort) | MIT OR Apache-2.0 (MIT option reproduced in NOTICE) |
+
+The `ndarray` and `ort` rows above enter through the Rotoscope feature (`filmcraft-roto`, ONNX Runtime
+bindings), not through the shared craft-libs and egui revisions.
 
 ## FreeBSD audio
 

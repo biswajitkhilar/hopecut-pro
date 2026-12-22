@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 use craft::behavior::IconId;
 use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{AboutColumn, AboutDialog, AboutInfo, AboutLayout, AboutLink, Contributor, Credits, ModelCredit};
+use craft::ui::patterns::form_dialogs::{AboutColumn, AboutDialog, AboutImage, AboutInfo, AboutLayout, AboutLink, Contributor, Credits, ModelCredit};
 
 use crate::FilmcraftApp;
 use crate::links;
@@ -87,19 +87,24 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) -> bool {
     open && out.closed.is_none()
 }
 
-/// The name, version, WebYT credit, project links and licence shown in the About dialog.
+/// The HopeCut Pro wordmark, dark text on a light interface and white on a dark one: the one
+/// source of it, for the About dialog and the Home screen.
+pub(crate) fn wordmark() -> AboutImage {
+    AboutImage::svg("HopeCut Pro", include_bytes!("../../../../docs/brand/hopecut-pro-logo.svg"))
+        .dark(include_bytes!("../../../../docs/brand/hopecut-pro-logo-white.svg"))
+}
+
+/// The name, version and links the dialog shows: the HopeCut Pro wordmark, then the project
+/// links, then the licence line. The HopeCUT panel only shows WebYT-owned project links.
 pub(crate) fn info() -> AboutInfo {
     let code = || IconId::new("code");
-    AboutInfo::new(
-        crate::os_window::name(),
-        tl!("A clean-room, pure-Rust non-linear video editor. Part of the WebYT family.").to_owned(),
-        crate::os_window::display_version(),
-    )
-    .links([
-        AboutLink::new(tl!("Source code on GitHub").to_owned(), links::GITHUB).icon(code()),
-        AboutLink::new(tl!("Report an issue").to_owned(), links::ISSUES).icon(code()),
-    ])
-    .built_with(tl!("MIT OR Apache-2.0. Fonts: Inter, Noto Serif and JetBrains Mono (SIL OFL 1.1).").to_owned())
+    AboutInfo::new(crate::os_window::name(), tl!("A clean-room, pure-Rust non-linear video editor. By WebYT.").to_owned(), crate::os_window::display_version())
+        .mark(wordmark())
+        .links([
+            AboutLink::new(tl!("Source code on GitHub").to_owned(), links::GITHUB).icon(code()),
+            AboutLink::new(tl!("Report an issue").to_owned(), links::ISSUES).icon(code()),
+        ])
+        .built_with(tl!("MIT OR Apache-2.0. Fonts: Inter, Noto Serif and JetBrains Mono (SIL OFL 1.1).").to_owned())
 }
 
 /// The contributor and model credits baked in at build time.

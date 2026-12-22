@@ -30,6 +30,26 @@ fn lumetri_text(s: &Session, clip: ClipId, p: &str) -> String {
     }
 }
 
+fn lumetri_f64(s: &Session, clip: ClipId, p: &str) -> f64 {
+    let q = s.active_sequence().unwrap();
+    let (_, it) = q.find_item(clip).unwrap();
+    let e = it.effects.iter().find(|e| e.effect == "lumetri").unwrap();
+    match e.param(p).map(|v| &v.value) {
+        Some(ParamValue::Float(v)) => *v,
+        _ => f64::NAN,
+    }
+}
+
+fn lumetri_bool(s: &Session, clip: ClipId, p: &str) -> bool {
+    let q = s.active_sequence().unwrap();
+    let (_, it) = q.find_item(clip).unwrap();
+    let e = it.effects.iter().find(|e| e.effect == "lumetri").unwrap();
+    match e.param(p).map(|v| &v.value) {
+        Some(ParamValue::Bool(v)) => *v,
+        _ => false,
+    }
+}
+
 fn mean(img: &filmcraft_render::Image) -> [f32; 3] {
     assert!(img.px.iter().any(|v| *v > 0.01), "blank render");
     let mut m = [0f64; 3];
@@ -129,6 +149,27 @@ fn set_param_fills_in_parameters_missing_from_old_instances() {
     })
     .unwrap();
     s.execute("effects.setParam", json!({"clip": clip.0, "effect": "lumetri", "param": "vignette_on", "value": false})).unwrap();
+}
+
+#[test]
+fn reset_section_resets_only_that_section() {
+    let mut s = demo();
+    let clip = pick_clip(&mut s);
+    s.execute("effects.apply", json!({"clips": [clip.0], "effect": "lumetri"})).unwrap();
+    s.execute("effects.setParam", json!({"clip": clip.0, "effect": "lumetri", "param": "temperature", "value": 50.0})).unwrap();
+    s.execute("effects.setParam", json!({"clip": clip.0, "effect": "lumetri", "param": "creative_sat", "value": 150.0})).unwrap();
+    s.execute("effects.setParam", json!({"clip": clip.0, "effect": "lumetri", "param": "vignette_amount", "value": 3.0})).unwrap();
+    // the Basic switch stays off: a section reset must not touch the on/off toggle
+    s.execute("lumetri.setSection", json!({"section": "basic", "on": false})).unwrap();
+    let r = s.execute("lumetri.resetSection", json!({"section": "basic"})).unwrap();
+    assert_eq!(r["reset"], true);
+    assert_eq!(lumetri_f64(&s, clip, "temperature"), 0.0);
+    assert!(!lumetri_bool(&s, clip, "basic_on"));
+    assert_eq!(lumetri_f64(&s, clip, "creative_sat"), 150.0);
+    assert_eq!(lumetri_f64(&s, clip, "vignette_amount"), 3.0);
+    s.execute("lumetri.resetSection", json!({"section": "vignette"})).unwrap();
+    assert_eq!(lumetri_f64(&s, clip, "vignette_amount"), 0.0);
+    assert!(s.execute("lumetri.resetSection", json!({"section": "nope"})).is_err());
 }
 
 #[test]

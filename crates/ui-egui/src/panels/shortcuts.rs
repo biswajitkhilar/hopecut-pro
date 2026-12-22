@@ -33,7 +33,7 @@ fn options() -> Options {
         o.conflicts = ConflictMode::Steal;
         // Production's preset row offered no summary.
         o.summary = false;
-        o.import_formats = vec![Format::new("filmcraft", "HopeCUT Pro shortcuts", &["json"]), Format::new("premiere", "Premiere Pro shortcuts", &["kys"])];
+        o.import_formats = vec![Format::new("hopecut-pro", "HopeCut Pro shortcuts", &["json"]), Format::new("premiere", "Premiere Pro shortcuts", &["kys"])];
         // An edit in the dialog follows the twin and copy rules of `shortcuts.set` and `shortcuts.clear`.
         o.after_edit = Some(Box::new(filmcraft_engine::shortcuts::follow_twins_after_edit));
     })

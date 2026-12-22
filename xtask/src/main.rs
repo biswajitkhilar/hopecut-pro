@@ -69,6 +69,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("playback", 3),
     ("export", 3),
     ("format", 3),
+    ("roto", 3),
     ("engine", 4),
     ("platform", 5),
     ("ui-egui", 5),

@@ -208,6 +208,17 @@ pub fn apply_opacity_masks(img: &mut Image, item: &filmcraft_project::TrackItem,
     }
 }
 
+/// Apply the masks of an item's Roto Brush effect to its layer, cutting the clip out to the
+/// tracked mask (mirror of [`apply_opacity_masks`]). The effect itself has no pixel
+/// operation — the mask is the effect — so the matte is applied here, next to the opacity
+/// masks, wherever a layer is built.
+pub fn apply_matte_masks(img: &mut Image, item: &filmcraft_project::TrackItem, t: Tick, px_scale: f32) {
+    let Some(roto) = item.effect("roto_brush").filter(|e| e.enabled && !e.masks.is_empty()) else { return };
+    if let Some(cov) = effect_coverage(&roto.masks, t, px_scale, img.w, img.h) {
+        scale_by(img, &cov);
+    }
+}
+
 /// Brute-force coverage of one pixel (every edge; the definition the row algorithm and the WGSL
 /// shader implement). For tests and documentation.
 pub fn coverage_at(masks: &[FlatMask], x: f32, y: f32) -> Option<f32> {
@@ -258,6 +269,24 @@ mod tests {
         assert_eq!(c[3 * 10 + 1], 0.0);
         assert!((c[3 * 10 + 6] - 0.5).abs() < 1e-6, "{}", c[3 * 10 + 6]);
         assert_eq!(c[8 * 10 + 3], 0.0);
+    }
+
+    #[test]
+    fn roto_brush_matte_cuts_the_clip_to_the_mask() {
+        // The tracked mask is the effect: pixels inside keep the picture, outside are cut out.
+        let mut e = filmcraft_project::find_effect("roto_brush").expect("roto_brush def").instance();
+        e.masks.push(mask(MaskPath::rect(2.0, 2.0, 6.5, 6.0), 0.0));
+        let item: filmcraft_project::TrackItem = serde_json::from_value(serde_json::json!({
+            "id": 1, "item": 2, "name": "m", "label": "Violet", "start": 0,
+            "duration": 1, "source_in": 0, "speed": 1.0, "enabled": true,
+            "effects": [serde_json::to_value(&e).unwrap()],
+        }))
+        .expect("track item");
+        let mut img = Image::filled(10, 10, [1.0; 4]);
+        apply_matte_masks(&mut img, &item, Tick(0), 1.0);
+        assert_eq!(img.px[(3 * 10 + 3) * 4], 1.0);
+        assert_eq!(img.px[(3 * 10 + 1) * 4], 0.0);
+        assert_eq!(img.px[(8 * 10 + 3) * 4], 0.0);
     }
 
     #[test]

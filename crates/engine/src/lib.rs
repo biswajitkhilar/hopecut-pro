@@ -62,6 +62,8 @@ pub mod recent_projects;
 pub mod relink;
 pub mod remix;
 pub mod rolls;
+#[cfg(feature = "roto")]
+pub mod roto;
 pub mod scene_detect;
 pub mod scopes;
 pub mod script_commands;
@@ -723,6 +725,9 @@ pub struct Session {
     pub media_jobs: Vec<proxies::PendingJob>,
     /// Mask tracking jobs whose keyframes are still being written.
     pub mask_jobs: Vec<masks::PendingTrack>,
+    /// Rotoscope seed jobs whose tracked mask is still to be created on the clip.
+    #[cfg(feature = "roto")]
+    pub roto_seeds: Vec<roto::PendingSeed>,
     /// Scene Edit Detection jobs whose results are applied when they finish.
     pub scene_jobs: Vec<scene_detect::PendingScene>,
     /// Warp Stabilizer analyses still running (the effect's Stabilize button).
@@ -911,6 +916,8 @@ impl Session {
             offline: Default::default(),
             media_jobs: Vec::new(),
             mask_jobs: Vec::new(),
+            #[cfg(feature = "roto")]
+            roto_seeds: Vec::new(),
             scene_jobs: Vec::new(),
             stabilizer_jobs: Vec::new(),
             pending_reads: Default::default(),
@@ -1020,6 +1027,8 @@ impl Session {
     pub fn poll_persistence(&mut self) {
         proxies::poll(self);
         masks::poll(self);
+        #[cfg(feature = "roto")]
+        roto::poll(self);
         scene_detect::poll(self);
         stabilizer::poll(self);
         self.poll_reads();
@@ -1138,6 +1147,10 @@ impl Session {
         // `poll_persistence`: apply background mask tracking before each command (#3302)
         if self.exec_depth == 0 && !self.mask_jobs.is_empty() {
             masks::poll(self);
+        }
+        #[cfg(feature = "roto")]
+        if self.exec_depth == 0 && !self.roto_seeds.is_empty() {
+            roto::poll(self);
         }
         // Likewise, a finished Warp Stabilizer analysis is saved into the project before the
         // next headless command (e.g. `jobs.list`, then `file.save`), not only on a UI frame.
@@ -1997,6 +2010,8 @@ mod ripple_delete_tests;
 mod ripple_head_tests;
 #[cfg(test)]
 mod roll_linked_tests;
+#[cfg(all(test, feature = "roto"))]
+mod roto_tests;
 #[cfg(test)]
 mod scopes_tests;
 #[cfg(test)]

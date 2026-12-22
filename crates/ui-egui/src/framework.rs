@@ -48,8 +48,8 @@ fn install_host(ctx: &Context, files: Arc<dyn craft::host::Files>) {
     ctx.plugin_or_default::<crate::panels::timeline::HeaderWheel>();
     if Host::try_of_ctx(ctx).is_none() {
         // The 128 px app icon: the update dialogs show it beside the name, as production did.
-        Host::builder(AppInfo { id: crate::os_window::APP_ID, name: crate::os_window::name(), version: env!("CARGO_PKG_VERSION") })
-            .icon_png(include_bytes!("../../../assets/app-icon/hopecut-pro-128.png"))
+        Host::builder(AppInfo { id: crate::os_window::APP_ID, name: crate::os_window::name(), version: crate::os_window::HOPECUT_DISPLAY_VERSION })
+            .icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.hopecut.pro.png"))
             .files(files)
             .install(ctx);
     }

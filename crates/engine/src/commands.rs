@@ -4549,6 +4549,8 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::project_manager::commands());
     v.extend(crate::masks::commands());
     v.extend(crate::stabilizer::commands());
+    #[cfg(feature = "roto")]
+    v.extend(crate::roto::commands());
     #[cfg(not(target_arch = "wasm32"))]
     v.extend([
         CommandSpec {
@@ -4618,7 +4620,8 @@ fn build() -> Vec<CommandSpec> {
 /// animated one keeps its keyframes and gets the default as a keyframe at media time `mt`.
 /// Masks are left alone. Returns whether any parameter was reset. "Auto" points are centred as
 /// when the effect was added: a standard effect's in the clip's `source` picture it runs on.
-fn reset_params(e: &mut filmcraft_project::EffectInstance, only: Option<&str>, frame: (u32, u32), source: (u32, u32), mt: Tick) -> bool {
+/// Also used by `lumetri.resetSection` (one section's params, in one undo step).
+pub(crate) fn reset_params(e: &mut filmcraft_project::EffectInstance, only: Option<&str>, frame: (u32, u32), source: (u32, u32), mt: Tick) -> bool {
     let Some(d) = e.def() else { return false };
     let mut fresh = d.instance();
     if e.effect == "light_leaks" && !e.uses_light_leak_washes() {

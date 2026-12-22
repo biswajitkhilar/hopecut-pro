@@ -70,7 +70,7 @@ pub(crate) fn canvas_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, body: &
     let Some((doc, frame)) = program_doc(app) else { return };
     let Some(space) = canvas_space(&Env::of(ui).view()) else { return };
     let tool = app.ui.tool;
-    let shown = matches!(tool, Tool::Selection | Tool::Type | Tool::VerticalType | Tool::Rectangle | Tool::Ellipse | Tool::Pen);
+    let shown = matches!(tool, Tool::Selection | Tool::Type | Tool::VerticalType | Tool::Rectangle | Tool::Ellipse | Tool::Pen | Tool::Rotoscope);
     let reach = if matches!(tool, Tool::Selection | Tool::Type | Tool::VerticalType) { TransformReach::Box } else { TransformReach::Shown };
     let views = visible_layers(app, doc, frame);
     let sel_clip = selected_graphic(app).map(|(c, _)| c);

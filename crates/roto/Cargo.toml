@@ -1,0 +1,36 @@
+[package]
+name = "filmcraft-roto"
+description = "FilmCraft rotoscoping: SAM 2.1 video object tracking on ONNX Runtime (DirectML first, CPU fallback). The model is downloaded on first use, never bundled."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# ONNX Runtime inference (ort 2.x, load-dynamic: the runtime DLL is loaded at run time from
+# next to the exe on Windows, never linked at build time). Off by default and in wasm builds.
+ort = ["dep:ort", "dep:ndarray"]
+# Downloading the model package over HTTPS (the TTS downloader: ureq + rustls, SHA-256 checked).
+download = ["filmcraft-tts/download"]
+
+[dependencies]
+filmcraft-geom = { workspace = true }
+filmcraft-tts = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+# api-24: the DirectML runtime DLL we ship is ONNX Runtime 1.24.4 (the DirectML NuGet
+# package stops there — DirectML went to sustained engineering in 2025-09, so no 1.31
+# DirectML build exists), so the bindings must target the 1.24 C API. default-features
+# is off, so no higher api-XX feature is enabled; the compiler adjudicates this.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "directml", "ndarray", "api-24"], optional = true }
+# ort 2.0.0-rc.15 vendors ndarray 0.17, and its `from_array` / `try_extract_array`
+# impls only cover that version — 0.16 arrays do not satisfy `OwnedTensorArrayData`,
+# so this crate uses 0.17 (no other workspace crate depends on ndarray).
+ndarray = { version = "0.17", optional = true }
+
+[dev-dependencies]
+tempfile = "3.27"

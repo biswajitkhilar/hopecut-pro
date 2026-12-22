@@ -20,7 +20,22 @@ use crate::panels::timeline_volume::VolumesDrag;
 use crate::state::Tool;
 
 /// Applies the edits of one pass, in the order the user made them.
-pub(crate) fn apply(app: &mut FilmcraftApp, ctx: &egui::Context, edits: Vec<TimelineEdit>) {
+///
+/// `header_right` is the x where the Timeline Tracks begin (the panel's left edge plus the
+/// track headers' width); `panel_right` is the panel's right edge, where its scroll bar is
+/// docked. A track-height drag counts when its pointer is left of `header_right` — the row's
+/// edge is grabbed in the Track Header only — EXCEPT a scroll-bar zoom: dragging an end of
+/// the pane's scroll-bar thumb zooms all its tracks, and that drag's pointer sits on the bar
+/// at the panel's right edge, in the Timeline Tracks. The two are told apart by the pass
+/// itself (see [`height_drags_apply`]): a zoom reports one height per track in its pane, a
+/// row-edge drag exactly one. A `Set` (a double click on the header toggling the height, the
+/// toolbar's height actions) has no drag and always applies, as does an edit with no pointer
+/// behind it.
+pub(crate) fn apply(app: &mut FilmcraftApp, ctx: &egui::Context, edits: Vec<TimelineEdit>, header_right: f32, panel_right: f32) {
+    let pointer = ctx.input(|i| i.pointer.interact_pos());
+    let in_header = pointer.is_none_or(|pos| pos.x < header_right);
+    let on_scroll_bar = pointer.is_some_and(|pos| pos.x >= panel_right - SCROLL_BAR_ZONE);
+    let edits: Vec<TimelineEdit> = filter_height_drags(edits, in_header, on_scroll_bar);
     app.tl.preview = app.tl.preview.next(app, &edits);
     // The lanes drew this pass before their gesture edits arrived: the clips follow the pointer from the framework's own
     // gesture, the transitions from the preview just folded. The pass runs again, with no gesture edits, to draw them together.
@@ -30,6 +45,36 @@ pub(crate) fn apply(app: &mut FilmcraftApp, ctx: &egui::Context, edits: Vec<Time
     for edit in &edits {
         apply_one(app, ctx, edit);
     }
+}
+
+/// The strip a docked scroll bar occupies at the pane's right edge: craft-libs' docked bar is
+/// one standard icon wide (`tokens.size.icon.md`; FilmCraft's slim bar the mean of the small
+/// and standard icons), so 16 pt covers it.
+const SCROLL_BAR_ZONE: f32 = 16.0;
+
+/// A track-height drag: a `TrackHeight` that is a gesture (Begin/Update/Commit/Cancel), not a
+/// one-step `Set`.
+fn is_height_drag(edit: &TimelineEdit) -> bool {
+    matches!(edit, TimelineEdit::TrackHeight { height, .. } if !matches!(height, DragEvent::Set(_)))
+}
+
+/// Whether one pass's track-height drags may apply. A scroll-bar zoom reports one height per
+/// track in its pane, so more than one drag in a pass is always a zoom and always applies —
+/// including its cancel burst, which puts the heights back. A lone drag is a row-edge drag and
+/// applies only when its pointer is in the Track Header or on the scroll-bar strip (the
+/// one-track pane, where a zoom reports a single height and the count cannot tell it from a
+/// row-edge drag).
+fn height_drags_apply(height_drag_count: usize, in_header: bool, on_scroll_bar: bool) -> bool {
+    height_drag_count > 1 || in_header || on_scroll_bar
+}
+
+/// The pass's edits with the track-height rule applied: a `Set` (a double click on the header
+/// toggling the height, the toolbar's height actions) and every edit that is not a height drag
+/// always pass through. A lone height drag in the Timeline Tracks is dropped, and so is its
+/// cancel (nothing was applied, so nothing has to go back).
+fn filter_height_drags(edits: Vec<TimelineEdit>, in_header: bool, on_scroll_bar: bool) -> Vec<TimelineEdit> {
+    let apply = height_drags_apply(edits.iter().filter(|edit| is_height_drag(edit)).count(), in_header, on_scroll_bar);
+    edits.into_iter().filter(|edit| !is_height_drag(edit) || apply).collect()
 }
 
 fn apply_one(app: &mut FilmcraftApp, ctx: &egui::Context, edit: &TimelineEdit) {
@@ -640,4 +685,42 @@ fn with(mut base: Value, more: Value) -> Value {
         base.extend(more);
     }
     base
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // `TimelineEdit::TrackHeight` is a `#[non_exhaustive]` variant of craft-libs, so this
+    // crate cannot construct one (E0639); the tests drive the decision the filter is built
+    // on instead, and the counting + filtering above is one line a reader can verify.
+
+    /// A scroll-bar zoom in the Timeline Tracks: one height per track in the pane, so the
+    /// whole pass applies even though the pointer is in the lanes, not the header.
+    #[test]
+    fn bar_zoom_pass_applies_in_the_lanes() {
+        assert!(height_drags_apply(3, false, false));
+    }
+
+    /// The zoom's cancel burst (Esc): one `Cancel` per track, and it must apply too, or the
+    /// heights the Begin/Update put in would never go back.
+    #[test]
+    fn bar_zoom_cancel_burst_applies_in_the_lanes() {
+        assert!(height_drags_apply(2, false, false));
+    }
+
+    /// A lone row-edge drag in the Timeline Tracks is still dropped — Biswajit's rule.
+    #[test]
+    fn lone_lane_row_edge_drag_is_dropped() {
+        assert!(!height_drags_apply(1, false, false));
+    }
+
+    /// The same lone drag from the Track Header applies, and from the scroll-bar strip too —
+    /// the one-track pane, where a zoom reports a single height and the count cannot tell it
+    /// from a row-edge drag.
+    #[test]
+    fn lone_drag_applies_from_header_or_scroll_bar() {
+        assert!(height_drags_apply(1, true, false));
+        assert!(height_drags_apply(1, false, true));
+    }
 }

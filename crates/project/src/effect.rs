@@ -736,6 +736,15 @@ fn build_effects() -> Vec<EffectDef> {
                 grp(f("vignette_feather", "Feather", 50.0, 0.0, 100.0, ""), "Vignette"),
             ],
         ),
+        // The tracked mask effect: no sliders of its own — the mask carries the shape (one
+        // keyframed path per frame), and feather, opacity and invert live on the mask, like a
+        // hand-drawn mask. The name is the one Biswajit asked for (Adobe's "Roto Brush");
+        // the user outranks the house rule against another product's feature names. It is NOT
+        // under "Video Effects": Premiere Pro has no Roto Brush effect (it is After Effects'),
+        // and the `premiere_26_video_effects_catalogue` test guards that catalogue, so this
+        // def lives in its own top folder instead. It is applied from the Tools panel, not
+        // dragged from the Effects panel, which does not list it.
+        video("roto_brush", "Roto Brush", &["Masks", "Rotoscope"], vec![]),
         video(
             "gaussian_blur",
             "Gaussian Blur",

@@ -1,4 +1,4 @@
-//! The app id every HopeCUT Pro OS window carries — the main window, and any extra window built
+//! The app id every HopeCut Pro OS window carries — the main window, and any extra window built
 //! with [`builder`] — plus the immutable launch identity the desktop selects before any UI
 //! service exists. Without an app id Wayland compositors' window rules and docks have nothing to
 //! match, and a Nightly window would be indistinguishable from stable.
@@ -6,7 +6,7 @@
 use std::sync::OnceLock;
 
 /// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
-pub const APP_ID: &str = "com.webyt.hopecutpro";
+pub const APP_ID: &str = "com.hopecut.pro";
 
 /// The nightly channel's window/Wayland app id. The package, bundle and Launcher identity is
 /// [`NIGHTLY_PACKAGE_ID`] instead: two different strings, both are needed.
@@ -53,14 +53,18 @@ pub fn app_id() -> &'static str {
 
 pub const fn name_for(identity: LaunchIdentity) -> &'static str {
     match identity {
-        LaunchIdentity::Stable => "HopeCUT Pro",
-        LaunchIdentity::NightlyV1 => "HopeCUT Pro Preview",
+        LaunchIdentity::Stable => "HopeCut Pro",
+        LaunchIdentity::NightlyV1 => "HopeCut Pro Nightly",
     }
 }
 
 pub fn name() -> &'static str {
     name_for(identity())
 }
+
+/// The version the UI shows (About): "26.1.0.0" is the HopeCut Pro display version;
+/// the compiled semver is 26.1.0 (4-part versions are not valid semver).
+pub const HOPECUT_DISPLAY_VERSION: &str = "0.21.4.0";
 
 /// The version the UI shows (About): the exact compiled identity, announced by the desktop app.
 /// Without one (unit tests, the web build) it is this crate's version.

@@ -13,7 +13,7 @@ use filmcraft_color::{ColorSpace, Lut, LutFormat, WorkingSpace};
 use filmcraft_project::{ClipId, ItemId, ItemKind, ParamValue, ProjectLut, TrackKind};
 use serde_json::{Value, json};
 
-use crate::commands::{CommandSpec, always, bad, bool_p, clip_p, has_seq, item_p, str_p, time_p};
+use crate::commands::{CommandSpec, always, bad, bool_p, clip_p, has_seq, item_p, reset_params, str_p, time_p};
 use crate::{Result, Session};
 
 type Run = fn(&mut Session, &Value) -> Result<Value>;
@@ -80,6 +80,14 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             r#"{"clip":id?,"section":"basic"|"creative"|"curves"|"wheels"|"hsl"|"vignette","on":bool?}"#,
             has_seq,
             set_section,
+        ),
+        spec(
+            "lumetri.resetSection",
+            "Reset Color Grading Section",
+            &[],
+            r#"{"clip":id?,"section":"basic"|"creative"|"curves"|"wheels"|"hsl"|"vignette"}"#,
+            has_seq,
+            reset_section,
         ),
     ]
 }
@@ -275,6 +283,47 @@ fn set_section(s: &mut Session, p: &Value) -> Result<Value> {
     let v = bool_p(p, "on").unwrap_or(!cur);
     set_lumetri_param(s, clip, idx, param, ParamValue::Bool(v), "Color Grading Section")?;
     Ok(json!({"clip": clip.0, "param": param, "on": v}))
+}
+
+/// `lumetri.resetSection`: put one Color Grading section's sliders back to their defaults,
+/// in one undo step — like Premiere's per-section reset. The section's on/off switch is NOT
+/// touched: resetting it would re-enable a switched-off section (and HSL Secondary's
+/// default is off, so resetting it would switch the section off). The section's params
+/// come from the effect definition's groups (`ParamDef.group`), so a new param lands in
+/// the right section without a second list to keep.
+fn reset_section(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "lumetri.resetSection";
+    let sec = str_p(p, "section").ok_or_else(|| bad(CMD, "need `section`"))?;
+    let (group, on_param): (&'static str, &'static str) = match sec.to_ascii_lowercase().as_str() {
+        "basic" | "basic correction" => ("Basic Correction", "basic_on"),
+        "creative" => ("Creative", "creative_on"),
+        "curves" => ("Curves", "curves_on"),
+        "wheels" | "color wheels" | "color wheels & match" => ("Color Wheels & Match", "wheels_on"),
+        "hsl" | "hsl secondary" => ("HSL Secondary", "hsl_on"),
+        "vignette" => ("Vignette", "vignette_on"),
+        o => return Err(bad(CMD, format!("unknown section `{o}`"))),
+    };
+    let (clip, idx) = lumetri_clip(s, p, CMD)?;
+    let frame = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
+    let source = s.active_sequence().and_then(|q| q.find_item(clip)).and_then(|(_, i)| s.project.source_size(i.item)).unwrap_or(frame);
+    let ph = s.playhead();
+    let reset = s.edit_sequence(&format!("Reset {group}"), |q, _, _| {
+        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let mt = it.effect_time_at(ph.clamp(it.start, (it.end() - filmcraft_time::Tick(1)).max(it.start)));
+        let Some(e) = it.effects.get_mut(idx) else { return Ok(false) };
+        // Collect the ids first: the group lookup borrows the effect, and resetting
+        // takes it mutably, so the two cannot overlap.
+        let ids: Vec<&'static str> = {
+            let Some(d) = e.def() else { return Ok(false) };
+            d.params.iter().filter(|pd| pd.group == Some(group) && pd.id != on_param).map(|pd| pd.id).collect()
+        };
+        let mut any = false;
+        for id in ids {
+            any |= reset_params(e, Some(id), frame, source, mt);
+        }
+        Ok(any)
+    })?;
+    Ok(json!({"clip": clip.0, "section": sec, "reset": reset}))
 }
 
 /// The `hlgSdr` parameter of `sequence.colorSettings` and `sequence.settings`: missing or

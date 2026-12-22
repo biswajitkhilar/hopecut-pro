@@ -40,14 +40,13 @@ pub enum PanelKind {
     ReferenceMonitor,
     Timecode,
     ProjectNotes,
-    Rotoscope,
     /// An extra bin panel opened from the Project panel, numbered by the panel's own counter; it
     /// is not in `ALL`.
     Bin(u32),
 }
 
 impl PanelKind {
-    pub const ALL: [PanelKind; 30] = [
+    pub const ALL: [PanelKind; 29] = [
         PanelKind::Project,
         PanelKind::MediaBrowser,
         PanelKind::Libraries,
@@ -77,7 +76,6 @@ impl PanelKind {
         PanelKind::ReferenceMonitor,
         PanelKind::Timecode,
         PanelKind::ProjectNotes,
-        PanelKind::Rotoscope,
     ];
     pub fn title(self) -> &'static str {
         display_name(self.context_name())
@@ -114,7 +112,6 @@ impl PanelKind {
             PanelKind::ReferenceMonitor => "Reference Monitor",
             PanelKind::Timecode => "Timecode",
             PanelKind::ProjectNotes => "Project Notes",
-            PanelKind::Rotoscope => "Rotoscope",
             PanelKind::Bin(_) => "Bin",
         }
     }

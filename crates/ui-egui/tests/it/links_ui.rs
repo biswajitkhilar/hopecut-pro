@@ -1,5 +1,5 @@
-//! Headless UI test of the community links: Help menu commands, the header Discord button, the
-//! About dialog and the Home (Import) screen.
+//! Headless UI test of the project links: Help menu commands, the About dialog and the Home
+//! (Import) screen.
 //!
 //! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
 //! `links-*.png` there; without it no GPU is needed.
@@ -34,22 +34,15 @@ fn community_links_everywhere() {
         let row = rows.iter().find(|row| row["id"] == id).unwrap_or_else(|| panic!("Help menu lists {id}"));
         assert_eq!(row["tooltip"], json!(url), "{id}'s row says its own address");
     }
-    // Header: the Discord button is always there.
-    assert_eq!(d.ids("header.discord"), vec!["header.discord".to_string()]);
+    // Header: no community button (upstream 0.21.2 removed the Discord button).
     d.snapshot("header");
-    // About dialog (the framework's): the Discord button, then website, app page, GitHub, issues,
-    // read from its access tree by their visible labels.
+    // About dialog (the framework's): GitHub and issues, read from its access tree by their
+    // visible labels.
     d.ok("engine.execute", json!({"command": "app.about", "params": {}}));
     d.frames(3);
     {
         use egui_kittest::kittest::Queryable as _;
-        for (label, url) in [
-            ("Join the ArtCraft Discord", links::DISCORD),
-            ("getartcraft.com", links::WEBSITE),
-            ("FilmCraft on getartcraft.com", links::APP_PAGE),
-            ("Source code on GitHub", links::GITHUB),
-            ("Report an issue", links::ISSUES),
-        ] {
+        for (label, url) in [("Source code on GitHub", links::GITHUB), ("Report an issue", links::ISSUES)] {
             d.harness.query_by_label(label).unwrap_or_else(|| panic!("About lists {label}")).click();
             crate::support::step(&mut d.harness, |_| {});
             let output = craft::ui::runtime::frame::take_output(&d.harness.ctx);
@@ -63,11 +56,11 @@ fn community_links_everywhere() {
     d.ok("ui.key", json!({"key": "Escape"}));
     d.frames(3);
     assert!(d.harness.state().dialog.is_none(), "Escape closes About");
-    // Home: community links.
+    // Home: project links.
     d.ok("engine.execute", json!({"command": "mode.home", "params": {}}));
     d.frames(3);
     let home = d.ids("home.link.");
-    for id in ["home.link.discord", "home.link.website", "home.link.appPage", "home.link.github"] {
+    for id in ["home.link.github", "home.link.reportIssue"] {
         assert!(home.iter().any(|a| a == id), "{id} in {home:?}");
     }
     d.snapshot("home");

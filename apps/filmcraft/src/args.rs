@@ -1,12 +1,12 @@
-//! The desktop app's command line (`filmcraft --help`).
+//! The desktop app's command line (`hopecut-pro --help`).
 
 use craft::automation::args::{ControlOptions, EnvNames, OptionsError, Source};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// `filmcraft --help`.
+/// `hopecut-pro --help`.
 pub const USAGE: &str = "\
-Usage: filmcraft [options] [project.fcproj | media files...]
+Usage: hopecut-pro [options] [project.fcproj | media files...]
 
 Options:
   --control <port>   start the localhost JSON-lines control server
@@ -255,7 +255,7 @@ mod tests {
 
     #[test]
     fn recent_manifest_does_not_block_a_normal_launch() {
-        let root = std::env::temp_dir().join(format!("filmcraft-recent-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("hopecut-pro-recent-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let manifest = root.join("project.FCMOD");
         let standard = root.join("cut.fcproj");
@@ -300,7 +300,7 @@ mod tests {
         assert_eq!(startup(None, true, false, false, "openMostRecent", Some("a.fcproj")), Startup::Empty);
     }
 
-    /// `filmcraft --help` used to open the app with "--help" as a media file to import.
+    /// `hopecut-pro --help` used to open the app with "--help" as a media file to import.
     #[test]
     fn help_and_version_do_not_start_the_app() {
         assert_eq!(parse_args(&["--help"]), Ok(Cli::Help));

@@ -21,6 +21,7 @@ pub enum Tool {
     Pen,
     Rectangle,
     Ellipse,
+    Rotoscope,
     Hand,
     Zoom,
     Type,
@@ -28,7 +29,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 17] = [
+    pub const ALL: [Tool; 18] = [
         Tool::Selection,
         Tool::TrackSelectForward,
         Tool::TrackSelectBackward,
@@ -42,6 +43,7 @@ impl Tool {
         Tool::Pen,
         Tool::Rectangle,
         Tool::Ellipse,
+        Tool::Rotoscope,
         Tool::Hand,
         Tool::Zoom,
         Tool::Type,
@@ -62,6 +64,7 @@ impl Tool {
             Tool::Pen => "Pen Tool",
             Tool::Rectangle => "Rectangle Tool",
             Tool::Ellipse => "Ellipse Tool",
+            Tool::Rotoscope => "Rotoscope Tool",
             Tool::Hand => "Hand Tool",
             Tool::Zoom => "Zoom Tool",
             Tool::Type => "Type Tool",
@@ -86,6 +89,7 @@ impl Tool {
             Tool::Pen => "tool.pen",
             Tool::Rectangle => "tool.rectangle",
             Tool::Ellipse => "tool.ellipse",
+            Tool::Rotoscope => "tool.rotoscope",
             Tool::Hand => "tool.hand",
             Tool::Zoom => "tool.zoom",
             Tool::Type => "tool.type",
@@ -110,6 +114,9 @@ impl Tool {
             Tool::Pen => "pen_tool",
             Tool::Rectangle => "rectangle",
             Tool::Ellipse => "circle",
+            // No plain `mask` glyph exists in the framework set; `layer_mask` is its mask
+            // glyph (Phosphor "layer-mask").
+            Tool::Rotoscope => "layer_mask",
             Tool::Hand => "hand",
             Tool::Zoom => "zoom_in",
             Tool::Type | Tool::VerticalType => "text",
@@ -132,6 +139,7 @@ impl Tool {
             vec![Tool::Slip, Tool::Slide],
             vec![Tool::Pen],
             vec![Tool::Rectangle, Tool::Ellipse],
+            vec![Tool::Rotoscope],
             vec![Tool::Hand, Tool::Zoom],
             vec![Tool::Type, Tool::VerticalType],
         ]
@@ -174,7 +182,7 @@ impl PlaybackRes {
     }
 }
 
-/// Header mode: the Home page behind the house, or the Import / Edit / Export tabs of an open project.
+/// Header mode: the Home page behind the house, or the Import / Edit / Color / Export tabs of an open project.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mode {
     /// The start page: New Project, the demo, the recent projects. The launch screen while no project is open.
@@ -183,6 +191,8 @@ pub enum Mode {
     Import,
     #[default]
     Edit,
+    /// The editor with the Color workspace: Lumetri Color and Video Scopes beside the Program monitor.
+    Color,
     Export,
 }
 

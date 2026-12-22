@@ -352,15 +352,19 @@ pub enum TrackMethod {
     PositionRotation,
     #[default]
     PositionScaleRotation,
+    /// SAM 2.1 video tracking: the mask is re-found on every frame by the model, so the
+    /// path is replaced per frame instead of transformed.
+    Rotoscope,
 }
 
 impl TrackMethod {
-    pub const ALL: [TrackMethod; 3] = [TrackMethod::Position, TrackMethod::PositionRotation, TrackMethod::PositionScaleRotation];
+    pub const ALL: [TrackMethod; 4] = [TrackMethod::Position, TrackMethod::PositionRotation, TrackMethod::PositionScaleRotation, TrackMethod::Rotoscope];
     pub fn label(self) -> &'static str {
         match self {
             TrackMethod::Position => "Position",
             TrackMethod::PositionRotation => "Position & Rotation",
             TrackMethod::PositionScaleRotation => "Position, Scale & Rotation",
+            TrackMethod::Rotoscope => "Rotoscope",
         }
     }
     pub fn from_name(s: &str) -> Option<Self> {
@@ -368,6 +372,7 @@ impl TrackMethod {
             "position" => Some(TrackMethod::Position),
             "positionrotation" => Some(TrackMethod::PositionRotation),
             "positionscalerotation" => Some(TrackMethod::PositionScaleRotation),
+            "rotoscope" => Some(TrackMethod::Rotoscope),
             _ => None,
         }
     }
@@ -527,6 +532,14 @@ mod tests {
         assert_eq!(MaskMode::Difference.combine(1.0, 1.0), 0.0);
         assert_eq!(MaskMode::from_name("intersect"), Some(MaskMode::Intersect));
         assert_eq!(TrackMethod::from_name("Position & Rotation"), Some(TrackMethod::PositionRotation));
+    }
+
+    #[test]
+    fn rotoscope_is_a_tracking_method() {
+        assert_eq!(TrackMethod::from_name("rotoscope"), Some(TrackMethod::Rotoscope));
+        assert_eq!(TrackMethod::from_name("Rotoscope"), Some(TrackMethod::Rotoscope));
+        assert_eq!(TrackMethod::Rotoscope.label(), "Rotoscope");
+        assert!(TrackMethod::ALL.contains(&TrackMethod::Rotoscope));
     }
 
     #[test]

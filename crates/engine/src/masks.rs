@@ -45,7 +45,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec(
             "masks.set",
             "Change Mask",
-            r#"{"clip":id?,"effect":index|id?,"mask":n?,"name":str?,"inverted":bool?,"mode":"none|add|subtract|intersect|lighten|darken|difference"?,"trackMethod":"position|positionRotation|positionScaleRotation"?,"feather":px?,"opacity":pct?,"expansion":px?,"path":path?,"time":ticks?,"merge":key?}"#,
+            r#"{"clip":id?,"effect":index|id?,"mask":n?,"name":str?,"inverted":bool?,"mode":"none|add|subtract|intersect|lighten|darken|difference"?,"trackMethod":"position|positionRotation|positionScaleRotation|rotoscope"?,"feather":px?,"opacity":pct?,"expansion":px?,"path":path?,"time":ticks?,"merge":key?}"#,
             set,
         ),
         spec(
@@ -60,7 +60,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec(
             "masks.track",
             "Track Selected Mask",
-            r#"{"clip":id?,"effect":index|id?,"mask":n?,"direction":"forward"|"backward"?,"frames":n?,"method":"position|positionRotation|positionScaleRotation"?,"wait":bool?}"#,
+            r#"{"clip":id?,"effect":index|id?,"mask":n?,"direction":"forward"|"backward"?,"frames":n?,"method":"position|positionRotation|positionScaleRotation|rotoscope"?,"wait":bool?}"#,
             track,
         ),
         spec("masks.toggleVertexSmooth", "Convert Mask Vertex", r#"{"clip":id?,"effect":index|id?,"mask":n?,"vertex":n}"#, toggle_smooth),
@@ -88,6 +88,11 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             named: crate::commands::NamedKeys::NONE,
         },
     ]
+}
+
+/// Whether this build can rotoscope (`roto` on the engine).
+pub fn roto_available() -> bool {
+    cfg!(feature = "roto")
 }
 
 /// A mask path from JSON: the serialized [`MaskPath`] object, an array of vertices
@@ -686,6 +691,11 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
         Some(m) => TrackMethod::from_name(m).ok_or_else(|| bad("masks.track", format!("unknown method `{m}`")))?,
         None => mask.track_method,
     };
+    // Rotoscope needs the `roto` feature (the SAM 2.1 tracker); other builds cannot run it.
+    #[cfg(not(feature = "roto"))]
+    if method == TrackMethod::Rotoscope {
+        return Err(bad("masks.track", "Rotoscope is not in this build"));
+    }
     let backward = match str_p(p, "direction").unwrap_or("forward") {
         "forward" => false,
         "backward" => true,
@@ -725,37 +735,80 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
             let g = filmcraft_render::track::Gray::from_rgba8(f.width as usize, f.height as usize, &f.to_rgba8());
             Some((filmcraft_render::track::Prepared::new(g), f.width as f64 / size.0.max(1) as f64))
         };
-        let mut path = start_path;
+        let mut path = start_path.clone();
         let mut err: Option<String> = None;
         let mut done = 0u64;
-        match gray(mt0) {
-            None => err = Some("can't decode the clip".into()),
-            Some((mut prev, mut k_prev)) => {
-                lock(&out).push((mt0, path.clone()));
-                for step in 1..=steps {
-                    if prog.cancel.load(Ordering::Relaxed) {
-                        err = Some("stopped".into());
-                        break;
+        // Rotoscope tracking re-finds the mask on every frame with the SAM 2.1 tracker,
+        // seeded from the centre of the mask's current path; the feature-transform track
+        // below handles the other methods. (Without the `roto` feature this branch can
+        // never run: `track` refuses the method above.)
+        #[cfg(feature = "roto")]
+        let roto = method == TrackMethod::Rotoscope;
+        #[cfg(not(feature = "roto"))]
+        let roto = false;
+        if roto {
+            #[cfg(feature = "roto")]
+            {
+                let flat = start_path.flatten(0.5);
+                let seed = if flat.is_empty() {
+                    err = Some("the mask has no shape to track from".into());
+                    filmcraft_geom::Vec2::new(0.0, 0.0)
+                } else {
+                    let (sx, sy) = flat.iter().fold((0.0, 0.0), |(x, y), q| (x + q.x, y + q.y));
+                    filmcraft_geom::Vec2::new(sx / flat.len() as f64, sy / flat.len() as f64)
+                };
+                if err.is_none() {
+                    let frame = |t: Tick| -> Option<(usize, usize, Vec<u8>)> {
+                        // Decode small: the tracker resizes to 1024×1024 itself.
+                        let scale = (1024.0 / size.0.max(size.1) as f64).min(1.0) as f32;
+                        let f = src.video_frame(filmcraft_media::FrameRequest { time: t, scale }).ok()?;
+                        let rgba = f.to_rgba8();
+                        Some((f.width as usize, f.height as usize, rgba))
+                    };
+                    match crate::transcript::models_dir() {
+                        None => err = Some("no data directory for the Rotoscope model".into()),
+                        Some(models) => match crate::roto::open_tracker(&models) {
+                            Err(e) => err = Some(e),
+                            Ok(mut tracker) => {
+                                let cfg = crate::roto::RotoTrack { seed, clip_size: (size.0 as f64, size.1 as f64), mt0, frame_duration: fd, steps, backward };
+                                let (d, e) = crate::roto::track_frames(&mut tracker, &cfg, &frame, &mut |t, p| lock(&out).push((t, p)), &prog);
+                                done = d;
+                                err = e;
+                            }
+                        },
                     }
-                    let t = if backward { mt0 - Tick(fd.0 * step as i64) } else { mt0 + Tick(fd.0 * step as i64) };
-                    let Some((next, k)) = gray(t) else {
-                        err = Some(format!("can't decode frame {step}"));
-                        break;
-                    };
-                    let region: Vec<Vec2> = path.flatten(0.5).into_iter().map(|q| q * k_prev).collect();
-                    let Some(st) = filmcraft_render::track::track_step(&prev, &next, &region, method) else {
-                        err = Some(format!("lost track after {} frame(s): not enough detail inside the mask", step - 1));
-                        break;
-                    };
-                    // frame pixels → clip pixels
-                    let m = Affine::scale(1.0 / k, 1.0 / k).then_apply(&st.transform).then_apply(&Affine::scale(k_prev, k_prev));
-                    path = path.transformed(&m);
-                    lock(&out).push((t, path.clone()));
-                    done += 1;
-                    prog.done.store(done, Ordering::Relaxed);
-                    *lock(&prog.status) = format!("Frame {step} of {steps} · {} features", st.inliers);
-                    prev = next;
-                    k_prev = k;
+                }
+            }
+        } else {
+            match gray(mt0) {
+                None => err = Some("can't decode the clip".into()),
+                Some((mut prev, mut k_prev)) => {
+                    lock(&out).push((mt0, path.clone()));
+                    for step in 1..=steps {
+                        if prog.cancel.load(Ordering::Relaxed) {
+                            err = Some("stopped".into());
+                            break;
+                        }
+                        let t = if backward { mt0 - Tick(fd.0 * step as i64) } else { mt0 + Tick(fd.0 * step as i64) };
+                        let Some((next, k)) = gray(t) else {
+                            err = Some(format!("can't decode frame {step}"));
+                            break;
+                        };
+                        let region: Vec<Vec2> = path.flatten(0.5).into_iter().map(|q| q * k_prev).collect();
+                        let Some(st) = filmcraft_render::track::track_step(&prev, &next, &region, method) else {
+                            err = Some(format!("lost track after {} frame(s): not enough detail inside the mask", step - 1));
+                            break;
+                        };
+                        // frame pixels → clip pixels
+                        let m = Affine::scale(1.0 / k, 1.0 / k).then_apply(&st.transform).then_apply(&Affine::scale(k_prev, k_prev));
+                        path = path.transformed(&m);
+                        lock(&out).push((t, path.clone()));
+                        done += 1;
+                        prog.done.store(done, Ordering::Relaxed);
+                        *lock(&prog.status) = format!("Frame {step} of {steps} · {} features", st.inliers);
+                        prev = next;
+                        k_prev = k;
+                    }
                 }
             }
         }

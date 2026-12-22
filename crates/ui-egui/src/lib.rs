@@ -6,20 +6,17 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
-/// HopeCUT Pro as craft-update knows it, with its 128 px icon and accent colour: the update
+/// HopeCut Pro as craft-update knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.
+/// OTA: the updater checks GitHub releases in the repo below. Replace
+/// OTA repo: https://github.com/biswajitkhilar/hopecut-pro — created 21 Dec 2026.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    id: "hopecut-pro",
-    name: "HopeCUT Pro",
-    tagline: "Video editing, color and sound",
-    repo: "biswajitkhilar/hopecut-pro",
-    developer: "WebYT",
-    bundle_id_override: Some("com.webyt.hopecutpro"),
-    former_ids: &[],
-    former_names: &[],
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hopecut-pro-128.png")),
-    accent: Some([0xff, 0xa6, 0x2f]),
+    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.hopecut.pro.png")),
+    accent: Some([0xF5, 0x9E, 0x0B]),
+    developer: "Biswajit",
+    bundle_id_override: Some("com.hopecut.pro"),
+    ..craft::update::app::App::new("hopecut-pro", "HopeCut Pro", "Video editing, color and sound", "biswajitkhilar/hopecut-pro")
 };
 
 /// Raises the deliberate fault of `ui.debug.injectPanic` (`panic_next_frame`), which checks that the UI pass's
@@ -299,9 +296,6 @@ pub struct FilmcraftApp {
     pub(crate) forms: panels::command_forms::OpenForms,
     /// The mask pen in progress.
     pub(crate) mask_pen: Option<panels::masks::MaskPen>,
-    /// Local prompt points and result for the Rotoscope panel.
-    #[cfg(feature = "rotoscope")]
-    pub(crate) rotoscope: panels::rotoscope::State,
     /// The armed eyedropper.
     pub(crate) eyedropper: panels::eyedropper::EyedropperSession,
     /// The graphics tools' state.

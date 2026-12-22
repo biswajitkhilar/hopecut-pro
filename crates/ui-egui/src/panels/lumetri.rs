@@ -55,9 +55,9 @@ static THIRDS: &[craft::behavior::ColumnWidth] =
 
 fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     use craft::behavior::cursor::IconId;
-    use craft::ui::buttons::{Button, ToggleButton};
+    use craft::ui::buttons::{Button, IconButton, ToggleButton};
     use craft::ui::contract::Gap;
-    use craft::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _};
+    use craft::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _, clicked};
     use craft::ui::display::{Elide, Shade, Text};
     use craft::ui::layout::RowAlign;
     use craft::ui::layout_components::{Grid, Row, Stack};
@@ -86,17 +86,26 @@ fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     // The clip's name at the start and the fx toggle at the end of the row, as production's.
     Row::new().fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
         Text::new(tlf!("Master · {name}", name = it.name)).shade(Shade::Muted).elide(Elide::End).show(ui);
-        let fx = ToggleButton::new(tl!("Color Grading"), Bind::given(e.enabled))
-            .icon(IconSpec::svg(IconId::new("fx_off")))
-            .on_icon(IconSpec::svg(IconId::new("fx_large")))
-            .icon_only()
-            .automation_key("lumetri.enabled")
-            .show(ui);
-        if fx.value().is_some()
-            && let Err(err) = app.session.execute("effects.toggleEnabled", json!({"clip": clip.0, "index": idx}))
-        {
-            app.ui.status = err.to_string();
-        }
+        Row::new().show(ui, |ui, _| {
+            // The whole panel's reset, next to the fx toggle: the entire Color Grading
+            // effect goes back to its defaults (all six sections, switches included).
+            if clicked(&IconButton::new(IconId::new("reset")).label(tl!("Reset")).automation_key("lumetri.reset").show(ui))
+                && let Err(err) = app.session.execute("effects.reset", json!({"clip": clip.0, "index": idx}))
+            {
+                app.ui.status = err.to_string();
+            }
+            let fx = ToggleButton::new(tl!("Color Grading"), Bind::given(e.enabled))
+                .icon(IconSpec::svg(IconId::new("fx_off")))
+                .on_icon(IconSpec::svg(IconId::new("fx_large")))
+                .icon_only()
+                .automation_key("lumetri.enabled")
+                .show(ui);
+            if fx.value().is_some()
+                && let Err(err) = app.session.execute("effects.toggleEnabled", json!({"clip": clip.0, "index": idx}))
+            {
+                app.ui.status = err.to_string();
+            }
+        });
     });
     Stack::new().fill().scroll(Scroll::vertical()).show(ui, |ui, _| {
         grade_section(ui, app, &e, ("Basic Correction", "basic_on", "basic"), clip, |ui, app| {
@@ -253,8 +262,10 @@ fn grade_section(
     clip: ClipId,
     mut body: impl FnMut(&mut egui::Ui, &mut FilmcraftApp),
 ) {
+    use craft::behavior::cursor::IconId;
+    use craft::ui::buttons::IconButton;
     use craft::ui::choice::Switch;
-    use craft::ui::contract::{Bind, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
+    use craft::ui::contract::{Bind, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing, clicked};
     use craft::ui::form::Field;
     use craft::ui::sections::Section;
 
@@ -264,6 +275,7 @@ fn grade_section(
     let mut open = original;
     let original_on = e.param(param).and_then(|p| p.value.as_bool()).unwrap_or(param != "hsl_on");
     let mut on = original_on;
+    let mut reset = false;
     // Production's grade sections are panel sections under a rule, taller than its section buttons.
     Section::new(crate::i18n::t(name).to_string())
         .strength(craft::ui::sections::HeaderStrength::Strong)
@@ -275,6 +287,8 @@ fn grade_section(
                 .side(SideLabel::new().kind(LabelKind::Hidden))
                 .sizing(Sizing::Content)
                 .show(ui, |ui, _| Switch::new(Bind::bound(&mut on)).automation_key(format!("lumetri.switch.{name}")).show(ui));
+            // The section's reset, next to its switch: only this section's sliders go back to their defaults.
+            reset = clicked(&IconButton::new(IconId::new("reset")).label(tl!("Reset")).automation_key(format!("lumetri.section.{name}.reset")).show(ui));
         })
         // The section's rows share one label column, so its sliders and pickers start at one edge.
         .show(ui, |ui, _| {
@@ -298,6 +312,9 @@ fn grade_section(
     if on != original_on
         && let Err(err) = app.session.execute("lumetri.setSection", json!({"clip": clip.0, "section": engine_name}))
     {
+        app.ui.status = err.to_string();
+    }
+    if reset && let Err(err) = app.session.execute("lumetri.resetSection", json!({"clip": clip.0, "section": engine_name})) {
         app.ui.status = err.to_string();
     }
 }

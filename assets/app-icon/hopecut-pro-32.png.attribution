@@ -1,1 +1,6 @@
-WebYT supplied this HopeCUT Pro icon for the user's requested branding. The image is used only for HopeCUT Pro builds and installers; no upstream brand artwork is included.
+asset:        hopecut-pro-32.png
+title:        HopeCut Pro app icon, PNG (32x32)
+author:       Biswajit (HopeCut Pro), orange/gold film-reel H with a scissor cut
+source:       original work by the HopeCut Pro owner
+license:      HopeCut Pro (owner's own work, not part of the FilmCraft MIT/Apache licence)
+added:        2026-12-21 for the HopeCut Pro rename of the FilmCraft fork

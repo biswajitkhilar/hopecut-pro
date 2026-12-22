@@ -1,0 +1,6 @@
+asset:        com.hopecut.pro.png
+title:        HopeCut Pro app icon, 128x128 PNG, for the update prompt
+author:       Biswajit (HopeCut Pro), orange/gold film-reel H with a scissor cut
+source:       original work by the HopeCut Pro owner, resized from hopecut-pro-icon.png
+license:      HopeCut Pro (owner's own work, not part of the FilmCraft MIT/Apache licence)
+added:        2026-12-21 for OTA updates in the HopeCut Pro rename of the FilmCraft fork

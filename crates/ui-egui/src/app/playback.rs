@@ -15,6 +15,12 @@ impl FilmcraftApp {
             self.stop();
             self.stop_source();
         }
+        // The Color tab is the editor with the Color workspace (Lumetri Color and Video
+        // Scopes beside the Program monitor); entering it applies that workspace, and
+        // leaving it leaves the workspace as it is, as the other tabs do.
+        if mode == state::Mode::Color && self.ui.mode != mode {
+            self.set_workspace("Color");
+        }
         self.ui.mode = mode;
     }
 

@@ -1,4 +1,4 @@
-//! HopeCUT Pro desktop app.
+//! HopeCut Pro desktop app.
 //!
 //! Usage: `filmcraft [--control <port>] [--demo|--empty] [--recover|--no-recover] [--data-dir <dir>]
 //! [project.fcproj | media files…]`; `--help` prints the options, `--version` the version. An
@@ -125,7 +125,7 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
     // Bare version queries do not resolve a profile or depend on HOME/LOCALAPPDATA.
     if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 && matches!(argv.as_slice(), [arg] if arg == "--version" || arg == "-V") {
         use std::io::Write as _;
-        let _ = writeln!(std::io::stdout(), "HopeCUT Pro {}", build_flavor::version(build_flavor::COMPILED, version_text()));
+        let _ = writeln!(std::io::stdout(), "HopeCut Pro {}", build_flavor::version(build_flavor::COMPILED, version_text()));
         return None;
     }
     // The graphics test child is an internal re-entry of this same program
@@ -141,7 +141,7 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
     // --version`: answered before process identity, logging or any window.
     if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 && !internal && early.is_version_query() {
         use std::io::Write as _;
-        let _ = writeln!(std::io::stdout(), "HopeCUT Pro {}", build_flavor::version(build_flavor::COMPILED, version_text()));
+        let _ = writeln!(std::io::stdout(), "HopeCut Pro {}", build_flavor::version(build_flavor::COMPILED, version_text()));
         return None;
     }
     if let Err(error) = initialize_nightly_process_identity() {
@@ -163,7 +163,7 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
         std::process::exit(2);
     }
     let _ = filmcraft_ui_egui::os_window::set_display_version(match build_flavor::COMPILED {
-        build_flavor::BuildFlavor::Stable => version_text().to_owned(),
+        build_flavor::BuildFlavor::Stable => filmcraft_ui_egui::os_window::HOPECUT_DISPLAY_VERSION.to_owned(),
         build_flavor::BuildFlavor::NightlyV1 => build_flavor::version(build_flavor::COMPILED, version_text()),
     });
     Some(runnable_argv(internal, argv, &early))
@@ -240,7 +240,7 @@ fn main() -> eframe::Result {
         std::process::exit(code);
     }
     // First, so the panic hook and every start-up record are logged.
-    let logger = craft::platform::logs::install(craft::platform::logs::LogNames::new("filmcraft"));
+    let logger = craft::platform::logs::install(craft::platform::logs::LogNames::new("hopecut-pro"));
     // A Nightly start inherits no stable control server: the Launcher protocol has no per-launch
     // options, and a nightly must never share stable's socket or port.
     let mut launch = match args::parse(arguments.clone()) {
@@ -250,17 +250,17 @@ fn main() -> eframe::Result {
             return Ok(());
         }
         Ok(Cli::Version) => {
-            tell(&format!("filmcraft {}\n", version_text()), false);
+            tell(&format!("HopeCut Pro {}\n", filmcraft_ui_egui::os_window::HOPECUT_DISPLAY_VERSION), false);
             return Ok(());
         }
         Err(e) => {
-            tell(&format!("filmcraft: {e}\n\n{}", args::USAGE), true);
+            tell(&format!("hopecut-pro: {e}\n\n{}", args::USAGE), true);
             std::process::exit(2);
         }
     };
     reject_nightly_cli_overrides(nightly, &launch);
     if !nightly && let Err(e) = args::resolve_control(&mut launch) {
-        tell(&format!("filmcraft: {e}\n\n{}", args::USAGE), true);
+        tell(&format!("hopecut-pro: {e}\n\n{}", args::USAGE), true);
         std::process::exit(2);
     }
     let data_root = launch.data_dir.clone().or_else(default_data_dir);
@@ -291,7 +291,7 @@ fn main() -> eframe::Result {
     }
     // Panics anywhere go to <data dir>/Logs/crash-<day>.log with a backtrace; the UI pass and
     // frame workers catch them and keep running.
-    craft::platform::logs::crash::install("filmcraft", version_text(), log_dir);
+    craft::platform::logs::crash::install("hopecut-pro", version_text(), log_dir);
     // OS hardware video decoders (VideoToolbox on macOS) in front of our own; Settings ▸ Playback ▸
     // Hardware decoding switches them off. Unsupported streams and failures use our decoders.
     register_hardware_decoders();
@@ -313,7 +313,7 @@ fn main() -> eframe::Result {
         log::error!("{msg}");
         craft::platform::logs::crash::record(&msg);
         graphics.abandon();
-        let _ = rfd::MessageDialog::new().set_title("HopeCUT Pro").set_description(&msg).set_level(rfd::MessageLevel::Error).show();
+        let _ = rfd::MessageDialog::new().set_title(filmcraft_ui_egui::os_window::name()).set_description(&msg).set_level(rfd::MessageLevel::Error).show();
         std::process::exit(1);
     }
     // The GPU export renderer creates its own wgpu instance with every backend; after a start
@@ -433,7 +433,7 @@ fn main() -> eframe::Result {
         }
         log::error!("{msg}");
         craft::platform::logs::crash::record(&msg);
-        let _ = rfd::MessageDialog::new().set_title("HopeCUT Pro").set_description(&msg).set_level(rfd::MessageLevel::Error).show();
+        let _ = rfd::MessageDialog::new().set_title(filmcraft_ui_egui::os_window::name()).set_description(&msg).set_level(rfd::MessageLevel::Error).show();
     }
     started
 }
@@ -479,12 +479,10 @@ fn apply_graphics(setup: &mut eframe::egui_wgpu::WgpuSetupCreateNew, mode: Mode)
 fn native_options(agent: bool) -> eframe::NativeOptions {
     #[cfg(target_os = "macos")]
     let (stable, nightly): (&[u8], &[u8]) =
-        (include_bytes!("../../../assets/app-icon/hopecut-pro-256.png"), include_bytes!("../../../assets/app-icon/hopecut-pro-256.png"));
+        (include_bytes!("../../../assets/app-icon/hopecut-pro-icon.png"), include_bytes!("../../../assets/app-icon/filmcraft-nightly-macos-512.png"));
     #[cfg(not(target_os = "macos"))]
-    let (stable, nightly): (&[u8], &[u8]) = (
-        include_bytes!("../../../assets/app-icon/hopecut-pro-256.png"),
-        include_bytes!("../../../assets/app-icon/hopecut-pro-256.png"),
-    );
+    let (stable, nightly): (&[u8], &[u8]) =
+        (include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/com.hopecut.pro.png"), include_bytes!("../../../assets/app-icon/filmcraft-nightly.png"));
     let png = if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 { nightly } else { stable };
     let defaults = craft::behavior::placement::Defaults::new([1600.0, 980.0], [900.0, 560.0]);
     let mut spec = craft::ui::shell::app::AppSpec::new(filmcraft_ui_egui::os_window::app_id(), filmcraft_ui_egui::os_window::name(), defaults)
@@ -685,7 +683,7 @@ fn app_creator(
                 let message = if health.previous_unclean {
                     "The previous HopeCUT Pro Nightly session did not finish normally. You can report a problem from About. No diagnostics have been sent."
                 } else {
-                    "HopeCUT Pro Nightly could not record session health in its private profile. You can still edit, but abnormal-exit detection is unavailable."
+                    "HopeCut Pro Nightly could not record session health in its private profile. You can still edit, but abnormal-exit detection is unavailable."
                 };
                 let mut notice = filmcraft_ui_egui::notices::Notice::new(filmcraft_ui_egui::os_window::name(), vec![message.to_owned()]);
                 // Cleared only once a kept pass drew the notice: closing before that keeps the
@@ -763,7 +761,10 @@ fn agents(control_port: Option<u16>, data_dir: Option<std::path::PathBuf>, ctx: 
     let switch = AgentSwitch::watch(profile_root::APP_ID, move || wake.request_repaint());
     match control_port {
         Some(port) => filmcraft_ui_egui::agents::Agents::managed_by_launch(port, switch),
-        None => filmcraft_ui_egui::agents::Agents::new(AgentLink::new(data_dir, format!("HopeCUT Pro {}", version_text())), switch),
+        None => filmcraft_ui_egui::agents::Agents::new(
+            AgentLink::new(data_dir, format!("HopeCut Pro {}", filmcraft_ui_egui::os_window::HOPECUT_DISPLAY_VERSION)),
+            switch,
+        ),
     }
 }
 

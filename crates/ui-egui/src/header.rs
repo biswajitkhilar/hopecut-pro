@@ -1,4 +1,4 @@
-//! The header bar (Premiere 26 layout): Home and Import / Edit / Export on the left, the document
+//! The header bar (Premiere 26 layout): Home and Import / Edit / Color / Export on the left, the document
 //! title centred, the workspace name and quick actions on the right. The menus follow the mode
 //! tabs; on macOS the native menu bar carries them as well.
 
@@ -19,7 +19,7 @@ use crate::FilmcraftApp;
 use crate::state::Mode;
 
 /// The modes in tab order; a tab's key is its index here. Home is the house before them.
-const MODES: [Mode; 3] = [Mode::Import, Mode::Edit, Mode::Export];
+const MODES: [Mode; 4] = [Mode::Import, Mode::Edit, Mode::Color, Mode::Export];
 
 /// The mode tabs' source: every mode, in order, keyed by its place in [`MODES`]. With no project open the tabs show,
 /// disabled: each page is an open project's.
@@ -53,6 +53,7 @@ fn mode_key(mode: Mode) -> &'static str {
         Mode::Home => "home",
         Mode::Import => "import",
         Mode::Edit => "edit",
+        Mode::Color => "color",
         Mode::Export => "export",
     }
 }
@@ -122,6 +123,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                             Mode::Home => tl!("Home"),
                             Mode::Import => tl!("Import"),
                             Mode::Edit => tl!("Edit"),
+                            Mode::Color => tl!("Color"),
                             Mode::Export => tl!("Export"),
                         };
                         let tab = Tab::new(label.to_string()).text_role(TypeRole::BodyLarge).automation_key(format!("header.mode.{}", mode_key(mode)));

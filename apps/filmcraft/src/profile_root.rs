@@ -6,20 +6,20 @@ use std::path::PathBuf;
 use craft::nightly::AppProfileSpec;
 
 pub const APP_ID: &str = "hopecut-pro";
-pub const DISPLAY_NAME: &str = "HopeCUT Pro";
-pub const STABLE_DIR_NAMES: &[&str] = &["filmcraft", "HopeCUT Pro"];
+pub const DISPLAY_NAME: &str = "HopeCut Pro";
+pub const STABLE_DIR_NAMES: &[&str] = &["hopecut-pro", "HopeCutPro", "HopeCut Pro", "HopeCUT Pro", "filmcraft", "FilmCraft"];
 pub const FORBIDDEN_ENV_VARS: &[&str] = &["FILMCRAFT_DATA_DIR"];
 /// The portable marker `filmcraft_engine::autosave` looks for beside the executable.
 pub const PORTABLE_MARKERS: &[&str] = &["portable.txt"];
 /// Folders that must remain directories inside the profile root.
 pub const FOLDER_ONLY_ENTRIES: &[&str] = &["Recovery", "Logs", "Media Cache"];
 
-/// Builds the HopeCUT Pro [`AppProfileSpec`] using the current process environment.
+/// Builds the HopeCut Pro [`AppProfileSpec`] using the current process environment.
 pub fn app_profile_spec() -> AppProfileSpec {
     app_profile_spec_with_env(|key| std::env::var_os(key))
 }
 
-/// Builds the HopeCUT Pro [`AppProfileSpec`] using an injected environment lookup.
+/// Builds the HopeCut Pro [`AppProfileSpec`] using an injected environment lookup.
 pub fn app_profile_spec_with_env(env: impl Fn(&str) -> Option<OsString>) -> AppProfileSpec {
     AppProfileSpec {
         app_id: APP_ID,
@@ -52,11 +52,15 @@ fn extra_forbidden_roots(env: &impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf
         let local =
             non_empty_abs_env(env, "LOCALAPPDATA").or_else(|| non_empty_abs_env(env, "USERPROFILE").map(|profile| profile.join("AppData").join("Local")));
         if let Some(local) = local {
-            roots.push(local.join("Programs").join("WebYT").join("HopeCUT Pro"));
+            // The released MSI installs under WebYT ("HopeCut Pro"); also cover the
+            // bare "HopeCutPro" layout so a Nightly profile is never inside either.
+            roots.push(local.join("Programs").join("WebYT").join("HopeCut Pro"));
+            roots.push(local.join("Programs").join("HopeCutPro"));
         }
         for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(base) = non_empty_abs_env(env, key) {
-                roots.push(base.join("WebYT").join("HopeCUT Pro"));
+                roots.push(base.join("WebYT").join("HopeCut Pro"));
+                roots.push(base.join("HopeCutPro"));
             }
         }
         roots
@@ -64,29 +68,29 @@ fn extra_forbidden_roots(env: &impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf
 
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        let mut roots = vec![PathBuf::from("/usr/bin/filmcraft"), PathBuf::from("/usr/local/bin/filmcraft"), PathBuf::from("/opt/filmcraft")];
+        let mut roots = vec![PathBuf::from("/usr/bin/hopecut-pro"), PathBuf::from("/usr/local/bin/hopecut-pro"), PathBuf::from("/opt/hopecut-pro")];
         let home = non_empty_abs_env(env, "HOME");
         let data = non_empty_abs_env(env, "XDG_DATA_HOME").or_else(|| home.as_ref().map(|h| h.join(".local").join("share")));
         if let Some(data) = data {
             // Dev builds write a desktop entry and its hicolor icons into the XDG data dir
             // (apps/filmcraft/src/dev_icon.rs); a Nightly profile is never inside them.
-            roots.push(data.join("applications").join("ai.storyteller.filmcraft.desktop"));
+            roots.push(data.join("applications").join("com.hopecut.pro.desktop"));
             roots.push(data.join("icons").join("hicolor"));
         }
         if let Some(home) = home {
-            roots.push(home.join(".var/app/ai.storyteller.filmcraft"));
+            roots.push(home.join(".var/app/com.hopecut.pro"));
         }
         roots
     }
 
     #[cfg(target_os = "macos")]
     {
-        let mut roots = vec![PathBuf::from("/Applications/HopeCUT Pro.app")];
+        let mut roots = vec![PathBuf::from("/Applications/HopeCut Pro.app")];
         if let Some(home) = non_empty_abs_env(env, "HOME") {
             let library = home.join("Library");
-            roots.push(library.join("Preferences/ai.storyteller.filmcraft.plist"));
-            roots.push(library.join("Saved Application State/ai.storyteller.filmcraft.savedState"));
-            roots.push(home.join("Applications/HopeCUT Pro.app"));
+            roots.push(library.join("Preferences/com.hopecut.pro.plist"));
+            roots.push(library.join("Saved Application State/com.hopecut.pro.savedState"));
+            roots.push(home.join("Applications/HopeCut Pro.app"));
         }
         roots
     }
@@ -119,7 +123,8 @@ mod tests {
         fn new() -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             let root = loop {
-                let candidate = std::env::temp_dir().join(format!("filmcraft-profile-policy-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+                let candidate =
+                    std::env::temp_dir().join(format!("hopecut-pro-profile-policy-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
                 match std::fs::create_dir(&candidate) {
                     Ok(()) => break std::fs::canonicalize(candidate).unwrap(),
                     Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -181,28 +186,32 @@ mod tests {
 
         #[cfg(all(unix, not(target_os = "macos")))]
         {
-            assert!(roots.contains(&PathBuf::from("/usr/bin/filmcraft")));
-            assert!(roots.contains(&PathBuf::from("/usr/local/bin/filmcraft")));
-            assert!(roots.contains(&PathBuf::from("/opt/filmcraft")));
-            assert!(roots.contains(&fixture.root.join("xdg-data/applications/ai.storyteller.filmcraft.desktop")));
+            assert!(roots.contains(&PathBuf::from("/usr/bin/hopecut-pro")));
+            assert!(roots.contains(&PathBuf::from("/usr/local/bin/hopecut-pro")));
+            assert!(roots.contains(&PathBuf::from("/opt/hopecut-pro")));
+            assert!(roots.contains(&fixture.root.join("xdg-data/applications/com.hopecut.pro.desktop")));
             assert!(roots.contains(&fixture.root.join("xdg-data/icons/hicolor")));
-            assert!(roots.contains(&home.join(".var/app/ai.storyteller.filmcraft")));
+            assert!(roots.contains(&home.join(".var/app/com.hopecut.pro")));
         }
 
         #[cfg(target_os = "macos")]
         {
-            assert!(roots.contains(&PathBuf::from("/Applications/HopeCUT Pro.app")));
-            assert!(roots.contains(&home.join("Applications/HopeCUT Pro.app")));
-            assert!(roots.contains(&home.join("Library/Preferences/ai.storyteller.filmcraft.plist")));
-            assert!(roots.contains(&home.join("Library/Saved Application State/ai.storyteller.filmcraft.savedState")));
+            assert!(roots.contains(&PathBuf::from("/Applications/HopeCut Pro.app")));
+            assert!(roots.contains(&home.join("Applications/HopeCut Pro.app")));
+            assert!(roots.contains(&home.join("Library/Preferences/com.hopecut.pro.plist")));
+            assert!(roots.contains(&home.join("Library/Saved Application State/com.hopecut.pro.savedState")));
         }
 
         #[cfg(target_os = "windows")]
         {
-            assert!(roots.contains(&fixture.root.join("local/Programs/WebYT/HopeCUT Pro")));
-            assert!(roots.contains(&fixture.root.join("pf/WebYT/HopeCUT Pro")));
-            assert!(roots.contains(&fixture.root.join("pf64/WebYT/HopeCUT Pro")));
-            assert!(roots.contains(&fixture.root.join("pf86/WebYT/HopeCUT Pro")));
+            assert!(roots.contains(&fixture.root.join("local/Programs/WebYT/HopeCut Pro")));
+            assert!(roots.contains(&fixture.root.join("pf/WebYT/HopeCut Pro")));
+            assert!(roots.contains(&fixture.root.join("pf64/WebYT/HopeCut Pro")));
+            assert!(roots.contains(&fixture.root.join("pf86/WebYT/HopeCut Pro")));
+            assert!(roots.contains(&fixture.root.join("local/Programs/HopeCutPro")));
+            assert!(roots.contains(&fixture.root.join("pf/HopeCutPro")));
+            assert!(roots.contains(&fixture.root.join("pf64/HopeCutPro")));
+            assert!(roots.contains(&fixture.root.join("pf86/HopeCutPro")));
         }
     }
 

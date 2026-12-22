@@ -17,7 +17,7 @@
   timestamp server, ...). Optional overrides: WINDOWS_TIMESTAMP_URL, SIGNTOOL (path to signtool.exe).
 
 .EXAMPLE
-  pwsh packaging/windows/sign.ps1 dist/filmcraft.exe dist/Filmcraft.msi
+  pwsh packaging/windows/sign.ps1 dist/hopecut-pro.exe dist/HopeCutPro.msi
 #>
 param(
   [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
@@ -91,7 +91,7 @@ if (-not $haveCert -and -not $haveAzure) {
 }
 
 $script:SignTool = Find-SignTool
-$common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'HopeCUT Pro', '/du', 'https://github.com/biswajitkhilar/hopecut-pro')
+$common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'HopeCut Pro', '/du', 'https://github.com/biswajitkhilar/hopecut-pro')
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "filmcraft-sign-$([IO.Path]::GetRandomFileName())"
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $expectedSignerThumbprint = $null

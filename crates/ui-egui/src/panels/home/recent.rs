@@ -92,7 +92,7 @@ pub(super) fn rows(ctx: &egui::Context, paths: &[String], services: &std::sync::
         // The web has no threads, and its host cannot look at a file's details (`Services::file_entry`), so the
         // read there returns at once.
         #[cfg(not(target_arch = "wasm32"))]
-        if std::thread::Builder::new().name("filmcraft-recent-projects".into()).spawn(work).is_err() {
+        if std::thread::Builder::new().name("hopecut-pro-recent-projects".into()).spawn(work).is_err() {
             // Tried again after a while, not on every pass.
             let rows = names_only(paths);
             read.land(paths.to_vec(), rows, web_time::Instant::now());
