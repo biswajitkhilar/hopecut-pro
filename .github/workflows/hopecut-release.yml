@@ -4,9 +4,20 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing HopeCUT release tag to publish
+        required: true
+        type: string
+      build_run_id:
+        description: Completed Windows build run ID to reuse
+        required: true
+        type: string
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: hopecut-release-${{ github.ref }}
@@ -14,6 +25,7 @@ concurrency:
 
 jobs:
   build-windows:
+    if: github.event_name == 'push'
     runs-on: windows-latest
     steps:
       - name: Check out the tagged version
@@ -79,10 +91,14 @@ jobs:
 
   sign-and-publish:
     needs: build-windows
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.build-windows.result == 'success')
     runs-on: windows-latest
+    timeout-minutes: 90
     steps:
       - name: Check out the tagged version
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - name: Install WiX
         shell: pwsh
@@ -96,19 +112,49 @@ jobs:
         with:
           name: hopecut-windows-binaries
           path: target/x86_64-pc-windows-msvc/release
+          run-id: ${{ inputs.build_run_id || github.run_id }}
+          github-token: ${{ github.token }}
 
-      - name: Sign, package and publish Windows assets
+      - name: Trust release signer on runner
         shell: pwsh
+        timeout-minutes: 3
         env:
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           if (-not $env:WINDOWS_CERTIFICATE -or -not $env:WINDOWS_CERTIFICATE_PASSWORD) {
             throw 'Add WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD repository secrets before publishing an update.'
           }
-          $tagVersion = $env:GITHUB_REF_NAME.Substring(1)
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'hopecut-release-signing.pfx'
+          $cerPath = Join-Path $env:RUNNER_TEMP 'hopecut-release-signing.cer'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          Write-Output 'Extracting the public release certificate.'
+          $trustedCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
+            $pfxPath,
+            $env:WINDOWS_CERTIFICATE_PASSWORD,
+            [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
+          )
+          [IO.File]::WriteAllBytes($cerPath, $trustedCertificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+          Write-Output 'Adding the public certificate to the temporary runner trust store.'
+          & certutil.exe -user -f -addstore Root $cerPath
+          if ($LASTEXITCODE -ne 0) { throw "certutil could not trust the release signer (exit code $LASTEXITCODE)." }
+          [IO.File]::AppendAllText($env:GITHUB_ENV, "HOPECUT_RELEASE_CERT_THUMBPRINT=$($trustedCertificate.Thumbprint)`n", [Text.UTF8Encoding]::new($false))
+          Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath $cerPath -Force -ErrorAction SilentlyContinue
+
+      - name: Sign, package and publish Windows assets
+        shell: pwsh
+        timeout-minutes: 60
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $releaseTag = $env:RELEASE_TAG
+          $tagVersion = $releaseTag.Substring(1)
           $inPackage = $false
           $packageVersion = $null
           foreach ($line in Get-Content Cargo.toml) {
@@ -122,38 +168,32 @@ jobs:
             }
           }
           if ($packageVersion -ne $tagVersion) {
-            throw "Git tag $env:GITHUB_REF_NAME does not match workspace version $packageVersion."
+            throw "Git tag $releaseTag does not match workspace version $packageVersion."
           }
 
-          $pfxPath = Join-Path $env:RUNNER_TEMP 'hopecut-release-signing.pfx'
-          $trustedCertificate = $null
-          try {
-            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-            $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
-            $trustedCertificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\Root -Password $password -Exportable
-            if (-not $trustedCertificate) { throw 'Could not load the release signer into the temporary runner trust store.' }
+          Write-Output "Packaging HopeCUT Pro $packageVersion from release tag $releaseTag."
+          ./packaging/windows/package.ps1 -Arch x64 -SkipBuild -RequireSigning
+          $dist = Join-Path (Get-Location) 'dist\release'
 
-            ./packaging/windows/package.ps1 -Arch x64 -SkipBuild -RequireSigning
-            $dist = Join-Path (Get-Location) 'dist\release'
-
-            $assets = @(Get-ChildItem -LiteralPath $dist -File | Where-Object { $_.Extension -in '.msi', '.zip' })
-            if ($assets.Count -lt 2) { throw 'The MSI and portable update archive were not both produced.' }
-            $checksums = foreach ($file in $assets) {
-              $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-              "$hash *$($file.Name)"
-            }
-            [System.IO.File]::WriteAllLines((Join-Path $dist 'SHA256SUMS.txt'), $checksums, [System.Text.UTF8Encoding]::new($false))
-
-            $arguments = @('release', 'create', $env:GITHUB_REF_NAME)
-            $arguments += @($assets.FullName)
-            $arguments += @(Join-Path $dist 'SHA256SUMS.txt')
-            $arguments += @('--title', "HopeCUT Pro $packageVersion", '--generate-notes')
-            & gh @arguments
-            if ($LASTEXITCODE -ne 0) { throw "GitHub release creation failed with exit code $LASTEXITCODE." }
+          $assets = @(Get-ChildItem -LiteralPath $dist -File | Where-Object { $_.Extension -in '.msi', '.zip' })
+          if ($assets.Count -lt 2) { throw 'The MSI and portable update archive were not both produced.' }
+          $checksums = foreach ($file in $assets) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash *$($file.Name)"
           }
-          finally {
-            if ($trustedCertificate) {
-              Remove-Item -LiteralPath "Cert:\CurrentUser\Root\$($trustedCertificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
-            }
-            Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
+          [System.IO.File]::WriteAllLines((Join-Path $dist 'SHA256SUMS.txt'), $checksums, [System.Text.UTF8Encoding]::new($false))
+
+          $arguments = @('release', 'create', $releaseTag)
+          $arguments += @($assets.FullName)
+          $arguments += @(Join-Path $dist 'SHA256SUMS.txt')
+          $arguments += @('--title', "HopeCUT Pro $packageVersion", '--generate-notes')
+          & gh @arguments
+          if ($LASTEXITCODE -ne 0) { throw "GitHub release creation failed with exit code $LASTEXITCODE." }
+
+      - name: Remove temporary release trust
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:HOPECUT_RELEASE_CERT_THUMBPRINT) {
+            Remove-Item -LiteralPath "Cert:\CurrentUser\Root\$env:HOPECUT_RELEASE_CERT_THUMBPRINT" -Force -ErrorAction SilentlyContinue
           }
