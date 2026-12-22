@@ -28,7 +28,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-function Assert-AuthenticodeSignature($Signature, [string] $ExpectedThumbprint, [switch] $AllowUntrusted) {
+function Assert-AuthenticodeSignature($Signature, [switch] $AllowUntrusted) {
   $status = if ($Signature) { [string]$Signature.Status } else { 'MissingSignature' }
   $statusMessage = if ($Signature) { [string]$Signature.StatusMessage } else { 'No Authenticode signature was returned' }
   $acceptableStatuses = @('Valid')
@@ -36,9 +36,6 @@ function Assert-AuthenticodeSignature($Signature, [string] $ExpectedThumbprint, 
   $untrustedRoot = $AllowUntrusted -and $status -eq 'UnknownError' -and $statusMessage -match '(?i)(root certificate.*not trusted|untrusted root|publisher.*not trusted)'
   if (-not $Signature -or ($status -notin $acceptableStatuses -and -not $untrustedRoot) -or -not $Signature.SignerCertificate) {
     throw "Required signing must produce an intact Authenticode signature; status=$status; message=$statusMessage"
-  }
-  if ($ExpectedThumbprint -and $Signature.SignerCertificate.Thumbprint -cne $ExpectedThumbprint) {
-    throw 'Required signing produced a signature from a different certificate than the configured release signer'
   }
 }
 
@@ -116,7 +113,16 @@ try {
     $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
     $signArgs = $common + @('/tr', $ts, '/f', $pfx)
     if ($env:WINDOWS_CERTIFICATE_PASSWORD) { $signArgs += @('/p', $env:WINDOWS_CERTIFICATE_PASSWORD) }
-    Invoke-SignTool ($signArgs + $Files)
+    $completeSignArgs = $signArgs + $Files
+    $signOutput = & $script:SignTool @completeSignArgs 2>&1
+    $signExitCode = $LASTEXITCODE
+    foreach ($line in $signOutput) { Write-Output $line }
+    if ($signExitCode -ne 0) { throw "signtool sign failed with exit code $signExitCode" }
+    $selectedCertificate = [regex]::Match(($signOutput -join "`n"), '(?im)^\s*SHA1 hash:\s*([a-f0-9]{40})\s*$')
+    if (-not $selectedCertificate.Success) { throw 'signtool did not report the selected signing certificate thumbprint' }
+    if ($selectedCertificate.Groups[1].Value -cne $expectedSignerThumbprint) {
+      throw "signtool selected certificate $($selectedCertificate.Groups[1].Value), but the PFX private-key certificate is $expectedSignerThumbprint"
+    }
   }
   else {
     Write-Output "Signing with Azure Trusted Signing ($env:AZURE_SIGNING_ACCOUNT / $env:AZURE_CERT_PROFILE): $($Files -join ', ')"
@@ -146,10 +152,10 @@ try {
   }
   if ($haveCert) {
     # A private-use self-signed publisher may not be trusted by the isolated CI runner.
-    # Get-AuthenticodeSignature still checks the embedded file hash; allow only its explicit
-    # NotTrusted chain result and pin the signer to the certificate contained in our PFX.
+    # PowerShell may report a catalog signer instead of the embedded signer. Pin the signer
+    # from signtool's verbose signing output above, then use this check for signature integrity.
     foreach ($file in $Files) {
-      Assert-AuthenticodeSignature (Get-AuthenticodeSignature -LiteralPath $file) $expectedSignerThumbprint -AllowUntrusted
+      Assert-AuthenticodeSignature (Get-AuthenticodeSignature -LiteralPath $file) -AllowUntrusted
     }
   } else {
     Invoke-SignTool (@('verify', '/pa', '/v') + $Files)
