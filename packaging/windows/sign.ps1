@@ -101,11 +101,17 @@ try {
     Write-Output "Signing with WINDOWS_CERTIFICATE: $($Files -join ', ')"
     $pfx = Join-Path $tmp 'cert.pfx'
     [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-    $releaseCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
+    $releaseCertificates = [System.Security.Cryptography.X509Certificates.X509Certificate2Collection]::new()
+    $releaseCertificates.Import(
       $pfx,
       $env:WINDOWS_CERTIFICATE_PASSWORD,
       [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
     )
+    $signingCertificates = @($releaseCertificates | Where-Object { $_.HasPrivateKey })
+    if ($signingCertificates.Count -ne 1) {
+      throw "WINDOWS_CERTIFICATE must contain exactly one certificate with a private key; found $($signingCertificates.Count)"
+    }
+    $releaseCertificate = $signingCertificates[0]
     $expectedSignerThumbprint = $releaseCertificate.Thumbprint
     $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
     $signArgs = $common + @('/tr', $ts, '/f', $pfx)
