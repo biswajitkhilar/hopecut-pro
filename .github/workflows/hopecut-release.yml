@@ -115,49 +115,6 @@ jobs:
           run-id: ${{ inputs.build_run_id || github.run_id }}
           github-token: ${{ github.token }}
 
-      - name: Trust release signer on runner
-        shell: pwsh
-        timeout-minutes: 3
-        env:
-          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if (-not $env:WINDOWS_CERTIFICATE -or -not $env:WINDOWS_CERTIFICATE_PASSWORD) {
-            throw 'Add WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD repository secrets before publishing an update.'
-          }
-          $pfxPath = Join-Path $env:RUNNER_TEMP 'hopecut-release-signing.pfx'
-          $cerPath = Join-Path $env:RUNNER_TEMP 'hopecut-release-signing.cer'
-          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-          Write-Output 'Extracting the public release certificate.'
-          $trustedCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
-            $pfxPath,
-            $env:WINDOWS_CERTIFICATE_PASSWORD,
-            [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
-          )
-          [IO.File]::WriteAllBytes($cerPath, $trustedCertificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
-          Write-Output 'Adding the public certificate to the temporary runner trust store.'
-          $publicCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([IO.File]::ReadAllBytes($cerPath))
-          $store = [System.Security.Cryptography.X509Certificates.X509Store]::new(
-            [System.Security.Cryptography.X509Certificates.StoreName]::Root,
-            [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser
-          )
-          try {
-            $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
-            $matches = $store.Certificates.Find(
-              [System.Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint,
-              $trustedCertificate.Thumbprint,
-              $false
-            )
-            if ($matches.Count -eq 0) { $store.Add($publicCertificate) }
-          }
-          finally {
-            $store.Close()
-          }
-          [IO.File]::AppendAllText($env:GITHUB_ENV, "HOPECUT_RELEASE_CERT_THUMBPRINT=$($trustedCertificate.Thumbprint)`n", [Text.UTF8Encoding]::new($false))
-          Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
-          Remove-Item -LiteralPath $cerPath -Force -ErrorAction SilentlyContinue
-
       - name: Sign, package and publish Windows assets
         shell: pwsh
         timeout-minutes: 60
@@ -204,26 +161,3 @@ jobs:
           $arguments += @('--title', "HopeCUT Pro $packageVersion", '--generate-notes')
           & gh @arguments
           if ($LASTEXITCODE -ne 0) { throw "GitHub release creation failed with exit code $LASTEXITCODE." }
-
-      - name: Remove temporary release trust
-        if: always()
-        shell: pwsh
-        run: |
-          if ($env:HOPECUT_RELEASE_CERT_THUMBPRINT) {
-            $store = [System.Security.Cryptography.X509Certificates.X509Store]::new(
-              [System.Security.Cryptography.X509Certificates.StoreName]::Root,
-              [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser
-            )
-            try {
-              $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
-              $matches = $store.Certificates.Find(
-                [System.Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint,
-                $env:HOPECUT_RELEASE_CERT_THUMBPRINT,
-                $false
-              )
-              foreach ($certificate in $matches) { $store.Remove($certificate) }
-            }
-            finally {
-              $store.Close()
-            }
-          }

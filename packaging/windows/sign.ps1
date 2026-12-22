@@ -28,9 +28,14 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-function Assert-AuthenticodeSignature($Signature) {
-  if (-not $Signature -or [string]$Signature.Status -cne 'Valid' -or -not $Signature.SignerCertificate) {
+function Assert-AuthenticodeSignature($Signature, [string] $ExpectedThumbprint, [switch] $AllowUntrusted) {
+  $acceptableStatuses = @('Valid')
+  if ($AllowUntrusted) { $acceptableStatuses += 'NotTrusted' }
+  if (-not $Signature -or [string]$Signature.Status -notin $acceptableStatuses -or -not $Signature.SignerCertificate) {
     throw 'Required signing must produce a valid Authenticode signature and signer certificate'
+  }
+  if ($ExpectedThumbprint -and $Signature.SignerCertificate.Thumbprint -cne $ExpectedThumbprint) {
+    throw 'Required signing produced a signature from a different certificate than the configured release signer'
   }
 }
 
@@ -86,12 +91,19 @@ $script:SignTool = Find-SignTool
 $common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'HopeCUT Pro', '/du', 'https://github.com/biswajitkhilar/hopecut-pro')
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "filmcraft-sign-$([IO.Path]::GetRandomFileName())"
 New-Item -ItemType Directory -Path $tmp | Out-Null
+$expectedSignerThumbprint = $null
 
 try {
   if ($haveCert) {
     Write-Output "Signing with WINDOWS_CERTIFICATE: $($Files -join ', ')"
     $pfx = Join-Path $tmp 'cert.pfx'
     [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+    $releaseCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
+      $pfx,
+      $env:WINDOWS_CERTIFICATE_PASSWORD,
+      [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
+    )
+    $expectedSignerThumbprint = $releaseCertificate.Thumbprint
     $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
     $signArgs = $common + @('/tr', $ts, '/f', $pfx)
     if ($env:WINDOWS_CERTIFICATE_PASSWORD) { $signArgs += @('/p', $env:WINDOWS_CERTIFICATE_PASSWORD) }
@@ -123,9 +135,18 @@ try {
     $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.acs.microsoft.com' }
     Invoke-SignTool ($common + @('/tr', $ts, '/dlib', $dlib.FullName, '/dmdf', $metadata) + $Files)
   }
-  Invoke-SignTool (@('verify', '/pa', '/v') + $Files)
-  if ($Required) {
-    foreach ($file in $Files) { Assert-AuthenticodeSignature (Get-AuthenticodeSignature -LiteralPath $file) }
+  if ($haveCert) {
+    # A private-use self-signed publisher may not be trusted by the isolated CI runner.
+    # Get-AuthenticodeSignature still checks the embedded file hash; allow only its explicit
+    # NotTrusted chain result and pin the signer to the certificate contained in our PFX.
+    foreach ($file in $Files) {
+      Assert-AuthenticodeSignature (Get-AuthenticodeSignature -LiteralPath $file) $expectedSignerThumbprint -AllowUntrusted
+    }
+  } else {
+    Invoke-SignTool (@('verify', '/pa', '/v') + $Files)
+    if ($Required) {
+      foreach ($file in $Files) { Assert-AuthenticodeSignature (Get-AuthenticodeSignature -LiteralPath $file) }
+    }
   }
 }
 finally {
