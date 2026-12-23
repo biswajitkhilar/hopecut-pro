@@ -205,15 +205,77 @@ struct PicturePass<'a> {
     name: &'a str,
 }
 
-/// The Program monitor's empty-preview background: Off White (#F5F5F5). Painted only when no
-/// frame texture exists, so an empty preview reads as an empty preview instead of a black box;
-/// video itself is never painted over.
-const EMPTY_PREVIEW: egui::Color32 = egui::Color32::from_rgb(0xF5, 0xF5, 0xF5);
+/// Only timeline gaps use this preview color. A black frame in a clip remains black.
+const EMPTY_PREVIEW: egui::Color32 = egui::Color32::from_rgb(245, 245, 245);
 
-/// A Rotoscope click on the Program monitor: run `roto.seed` at the clicked clip pixel of the
-/// first selected video clip under the playhead. The model must be downloaded first; without the
-/// `roto` feature the click says so instead of pretending to track.
-fn roto_seed_click(app: &mut HopeCutApp, point: webyt::behavior::kurbo::Point) {
+fn timeline_gap(app: &HopeCutApp) -> bool {
+    let time = app.session.playhead();
+    app.session.active_sequence().is_none_or(|seq| {
+        !seq.video_tracks.iter().any(|track| track.enabled && track.items.iter().any(|item| item.enabled && item.start <= time && time < item.end()))
+            && !seq.caption_tracks.iter().any(|track| track.enabled && track.captions.iter().any(|c| c.start <= time && time < c.end()))
+    })
+}
+
+pub(super) fn object_tools(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    use crate::state::Tool;
+    use webyt::behavior::IconId;
+    use webyt::ui::buttons::IconButton;
+    use webyt::ui::contract::{Props as _, Show as _, clicked};
+    let active = app.ui.tool == Tool::Rotoscope;
+    let mut button = |icon: &'static str, key: &'static str, tip: &'static str, on: bool| {
+        clicked(&IconButton::new(IconId::new(icon)).label(tip).tooltip(tip).selected(on).automation_key(key).show(ui))
+    };
+    let toggle = button("layer_mask", "program.objectSelection", tl!("Object selection"), active);
+    let subtract = runtime(app, Which::Program).roto_subtract;
+    let add = active && button("plus", "program.objectAdd", tl!("Add to object selection"), !subtract);
+    let remove = active && button("minus", "program.objectSubtract", tl!("Subtract from object selection"), subtract);
+    let new = active && button("square", "program.objectNew", tl!("Start a new object mask"), false);
+    if toggle {
+        super::graphics::select_tool(app, ui.ctx(), if active { Tool::Selection } else { Tool::Rotoscope });
+        runtime_mut(app, Which::Program).roto_stroke.clear();
+        runtime_mut(app, Which::Program).roto_subtract = false;
+    }
+    if add || remove || new {
+        runtime_mut(app, Which::Program).roto_subtract = remove;
+    }
+    if new {
+        let _ = app.session.execute("masks.select", json!({"none": true}));
+    }
+}
+
+/// Paint in screen coordinates after drawing the image. Even-odd spans preserve concavities.
+fn object_overlay(painter: &egui::Painter, mut points: Vec<egui::Pos2>, rect: Rect) {
+    if points.len() < 3 || !points.iter().all(|p| p.is_finite()) {
+        return;
+    }
+    let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
+    let bounds = Rect::from_points(&points).intersect(painter.clip_rect());
+    if !bounds.is_positive() {
+        return;
+    }
+    points.push(points[0]);
+    let mut cuts = Vec::new();
+    let mut mesh = egui::Mesh::default();
+    for row in bounds.top().floor() as i32..bounds.bottom().ceil() as i32 {
+        let y = row as f32 + 0.5;
+        cuts.clear();
+        for edge in points.windows(2) {
+            let (a, b) = (edge[0], edge[1]);
+            if (a.y > y) != (b.y > y) {
+                cuts.push(a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y));
+            }
+        }
+        cuts.sort_by(f32::total_cmp);
+        for pair in cuts.chunks_exact(2) {
+            let span = Rect::from_min_max(pos2(pair[0], y - 0.5), pos2(pair[1], y + 0.5));
+            mesh.add_colored_rect(span, egui::Color32::from_rgba_unmultiplied(235, 34, 56, 88));
+        }
+    }
+    painter.add(egui::Shape::mesh(mesh));
+    painter.extend(egui::Shape::dashed_line(&points, (1.8, egui::Color32::WHITE), 4.0, 4.0));
+}
+
+fn roto_seed_click(app: &mut HopeCutApp, stroke: &[webyt::behavior::kurbo::Point], subtract: bool) {
     if !hopecut_pro_engine::masks::roto_available() {
         app.ui.status = tl!("Rotoscope is not in this build").into();
         return;
@@ -240,9 +302,24 @@ fn roto_seed_click(app: &mut HopeCutApp, point: webyt::behavior::kurbo::Point) {
         app.ui.status = tl!("The click could not be placed on the clip").into();
         return;
     };
-    let p = to_clip * point;
-    match app.session.execute("roto.seed", json!({"clip": item.id.0, "point": [p.x, p.y]})) {
-        Ok(_) => app.ui.status = tl!("Rotoscope tracking started").into(),
+    if !hopecut_pro_engine::ai_models::roto_installed() {
+        if let Err(e) = crate::panels::settings::open(app, "ai") {
+            app.ui.status = e;
+        }
+        return;
+    }
+    let mut points = stroke.iter().map(|&point| to_clip * point).map(|p| [p.x, p.y]);
+    let Some(point) = points.next() else { return };
+    let refine = app.session.state.selected_mask.is_some_and(|sel| {
+        sel.clip == item.id && item.effects.get(sel.effect).is_some_and(|e| e.effect == "roto_brush" && sel.mask < e.masks.len())
+    });
+    let params = json!({"clip": item.id.0, "point": point, "brush": points.collect::<Vec<_>>(), "refine": refine,
+                        "subtract": subtract, "selectionOnly": true});
+    match app.session.execute("roto.seed", params) {
+        Ok(_) => {
+            app.ui.status = tl!("Selecting object…").into();
+            app.show_panel(crate::dock::PanelKind::EffectControls);
+        }
         Err(error) => app.ui.status = error.to_string(),
     }
 }
@@ -345,6 +422,7 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
         runtime_mut(app, which).drag_tool.payload = payload;
     }
     let path = if which == Which::Program && !reference && !cinema && !armed { crate::panels::motion_path::path(app) } else { None };
+    let selecting = which == Which::Program && !reference && !cinema && !armed && app.ui.tool == crate::state::Tool::Rotoscope && app.mask_pen.is_none();
     let mut hosted = None;
     let mut background = false;
     let mut source_double_click = false;
@@ -353,7 +431,7 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
             if !reference && !cinema && mv.show_guides {
                 Guides::new(tl!("Guides"), canvas_id, Bind::bound(&mut guides)).automation_key(prefix).interactive(!mv.lock_guides).show_at(ui, body.rect);
             }
-            if which == Which::Program && !reference && !cinema && !armed {
+            if which == Which::Program && !reference && !cinema && !armed && !selecting {
                 crate::panels::graphics::canvas_controls(app, ui, body);
                 crate::panels::graphics::session::show(app, ui);
                 crate::panels::masks::canvas_controls(app, ui);
@@ -385,21 +463,37 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
                     } else if app.ui.tool == crate::state::Tool::Hand {
                         let tool = runtime_mut(app, which).hand_tool.get_or_insert_with(|| HandTool::new(navigation));
                         hosted = Some(ToolHost::new().run(ui, &pass, tool));
-                    } else if which == Which::Program && app.ui.tool == crate::state::Tool::Rotoscope {
-                        // Click-to-seed: a primary click on the picture runs `roto.seed` at the
-                        // clicked clip pixel (the document point inverted through the clip's
-                        // placement, as the mask pen places its points).
+                    } else if selecting {
                         use webyt::behavior::{PointerButton, PressPhase};
-                        if let PressPhase::Release { start, click: true, .. } = &pass.press.phase
-                            && start.button == PointerButton::Primary
-                            && let Some(space) = canvas_space(&body.env)
-                            && let point = space.view.to_doc(start.origin)
-                            && point.x >= 0.0
-                            && point.y >= 0.0
-                            && point.x < doc.x1
-                            && point.y < doc.y1
-                        {
-                            roto_seed_click(app, point);
+                        let rt = runtime_mut(app, which);
+                        match &pass.press.phase {
+                            PressPhase::Down { .. } | PressPhase::Cancel { .. } => rt.roto_stroke.clear(),
+                            PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. }
+                                if start.button == PointerButton::Primary => {
+                                if rt.roto_stroke.is_empty() {
+                                    rt.roto_stroke.push(start.origin);
+                                }
+                                if rt.roto_stroke.len() < 63 && rt.roto_stroke.last().is_some_and(|p| p.distance(*pos) >= 8.0) {
+                                    rt.roto_stroke.push(*pos);
+                                }
+                            }
+                            PressPhase::Release { start, pos, .. } if start.button == PointerButton::Primary => {
+                                if let Some(space) = canvas_space(&body.env) {
+                                    let mut stroke = std::mem::take(&mut rt.roto_stroke);
+                                    if stroke.is_empty() {
+                                        stroke.push(start.origin);
+                                    } else {
+                                        stroke.push(*pos);
+                                    }
+                                    let points: Vec<_> = stroke.into_iter().map(|p| space.view.to_doc(p))
+                                        .filter(|p| p.x >= 0.0 && p.y >= 0.0 && p.x < doc.x1 && p.y < doc.y1).collect();
+                                    let subtract = rt.roto_subtract || ui.input(|i| i.modifiers.alt);
+                                    if !points.is_empty() {
+                                        roto_seed_click(app, &points, subtract);
+                                    }
+                                }
+                            }
+                            _ => {}
                         }
                     } else if which == Which::Source {
                         let response = ToolHost::new().run(ui, &pass, &mut runtime_mut(app, which).drag_tool);
@@ -418,9 +512,22 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
             let mut path_keys: Vec<(Rect, String)> = Vec::new();
             // The picture's rectangle on screen, captured from the same quad that paints it: the
             // grid follows the letterbox, zoom and pan instead of marking the viewport's thirds.
-            // No frame to show on the Program monitor: the empty preview is Off White, not the
-            // canvas's dark ground. (Cinema keeps its black; the Source monitor is untouched.)
-            let empty_preview = texture.is_none() && which == Which::Program;
+            let empty_preview = which == Which::Program && !reference && !cinema && !mv.transparency_grid
+                && (texture.is_none() || (mv.display == DisplayMode::Composite && timeline_gap(app)));
+            let outline = if selecting {
+                app.session.state.selected_mask.and_then(|sel| {
+                    if !app.session.state.selection.contains(&sel.clip) { return None; }
+                    let (_, item) = app.session.active_sequence()?.find_item(sel.clip)?;
+                    let ph = app.session.playhead();
+                    if ph < item.start || ph >= item.end() { return None; }
+                    let effect = item.effects.get(sel.effect).filter(|e| e.effect == "roto_brush")?;
+                    let time = item.effect_time_at(ph);
+                    let transform = super::masks::clip_to_doc(app, item, time)?;
+                    let path = effect.masks.get(sel.mask)?.path_at(time);
+                    Some(path.flatten(0.5).into_iter().map(|p| transform * Point::new(p.x, p.y)).collect::<Vec<_>>())
+                })
+            } else { None };
+            let brush = selecting.then(|| runtime(app, which).roto_stroke.clone());
             let mut picture_rect = None;
             let paint = AppPaint::new(|painter: &webyt::ui::primitives::ContentPainterCx<'_>, view: webyt::behavior::CanvasView| {
                 let rect = Rect::from_points(&view.quad(doc));
@@ -428,10 +535,16 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
                 if cinema {
                     painter.painter.rect_filled(view.rect, 0.0, egui::Color32::BLACK);
                 } else if empty_preview {
-                    painter.painter.rect_filled(view.rect, 0.0, EMPTY_PREVIEW);
+                    painter.painter.rect_filled(rect, 0.0, EMPTY_PREVIEW);
                 }
-                if let Some(texture) = texture {
+                if let Some(texture) = texture.filter(|_| !empty_preview) {
                     painter.picture(texture, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), 0.0);
+                }
+                if let Some(points) = &outline {
+                    object_overlay(&painter.painter, points.iter().map(|p| view.to_screen(*p)).collect(), rect);
+                }
+                if let Some(brush) = &brush && brush.len() >= 2 {
+                    painter.painter.add(egui::Shape::line(brush.clone(), (4.0, egui::Color32::WHITE)));
                 }
                 if let Some(path) = &path {
                     path_keys = path.paint(painter, &view);
@@ -477,7 +590,7 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
         // Selection or Type tool lets go of the layers itself on a click on empty picture (its
         // press and release), so only a press nothing but the background took is handled here.
         let tool_has_it = hosted.is_some() && app.ui.tool != crate::state::Tool::Hand;
-        if background && !armed && !tool_has_it {
+        if background && !armed && !tool_has_it && !selecting {
             crate::panels::graphics::deselect_on_monitor(app);
         }
         if which == Which::Program && !armed {

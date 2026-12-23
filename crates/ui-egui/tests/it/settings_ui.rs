@@ -59,6 +59,48 @@ impl Driver {
     }
 }
 
+#[test]
+fn ai_preferences_reconnect_to_a_transfer_and_cancel_only_on_request() {
+    use std::sync::atomic::Ordering;
+    let mut d = Driver::demo();
+    let model = hopecut_pro_engine::ai_models::catalogue().into_iter().find(|m| m.command == "roto.download").unwrap();
+    let mut job = hopecut_pro_engine::Job::new(4242, "Downloading Rotoscope".into(), hopecut_pro_engine::JobKind::Other);
+    job.model_download = Some(model.id);
+    let progress = job.progress.clone();
+    progress.total.store(100, Ordering::Relaxed);
+    progress.done.store(42, Ordering::Relaxed);
+    d.app().session.jobs.push(job);
+    d.menu("app.settings.ai");
+    d.frames(3);
+    assert!(d.has(&format!("settings.ai.{}.progress", model.id)));
+    d.click("settings.cancel");
+    assert!(!progress.cancel.load(Ordering::Relaxed));
+    d.menu("app.settings.ai");
+    d.frames(3);
+    d.click(&format!("settings.ai.{}.cancel", model.id));
+    assert!(progress.cancel.load(Ordering::Relaxed));
+}
+
+#[test]
+fn ai_preferences_list_local_packages_without_starting_downloads() {
+    let mut d = Driver::demo();
+    let before = d.app().session.jobs.len();
+    d.menu("app.settings.ai");
+    d.frames(3);
+    assert_eq!(d.draft()["page"], "ai");
+    let models = hopecut_pro_engine::ai_models::catalogue();
+    assert!(models.iter().any(|m| m.command == "roto.download"));
+    assert!(models.iter().any(|m| m.command == "tts.downloadVoices"));
+    assert!(models.iter().any(|m| m.command == "transcript.downloadModel"));
+    for model in models {
+        let action = if model.installed { "installed" } else if model.supported { "download" } else { "unavailable" };
+        assert!(d.has(&format!("settings.ai.{}.{}", model.id, action)), "missing {}", model.name);
+    }
+    assert_eq!(d.app().session.jobs.len(), before);
+    save_shot(&mut d, 2, "hopecut-ai.png");
+    d.click("settings.cancel");
+}
+
 /// One table for edits: they reach the draft, apply on OK and not on Cancel; Reset Section resets only its page
 /// and keeps the recent-projects list; the settings that act at once follow OK.
 #[test]

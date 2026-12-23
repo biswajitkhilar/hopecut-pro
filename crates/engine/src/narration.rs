@@ -458,7 +458,11 @@ fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "natural voices are not available in this build (built without the `neural-voices` feature)"));
     }
     let wait = p.get("wait").and_then(Value::as_bool).unwrap_or(false);
-    let job = new_job(s, format!("Downloading {}", tts::catalog::PACKAGE_NAME));
+    if crate::ai_models::downloading(s, tts::catalog::PACKAGE_ID) {
+        return Err(bad(cmd, "the natural voices are already downloading"));
+    }
+    let mut job = new_job(s, format!("Downloading {}", tts::catalog::PACKAGE_NAME));
+    job.model_download = Some(tts::catalog::PACKAGE_ID);
     job.progress.total.store(tts::catalog::missing_bytes(&dir), std::sync::atomic::Ordering::Relaxed);
     let (prog, res) = (job.progress.clone(), job.result.clone());
     let id = spawn(s, job, wait, "hopecut-pro-tts-download", move || {

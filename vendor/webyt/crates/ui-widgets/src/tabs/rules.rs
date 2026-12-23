@@ -93,12 +93,14 @@ pub enum TextTabLook {
     /// a step dimmer than the muted one, and in the text colour under the pointer, so the underline marks the shown
     /// tab and the pointer lights the one it would pick.
     Faint,
+    /// A full-height mode selector with a filled active tab and a bottom rule.
+    Mode,
 }
 
 impl TextTabLook {
     /// Whether the selected label is semibold, every tab measured at that weight.
     pub fn semibold_shown(self) -> bool {
-        matches!(self, Self::Accent | Self::Strong)
+        matches!(self, Self::Accent | Self::Strong | Self::Mode)
     }
 }
 

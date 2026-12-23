@@ -402,7 +402,8 @@ fn show_body(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect, clips: &[(Clip
                                     rows::custom_setup_row(app, ui, *clip, *effect, &e.effect);
                                 }
                             }
-                            rows::RowContent::MaskTools { .. } | rows::RowContent::MaskInverted { .. } if matches!(cell, Cell::Content) => {
+                            rows::RowContent::MaskTools { .. } | rows::RowContent::MaskInverted { .. } | rows::RowContent::ObjectSharpness { .. }
+                            | rows::RowContent::ObjectBlend { .. } if matches!(cell, Cell::Content) => {
                                 crate::panels::masks::mask_cell(app, ui, *clip, content);
                             }
                             rows::RowContent::MaskGroup { .. } if matches!(cell, Cell::Trailing) => {

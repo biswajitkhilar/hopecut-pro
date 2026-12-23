@@ -39,8 +39,8 @@ pub use prefs::{
     MemoryPrefs, PluginPrefs, TimelinePrefs, is_last_suite_key, timebase_rate,
 };
 pub use schema::{
-    APPEARANCE_MODES, Category, Columns, DARK_THEMES, DURATION_UNITS, DeviceList, Field, Kind, LIGHT_THEMES, Row, UI_SCALES, categories, category, field,
-    fields, is_unit_key, migrate, sanitize, validate,
+    APPEARANCE_MODES, Category, Columns, DARK_THEMES, DURATION_UNITS, DeviceList, Field, Kind, LIGHT_THEMES, Row, TRANSCRIPTION_ROWS, UI_SCALES, categories,
+    category, field, fields, is_unit_key, migrate, reset_ai, sanitize, validate,
 };
 
 /// Version of the preferences file layout ([`crate::autosave::Preferences::version`]).

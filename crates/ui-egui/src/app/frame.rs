@@ -5,7 +5,7 @@ use webyt::ui::notices::NoticeCenter;
 use webyt::ui::popover::DropVeil;
 use webyt::ui::runtime::env::WindowKey;
 use webyt::ui::sections::{DialogRole, FooterButton};
-use webyt::ui::shell::{AppShell, ScreenMode};
+use webyt::ui::shell::{AppShell, ScreenMode, Slot};
 
 use super::{HopeCutApp, Tick, header, panels, state, updates_ui};
 use crate::i18n::{I18N, lang};
@@ -89,12 +89,15 @@ impl HopeCutApp {
         let screen = if self.ui.fullscreen_program { ScreenMode::FullScreen } else { ScreenMode::Standard };
         let title = self.document_title();
         let show_header = self.ui.show_header;
+        let show_menus = show_header && self.ui.show_menu_bar;
 
         panels::audio_fx_editor::sync(self, &ctx);
         let shown = AppShell::new(WindowKey::main())
             .screen_mode(Bind::given(screen))
             .window_title(title)
             .title_bar_if(show_header, |_: &HopeCutApp| None, |ui, cx: &mut BodyCx<'_>, app: &mut HopeCutApp| header::show(app, ui, cx))
+            .top(Slot::new("menus").visible(show_menus).reveal_if(show_menus), |_| None, |ui, _, app| header::menus(app, ui))
+            .top(Slot::new("modes").visible(show_header).reveal_if(show_header), |_| None, |ui, _, app| header::modes(app, ui))
             .status(
                 show_status_bar,
                 |_: &HopeCutApp| None,

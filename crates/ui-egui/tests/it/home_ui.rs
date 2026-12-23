@@ -230,8 +230,8 @@ const HEADER: [&str; 12] = [
     "header.home",
     "header.mode.import",
     "header.mode.edit",
+    "header.mode.color",
     "header.mode.export",
-    "header.discord",
     "header.workspaceName",
     "header.appearance",
     "header.quickExport",
@@ -273,7 +273,7 @@ fn with_no_project_open_home_has_the_app_s_header_and_project_commands_wait_for_
     assert_eq!(d.header(), all_but_progress, "the header's controls are all there");
     assert_eq!(
         d.header_disabled(),
-        ["header.mode.import", "header.mode.edit", "header.mode.export", "header.quickExport", "header.search", "header.volume"],
+        ["header.mode.import", "header.mode.edit", "header.mode.color", "header.mode.export", "header.quickExport", "header.search", "header.volume"],
         "what needs a project is disabled"
     );
     d.click("header.mode.edit");
@@ -305,7 +305,7 @@ fn with_no_project_open_home_has_the_app_s_header_and_project_commands_wait_for_
     assert!(d.app().project_open());
     assert_eq!(d.app().ui.mode, Mode::Edit);
     let header = d.header();
-    for id in ["header.mode.import", "header.mode.edit", "header.discord", "header.workspaceName", "header.quickExport", "header.search"] {
+    for id in ["header.mode.import", "header.mode.edit", "header.mode.color", "header.workspaceName", "header.quickExport", "header.search"] {
         assert!(header.contains(&id), "{id} is back: {header:?}");
     }
     assert_ne!(d.app().document_title(), "HopeCUT Pro");

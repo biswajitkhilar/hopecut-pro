@@ -407,7 +407,9 @@ pub(crate) fn mask_rows(
         let open = !app.ui.collapsed_fx.contains(&format!("mask:{}:{idx}:{k}", clip.0));
         let selected = app.session.state.selected_mask == Some(hopecut_pro_engine::masks::MaskSel { clip, effect: idx, mask: k });
         let path = mask.path_at(mt);
-        let glyph = if path.vertices.iter().all(|v| v.is_corner()) {
+        let glyph = if e.effect == "roto_brush" {
+            "layer_mask"
+        } else if path.vertices.iter().all(|v| v.is_corner()) {
             "rectangle"
         } else if path.len() == 4 {
             "circle"
@@ -428,11 +430,23 @@ pub(crate) fn mask_rows(
         }
         for pd in hopecut_pro_project::mask::mask_param_defs() {
             rows::param_row(app, b, ParamAt { clip, it, idx, e, mask: Some(k), pd }, mt);
+            if pd.id == "path" && e.effect == "roto_brush" {
+                let content = RowContent::ObjectSharpness { effect: idx, mask: k };
+                b.infos.push(PropertyRowInfo::new(rows::row_key(clip, &content), RowKind::Plain, tl!("Sharpness")).depth(1));
+                b.content.push(content);
+                b.lanes.push(LaneKeys::default());
+            }
         }
         let content = RowContent::MaskInverted { effect: idx, mask: k };
         b.infos.push(PropertyRowInfo::new(rows::row_key(clip, &content), RowKind::Plain, tl!("Inverted")).depth(1));
         b.content.push(content);
         b.lanes.push(LaneKeys::default());
+        if e.effect == "roto_brush" {
+            let content = RowContent::ObjectBlend { effect: idx, mask: k };
+            b.infos.push(PropertyRowInfo::new(rows::row_key(clip, &content), RowKind::Plain, tl!("Blend Mode")).depth(1));
+            b.content.push(content);
+            b.lanes.push(LaneKeys::default());
+        }
     }
 }
 
@@ -449,12 +463,27 @@ pub(crate) fn mask_cell(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, c
     use webyt::ui::primitives::IconSpec;
 
     let idx = match content {
-        RowContent::MaskTools { effect } | RowContent::MaskGroup { effect, .. } | RowContent::MaskInverted { effect, .. } => *effect,
+        RowContent::ObjectSharpness { effect, .. } | RowContent::ObjectBlend { effect, .. } | RowContent::MaskTools { effect } | RowContent::MaskGroup { effect, .. } | RowContent::MaskInverted { effect, .. } => *effect,
         _ => return,
     };
     let Some(effect) = app.session.active_sequence().and_then(|s| s.find_item(clip)).and_then(|(_, it)| it.effects.get(idx)).cloned() else { return };
     let base = format!("effectControls.{}", effect.effect);
     match content {
+        RowContent::MaskTools { .. } if effect.effect == "roto_brush" => {
+            Row::new().show(ui, |ui, _| {
+                use webyt::ui::buttons::Button;
+                let busy = app.session.mask_jobs.iter().any(|job| job.target.clip == clip && job.target.effect == idx);
+                let action = if effect.enabled { tl!("Preview original") } else { tl!("Apply cutout") };
+                if Button::new(action).enabled(!busy).automation_key("effectControls.object.apply").show(ui).clicked()
+                    && let Err(e) = app.session.execute("effects.toggleEnabled", json!({"clip": clip.0, "index": idx})) {
+                    app.ui.status = e.to_string();
+                }
+                if Button::new(tl!("Clear all")).enabled(!busy).automation_key("effectControls.object.clear").show(ui).clicked()
+                    && let Err(e) = app.session.execute("effects.remove", json!({"clip": clip.0, "index": idx})) {
+                    app.ui.status = e.to_string();
+                }
+            });
+        }
         RowContent::MaskTools { .. } => {
             Row::new().show(ui, |ui, _| {
                 for (glyph, shape, label) in [("circle", "ellipse", tl!("Create ellipse mask")), ("rectangle", "rectangle", tl!("Create rectangle mask"))] {
@@ -485,7 +514,32 @@ pub(crate) fn mask_cell(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, c
                 }
             });
         }
-        RowContent::MaskGroup { mask, .. } => {
+        RowContent::ObjectSharpness { mask, .. } => {
+            use webyt::ui::buttons::Button;
+            let Some(m) = effect.masks.get(*mask) else { return };
+            let Some((_, item)) = app.session.active_sequence().and_then(|s| s.find_item(clip)) else { return };
+            let path = m.path_at(item.effect_time_at(app.session.playhead()));
+            let n = path.len();
+            let busy = app.session.mask_jobs.iter().any(|job| job.target.clip == clip && job.target.effect == idx);
+            Row::new().show(ui, |ui, _| {
+                for (label, factor, key) in [(tl!("Smooth"), 0.25, "smooth"), (tl!("Sharpen"), -0.15, "sharpen")] {
+                    if Button::new(label).enabled(!busy && n >= 3).automation_key(format!("{base}.mask{mask}.{key}")).show(ui).clicked() {
+                        let mut changed = path.clone();
+                        for (i, vertex) in changed.vertices.iter_mut().enumerate() {
+                            let a = path.vertices[(i+n-1)%n].p;
+                            let b = path.vertices[(i+1)%n].p;
+                            vertex.p = vertex.p + ((a + b) * 0.5 - vertex.p) * factor;
+                        }
+                        let path = hopecut_pro_engine::masks::path_to_json(&changed);
+                        if let Err(e) = app.session.execute("masks.set", json!({"clip": clip.0, "effect": idx, "mask": mask, "path": path})) {
+                            app.ui.status = e.to_string();
+                        }
+                    }
+                }
+            });
+        }
+        RowContent::MaskGroup { .. } if effect.effect == "roto_brush" => {}
+        RowContent::ObjectBlend { mask, .. } | RowContent::MaskGroup { mask, .. } => {
             let Some(m) = effect.masks.get(*mask) else { return };
             let current = hopecut_pro_project::MaskMode::ALL.iter().position(|mode| *mode == m.mode).unwrap_or_default() as u32;
             let entries: Vec<_> =
@@ -545,11 +599,14 @@ pub fn path_value(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, effect:
     // The buttons take the small size of the row's own buttons (its stopwatch, navigator and reset), as production's
     // compact track buttons, so the row keeps room for its name.
     for (icon, dir, frames, id, tip) in [
-        ("track_mask_backward", "backward", None, "back", tl!("Track selected mask backward")),
         ("track_mask_backward_frame", "backward", Some(1), "backFrame", tl!("Track selected mask backward 1 frame")),
-        ("track_mask_forward_frame", "forward", Some(1), "fwdFrame", tl!("Track selected mask forward 1 frame")),
+        ("track_mask_backward", "backward", None, "back", tl!("Track selected mask backward")),
+        ("swap_horizontal", "both", None, "both", tl!("Track selected object in both directions")),
         ("track_mask_forward", "forward", None, "fwd", tl!("Track selected mask forward")),
+        ("track_mask_forward_frame", "forward", Some(1), "fwdFrame", tl!("Track selected mask forward 1 frame")),
     ] {
+        let roto = m.track_method == hopecut_pro_project::TrackMethod::Rotoscope;
+        if dir == "both" && !roto { continue; }
         let key = format!("{base}.track.{id}");
         let clicked = if running.is_some() {
             ToggleButton::new(tl!("Stop tracking"), Bind::given(true))
@@ -567,7 +624,14 @@ pub fn path_value(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, effect:
             let result = if let Some(job) = running {
                 app.session.execute("jobs.cancel", json!({"job": job}))
             } else {
-                let mut p = json!({"clip": clip.0, "effect": effect, "mask": k, "direction": dir});
+                if roto && !hopecut_pro_engine::ai_models::roto_installed() {
+                    if let Err(error) = super::settings::open(app, "ai") { app.ui.status = error; }
+                    return;
+                }
+                if roto {
+                    super::graphics::select_tool(app, ui.ctx(), crate::state::Tool::Rotoscope);
+                }
+                let mut p = json!({"clip": clip.0, "effect": effect, "mask": k, "direction": dir, "follow": roto});
                 if let Some(n) = frames {
                     p["frames"] = json!(n);
                 }

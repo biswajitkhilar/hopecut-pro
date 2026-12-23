@@ -11,6 +11,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 pub mod aaf_omf;
+pub mod ai_models;
 pub mod autosave;
 pub mod captions;
 pub mod clip_ops;
@@ -816,6 +817,8 @@ pub struct Job {
     pub label: String,
     /// What the job is; job records are not saved.
     pub kind: JobKind,
+    /// Catalogue ID for background model transfers, independent of the localized job title.
+    pub model_download: Option<&'static str>,
     pub progress: Arc<hopecut_pro_export::Progress>,
     pub result: Arc<std::sync::Mutex<Option<std::result::Result<hopecut_pro_export::Report, String>>>>,
 }
@@ -823,7 +826,7 @@ pub struct Job {
 impl Job {
     /// A job record of the given kind, with fresh progress and no result.
     pub fn new(id: u64, label: String, kind: JobKind) -> Self {
-        Self { id, label, kind, progress: Default::default(), result: Default::default() }
+        Self { id, label, kind, model_download: None, progress: Default::default(), result: Default::default() }
     }
 
     pub fn to_json(&self) -> Value {

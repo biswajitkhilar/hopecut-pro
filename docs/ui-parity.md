@@ -12,6 +12,34 @@ UI fidelity was compared with Premiere reference screenshots by the agents that 
 comparison has not been repeated independently. The ready figure is pulled down by the volume of
 open interaction reports (about 40 of the 188 open issues).
 
+## HopeCUT Pro window header
+
+The first row shows the original HopeCUT Pro icon, app name, project title and window controls.
+File through Help occupy a separate row. Hiding the menu bar gives that space back to the editor.
+Import, Edit, Color and Export sit below the menus, with Home and workspace tools on the right.
+The active mode has a filled background, bold label and gold underline. Double-clicking a mode
+tab toggles maximize and restore.
+
+## Local AI models
+
+Open Edit → Preferences → AI to see the size, source, licence and download status of each local model.
+Rotoscope uses SAM 2.1 Large, speech recognition uses Whisper, and natural voices use Kokoro.
+The transcription controls share their values with Media Analysis. Cancel closes the settings dialog
+without stopping background transfers. Use Cancel beside a running model to stop that download.
+Opening the page never starts a transfer. New model families belong in the engine’s AI catalogue.
+
+## Rotoscope workflow
+
+Select a video clip under the playhead and choose Object selection next to the Program monitor zoom control.
+Click or drag inside the object. A red overlay with a dashed edge marks the selection. Use + to add points,
+− or Alt to exclude points, and the square to start another mask. The overlay is only shown with the tool active.
+
+In Effect Controls, the first object on a fresh clip is under Unassigned Masks. Use the Tracker row for one
+frame backward, backward, both directions, forward or one frame forward. Click a tracking control again to stop.
+Tracking writes editable mask path keys. Smooth and Sharpen change the current contour. Apply cutout enables
+the Roto Brush matte for the clip. Preview original disables it, including on export. Clear all removes the
+Roto Brush effect and its masks, and Undo restores it.
+
 ## Areas
 
 | Area | Premiere | Ours | % | Open issues | Est. | Headless |

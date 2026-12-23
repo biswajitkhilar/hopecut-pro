@@ -364,6 +364,7 @@ fn progress_panel_cancels_and_hides_finished_jobs() {
     d.exec("events.clear", json!({}));
     let job = hopecut_pro_engine::Job {
         id: 4242,
+        model_download: None,
         label: "Export demo.mp4".into(),
         progress: Arc::new(Default::default()),
         result: Arc::new(std::sync::Mutex::new(None)),

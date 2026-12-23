@@ -1713,7 +1713,8 @@ fn download_model(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "model downloads are not available in this build (built without the `speech-download` feature)"));
     }
     // the total is unknown (0) until the job has counted what is missing
-    let job = crate::narration::new_job(s, format!("Downloading {}", m.name));
+    let mut job = crate::narration::new_job(s, format!("Downloading {}", m.name));
+    job.model_download = Some(m.id);
     let (prog, res) = (job.progress.clone(), job.result.clone());
     let target = asr::models::model_dir(&dir, m).to_string_lossy().to_string();
     let job_id = crate::narration::spawn(s, job, wait, "hopecut-pro-speech-download", move || {

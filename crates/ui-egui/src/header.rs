@@ -1,24 +1,24 @@
-//! The header bar (Premiere 26 layout): Home and Import / Edit / Color / Export on the left, the document
-//! title centred, the workspace name and quick actions on the right. The menus follow the mode
-//! tabs; on macOS the native menu bar carries them as well.
-
-use std::cell::RefCell;
+//! Window chrome in three independent rows: identity and captions, menus, then modes and tools.
 
 use webyt::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
 use webyt::menu::MenuBarUi;
+use webyt::ui::bars::{Bar, BarKind};
 use webyt::ui::buttons::IconButton;
 use webyt::ui::contract::{BodyCx, CollectionEvent, PopupKind, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked};
+use webyt::ui::display::{Picture, PictureSize, Text};
+use webyt::ui::layout_components::Row;
+use webyt::ui::list::ThumbSize;
 use webyt::ui::patterns::dock::{SwitcherActions, SwitcherKind, WorkspaceSwitcher};
 use webyt::ui::runtime::commands::CommandRef;
 use webyt::ui::runtime::env::with_env;
 use webyt::ui::shell::{Title, TitleBar, TitleCentre};
-use webyt::ui::style::{GlyphRole, TypeRole};
+use webyt::ui::style::{GlyphRole, SurfaceKind, TypeRole};
 use webyt::ui::tabs::{Tab, TabKind, TabStrip, TextTabLook};
 
 use crate::HopeCutApp;
 use crate::state::Mode;
 
-/// The modes in tab order; a tab's key is its index here. Home is the house before them.
+/// The modes in tab order; a tab's key is its index here. Home is a separate command.
 const MODES: [Mode; 4] = [Mode::Import, Mode::Edit, Mode::Color, Mode::Export];
 
 /// The mode tabs' source: every mode, in order, keyed by its place in [`MODES`]. With no project open the tabs show,
@@ -58,145 +58,148 @@ fn mode_key(mode: Mode) -> &'static str {
     }
 }
 
-/// Draws the header in the title slot: Home, the mode tabs and the menus at the start, the
-/// document title in the gap, then Discord, the workspace switcher with its commands (Reset to
-/// Saved Layout, Save Changes to this Workspace, Save as New Workspace…, Edit Workspaces…) and the
-/// quick actions at the end. A move band and the window's caption buttons are the title bar's.
-///
-/// With no project open (the launch screen) the bar keeps every control, Progress only while a job runs: Discord,
-/// switching workspaces (their Reset, Save and Edit commands act on a project's layout), Appearance Mode and Full
-/// screen work, and the mode tabs, Quick Export, Search and Volume, which act on a project, show disabled with a
-/// tooltip that says to open or create one. On Home no mode tab is the shown one.
+/// The picture widget caches the decoded app icon at the window's display scale.
+fn brand(ui: &mut egui::Ui) {
+    Picture::new("", 0x4843_5052_4f48_4452, || {
+        let bytes = include_bytes!("../../../assets/app-icon/hopecut-pro-48.png");
+        let Ok(icon) = image::load_from_memory(bytes) else {
+            return egui::ColorImage::filled([1, 1], egui::Color32::TRANSPARENT);
+        };
+        let rgba = icon.into_rgba8();
+        egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw())
+    })
+    .extent(PictureSize::Thumb(ThumbSize::Custom(22.into())))
+    .show(ui);
+    Text::new(crate::os_window::name()).role(TypeRole::BodyStrong).automation_key("header.brand").show(ui);
+}
+
 pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
-    let title = Title::new(app.document_title());
-    let project_open = app.project_open();
-    let home = app.ui.mode == Mode::Home;
-    let show_menu_bar = app.ui.show_menu_bar;
-    // The start and the end of the bar run one after the other inside one bar pass, never nested,
-    // and both edit the app.
-    let app = RefCell::new(app);
-    // The project title shows under a native window frame too, as production's header always
-    // showed it.
-    // Production centred the title in the room between the menus and the end controls, not on the window.
-    // Its popups (the workspace list, Quick Export) open under the bar, as production's hung from the bar's bottom edge.
-    let bar = TitleBar::new().title_when_native().title_centre(TitleCentre::Gap).popups_below().show_titled(
+    let title = app.document_title();
+    let title = if !app.project_open() && title == crate::os_window::name() { String::new() } else { title };
+    let bar = TitleBar::new().surface(SurfaceKind::Raised).title_when_native().title_centre(TitleCentre::Gap).show_titled(
         ui,
-        title,
-        |ui, _| {
-            let mut guard = app.borrow_mut();
-            let app: &mut HopeCutApp = &mut guard;
-            // Keep the editing menus first, like the reference header; mode tabs follow them.
-            if show_menu_bar {
-                MenuBarUi::new(&app.menu_bar).show(ui);
-            }
-            // Home at the header's icon size, as the quick actions at the end (production's 14-point house), on while
-            // its page shows.
-            let house = IconButton::new(IconId::new("home"))
-                .label(tl!("Home").to_string())
-                .tooltip(tl!("Home").to_string())
-                .selected(home)
-                .glyphs(GlyphRole::Header)
-                .automation_key("header.home")
-                .show(ui);
-            if clicked(&house) {
-                app.ui.mode = Mode::Home;
-            }
-            let current = MODES.iter().position(|mode| *mode == app.ui.mode);
-            // The mode tabs are as wide as their titles, so the menus follow them and the title
-            // keeps the rest of the bar. They stand apart as large tabs, in the large regular type,
-            // above the menus beside them.
-            let mut strip = TabStrip::new(tl!("Mode").to_string()).kind(TabKind::Text).large().sizing(Sizing::Content);
-            // On Home no tab is the shown one.
-            if let Some(current) = current {
-                strip = strip.shown(current);
-            }
-            // The other modes' labels a step dimmer than the shown one's, lit under the pointer, as production's.
-            let tabs = with_env(
-                ui,
-                |overrides| {
-                    overrides.values.set(TextTabLook::Faint);
-                },
-                |ui| {
-                    strip.show_items(ui, &ModeTabs { project_open }, &mut |at, _| {
-                        let mode = MODES[*at];
-                        let label = match mode {
-                            Mode::Home => tl!("Home"),
-                            Mode::Import => tl!("Import"),
-                            Mode::Edit => tl!("Edit"),
-                            Mode::Color => tl!("Color"),
-                            Mode::Export => tl!("Export"),
-                        };
-                        let tab = Tab::new(label.to_string()).text_role(TypeRole::BodyLarge).automation_key(format!("header.mode.{}", mode_key(mode)));
-                        if project_open { tab } else { tab.enabled(false).tooltip(needs_project(label)) }
-                    })
-                },
-            );
-            let double_clicked = tabs.response.activation_clicks == 2;
-            for event in tabs.response.events {
-                if let CollectionEvent::Selection { change: SelectionChange::Set(keys), .. } = event
-                    && project_open
-                    && let Some(at) = keys.into_iter().last()
-                {
-                    // `set_mode` stops the transports before Export, which only previews
-                    app.set_mode(MODES[at.min(MODES.len() - 1)]);
-                }
-            }
-            // Double-clicking a mode tab toggles the native window's maximized state, matching
-            // the title-bar maximize control while leaving a single click's mode switch intact.
-            if double_clicked {
-                let maximized = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-            }
-        },
-        |ui, _| {
-            let mut guard = app.borrow_mut();
-            let app: &mut HopeCutApp = &mut guard;
-            let ctx = ui.ctx().clone();
-            let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter().map(|action| CommandRef::new(format!("window.workspace.{action}"))).collect();
-            // The workspace lays out the editor's panels; picked on Home, it is the layout the editor opens in.
-            let switched = WorkspaceSwitcher::new(&app.workspaces)
-                // The name with the workspaces glyph after it, one face that opens the list.
-                .kind(SwitcherKind::CapsMark)
-                // The header's list shows Reset, Save Changes, Save as New and Edit under the names.
-                .actions(SwitcherActions::Inline)
-                .commands(rows)
-                .automation_keys("header.workspaceName", "header.workspaces")
-                .show(ui)
-                .switched;
-            if let Some(name) = switched {
-                app.set_workspace(&name);
-            }
-            // Appearance Mode: click for the next one (Auto, Light, Dark); the icon shows the current one.
-            // The mode the theme selection shows, which a theme picked from any surface sets, not the saved preference.
-            let (icon, mode) = match app.theme.shown().mode {
-                Some(webyt::theme::ModeChoice::System) => ("monitor", tl!("Sync with system")),
-                Some(webyt::theme::ModeChoice::Light) => ("sun", tl!("Light")),
-                _ => ("moon", tl!("Dark")),
-            };
-            let tip = format!("{}: {mode}", tl!("Appearance Mode"));
-            let appearance =
-                IconButton::new(IconId::new(icon)).label(tip.clone()).tooltip(tip).glyphs(GlyphRole::Header).automation_key("header.appearance").show(ui);
-            let _ =
-                webyt::ui::menu::Menu::context(tl!("Appearance Mode"), &appearance).show(ui, |ui, _| crate::panels::settings::appearance_context_menu(app, ui));
-            if clicked(&appearance) {
-                crate::panels::settings::cycle_appearance(app, &ctx);
-            }
-            quick_actions(app, ui, project_open);
-            let full = IconButton::new(IconId::new("maximize_2"))
-                .label(tl!("Full screen").to_string())
-                .tooltip(tl!("Full screen").to_string())
-                .glyphs(GlyphRole::Header)
-                .automation_key("header.fullscreen")
-                .show(ui);
-            if clicked(&full) {
-                let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
-            }
-        },
+        Title::new(title),
+        |ui, _| brand(ui),
+        |_, _| {},
     );
-    // The bar only reports its Close button. The close goes the way of File ▸ Exit, so unsaved changes ask first (#5683).
+    // Keep the normal unsaved-project prompt on close.
     if bar.close_requested {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+}
+
+pub fn menus(app: &HopeCutApp, ui: &mut egui::Ui) {
+    MenuBarUi::new(&app.menu_bar).show(ui);
+}
+
+pub fn modes(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    let project_open = app.project_open();
+    let active = app.ui.mode;
+    let mut selection = None;
+    Bar::new(tl!("Mode"), BarKind::Tool).trailing(|ui, _| tools(app, ui, project_open)).show(ui, |ui, _| selection = mode_tabs(ui, active, project_open));
+    if let Some(mode) = selection {
+        // Use the regular mode switch so Export stops the transports before previewing.
+        app.set_mode(mode);
+    }
+}
+
+fn mode_tabs(ui: &mut egui::Ui, active: Mode, project_open: bool) -> Option<Mode> {
+    let current = MODES.iter().position(|mode| *mode == active);
+    let mut strip = TabStrip::new(tl!("Mode").to_string()).kind(TabKind::Text).sizing(Sizing::Content);
+    // On Home no tab is the shown one.
+    if let Some(current) = current {
+        strip = strip.shown(current);
+    }
+    let tabs = with_env(
+        ui,
+        |overrides| {
+            overrides.values.set(TextTabLook::Mode);
+        },
+        |ui| {
+            strip.show_items(ui, &ModeTabs { project_open }, &mut |at, _| {
+                let mode = MODES[*at];
+                let label = match mode {
+                    Mode::Home => tl!("Home"),
+                    Mode::Import => tl!("Import"),
+                    Mode::Edit => tl!("Edit"),
+                    Mode::Color => tl!("Color"),
+                    Mode::Export => tl!("Export"),
+                };
+                let tab = Tab::new(label.to_string()).automation_key(format!("header.mode.{}", mode_key(mode)));
+                if project_open { tab } else { tab.enabled(false).tooltip(needs_project(label)) }
+            })
+        },
+    );
+    let double_clicked = tabs.response.activation_clicks == 2;
+    let mut selected = None;
+    for event in tabs.response.events {
+        if let CollectionEvent::Selection { change: SelectionChange::Set(keys), .. } = event
+            && project_open
+            && let Some(at) = keys.into_iter().last()
+        {
+            selected = MODES.get(at).copied();
+        }
+    }
+    // Double-clicking a mode tab toggles the native window's maximized state, matching
+    // the title-bar maximize control while leaving a single click's mode switch intact.
+    if double_clicked {
+        let maximized = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+    }
+    selected
+}
+
+fn tools(app: &mut HopeCutApp, ui: &mut egui::Ui, project_open: bool) {
+    let home = app.ui.mode == Mode::Home;
+    let house = IconButton::new(IconId::new("home"))
+        .label(tl!("Home").to_string())
+        .tooltip(tl!("Home").to_string())
+        .selected(home)
+        .glyphs(GlyphRole::Header)
+        .automation_key("header.home")
+        .show(ui);
+    if clicked(&house) {
+        app.ui.mode = Mode::Home;
+    }
+    let ctx = ui.ctx().clone();
+    let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter().map(|action| CommandRef::new(format!("window.workspace.{action}"))).collect();
+    // The workspace lays out the editor's panels; picked on Home, it is the layout the editor opens in.
+    let switched = WorkspaceSwitcher::new(&app.workspaces)
+        // The name with the workspaces glyph after it, one face that opens the list.
+        .kind(SwitcherKind::CapsMark)
+        // The header's list shows Reset, Save Changes, Save as New and Edit under the names.
+        .actions(SwitcherActions::Inline)
+        .commands(rows)
+        .automation_keys("header.workspaceName", "header.workspaces")
+        .show(ui)
+        .switched;
+    if let Some(name) = switched {
+        app.set_workspace(&name);
+    }
+    // Appearance Mode: click for the next one (Auto, Light, Dark); the icon shows the current one.
+    // The mode the theme selection shows, which a theme picked from any surface sets, not the saved preference.
+    let (icon, mode) = match app.theme.shown().mode {
+        Some(webyt::theme::ModeChoice::System) => ("monitor", tl!("Sync with system")),
+        Some(webyt::theme::ModeChoice::Light) => ("sun", tl!("Light")),
+        _ => ("moon", tl!("Dark")),
+    };
+    let tip = format!("{}: {mode}", tl!("Appearance Mode"));
+    let appearance = IconButton::new(IconId::new(icon)).label(tip.clone()).tooltip(tip).glyphs(GlyphRole::Header).automation_key("header.appearance").show(ui);
+    let _ = webyt::ui::menu::Menu::context(tl!("Appearance Mode"), &appearance).show(ui, |ui, _| crate::panels::settings::appearance_context_menu(app, ui));
+    if clicked(&appearance) {
+        crate::panels::settings::cycle_appearance(app, &ctx);
+    }
+    // Preserve the four mode tabs and Home when the window gets narrow.
+    Row::new().fit_rank(1).show(ui, |ui, _| quick_actions(app, ui, project_open));
+    let full = IconButton::new(IconId::new("maximize_2"))
+        .label(tl!("Full screen").to_string())
+        .tooltip(tl!("Full screen").to_string())
+        .glyphs(GlyphRole::Header)
+        .automation_key("header.fullscreen")
+        .show(ui);
+    if clicked(&full) {
+        let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
     }
 }
 

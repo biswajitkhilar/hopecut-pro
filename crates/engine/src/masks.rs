@@ -60,7 +60,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec(
             "masks.track",
             "Track Selected Mask",
-            r#"{"clip":id?,"effect":index|id?,"mask":n?,"direction":"forward"|"backward"?,"frames":n?,"method":"position|positionRotation|positionScaleRotation|rotoscope"?,"wait":bool?}"#,
+            r#"{"clip":id?,"effect":index|id?,"mask":n?,"direction":"forward"|"backward"|"both"?,"follow":bool?,"frames":n?,"method":"position|positionRotation|positionScaleRotation|rotoscope"?,"wait":bool?}"#,
             track,
         ),
         spec("masks.toggleVertexSmooth", "Convert Mask Vertex", r#"{"clip":id?,"effect":index|id?,"mask":n?,"vertex":n}"#, toggle_smooth),
@@ -664,6 +664,8 @@ pub struct PendingTrack {
     /// (media time, path) in tracking order.
     pub keys: Arc<Mutex<Vec<(Tick, MaskPath)>>>,
     applied: usize,
+    /// Timeline playhead last set by interactive tracking. A manual seek ends following.
+    follow: Option<Tick>,
     /// `Session::document_epoch` when the job started; a different value means the project was replaced.
     epoch: u64,
 }
@@ -696,34 +698,41 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
     if method == TrackMethod::Rotoscope {
         return Err(bad("masks.track", "Rotoscope is not in this build"));
     }
+    let both = str_p(p, "direction") == Some("both") && method == TrackMethod::Rotoscope;
     let backward = match str_p(p, "direction").unwrap_or("forward") {
         "forward" => false,
         "backward" => true,
+        "both" if both => false,
         d => return Err(bad("masks.track", format!("direction `{d}`: forward or backward"))),
     };
     // tracking steps through the media's frames: a subclip's are those of the media its chain ends in
     let rate = s.project.item_rate(it.item);
     let fd = rate.frame_duration();
     let ph = time_p(s, p, "").unwrap_or(s.playhead());
+    let follow = (method == TrackMethod::Rotoscope && bool_p(p, "follow").unwrap_or(false)).then_some(ph);
+    // Tracking walks media frames. On reversed clips the screen direction is opposite.
+    let backward = backward ^ (it.reverse && method == TrackMethod::Rotoscope);
     let mt0 = it.source_time_at(ph.clamp(it.start, it.end() - Tick(1)));
     let (a, b) = (it.source_time_at(it.start), it.source_time_at(it.end() - Tick(1)));
     let (lo, hi) = (a.min(b), a.max(b));
+    let opposite = if backward { hi - mt0 } else { mt0 - lo };
+    let other = if both { (opposite.0 / fd.0.max(1)).max(0) as usize } else { 0 };
     let room = if backward { (mt0 - lo).0 / fd.0.max(1) } else { (hi - mt0).0 / fd.0.max(1) };
     let steps = match u64_p(p, "frames") {
         Some(n) => (n as i64).min(room),
         None => room,
     }
     .max(0) as usize;
-    if steps == 0 {
+    if steps == 0 && other == 0 {
         return Err(bad("masks.track", if backward { "already at the clip's first frame" } else { "already at the clip's last frame" }));
     }
     let src = s.source(it.item).ok_or_else(|| EngineError::Other("the clip has no media to track".into()))?;
     let size = hopecut_pro_render::source_size(&s.project, it.item).ok_or_else(|| bad("masks.track", "the clip has no picture"))?;
     let scale = (TRACK_MAX_WIDTH / size.0.max(1) as f64).min(1.0) as f32;
     let id = s.next_job_id();
-    let label = format!("Track {} ({})", mask.name, if backward { "backward" } else { "forward" });
+    let label = format!("Track {} ({})", mask.name, if both { "both directions" } else if backward { "backward" } else { "forward" });
     let job = crate::Job::new(id, label.clone(), crate::JobKind::Other);
-    job.progress.total.store(steps as u64, std::sync::atomic::Ordering::Relaxed);
+    job.progress.total.store((steps + other) as u64, std::sync::atomic::Ordering::Relaxed);
     let keys: Arc<Mutex<Vec<(Tick, MaskPath)>>> = Arc::default();
     let (prog, res, out) = (job.progress.clone(), job.result.clone(), keys.clone());
     let start_path = mask.path_at(mt0);
@@ -749,14 +758,9 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
         if roto {
             #[cfg(feature = "roto")]
             {
-                let flat = start_path.flatten(0.5);
-                let seed = if flat.is_empty() {
+                if start_path.len() < 3 {
                     err = Some("the mask has no shape to track from".into());
-                    hopecut_pro_geom::Vec2::new(0.0, 0.0)
-                } else {
-                    let (sx, sy) = flat.iter().fold((0.0, 0.0), |(x, y), q| (x + q.x, y + q.y));
-                    hopecut_pro_geom::Vec2::new(sx / flat.len() as f64, sy / flat.len() as f64)
-                };
+                }
                 if err.is_none() {
                     let frame = |t: Tick| -> Option<(usize, usize, Vec<u8>)> {
                         // Decode small: the tracker resizes to 1024×1024 itself.
@@ -770,10 +774,23 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
                         Some(models) => match crate::roto::open_tracker(&models) {
                             Err(e) => err = Some(e),
                             Ok(mut tracker) => {
-                                let cfg = crate::roto::RotoTrack { seed, clip_size: (size.0 as f64, size.1 as f64), mt0, frame_duration: fd, steps, backward };
-                                let (d, e) = crate::roto::track_frames(&mut tracker, &cfg, &frame, &mut |t, p| lock(&out).push((t, p)), &prog);
-                                done = d;
-                                err = e;
+                                // Restart memory from the same corrected frame for the second direction.
+                                for (count, reverse) in [(steps, backward), (other, !backward)] {
+                                    if count == 0 || err.is_some() || prog.cancel.load(Ordering::Relaxed) {
+                                        break;
+                                    }
+                                    let cfg = crate::roto::RotoTrack {
+                                        points: Vec::new(), prior: Some(start_path.clone()), subtract: false, offset: done,
+                                        clip_size: (size.0 as f64, size.1 as f64), mt0, frame_duration: fd, steps: count, backward: reverse,
+                                    };
+                                    let (d, e) = crate::roto::track_frames(&mut tracker, &cfg, &frame, &mut |t, p| {
+                                        if t != mt0 {
+                                            lock(&out).push((t, p));
+                                        }
+                                    }, &prog);
+                                    done += d;
+                                    err = e;
+                                }
                             }
                         },
                     }
@@ -829,12 +846,15 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
             Some(e) => format!("{e} ({done} frame(s) tracked)"),
             None => format!("Tracked {done} frame(s) in {secs:.1}s"),
         };
-        prog.finished.store(true, Ordering::Relaxed);
+        if let Some(message) = err.filter(|e| e != "stopped") {
+            *lock(&prog.error) = Some(message);
+        }
         *lock(&res) = Some(r);
+        prog.finished.store(true, Ordering::Release);
     };
     let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), run);
     s.jobs.push(job);
-    s.mask_jobs.push(PendingTrack { job: id, target: MaskSel { clip, effect: ei, mask: mi }, seq: seq_id, keys, applied: 0, epoch: s.document_epoch });
+    s.mask_jobs.push(PendingTrack { job: id, target: MaskSel { clip, effect: ei, mask: mi }, seq: seq_id, keys, applied: 0, follow, epoch: s.document_epoch });
     let wait = crate::commands::bool_p(p, "wait").unwrap_or(false);
     if wait || cfg!(target_arch = "wasm32") {
         run();
@@ -843,7 +863,7 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
         crate::export_tools::spawn_job(s, id, "hopecut-pro-mask-track", run)?;
     }
     let st = s.jobs.iter().find(|j| j.id == id).map(crate::Job::to_json).unwrap_or(Value::Null);
-    Ok(json!({"job": id, "frames": steps, "status": st}))
+    Ok(json!({"job": id, "frames": steps + other, "status": st}))
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -884,6 +904,7 @@ pub fn poll(s: &mut Session) {
         };
         if !new.is_empty() {
             let n_new = new.len();
+            let last = new.last().map(|(t, _)| *t);
             let pj = &s.mask_jobs[i];
             let (target, seq_id, key) = (pj.target, pj.seq, format!("mask-track-{}", pj.job));
             let r = s.edit_merged("Track Mask", &key, move |pr, _| {
@@ -896,7 +917,22 @@ pub fn poll(s: &mut Session) {
                 Ok(())
             });
             match r {
-                Ok(()) => s.mask_jobs[i].applied += n_new,
+                Ok(()) => {
+                    s.mask_jobs[i].applied += n_new;
+                    if let Some(previous) = s.mask_jobs[i].follow.take()
+                        && s.state.active_sequence == Some(seq_id)
+                        && s.playhead() == previous
+                        && let Some(time) = last
+                        && let Some((_, item)) = s.active_sequence().and_then(|seq| seq.find_item(target.clip))
+                        && item.speed.abs() > 0.0
+                    {
+                        let delta = (time - item.source_time_at(previous)).0 as f64 / item.speed.abs();
+                        let offset = if item.reverse { -delta } else { delta };
+                        let next = (previous + Tick(offset.round() as i64)).clamp(item.start, item.end() - Tick(1));
+                        s.set_playhead(next);
+                        s.mask_jobs[i].follow = Some(next);
+                    }
+                }
                 Err(e) => {
                     s.error_toast("masks.track", e.to_string());
                     if let Some(j) = s.jobs.iter().find(|j| j.id == s.mask_jobs[i].job) {
@@ -909,7 +945,11 @@ pub fn poll(s: &mut Session) {
         }
         let total = lock(&s.mask_jobs[i].keys).len();
         if finished && s.mask_jobs[i].applied >= total {
-            s.mask_jobs.remove(i);
+            let job = s.mask_jobs.remove(i).job;
+            let error = s.jobs.iter().find(|j| j.id == job).and_then(|j| lock(&j.progress.error).clone());
+            if let Some(message) = error {
+                s.error_toast("masks.track", message);
+            }
             continue;
         }
         i += 1;

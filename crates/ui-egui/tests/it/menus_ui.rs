@@ -675,20 +675,22 @@ fn saving_the_project_says_where_in_the_status_bar() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The header lays out as production's: the menus follow the Import / Edit / Export tabs at the
-/// bar's start, and the document title shows in the gap between the menus and the end controls.
-/// A mode tab strip that fills the row pushed the menus toward the end and left the title no room.
+/// Menus and mode tabs each have a row, leaving the project title clear of both.
 #[test]
 #[cfg_attr(target_os = "macos", ignore = "macOS shows the menus in the system menu bar, not in the window")]
-fn the_menus_follow_the_mode_tabs_and_the_title_sits_between_them_and_the_end() {
+fn header_stacks_title_menus_and_modes() {
     use crate::support::egui_rect;
-    let mut d = Driver::new();
-    let export = egui_rect(d.expect_rect("header.mode.export"));
+    let mut d = Driver::open(demo_session(), crate::support::with_snapshots(builder()));
+    crate::support::save_cropped(&mut d, "hopecut-header", Some("header."));
+    let brand = egui_rect(d.expect_rect("header.brand"));
     let file = egui_rect(d.expect_rect("menu.File"));
     let help = egui_rect(d.expect_rect("menu.Help"));
-    let discord = egui_rect(d.expect_rect("header.discord"));
-    assert!(file.left() >= export.right(), "File {file:?} comes after Export {export:?}");
-    assert!(file.left() - export.right() < file.width(), "File {file:?} follows Export {export:?} with no room between");
+    assert!(brand.bottom() <= file.top(), "brand should be above the menus");
+    let tools = egui_rect(d.expect_rect("header.home"));
+    let tabs = ["header.mode.import", "header.mode.edit", "header.mode.color", "header.mode.export"].map(|id| egui_rect(d.expect_rect(id)));
+    assert!(file.right() < help.left() && file.y_range().intersects(help.y_range()));
+    assert!(tabs.windows(2).all(|pair| pair[0].right() <= pair[1].left() && pair[0].y_range().intersects(pair[1].y_range())));
+    assert!(tabs.iter().all(|tab| tab.top() >= file.bottom().max(help.bottom()) && tab.right() <= tools.left()));
     let name = d.app().session.project.name.clone();
     let shown = if d.app().session.is_dirty() { format!("{name} - Edited") } else { name };
     use egui_kittest::kittest::Queryable as _;
@@ -699,7 +701,12 @@ fn the_menus_follow_the_mode_tabs_and_the_title_sits_between_them_and_the_end() 
         .map(|node| node.rect())
         .min_by(|a, b| a.width().total_cmp(&b.width()))
         .unwrap_or_else(|| panic!("the title {shown} shows apart from the bar"));
-    assert!(title.left() >= help.right() && title.right() <= discord.left(), "the title {title:?} lies between Help {help:?} and Discord {discord:?}");
+    assert!(title.bottom() <= file.top().min(help.top()), "project title {title:?} must be above the menu row");
+    d.app().ui.show_menu_bar = false;
+    d.frames(3);
+    assert!(!d.has("menu.File"));
+    let edit = egui_rect(d.expect_rect("header.mode.edit"));
+    assert!(edit.top() < tabs[1].top() && edit.top() >= title.bottom(), "hiding menus reclaims their row");
 }
 
 /// Undo and Copy invoked as menu commands while a text field has the keyboard (the Project search) go to the field,

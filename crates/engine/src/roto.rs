@@ -33,8 +33,8 @@ fn spec(id: &'static str, label: &'static str, params: &'static str, run: Run) -
 
 pub(crate) fn commands() -> Vec<CommandSpec> {
     vec![
-        spec("roto.seed", "Rotoscope Object", r#"{"clip":id?,"point":[x,y],"frames":n?,"direction":"forward"|"backward"?,"wait":bool?}"#, seed),
-        spec("roto.download", "Download Rotoscope Model", r#"{"wait":bool?}"#, download),
+        spec("roto.seed", "Rotoscope Object", r#"{"clip":id?,"point":[x,y],"brush":[[x,y]]?,"refine":bool?,"subtract":bool?,"selectionOnly":bool?,"frames":n?,"direction":"forward"|"backward"?,"wait":bool?}"#, seed),
+        CommandSpec { enabled: always, journal: false, ..spec("roto.download", "Download Rotoscope Model", r#"{"wait":bool?}"#, download) },
         CommandSpec {
             id: "roto.status",
             label: "Rotoscope Model Status",
@@ -71,6 +71,9 @@ pub struct PendingSeed {
     pub clip: hopecut_pro_project::ClipId,
     /// Sequence the clip lives in.
     pub seq: hopecut_pro_project::ItemId,
+    selection_only: bool,
+    refine: Option<(MaskSel, Mask)>,
+    media: hopecut_pro_project::ItemId,
     /// (media time, path) in tracking order.
     pub keys: Arc<Mutex<Vec<(Tick, MaskPath)>>>,
     /// `Session::document_epoch` when the job started; a different value means the project was replaced.
@@ -79,8 +82,10 @@ pub struct PendingSeed {
 
 /// What `roto.seed` tracks, and where the track starts.
 pub(crate) struct RotoTrack {
-    /// The click (or the mask's centre) in clip pixels.
-    pub seed: hopecut_pro_geom::Vec2,
+    pub points: Vec<hopecut_pro_geom::Vec2>,
+    pub subtract: bool,
+    pub prior: Option<MaskPath>,
+    pub offset: u64,
     /// Clip size in clip pixels.
     pub clip_size: (f64, f64),
     pub mt0: Tick,
@@ -114,8 +119,16 @@ pub(crate) fn track_frames(
         return (0, Some("can't decode the clip".into()));
     };
     let prepared = prepare_frame(&rgba, w, h);
-    let point = (cfg.seed.x as f32 * 1024.0 / clip_w as f32, cfg.seed.y as f32 * 1024.0 / clip_h as f32);
-    let seed_out = match tracker.seed(&prepared, point) {
+    let scale = |p: hopecut_pro_geom::Vec2| ((p.x * 1024.0 / clip_w) as f32, (p.y * 1024.0 / clip_h) as f32);
+    let prior = cfg.prior.as_ref().map(|path| path.flatten(0.5).into_iter().map(scale).collect::<Vec<_>>());
+    let mut points: Vec<_> = cfg.points.iter().copied().map(scale).collect();
+    let mut labels = vec![if cfg.subtract { 0.0 } else { 1.0 }; points.len()];
+    if points.is_empty() {
+        // Mask-only tracking starts with the actual edited silhouette.
+        points.push((0.0, 0.0));
+        labels.push(-1.0);
+    }
+    let seed_out = match tracker.prompt(&prepared, &points, &labels, prior.as_deref()) {
         Ok(out) => out,
         Err(e) => return (0, Some(format!("Rotoscope failed on the first frame: {e}"))),
     };
@@ -141,7 +154,7 @@ pub(crate) fn track_frames(
             push(t, path);
         }
         done += 1;
-        progress.done.store(done, Ordering::Relaxed);
+        progress.done.store(cfg.offset + done, Ordering::Relaxed);
         *lock(&progress.status) = format!("Frame {step} of {} · tracked on the {}", cfg.steps, tracker.provider());
     }
     (done, None)
@@ -183,12 +196,33 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         .filter(|a| a.len() == 2)
         .and_then(|a| Some(hopecut_pro_geom::Vec2::new(a[0].as_f64()?, a[1].as_f64()?)))
         .ok_or_else(|| bad("roto.seed", "pass `point`: [x, y] in clip pixels"))?;
+    let selection_only = bool_p(p, "selectionOnly").unwrap_or(false);
+    let subtract = bool_p(p, "subtract").unwrap_or(false);
+    let refine = if bool_p(p, "refine").unwrap_or(false) || subtract {
+        let selected = s.state.selected_mask.filter(|m| m.clip == clip).ok_or_else(|| bad("roto.seed", "select an object mask first"))?;
+        let original = it.effects.get(selected.effect).filter(|e| e.effect == "roto_brush").and_then(|e| e.masks.get(selected.mask))
+            .ok_or_else(|| bad("roto.seed", "select a Rotoscope mask first"))?;
+        if s.mask_jobs.iter().any(|job| job.target == selected) {
+            return Err(bad("roto.seed", "stop tracking before correcting this object"));
+        }
+        Some((selected, original.clone()))
+    } else {
+        None
+    };
+    let mut points = vec![point];
+    if let Some(brush) = p.get("brush").and_then(Value::as_array) {
+        for v in brush.iter().take(63) {
+            if let (Some(x), Some(y)) = (v[0].as_f64(), v[1].as_f64()) {
+                points.push(hopecut_pro_geom::Vec2::new(x, y));
+            }
+        }
+    }
     let models = models_dir()?;
     if !catalog::installed(&models) {
         return Err(bad(
             "roto.seed",
             format!(
-                "the Rotoscope model is not downloaded yet ({} of {} bytes missing) — run `roto.download` first",
+                "the Rotoscope model is not downloaded yet ({} of {} bytes missing) — open Edit > Preferences > AI to download it, or run `roto.download`",
                 catalog::missing_bytes(&models),
                 catalog::size()
             ),
@@ -206,17 +240,22 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
     let (a, b) = (it.source_time_at(it.start), it.source_time_at(it.end() - Tick(1)));
     let (lo, hi) = (a.min(b), a.max(b));
     let room = if backward { (mt0 - lo).0 / fd.0.max(1) } else { (hi - mt0).0 / fd.0.max(1) };
+    let prior = refine.as_ref().map(|(_, m)| m.path_at(mt0));
     let steps = match u64_p(p, "frames") {
+        _ if selection_only => 0,
         Some(n) => (n as i64).min(room),
         None => room,
     }
     .max(0) as usize;
-    if steps == 0 {
+    if steps == 0 && !selection_only {
         return Err(bad("roto.seed", if backward { "already at the clip's first frame" } else { "already at the clip's last frame" }));
     }
     let src = s.source(it.item).ok_or_else(|| EngineError::Other("the clip has no media to track".into()))?;
     let size = hopecut_pro_render::source_size(&s.project, it.item).ok_or_else(|| bad("roto.seed", "the clip has no picture"))?;
     let clip_size = (size.0 as f64, size.1 as f64);
+    if !points.iter().all(|p| p.x >= 0.0 && p.x < clip_size.0 && p.y >= 0.0 && p.y < clip_size.1) {
+        return Err(bad("roto.seed", "click inside the selected clip"));
+    }
     let id = s.next_job_id();
     let job = Job::new(id, format!("Rotoscope {}", it.name), JobKind::Other);
     job.progress.total.store(steps as u64, std::sync::atomic::Ordering::Relaxed);
@@ -235,7 +274,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         let (err, done) = match open_tracker(&models) {
             Err(e) => (Some(e), 0u64),
             Ok(mut tracker) => {
-                let cfg = RotoTrack { seed: point, clip_size, mt0, frame_duration: fd, steps, backward };
+                let cfg = RotoTrack { points, prior, subtract, offset: 0, clip_size, mt0, frame_duration: fd, steps, backward };
                 let (d, e) = track_frames(&mut tracker, &cfg, &frame, &mut |t, path| lock(&out).push((t, path)), &prog);
                 (e, d)
             }
@@ -256,12 +295,12 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
             Some(e) => format!("{e} ({done} frame(s) tracked)"),
             None => format!("Tracked {done} frame(s) in {secs:.1}s"),
         };
-        prog.finished.store(true, Ordering::Relaxed);
         *lock(&res) = Some(r);
+        prog.finished.store(true, Ordering::Release);
     };
     let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), run);
     s.jobs.push(job);
-    s.roto_seeds.push(PendingSeed { job: id, clip, seq: seq_id, keys, epoch: s.document_epoch });
+    s.roto_seeds.push(PendingSeed { job: id, clip, seq: seq_id, keys, epoch: s.document_epoch, selection_only, refine, media: it.item });
     let wait = bool_p(p, "wait").unwrap_or(false);
     if wait || cfg!(target_arch = "wasm32") {
         run();
@@ -278,19 +317,22 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
 /// package directory naming the licence and the source.
 fn download(s: &mut Session, p: &Value) -> Result<Value> {
     let models = models_dir()?;
+    if crate::ai_models::downloading(s, catalog::PACKAGE_ID) {
+        return Err(bad("roto.download", "the Rotoscope model is already downloading"));
+    }
     let dir = catalog::package_dir(&models);
     let id = s.next_job_id();
-    let job = Job::new(id, "Download Rotoscope Model".to_string(), JobKind::Other);
-    job.progress.total.store(catalog::size(), std::sync::atomic::Ordering::Relaxed);
+    let mut job = Job::new(id, format!("Downloading {}", catalog::PACKAGE_NAME), JobKind::Other);
+    job.model_download = Some(catalog::PACKAGE_ID);
+    job.progress.total.store(catalog::missing_bytes(&models), std::sync::atomic::Ordering::Relaxed);
     let (prog, res) = (job.progress.clone(), job.result.clone());
     let run = move || {
         use std::sync::atomic::Ordering;
         let t0 = web_time::Instant::now();
-        let mut done = 0u64;
-        let r = hopecut_pro_tts::download::download_files(&dir, catalog::FILES, &mut |bytes, _, file| {
-            done = bytes;
-            prog.done.store(done, Ordering::Relaxed);
-            *lock(&prog.status) = format!("Downloading {file} · {} of {} MB", bytes / 1_048_576, catalog::size() / 1_048_576);
+        let r = hopecut_pro_tts::download::download_files(&dir, catalog::FILES, &mut |bytes, total, file| {
+            prog.total.store(total, Ordering::Relaxed);
+            prog.done.store(bytes, Ordering::Relaxed);
+            *lock(&prog.status) = format!("Downloading {file} · {} of {} MB", bytes / 1_048_576, total / 1_048_576);
             !prog.cancel.load(Ordering::Relaxed)
         });
         let r = match r {
@@ -321,10 +363,13 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
         };
         match &r {
             Ok(_) => *lock(&prog.status) = format!("Downloaded the Rotoscope model ({} MB)", catalog::size() / 1_048_576),
-            Err(e) => *lock(&prog.status) = e.clone(),
+            Err(e) => {
+                *lock(&prog.error) = Some(e.clone());
+                *lock(&prog.status) = e.clone();
+            }
         }
-        prog.finished.store(true, Ordering::Relaxed);
         *lock(&res) = Some(r);
+        prog.finished.store(true, Ordering::Release);
     };
     let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), run);
     s.jobs.push(job);
@@ -375,6 +420,7 @@ pub fn poll(s: &mut Session) {
         }
         let pj = &s.roto_seeds[i];
         let (target, seq_id, job_id) = (pj.clip, pj.seq, pj.job);
+        let (selection_only, refine, media) = (pj.selection_only, pj.refine.clone(), pj.media);
         let failed = s.jobs.iter().find(|j| j.id == job_id).and_then(|j| lock(&j.result).clone()).and_then(|r| r.err());
         let keys: Vec<(Tick, MaskPath)> = lock(&pj.keys).clone();
         s.roto_seeds.remove(i);
@@ -390,16 +436,30 @@ pub fn poll(s: &mut Session) {
         let r = s.edit_merged("Rotoscope", &key, move |pr, _| {
             let q = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
             let (_, it) = q.find_item_mut(target).ok_or(hopecut_pro_edit::EditError::NoItem(target))?;
+            if it.item != media {
+                return Err(bad("roto.seed", "the clip was replaced"));
+            }
+            if let Some((sel, before)) = refine {
+                let mask = it.effects.get_mut(sel.effect).filter(|e| e.effect == "roto_brush")
+                    .and_then(|e| e.masks.get_mut(sel.mask)).filter(|m| **m == before)
+                    .ok_or_else(|| bad("roto.seed", "the mask changed while selecting the object"))?;
+                for (t, path) in keys {
+                    mask.path.put_keyframe(t, ParamValue::Path(path));
+                }
+                return Ok((sel.effect, sel.mask));
+            }
             let ei = match it.effects.iter().position(|e| e.effect == "roto_brush") {
                 Some(ei) => ei,
                 None => {
                     let def = hopecut_pro_project::find_effect("roto_brush").ok_or_else(|| EngineError::Other("the Roto Brush effect is missing".into()))?;
-                    it.effects.push(def.instance());
+                    let mut effect = def.instance();
+                    effect.enabled = !selection_only;
+                    it.effects.push(effect);
                     it.effects.len() - 1
                 }
             };
             let e = &mut it.effects[ei];
-            let mut mask = Mask::new("Rotoscope", keys[0].1.clone());
+            let mut mask = Mask::new(format!("Object Mask ({:02})", e.masks.len() + 1), keys[0].1.clone());
             mask.track_method = TrackMethod::Rotoscope;
             for (t, path) in &keys {
                 mask.path.put_keyframe(*t, ParamValue::Path(path.clone()));

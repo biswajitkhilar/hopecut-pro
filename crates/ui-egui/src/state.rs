@@ -485,6 +485,8 @@ impl MonitorView {
 /// progress and the Source drag tool. Never saved (`MonitorView` keeps the saved fields).
 #[derive(Clone, Debug, Default)]
 pub struct MonitorRuntime {
+    pub(crate) roto_subtract: bool,
+    pub(crate) roto_stroke: Vec<egui::Pos2>,
     pub(crate) last_picture: Option<(i64, u64)>,
     pub(crate) editing_picture: bool,
     /// The picture's zoom and pan.

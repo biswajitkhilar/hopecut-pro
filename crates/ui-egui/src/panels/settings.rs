@@ -10,6 +10,8 @@
 //! `settings.<key>` (`settings.<key>.browse` for folder fields, `settings.labels.colors.<label>.name`
 //! and `.color`, `settings.mediaCache.clean`).
 
+mod ai;
+
 use webyt::behavior::ColumnWidth;
 use webyt::font_catalog::Catalog;
 use webyt::font_manager::picker::FontPicker;
@@ -61,6 +63,9 @@ pub struct SettingsDraft {
     /// The chosen speech model's state on disk while the Media Analysis page is shown (G19).
     #[serde(default)]
     pub speech_model_info: Value,
+    /// The download catalogue is live app state, never a saved preference.
+    #[serde(skip)]
+    ai: ai::Page,
     /// Audio devices reported by the platform (Audio Hardware page).
     #[serde(default)]
     pub devices: Option<AudioDevices>,
@@ -403,6 +408,13 @@ impl<'a> SettingsModel<'a> {
         }
         if !loose.is_empty() {
             groups.push(GroupSpec::new(None, loose));
+        }
+        if c.id == "ai" {
+            let mut rows = Vec::new();
+            for row in settings::TRANSCRIPTION_ROWS {
+                self.push_row(row, &mut rows);
+            }
+            groups.push(GroupSpec::new(Some(t("Transcription")), rows));
         }
         let arrangement = match c.columns {
             settings::Columns::Stacked => PageArrangement::Stacked,
@@ -838,6 +850,7 @@ impl PreferencesModel for SettingsModel<'_> {
             "labelColors" => self.label_colors(ui),
             "labelPresets" => self.label_presets(ui),
             "appearanceModes" => self.appearance(ui),
+            "aiModels" => self.ai_models(ui),
             "agents" => self.agents_page(ui),
             "speechModelInfo" => self.speech_model_info(ui),
             "memoryInfo" | "mediaCacheInfo" | "outputMapping" | "autoSaveStatus" => {
@@ -869,6 +882,12 @@ impl PreferencesModel for SettingsModel<'_> {
     /// selection (`appearance.lastSuite`, which no edit of a page writes). Appearance also resets the suite client
     /// to the default appearance immediately.
     fn reset_page(&mut self, page: &str) {
+        if page == "ai" {
+            // Reset never deletes downloaded packages or writes an unknown preference section.
+            settings::reset_ai(&mut self.draft.values);
+            self.draft.ai = ai::Page::default();
+            return;
+        }
         let defaults = hopecut_pro_engine::autosave::Preferences::default().to_value();
         let keep = get(&self.draft.values, "general.recentProjects").clone();
         let suite = get(&self.draft.values, "appearance.lastSuite").clone();

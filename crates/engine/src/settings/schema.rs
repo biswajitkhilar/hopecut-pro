@@ -226,6 +226,17 @@ pub fn category(id: &str) -> Option<&'static Category> {
     CATEGORIES.iter().find(|c| c.id == id)
 }
 
+/// Shared by Media Analysis and the local AI manager. Both edit the same saved keys.
+pub const TRANSCRIPTION_ROWS: &[Row] = &[
+    b("mediaAnalysis.autoTranscribe", "Automatically transcribe clips", true),
+    sub("mediaAnalysis.autoTranscribeScope", "Transcription preferences", Kind::Choice(TRANSCRIBE_SCOPE), "mediaAnalysis.autoTranscribe", true),
+    f("mediaAnalysis.speakerLabeling", "Speaker Labeling", Kind::Choice(SPEAKERS), true),
+    b("mediaAnalysis.languageAutoDetect", "Enable language auto-detection", true),
+    f("mediaAnalysis.defaultLanguage", "Default language", Kind::Choice(LANGUAGES), true),
+    f("mediaAnalysis.whisperModel", "Speech model", Kind::Choice(MODELS), true),
+    Row::Custom("speechModelInfo"),
+];
+
 pub(super) static CATEGORIES: &[Category] = &[
     Category {
         id: "general",
@@ -504,18 +515,7 @@ pub(super) static CATEGORIES: &[Category] = &[
                 "Media analysis and transcriptions will be cached in the Media Cache folder. Reanalysis won't be required if the media is imported into another project on this computer.",
             ),
             Row::Group("Media Analysis", &[b("mediaAnalysis.analyzeImportedMedia", "Analyze all imported media to search for visuals or audio", false)]),
-            Row::Group(
-                "Transcription",
-                &[
-                    b("mediaAnalysis.autoTranscribe", "Automatically transcribe clips", true),
-                    sub("mediaAnalysis.autoTranscribeScope", "Transcription preferences", Kind::Choice(TRANSCRIBE_SCOPE), "mediaAnalysis.autoTranscribe", true),
-                    f("mediaAnalysis.speakerLabeling", "Speaker Labeling", Kind::Choice(SPEAKERS), true),
-                    b("mediaAnalysis.languageAutoDetect", "Enable language auto-detection", true),
-                    f("mediaAnalysis.defaultLanguage", "Default language", Kind::Choice(LANGUAGES), true),
-                    f("mediaAnalysis.whisperModel", "Speech model", Kind::Choice(MODELS), true),
-                    Row::Custom("speechModelInfo"),
-                ],
-            ),
+            Row::Group("Transcription", TRANSCRIPTION_ROWS),
         ],
     },
     Category {
@@ -636,6 +636,7 @@ pub(super) static CATEGORIES: &[Category] = &[
             b("trim.dynamicRippleUpdates", "Update timeline dynamically during ripple edits.", false),
         ],
     },
+    Category { id: "ai", title: "AI", columns: Columns::Stacked, rows: &[Row::Group("Local AI models", &[Row::Custom("aiModels")])] },
     // The agent settings (`integrations.*`): drawn whole by the shared Agents page, set only there.
     Category { id: "integrations", title: "AI Integrations", rows: &[Row::Custom("agents")], columns: Columns::Stacked },
 ];
@@ -789,6 +790,16 @@ pub fn migrate(v: &mut Value) {
     }
 }
 
+/// Reset just the controls shared with AI without clearing downloaded models.
+pub fn reset_ai(values: &mut Value) {
+    let defaults = crate::autosave::Preferences::default().to_value();
+    for row in TRANSCRIPTION_ROWS {
+        if let Row::Field(field) = row && let Some(name) = field.key.strip_prefix("mediaAnalysis.") {
+            values["mediaAnalysis"][name] = defaults["mediaAnalysis"][name].clone();
+        }
+    }
+}
+
 impl crate::autosave::Preferences {
     /// Settings ▸ Playback ▸ Hardware decoding as the process-wide switch the hardware decoder
     /// factories consult (new decoders only).
@@ -798,11 +809,28 @@ impl crate::autosave::Preferences {
 
     /// Values of one category as a JSON object.
     pub fn category_value(&self, id: &str) -> Option<Value> {
+        if id == "ai" {
+            // Model installation is machine state, not part of the saved preferences.
+            let values = self.to_value();
+            let mut ai = serde_json::json!({});
+            for row in TRANSCRIPTION_ROWS {
+                if let Row::Field(field) = row && let Some(name) = field.key.strip_prefix("mediaAnalysis.") {
+                    ai[name] = values["mediaAnalysis"][name].clone();
+                }
+            }
+            return Some(ai);
+        }
         self.to_value().get(id).cloned()
     }
     /// Reset one category to its defaults (`recentProjects`, `hideDemoProject` and `newProjectFolder` survive a
     /// General reset).
     pub fn reset_category(&mut self, id: &str) -> std::result::Result<(), String> {
+        if id == "ai" {
+            let mut values = self.to_value();
+            reset_ai(&mut values);
+            *self = serde_json::from_value(values).map_err(|e| e.to_string())?;
+            return Ok(());
+        }
         if category(id).is_none() {
             return Err(format!("unknown settings category `{id}`"));
         }

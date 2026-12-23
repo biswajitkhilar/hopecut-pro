@@ -80,6 +80,30 @@ pub fn prepare_frame(rgba: &[u8], w: usize, h: usize) -> Array4<f32> {
     out
 }
 
+/// Convert a possibly concave contour into the signed logits accepted by SAM.
+fn prompt_mask(path: &[(f32, f32)]) -> Array4<f32> {
+    let mut logits = Array4::from_elem((1, 1, MASK_SIZE, MASK_SIZE), -4.0);
+    let step = MODEL_SIZE as f32 / MASK_SIZE as f32;
+    let mut edges = Vec::new();
+    for row in 0..MASK_SIZE {
+        let y = (row as f32 + 0.5) * step;
+        edges.clear();
+        for (&(x0, y0), &(x1, y1)) in path.iter().zip(path.iter().cycle().skip(1)) {
+            if (y0 > y) != (y1 > y) {
+                edges.push(x0 + (x1 - x0) * (y - y0) / (y1 - y0));
+            }
+        }
+        edges.sort_by(f32::total_cmp);
+        for pair in edges.chunks_exact(2) {
+            let col = |x: f32| ((x / step - 0.5).ceil() as usize).min(MASK_SIZE);
+            for x in col(pair[0])..col(pair[1]) {
+                logits[[0, 0, row, x]] = 4.0;
+            }
+        }
+    }
+    logits
+}
+
 impl Tracker {
     pub fn new(session: RotoSession) -> Self {
         Tracker { session, bank: Bank::empty(), seeded: false }
@@ -93,8 +117,18 @@ impl Tracker {
     /// Seed the object from a click: `point` is in 1024×1024 pixels, `frame` is the
     /// prepared frame. Returns the seed mask; the bank holds the seed frame after this.
     pub fn seed(&mut self, frame: &Array4<f32>, point: (f32, f32)) -> Result<MaskOut, RotoError> {
+        self.prompt(frame, &[point], &[1.0], None)
+    }
+
+    /// Start or refine an object. Points are in model pixels. The prior is a closed
+    /// polygon in the same space, not the display's downscaled preview.
+    pub fn prompt(&mut self, frame: &Array4<f32>, points: &[(f32, f32)], labels: &[f32], prior: Option<&[(f32, f32)]>) -> Result<MaskOut, RotoError> {
+        if points.is_empty() || points.len() != labels.len() {
+            return Err(RotoError::Inference("each prompt needs a point and a label".into()));
+        }
         let features = self.session.encode(frame)?;
-        let out = self.session.track_step(TrackArgs { features: &features, bank: None, points: &[point], labels: &[1.0], mask_in: None, binarize: true })?;
+        let mask = prior.map(prompt_mask);
+        let out = self.session.track_step(TrackArgs { features: &features, bank: None, points, labels, mask_in: mask.as_ref(), binarize: true })?;
         self.bank = Bank::empty();
         push_frame(&mut self.bank, &out)?;
         self.seeded = true;
@@ -187,6 +221,15 @@ pub fn mask_contour(mask: &[f32], w: usize, h: usize) -> Option<Vec<hopecut_pro_
 mod tests {
     use super::*;
     use ndarray::Array4;
+
+    #[test]
+    fn mask_prompt_keeps_a_concave_object_and_its_notch() {
+        let prior = prompt_mask(&[(0., 0.), (512., 0.), (512., 128.), (128., 128.), (128., 512.), (0., 512.)]);
+        assert!(prior[[0, 0, 10, 100]] > 0.0);
+        assert!(prior[[0, 0, 100, 10]] > 0.0);
+        assert!(prior[[0, 0, 100, 100]] < 0.0);
+        assert!(prior[[0, 0, 200, 200]] < 0.0);
+    }
 
     #[test]
     fn a_black_frame_prepares_to_negative_mean() {

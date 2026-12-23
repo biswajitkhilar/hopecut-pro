@@ -49,6 +49,30 @@ fn v0(m: &Value, i: usize) -> (f64, f64) {
 }
 
 #[test]
+fn object_selection_exposes_brush_and_tracker_actions() {
+    let mut d = Driver::demo();
+    d.ok("ui.set", json!({"workspace": "Effects"}));
+    let seq = d.exec("sequence.inspect", json!({}));
+    let clip = &seq["video"][0]["items"][0];
+    let id = clip["clip"].as_u64().unwrap();
+    d.exec("playhead.set", json!({"time": clip["start"]}));
+    d.exec("timeline.select", json!({"clips": [id]}));
+    d.exec("effects.apply", json!({"effect": "roto_brush"}));
+    d.exec("masks.add", json!({"clip":id, "effect":"roto_brush", "shape":"ellipse"}));
+    d.exec("masks.set", json!({"clip":id, "effect":"roto_brush", "mask":0, "trackMethod":"rotoscope"}));
+    d.frames(4);
+    d.click("program.objectSelection");
+    d.frames(3);
+    for id in ["program.objectAdd", "program.objectSubtract", "program.objectNew", "effectControls.object.apply"] {
+        assert!(d.has(id), "missing {id}");
+    }
+    for direction in ["backFrame", "back", "both", "fwd", "fwdFrame"] {
+        assert!(d.has(&format!("effectControls.roto_brush.mask0.track.{direction}")), "missing {direction}");
+    }
+    d.shot("hopecut-object-selection");
+}
+
+#[test]
 fn create_and_edit_masks_on_the_monitor() {
     let mut d = Driver::demo();
     d.ok("ui.set", json!({"workspace": "Effects"}));

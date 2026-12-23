@@ -224,6 +224,9 @@ fn choices(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which, source_drag: b
     if source_drag {
         super::source_drag::buttons(app, ui);
     }
+    if which == Which::Program {
+        super::monitor::object_tools(app, ui);
+    }
     let view = monitor_view::view(app, which);
     let resolution = view.res;
     let use_gpu = monitor_view::uses_gpu_compositor(app, which, view);

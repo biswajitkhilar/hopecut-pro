@@ -29,6 +29,8 @@ pub(crate) enum RowContent {
     MaskGroup { effect: usize, mask: usize },
     /// A mask's inverted control.
     MaskInverted { effect: usize, mask: usize },
+    ObjectSharpness { effect: usize, mask: usize },
+    ObjectBlend { effect: usize, mask: usize },
     /// A parameter's value row.
     Param { effect: usize, mask: Option<usize>, param: &'static str },
     /// A parameter's detail row with its list and lane.
@@ -56,7 +58,10 @@ pub(crate) struct RowsBuild {
 /// Adds the group row of every effect of `it` and the rows of its parameters to `b`.
 pub(crate) fn effect_rows(app: &mut HopeCutApp, b: &mut RowsBuild, clip: ClipId, it: &TrackItem, mt: Tick) {
     let mut order: Vec<usize> = (0..it.effects.len()).collect();
-    order.sort_by_key(|i| !it.effects[*i].def().is_some_and(|d| d.intrinsic));
+    order.sort_by_key(|i| {
+        let effect = &it.effects[*i];
+        if effect.effect == "roto_brush" { 0 } else if effect.def().is_some_and(|d| d.intrinsic) { 1 } else { 2 }
+    });
     let mut after_fixed = false;
     for idx in order {
         let e = &it.effects[idx];
@@ -70,8 +75,9 @@ pub(crate) fn effect_rows(app: &mut HopeCutApp, b: &mut RowsBuild, clip: ClipId,
         let open = !app.ui.collapsed_fx.contains(&format!("{}:{idx}", clip.0));
         let selected = app.session.state.selected_effect.as_ref().is_some_and(|s| s.clip == clip && s.index(&it.effects) == Some(idx));
         let content = RowContent::Group { effect: idx };
+        let label = if e.effect == "roto_brush" && !e.enabled { tl!("Unassigned Masks") } else { crate::i18n::t(def.name) };
         b.infos.push(
-            PropertyRowInfo::new(row_key(clip, &content), RowKind::group(open, Some(e.enabled), None, true), crate::i18n::t(def.name).to_owned())
+            PropertyRowInfo::new(row_key(clip, &content), RowKind::group(open, Some(e.enabled), None, true), label.to_owned())
                 .selected(selected)
                 .separator_above(separator)
                 .automation_key(format!("effectControls.effect.{}", e.effect)),
@@ -152,7 +158,17 @@ pub(crate) fn param_row(app: &mut HopeCutApp, b: &mut RowsBuild, at: ParamAt<'_>
     let row = PropertyRowInfo::new(
         key,
         RowKind::property(pd.animatable.then_some(animated), (animated && graphable).then_some(open), navigator, mask.is_none()),
-        param_label(pd),
+        if mask.is_some() && e.effect == "roto_brush" {
+            match pd.id {
+                "path" => tl!("Tracker").to_string(),
+                "feather" => tl!("Feather").to_string(),
+                "opacity" => tl!("Opacity").to_string(),
+                "expansion" => tl!("Expansion").to_string(),
+                _ => param_label(pd),
+            }
+        } else {
+            param_label(pd)
+        },
     )
     .depth(if pd.group.is_some() { 2 } else { 1 })
     .enabled(enabled)
@@ -303,6 +319,9 @@ pub(crate) fn handle_events(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipI
                     None
                 }
                 RowEvent::Pressed => {
+                    if it.effects.get(*effect).is_some_and(|e| e.effect == "roto_brush") {
+                        crate::panels::graphics::select_tool(app, ui.ctx(), crate::state::Tool::Rotoscope);
+                    }
                     let selected = app.session.state.selected_mask == Some(hopecut_pro_engine::masks::MaskSel { clip, effect: *effect, mask: *mask });
                     Some(("masks.select", if selected { json!({"none": true}) } else { json!({"clip": clip.0, "effect": effect, "mask": mask}) }))
                 }

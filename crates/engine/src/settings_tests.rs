@@ -163,10 +163,22 @@ fn categories_follow_premiere_order() {
             "plugins",
             "timeline",
             "trim",
-            // HopeCUT Pro's own: the agent settings, after the reference categories
+            "ai",
             "integrations"
         ]
     );
+}
+
+#[test]
+fn resetting_ai_restores_transcription_but_keeps_unrelated_analysis_settings() {
+    let mut prefs = Preferences::default();
+    prefs.media_analysis.whisper_model = "whisper-small".into();
+    let other = !prefs.media_analysis.analyze_imported_media;
+    prefs.media_analysis.analyze_imported_media = other;
+    assert_eq!(prefs.category_value("ai").unwrap()["whisperModel"], "whisper-small");
+    prefs.reset_category("ai").unwrap();
+    assert_eq!(prefs.media_analysis.whisper_model, Preferences::default().media_analysis.whisper_model);
+    assert_eq!(prefs.media_analysis.analyze_imported_media, other);
 }
 
 #[test]
