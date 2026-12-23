@@ -1,8 +1,8 @@
-//! Ogg audio source (`craft_media::ogg` demux): Ogg Opus with our Opus decoder and Ogg Vorbis with the
+//! Ogg audio source (`webyt_media::ogg` demux): Ogg Opus with our Opus decoder and Ogg Vorbis with the
 //! bootstrap Vorbis decoder.
 //!
 //! Opus (RFC 7845): packet positions come from granule positions and TOC durations
-//! ([`craft_media::ogg::OpusTiming`]); the pre-skip samples land before 0 and are never returned, the
+//! ([`webyt_media::ogg::OpusTiming`]); the pre-skip samples land before 0 and are never returned, the
 //! final page's end trimming is applied, and random access decodes [`crate::audio::OPUS_PRE_ROLL`]
 //! of preceding packets first (so a seek gives the same samples as continuous playback).
 //!
@@ -13,16 +13,16 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use craft_media::ogg::{Codec, OggFile, OpusTiming};
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource};
-use filmcraft_time::Tick;
+use webyt_media::ogg::{Codec, OggFile, OpusTiming};
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource};
+use hopecut_pro_time::Tick;
 
 use crate::CodecError;
 use crate::audio::{OPUS_PRE_ROLL, OPUS_RATE, PacketDecoder, check_decoded_budget, read_resampled};
 
 pub fn sniff(head: &[u8]) -> bool {
-    craft_media::ogg::sniff(head)
+    webyt_media::ogg::sniff(head)
 }
 
 struct OpusState {
@@ -34,7 +34,7 @@ struct OpusState {
 
 enum Kind {
     Opus {
-        head: Box<craft_audio::opus::OpusHead>,
+        head: Box<webyt_audio::opus::OpusHead>,
         timing: OpusTiming,
         state: Mutex<OpusState>,
     },
@@ -55,12 +55,12 @@ pub struct OggSource {
 
 impl OggSource {
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
-        Self::open_reader(name, Arc::new(filmcraft_media::reader::MemReader(bytes)))
+        Self::open_reader(name, Arc::new(hopecut_pro_media::reader::MemReader(bytes)))
     }
 
-    pub fn open_reader(name: &str, reader: filmcraft_media::SharedReader) -> crate::Result<Self> {
+    pub fn open_reader(name: &str, reader: hopecut_pro_media::SharedReader) -> crate::Result<Self> {
         let bytes = crate::Src(reader);
-        let file = craft_media::ogg::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
+        let file = webyt_media::ogg::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
         for w in &file.warnings {
             log::warn!("{name}: {w}");
         }
@@ -74,7 +74,7 @@ impl OggSource {
             Codec::Opus => {
                 // an oversized first packet is filed as data, leaving an Opus stream without its header
                 let first = st.headers.first().ok_or_else(|| CodecError::Decode("Opus: missing header packet".into()))?;
-                let head = craft_audio::opus::OpusHead::parse(first).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?;
+                let head = webyt_audio::opus::OpusHead::parse(first).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?;
                 let timing = OpusTiming::of(st, head.pre_skip as u32);
                 let channels = head.channels as u32;
                 (
@@ -117,7 +117,7 @@ impl OggSource {
         &self.file
     }
 
-    fn opus_packet(&self, st: &mut OpusState, head: &craft_audio::opus::OpusHead, timing: &OpusTiming, i: usize) -> crate::Result<Arc<Vec<Vec<f32>>>> {
+    fn opus_packet(&self, st: &mut OpusState, head: &webyt_audio::opus::OpusHead, timing: &OpusTiming, i: usize) -> crate::Result<Arc<Vec<Vec<f32>>>> {
         if let Some(p) = st.packets.get(&i) {
             return Ok(p.clone());
         }
@@ -172,7 +172,7 @@ fn decode_vorbis(file: &OggFile, bytes: &crate::Src, s: usize) -> crate::Result<
     if st.headers.len() < 3 {
         return Err(CodecError::Decode("Vorbis: missing header packets".into()));
     }
-    let vi = craft_media::ogg::VorbisInfo::parse(&st.headers[0]).ok_or_else(|| CodecError::Decode("Vorbis: bad identification header".into()))?;
+    let vi = webyt_media::ogg::VorbisInfo::parse(&st.headers[0]).ok_or_else(|| CodecError::Decode("Vorbis: bad identification header".into()))?;
     let mut extra = st.headers[0].clone();
     extra.extend_from_slice(&st.headers[2]);
     let mut dec = PacketDecoder::new(CODEC_TYPE_VORBIS, vi.sample_rate, Some(extra))?;
@@ -229,13 +229,13 @@ impl MediaSource for OggSource {
         }
         let ch = head.channels.max(1);
         // Bound the request before the Opus frame count is derived from it (a rate of 1 Hz at most scales it by 48000).
-        filmcraft_media::validate_audio_buffer_shape(ch, frames)?;
+        hopecut_pro_media::validate_audio_buffer_shape(ch, frames)?;
         let ratio = OPUS_RATE as f64 / sample_rate as f64;
         let exact = sample_rate == OPUS_RATE;
         let s0 = if exact { start } else { (start as f64 * ratio).floor() as i64 };
         let need = if exact { frames as i64 } else { (frames as f64 * ratio).ceil() as i64 + 2 };
         // OpusHead may declare up to 255 channels; the shared limit also bounds both buffers
-        filmcraft_media::validate_audio_buffer_shape(ch, need.max(0) as usize)?;
+        hopecut_pro_media::validate_audio_buffer_shape(ch, need.max(0) as usize)?;
         let mut src: Vec<Vec<f32>> = vec![vec![0.0; need.max(0) as usize]; ch];
         let mut st = state.lock().unwrap_or_else(|e| e.into_inner());
         let n = timing.starts.len();
@@ -268,7 +268,7 @@ impl MediaSource for OggSource {
             out.channels = src;
             return Ok(out);
         }
-        filmcraft_media::resample_window_into(&src, s0, OPUS_RATE, start, sample_rate, &mut out.channels);
+        hopecut_pro_media::resample_window_into(&src, s0, OPUS_RATE, start, sample_rate, &mut out.channels);
         Ok(out)
     }
 }
@@ -285,8 +285,8 @@ pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, Media
     Some(OggSource::open(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
 }
 
-/// [`filmcraft_media::ReaderOpener`] for Ogg Opus / Vorbis.
-pub fn reader_opener(name: &str, head: &[u8], reader: &filmcraft_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
+/// [`hopecut_pro_media::ReaderOpener`] for Ogg Opus / Vorbis.
+pub fn reader_opener(name: &str, head: &[u8], reader: &hopecut_pro_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
     if !handles(&head[..head.len().min(4096)]) {
         return None;
     }
@@ -343,7 +343,7 @@ mod cut_tests {
         let mut f = Vec::new();
         page(&mut f, 0x02, 0, 0, &[&head]);
         page(&mut f, 0, 0, 1, &[b"OpusTags\0\0\0\0\0\0\0\0"]);
-        let noise = filmcraft_testkit::cuts::noise(packets * 120, 6);
+        let noise = hopecut_pro_testkit::cuts::noise(packets * 120, 6);
         let pkts: Vec<Vec<u8>> = noise
             .chunks(120)
             .map(|c| {
@@ -365,7 +365,7 @@ mod cut_tests {
     #[test]
     fn resampled_opus_does_not_depend_on_the_read_cuts() {
         let src = OggSource::open("cuts.opus", opus_file(30).into()).unwrap();
-        filmcraft_testkit::cuts::assert_cut_independent("Opus 48 kHz at 47 kHz", 1_000, 20_000, |s, n| src.audio(s, n, 47_000).unwrap().channels);
+        hopecut_pro_testkit::cuts::assert_cut_independent("Opus 48 kHz at 47 kHz", 1_000, 20_000, |s, n| src.audio(s, n, 47_000).unwrap().channels);
     }
 
     /// The `OpusHead` output gain is applied on import: -6 dB is about half the amplitude.

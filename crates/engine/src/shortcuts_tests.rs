@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::shortcuts::{CommandInfo, DroppedKey, Shortcuts};
-use craft::keymap::{Active, Chord, CommandRef, Lookup, Platform, Trigger};
+use webyt::keymap::{Active, Chord, CommandRef, Lookup, Platform, Trigger};
 use serde_json::json;
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -142,7 +142,7 @@ fn compat_presets_map_other_editors() {
     assert_eq!(s.shortcuts.primary("sequence.lift"), Some(norm("Z")));
     assert_eq!(s.shortcuts.for_command("markers.markIn").len(), 2, "I and E");
     assert!(s.execute("shortcuts.loadPreset", json!({"name": "Nope"})).is_err());
-    s.execute("shortcuts.loadPreset", json!({"name": "FilmCraft Default"})).unwrap();
+    s.execute("shortcuts.loadPreset", json!({"name": "HopeCUT Pro Default"})).unwrap();
     assert_eq!(s.shortcuts.primary("source.insert"), Some(norm(",")));
 }
 
@@ -172,7 +172,7 @@ fn edit_preset_switches_tools_and_source_edits_and_preserves_other_panels() {
         }
         assert_eq!(deletes(&s), original);
         assert_eq!(runs(&s.shortcuts, "Shift+Delete", Some("Timeline"), platform).as_deref(), Some("edit.rippleDelete"));
-        s.execute("shortcuts.loadPreset", json!({"name":"FilmCraft Default"})).unwrap();
+        s.execute("shortcuts.loadPreset", json!({"name":"HopeCUT Pro Default"})).unwrap();
         assert_eq!(runs(&s.shortcuts, ",", Some("Timeline"), platform).as_deref(), Some("source.insert"));
         assert_eq!(runs(&s.shortcuts, "Delete", Some("Timeline"), platform).as_deref(), Some("edit.clear"));
     }
@@ -255,14 +255,14 @@ fn custom_presets_persist_export_and_import() {
     let p = s.execute("shortcuts.presets", json!({})).unwrap();
     assert_eq!(p["active"], json!("My Keys"));
     assert!(p["custom"].as_array().unwrap().contains(&json!("My Keys")), "{p}");
-    assert!(s.execute("shortcuts.savePreset", json!({"name": "FilmCraft Default"})).is_err());
+    assert!(s.execute("shortcuts.savePreset", json!({"name": "HopeCUT Pro Default"})).is_err());
     // the sets survive a restart
     let mut t = Shortcuts::new();
     t.set_dir(&dir);
     assert_eq!(t.edit().1.active(), "My Keys");
     assert_eq!(t.primary("sequence.addEdit"), Some(norm("Cmd+Shift+B")));
     // switch away and back
-    s.execute("shortcuts.loadPreset", json!({"name": "FilmCraft Default"})).unwrap();
+    s.execute("shortcuts.loadPreset", json!({"name": "HopeCUT Pro Default"})).unwrap();
     assert_eq!(s.shortcuts.primary("sequence.addEdit"), Some(norm("Cmd+K")));
     s.execute("shortcuts.loadPreset", json!({"name": "My Keys"})).unwrap();
     assert_eq!(s.shortcuts.primary("sequence.addEdit"), Some(norm("Cmd+Shift+B")));
@@ -273,7 +273,7 @@ fn custom_presets_persist_export_and_import() {
     let win = dir.join("win.json");
     std::fs::write(
         &win,
-        serde_json::to_vec(&json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": "From Windows", "platform": "windows",
+        serde_json::to_vec(&json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": "From Windows", "platform": "windows",
             "bindings": [{"command": "edit.undo", "keys": "Ctrl+Z"}, {"command": "sequence.addEdit", "keys": "Ctrl+Alt+K"}, {"command": "no.such", "keys": "K"}]}))
         .unwrap(),
     )
@@ -284,25 +284,25 @@ fn custom_presets_persist_export_and_import() {
     assert_eq!(s.shortcuts.primary("sequence.addEdit"), Some(norm("Cmd+Alt+K")));
     assert!(s.shortcuts.for_command("edit.redo").is_empty(), "a command the file does not list has no key");
     s.execute("shortcuts.deletePreset", json!({"name": "My Keys"})).unwrap();
-    assert!(s.execute("shortcuts.deletePreset", json!({"name": "FilmCraft Default"})).is_err());
+    assert!(s.execute("shortcuts.deletePreset", json!({"name": "HopeCUT Pro Default"})).is_err());
     // editing a built-in set kept the edits as a copy of it ("(Edited)"); only the deleted set is gone
     let custom = s.execute("shortcuts.presets", json!({})).unwrap()["custom"].clone();
     assert!(custom.as_array().unwrap().contains(&json!("From Windows")), "{custom}");
     assert!(!custom.as_array().unwrap().contains(&json!("My Keys")), "{custom}");
     // #2489: a built-in set's file imported again is listed, under a name of its own
-    let builtin = dir.join("FilmCraft Default.json");
+    let builtin = dir.join("HopeCUT Pro Default.json");
     std::fs::write(
         &builtin,
-        serde_json::to_vec(&json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": "FilmCraft Default", "bindings": []})).unwrap(),
+        serde_json::to_vec(&json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": "HopeCUT Pro Default", "bindings": []})).unwrap(),
     )
     .unwrap();
     let r = s.execute("shortcuts.import", json!({"path": builtin.to_string_lossy()})).unwrap();
-    assert_eq!(r["name"], json!("FilmCraft Default (Imported)"));
+    assert_eq!(r["name"], json!("HopeCUT Pro Default (Imported)"));
     let presets = s.execute("shortcuts.presets", json!({})).unwrap();
-    assert_eq!(presets["active"], json!("FilmCraft Default (Imported)"));
-    assert!(presets["custom"].as_array().unwrap().contains(&json!("FilmCraft Default (Imported)")), "{presets}");
+    assert_eq!(presets["active"], json!("HopeCUT Pro Default (Imported)"));
+    assert!(presets["custom"].as_array().unwrap().contains(&json!("HopeCUT Pro Default (Imported)")), "{presets}");
     // the saved-set text of an export imports again under no built-in name
-    s.execute("shortcuts.loadPreset", json!({"name": "FilmCraft Default"})).unwrap();
+    s.execute("shortcuts.loadPreset", json!({"name": "HopeCUT Pro Default"})).unwrap();
     let again = dir.join("again.json");
     s.execute("shortcuts.export", json!({"path": again.to_string_lossy()})).unwrap();
     let name = s.execute("shortcuts.import", json!({"path": again.to_string_lossy()})).unwrap()["name"].as_str().unwrap().to_string();
@@ -331,12 +331,12 @@ fn files_of_earlier_versions_migrate_once_and_stay() {
     let write = |name: &str, v: serde_json::Value| std::fs::write(folder.join(name), serde_json::to_vec(&v).unwrap()).unwrap();
     write(
         "active.json",
-        json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": "FilmCraft Default", "modified": true,
+        json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": "HopeCUT Pro Default", "modified": true,
             "bindings": [{"command": "edit.undo", "keys": "Cmd+Alt+Z"}]}),
     );
     write(
         "Mine.json",
-        json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": "Mine", "bindings": [{"command": "edit.redo", "keys": "Cmd+Alt+Y"}]}),
+        json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": "Mine", "bindings": [{"command": "edit.redo", "keys": "Cmd+Alt+Y"}]}),
     );
     let mut s = Session::default();
     s.shortcuts.set_dir(&dir);
@@ -360,7 +360,7 @@ fn an_interrupted_migration_is_retried_from_the_old_files() {
     let dir = temp_dir("legacy-retry");
     let folder = dir.join("Keyboard Shortcuts");
     std::fs::create_dir_all(&folder).unwrap();
-    let active = json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": "FilmCraft Default", "modified": true,
+    let active = json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": "HopeCUT Pro Default", "modified": true,
         "bindings": [{"command": "playback.toggle", "keys": "Cmd+Alt+P"}, {"command": "edit.undo", "keys": "Cmd+Z"}]});
     std::fs::write(folder.join("active.json"), serde_json::to_vec(&active).unwrap()).unwrap();
     let mut first = Session::default();
@@ -379,13 +379,13 @@ fn an_interrupted_migration_is_retried_from_the_old_files() {
 }
 
 /// A preset file of an earlier version without `active.json` imports as a set but is not selected:
-/// those versions used FilmCraft Default then.
+/// those versions used HopeCUT Pro Default then.
 #[test]
 fn migrated_sets_without_an_active_file_keep_the_default() {
     let dir = temp_dir("legacy-no-active");
     let folder = dir.join("Keyboard Shortcuts");
     std::fs::create_dir_all(&folder).unwrap();
-    let mine = json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": "Mine", "bindings": [{"command": "edit.redo", "keys": "Cmd+Alt+Y"}]});
+    let mine = json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": "Mine", "bindings": [{"command": "edit.redo", "keys": "Cmd+Alt+Y"}]});
     std::fs::write(folder.join("Mine.json"), serde_json::to_vec(&mine).unwrap()).unwrap();
     let mut s = Session::default();
     s.shortcuts.set_dir(&dir);
@@ -403,7 +403,7 @@ fn an_unreadable_profile_file_is_not_migrated_over() {
     let dir = temp_dir("legacy-unreadable");
     let folder = dir.join("Keyboard Shortcuts");
     std::fs::create_dir_all(&folder).unwrap();
-    let active = json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": "FilmCraft Default", "modified": true,
+    let active = json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": "HopeCUT Pro Default", "modified": true,
         "bindings": [{"command": "edit.undo", "keys": "Cmd+Alt+Z"}]});
     std::fs::write(folder.join("active.json"), serde_json::to_vec(&active).unwrap()).unwrap();
     // a read that fails, and not because the file is missing
@@ -478,8 +478,8 @@ fn a_cancelled_preview_keeps_control_edits_and_saves_none_of_its_own() {
     let mut s = Session::default();
     s.shortcuts.set_dir(&dir);
     let (mut copy, _, _) = s.shortcuts.editing_copy();
-    let dialog_key = craft::keymap::Binding::new(Trigger::parse("Cmd+Alt+Shift+Y").unwrap());
-    copy.assign(&CommandRef::new("edit.redo"), dialog_key, craft::keymap::Policy::Steal).unwrap();
+    let dialog_key = webyt::keymap::Binding::new(Trigger::parse("Cmd+Alt+Shift+Y").unwrap());
+    copy.assign(&CommandRef::new("edit.redo"), dialog_key, webyt::keymap::Policy::Steal).unwrap();
     s.shortcuts.preview(&copy);
     assert!(s.shortcuts.for_command("edit.redo").iter().any(|b| b.0 == norm("Cmd+Alt+Shift+Y")), "the preview is in force");
     s.execute("shortcuts.set", json!({"command": "sequence.addEdit", "keys": "Cmd+Shift+B"})).unwrap();
@@ -501,8 +501,8 @@ fn an_accepted_dialog_keeps_control_edits_made_while_it_was_open() {
     let mut s = Session::default();
     s.shortcuts.set_dir(&dir);
     let (mut copy, _, _) = s.shortcuts.editing_copy();
-    let dialog_key = craft::keymap::Binding::new(Trigger::parse("Cmd+Alt+Shift+Y").unwrap());
-    copy.assign(&CommandRef::new("edit.redo"), dialog_key, craft::keymap::Policy::Steal).unwrap();
+    let dialog_key = webyt::keymap::Binding::new(Trigger::parse("Cmd+Alt+Shift+Y").unwrap());
+    copy.assign(&CommandRef::new("edit.redo"), dialog_key, webyt::keymap::Policy::Steal).unwrap();
     s.shortcuts.preview(&copy);
     s.execute("shortcuts.set", json!({"command": "sequence.addEdit", "keys": "Cmd+Shift+B"})).unwrap();
     s.shortcuts.accept(copy, None);
@@ -653,7 +653,7 @@ fn default_keymaps_have_no_conflicts_on_any_platform() {
     // `⌃T`/`⌘T` ended up on the same Ctrl key; CI only ran on macOS, so nobody saw it.
     // Only a Clash is a conflict: a panel key over an application key is a Shadow, an override.
     let clashes = |s: &Session, p: Platform| {
-        s.shortcuts.keymap_for(p).conflicts().into_iter().filter(|c| c.kind == craft::keymap::ConflictKind::Clash).collect::<Vec<_>>()
+        s.shortcuts.keymap_for(p).conflicts().into_iter().filter(|c| c.kind == webyt::keymap::ConflictKind::Clash).collect::<Vec<_>>()
     };
     let s = Session::default();
     for p in [Platform::Mac, Platform::Windows, Platform::Linux] {
@@ -683,20 +683,20 @@ fn with_export(mut s: Shortcuts) -> Shortcuts {
 
 /// A set in which `(command, keys)` each have exactly these keys, as craft-keymap text named `name`.
 fn set_json(name: &str, keys: &[(&str, &[&str])]) -> String {
-    let mut overrides = craft::keymap::Overrides::new();
+    let mut overrides = webyt::keymap::Overrides::new();
     for (command, keys) in keys {
         overrides.insert(CommandRef::new(*command).key(), keys.iter().map(|k| norm(k)).collect::<Vec<_>>());
     }
-    let mut profiles = craft::keymap::Profiles::default();
-    let builtins = [(crate::shortcuts::DEFAULT_PRESET, craft::keymap::Overrides::new())];
+    let mut profiles = webyt::keymap::Profiles::default();
+    let builtins = [(crate::shortcuts::DEFAULT_PRESET, webyt::keymap::Overrides::new())];
     profiles.save_as(name, overrides, &builtins).unwrap();
     profiles.export(name, &builtins).unwrap()
 }
 
 /// `profiles.json` in `dir` with `sets`, the last of them in use.
 fn write_profiles(dir: &std::path::Path, sets: &[(&str, &[(&str, &[&str])])]) {
-    let builtins = [(crate::shortcuts::DEFAULT_PRESET, craft::keymap::Overrides::new())];
-    let mut profiles = craft::keymap::Profiles::default();
+    let builtins = [(crate::shortcuts::DEFAULT_PRESET, webyt::keymap::Overrides::new())];
+    let mut profiles = webyt::keymap::Profiles::default();
     for (name, keys) in sets {
         profiles.import(&set_json(name, keys), &builtins).unwrap();
         profiles.select(name, &builtins).unwrap();
@@ -709,7 +709,7 @@ fn lost(set: &str, command: &str, keys: &str, runs: &str) -> DroppedKey {
     DroppedKey { set: set.into(), command: command.into(), keys: norm(keys), panel: None, runs: runs.into() }
 }
 
-/// #1737: the files of a FilmCraft from before the defaults left `⌃M` out off macOS have it and Export's `⌘M`, one key
+/// #1737: the files of a HopeCUT Pro from before the defaults left `⌃M` out off macOS have it and Export's `⌘M`, one key
 /// there. Export keeps it, as does any other Command key; the keys the user chose stay; and it is told once.
 #[test]
 fn old_files_leave_ctrl_m_to_export_off_macos() {
@@ -717,7 +717,7 @@ fn old_files_leave_ctrl_m_to_export_off_macos() {
         let dir = temp_dir(&format!("ctrl-m-{platform:?}"));
         let folder = dir.join("Keyboard Shortcuts");
         std::fs::create_dir_all(&folder).unwrap();
-        let active = json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": "FilmCraft Default", "modified": true, "bindings": [
+        let active = json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": "HopeCUT Pro Default", "modified": true, "bindings": [
             {"command": "markers.addRangeInOut", "keys": "Ctrl+M"}, {"command": "markers.addRangeInOut", "keys": "Cmd+Alt+F9"}, {"command": "mode.export", "keys": "Cmd+M"},
             {"command": "markers.addRange", "keys": "Ctrl+Shift+M"}, {"command": "markers.goPrev", "keys": "Cmd+Shift+M"},
             {"command": "edit.undo", "keys": "Cmd+Alt+Z"}]});
@@ -836,7 +836,7 @@ fn only_the_control_key_leaves_a_command_that_also_has_the_command_key() {
         let s = with_export(Shortcuts::for_platform(platform));
         let (cleaned, dropped) = s.set_text(&text).unwrap();
         assert_eq!(dropped, [lost("Mine", "markers.addRangeInOut", "Ctrl+M", "mode.export")], "{platform:?}");
-        let mut profiles = craft::keymap::Profiles::default();
+        let mut profiles = webyt::keymap::Profiles::default();
         profiles.import(&cleaned, &[]).unwrap();
         let (_, overrides) = profiles.sets().iter().find(|(n, _)| n.as_str() == "Mine").unwrap();
         let keys = overrides.get(&CommandRef::new("markers.addRangeInOut").key()).unwrap().to_vec();
@@ -849,7 +849,7 @@ fn only_the_control_key_leaves_a_command_that_also_has_the_command_key() {
 #[test]
 fn an_imported_set_leaves_ctrl_m_to_export_and_says_so() {
     let dir = temp_dir("ctrl-m-import");
-    let old = json!({"format": "filmcraft-keyboard-shortcuts", "name": "Mine",
+    let old = json!({"format": "hopecut-pro-keyboard-shortcuts", "name": "Mine",
         "bindings": [{"command": "markers.addRangeInOut", "keys": "Ctrl+M"}, {"command": "mode.export", "keys": "Cmd+M"}]})
     .to_string();
     let new = set_json("Mine", &[("markers.addRangeInOut", &["Ctrl+M"])]);
@@ -891,7 +891,7 @@ fn builtin_sets_leave_command_keys_alone_off_macos() {
         assert_eq!(runs(&s, "Cmd+R", None, platform).as_deref(), Some("clip.speedDuration"), "{platform:?}");
         for name in crate::shortcuts::BUILTIN_PRESETS {
             s.load_preset(name).unwrap();
-            let clashes: Vec<_> = s.keymap_for(platform).conflicts().into_iter().filter(|c| c.kind == craft::keymap::ConflictKind::Clash).collect();
+            let clashes: Vec<_> = s.keymap_for(platform).conflicts().into_iter().filter(|c| c.kind == webyt::keymap::ConflictKind::Clash).collect();
             assert!(clashes.is_empty(), "{platform:?} {name}: {:?}", clashes.first().map(|c| (&c.a.0.id, &c.b.0.id)));
         }
     }
@@ -904,7 +904,7 @@ fn premiere_marker_shortcuts_clear_one_or_all_and_undo() {
         let mut s = Session { shortcuts: Shortcuts::for_platform(platform), ..Session::default() };
         s.execute("file.newSequence", json!({"fps": 25, "width": 640, "height": 360})).unwrap();
         s.shortcuts.load_preset(crate::shortcuts::PREMIERE_PRESET).unwrap();
-        for time in [0, filmcraft_time::TICKS_PER_SECOND] {
+        for time in [0, hopecut_pro_time::TICKS_PER_SECOND] {
             s.execute("markers.add", json!({"time": time, "target": "program"})).unwrap();
         }
         let original = s.active_sequence().unwrap().markers.clone();

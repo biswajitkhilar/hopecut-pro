@@ -4,7 +4,7 @@
 //!
 //! The hybrid keeps the samples fed since the last point decoding can restart from (the run's
 //! first sample, then every IDR / IRAP access unit). On a failure it builds the software decoder
-//! ([`filmcraft_codecs::software_video_decoder`], skipping registered factories), replays those
+//! ([`hopecut_pro_codecs::software_video_decoder`], skipping registered factories), replays those
 //! samples through it and carries on, dropping pictures the hardware already returned and keeping
 //! the ones it had decoded but not yet returned, so the output is the software decoder's own
 //! sequence. That replay log is bounded; past the bound a failure is reported as an error once
@@ -12,9 +12,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use filmcraft_codecs::hw::StreamInfo;
-use filmcraft_codecs::{CodecError, DecodedFrame, Result, VideoDecoder};
-use filmcraft_isobmff::SampleEntry;
+use hopecut_pro_codecs::hw::StreamInfo;
+use hopecut_pro_codecs::{CodecError, DecodedFrame, Result, VideoDecoder};
+use hopecut_pro_isobmff::SampleEntry;
 
 /// Replay log bounds: samples and bytes since the last restart point.
 const LOG_MAX_SAMPLES: usize = 600;
@@ -53,7 +53,7 @@ impl HybridDecoder {
     /// Wrap `hw`, a decoder for `entry` (whose stream is described by `info`).
     pub fn new(hw: Box<dyn VideoDecoder>, entry: SampleEntry, info: impl Into<StreamInfo>) -> Self {
         let info = info.into();
-        filmcraft_codecs::hw::note_hw_session();
+        hopecut_pro_codecs::hw::note_hw_session();
         // The VP9 baseline is the sample entry's by default: a decoder whose session was set up
         // from the entry (Media Foundation) must fall back when the first key frame disagrees
         // with it. Only a decoder that builds its session from the first key frame may defer
@@ -82,7 +82,7 @@ impl HybridDecoder {
     /// first key frame disagreeing with the entry is a change the session cannot handle, and
     /// the hybrid falls back to software for it. A no-op for other codecs.
     pub fn defer_vp9_baseline(mut self) -> Self {
-        self.vp9_baseline_pending = matches!(&self.info, StreamInfo::Frame(i) if i.codec == filmcraft_codecs::hw::FrameCodec::Vp9);
+        self.vp9_baseline_pending = matches!(&self.info, StreamInfo::Frame(i) if i.codec == hopecut_pro_codecs::hw::FrameCodec::Vp9);
         self.vp9_baseline_deferred = self.vp9_baseline_pending;
         self
     }
@@ -185,10 +185,10 @@ impl HybridDecoder {
         // that had started and failed is a fallback, even before its first picture.
         if hw.awaits_keyframe() {
             log::warn!("{} declined to start ({err}); continuing with the software decoder", hw.name());
-            filmcraft_codecs::hw::note_hw_declined_because(hw.name(), &self.entry, &err.to_string());
+            hopecut_pro_codecs::hw::note_hw_declined_because(hw.name(), &self.entry, &err.to_string());
         } else {
             log::warn!("{} failed ({err}); continuing with the software decoder", hw.name());
-            filmcraft_codecs::hw::note_hw_fallback_because(hw.name(), &self.entry, &err.to_string());
+            hopecut_pro_codecs::hw::note_hw_fallback_because(hw.name(), &self.entry, &err.to_string());
         }
         for f in hw.flush() {
             if !self.emitted.contains(&f.pts) {
@@ -196,7 +196,7 @@ impl HybridDecoder {
             }
         }
         drop(hw);
-        let mut sw = filmcraft_codecs::software_video_decoder(&self.entry).map_err(|e| CodecError::Decode(format!("{err}; no software decoder: {e}")))?;
+        let mut sw = hopecut_pro_codecs::software_video_decoder(&self.entry).map_err(|e| CodecError::Decode(format!("{err}; no software decoder: {e}")))?;
         sw.set_draft(self.draft);
         self.sw = Some(sw);
         let Some(log) = self.log.take() else {
@@ -264,7 +264,7 @@ impl VideoDecoder for HybridDecoder {
         };
         match hw.decode(sample, pts) {
             Ok(out) => {
-                filmcraft_codecs::hw::note_hw_frames(out.len());
+                hopecut_pro_codecs::hw::note_hw_frames(out.len());
                 self.note_emitted(&out);
                 Ok(out)
             }
@@ -275,7 +275,7 @@ impl VideoDecoder for HybridDecoder {
     fn flush(&mut self) -> Vec<DecodedFrame> {
         if let Some(hw) = self.hw.as_mut() {
             let out = hw.flush();
-            filmcraft_codecs::hw::note_hw_frames(out.len());
+            hopecut_pro_codecs::hw::note_hw_frames(out.len());
             self.note_emitted(&out);
             return out;
         }
@@ -301,7 +301,7 @@ impl VideoDecoder for HybridDecoder {
         // frame: `info` still holds the previous run's parameters, and comparing the new
         // run against them would fall back to software for the rest of the run.
         self.vp9_baseline_pending =
-            self.vp9_baseline_deferred && matches!(&self.info, StreamInfo::Frame(i) if i.codec == filmcraft_codecs::hw::FrameCodec::Vp9);
+            self.vp9_baseline_deferred && matches!(&self.info, StreamInfo::Frame(i) if i.codec == hopecut_pro_codecs::hw::FrameCodec::Vp9);
     }
 
     fn name(&self) -> &str {
@@ -330,7 +330,7 @@ impl VideoDecoder for HybridDecoder {
 
 #[cfg(test)]
 mod tests {
-    use filmcraft_frame::VideoFrame;
+    use hopecut_pro_frame::VideoFrame;
 
     use super::*;
 
@@ -395,8 +395,8 @@ mod tests {
     }
 
     fn failing_hybrid(pending: bool) -> HybridDecoder {
-        use filmcraft_codecs::hw::{FrameCodec, FrameStreamInfo, StreamInfo};
-        use filmcraft_isobmff::{CodecConfig, FourCc, SampleEntry, VpcConfig};
+        use hopecut_pro_codecs::hw::{FrameCodec, FrameStreamInfo, StreamInfo};
+        use hopecut_pro_isobmff::{CodecConfig, FourCc, SampleEntry, VpcConfig};
         let entry = SampleEntry::video(FourCc(*b"vp09"), CodecConfig::Vp9(VpcConfig { profile: 0, bit_depth: 8, ..Default::default() }), 320, 184);
         let info = FrameStreamInfo::for_tests(FrameCodec::Vp9, 0, 8, (1, 1), (320, 184));
         HybridDecoder::new(Box::new(Failing { pending }), entry, StreamInfo::Frame(info))
@@ -410,18 +410,18 @@ mod tests {
         // Counters are process-wide: snapshot around each case, holding the lock the other
         // tests that drive a HybridDecoder take.
         let _counters = counters();
-        let before = filmcraft_codecs::hw::hw_stats();
+        let before = hopecut_pro_codecs::hw::hw_stats();
         let mut pending = failing_hybrid(true);
         let _ = pending.decode(&KEYFRAME, 0);
-        let after = filmcraft_codecs::hw::hw_stats();
+        let after = hopecut_pro_codecs::hw::hw_stats();
         assert!(!pending.is_hardware(), "a pending failure switches to software");
         assert!(after.declined > before.declined, "declined at the start: {before:?} -> {after:?}");
         assert_eq!(after.fallbacks, before.fallbacks, "not a mid-stream fallback");
 
-        let before = filmcraft_codecs::hw::hw_stats();
+        let before = hopecut_pro_codecs::hw::hw_stats();
         let mut started = failing_hybrid(false);
         let _ = started.decode(&KEYFRAME, 0);
-        let after = filmcraft_codecs::hw::hw_stats();
+        let after = hopecut_pro_codecs::hw::hw_stats();
         assert!(!started.is_hardware(), "a started failure switches to software");
         assert!(after.fallbacks > before.fallbacks, "started failure is a fallback: {before:?} -> {after:?}");
         assert_eq!(after.declined, before.declined, "not a decline");
@@ -448,13 +448,13 @@ mod tests {
     #[test]
     fn deferred_vp9_baseline_accepts_first_keyframe_and_catches_later_change() {
         let _counters = counters();
-        let entry = filmcraft_isobmff::SampleEntry::video(
-            filmcraft_isobmff::FourCc(*b"vp09"),
-            filmcraft_isobmff::CodecConfig::Vp9(filmcraft_isobmff::VpcConfig::default()),
+        let entry = hopecut_pro_isobmff::SampleEntry::video(
+            hopecut_pro_isobmff::FourCc(*b"vp09"),
+            hopecut_pro_isobmff::CodecConfig::Vp9(hopecut_pro_isobmff::VpcConfig::default()),
             32,
             32,
         );
-        let info = filmcraft_codecs::hw::FrameStreamInfo::from_entry(&entry).unwrap().unwrap();
+        let info = hopecut_pro_codecs::hw::FrameStreamInfo::from_entry(&entry).unwrap().unwrap();
         let mut hybrid = HybridDecoder::new(Box::new(StubHwDecoder), entry, info).defer_vp9_baseline();
 
         let kf64 = vp9_keyframe_header(64, 64);
@@ -469,13 +469,13 @@ mod tests {
     #[test]
     fn deferred_vp9_baseline_is_reestablished_after_reset() {
         let _counters = counters();
-        let entry = filmcraft_isobmff::SampleEntry::video(
-            filmcraft_isobmff::FourCc(*b"vp09"),
-            filmcraft_isobmff::CodecConfig::Vp9(filmcraft_isobmff::VpcConfig::default()),
+        let entry = hopecut_pro_isobmff::SampleEntry::video(
+            hopecut_pro_isobmff::FourCc(*b"vp09"),
+            hopecut_pro_isobmff::CodecConfig::Vp9(hopecut_pro_isobmff::VpcConfig::default()),
             32,
             32,
         );
-        let info = filmcraft_codecs::hw::FrameStreamInfo::from_entry(&entry).unwrap().unwrap();
+        let info = hopecut_pro_codecs::hw::FrameStreamInfo::from_entry(&entry).unwrap().unwrap();
         let mut hybrid = HybridDecoder::new(Box::new(StubHwDecoder), entry, info).defer_vp9_baseline();
 
         hybrid.decode(&vp9_keyframe_header(64, 64), 0).unwrap();
@@ -490,13 +490,13 @@ mod tests {
         let _counters = counters();
         // Without deferral (Media Foundation: its session was made from the entry) a first key
         // frame disagreeing with the entry in size is a change it cannot handle: software.
-        let entry = filmcraft_isobmff::SampleEntry::video(
-            filmcraft_isobmff::FourCc(*b"vp09"),
-            filmcraft_isobmff::CodecConfig::Vp9(filmcraft_isobmff::VpcConfig::default()),
+        let entry = hopecut_pro_isobmff::SampleEntry::video(
+            hopecut_pro_isobmff::FourCc(*b"vp09"),
+            hopecut_pro_isobmff::CodecConfig::Vp9(hopecut_pro_isobmff::VpcConfig::default()),
             32,
             32,
         );
-        let info = filmcraft_codecs::hw::FrameStreamInfo::from_entry(&entry).unwrap().unwrap();
+        let info = hopecut_pro_codecs::hw::FrameStreamInfo::from_entry(&entry).unwrap().unwrap();
         let mut hybrid = HybridDecoder::new(Box::new(StubHwDecoder), entry, info);
 
         hybrid.decode(&vp9_keyframe_header(64, 64), 0).unwrap();

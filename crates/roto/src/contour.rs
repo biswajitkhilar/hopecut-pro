@@ -6,7 +6,7 @@
 //! is noise from an occluder or a second object. An empty mask (the object is lost) is `None`,
 //! and a mask that fills the whole frame is the frame rectangle.
 
-use filmcraft_geom::Vec2;
+use hopecut_pro_geom::Vec2;
 
 /// Trace the largest contour of `mask` (`w` × `h` coverage, 0..1, row-major) at `threshold`,
 /// simplified to at most the Douglas–Peucker `tolerance` (mask pixels). Points are in mask

@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use craft::i18n::Lang;
-use craft::menu::{MenuBar, Node};
-use craft::ui::fonts::I18nScripts;
+use webyt::i18n::Lang;
+use webyt::menu::{MenuBar, Node};
+use webyt::ui::fonts::I18nScripts;
 
 use super::*;
 
@@ -53,7 +53,7 @@ fn catalogs_are_well_formed() {
     let problems = I18N.check_all();
     assert!(problems.is_empty(), "{problems:#?}");
     let offered: Vec<&str> = LANGUAGES.iter().map(|(code, _)| *code).filter(|code| *code != "en").collect();
-    let (_, unusable) = craft::i18n::I18n::new(EMBEDDED, &offered);
+    let (_, unusable) = webyt::i18n::I18n::new(EMBEDDED, &offered);
     assert!(unusable.is_empty(), "{unusable:#?}");
     assert_eq!(I18N.languages().len(), EMBEDDED.len() + 1, "every embedded catalog and English are usable");
 }
@@ -111,7 +111,7 @@ fn menu_labels(bar: &MenuBar) -> Vec<String> {
 /// Every string the interface translates: the menu bar's labels (built in English), `tl!`/`tlf!`
 /// literals, and names translated through `I18N.t`. Call it holding [`English`].
 fn interface_strings() -> Vec<String> {
-    let app = crate::FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+    let app = crate::HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
     let mut out = Vec::new();
     for label in menu_labels(&crate::menu_model::build(&app)) {
         push(&mut out, &label);
@@ -175,8 +175,8 @@ fn without_cjk() -> egui::Context {
 }
 
 /// A session whose interface language is English by choice, not the host's.
-fn english_session() -> filmcraft_engine::Session {
-    let mut session = filmcraft_engine::Session::default();
+fn english_session() -> hopecut_pro_engine::Session {
+    let mut session = hopecut_pro_engine::Session::default();
     session.prefs.general.interface_language = "en".into();
     session
 }
@@ -209,7 +209,7 @@ fn chinese_switches_and_persists_or_is_refused_without_a_font() {
         eprintln!("skipped the switch: no craft or system face draws Chinese here");
         return;
     }
-    let mut app = App::new(filmcraft_engine::Session::default(), &ctx);
+    let mut app = App::new(hopecut_pro_engine::Session::default(), &ctx);
     assert_eq!(switch(&mut app, &ctx, "app.language.chinese"), serde_json::json!("zh-cn"));
     assert_eq!((app.ui.language.as_str(), lang()), ("zh-cn", code_lang("zh-cn").unwrap()));
     assert_eq!(app.session.prefs.general.interface_language, "zh-cn");
@@ -303,7 +303,7 @@ fn last_request_id(requested: &std::rc::Rc<std::cell::RefCell<Vec<(String, u64)>
 /// The Simplified Chinese face craft-fonts built into this (native) test binary, when the build had
 /// `CRAFT_FONTS_DIR`: the face the web build fetches instead.
 fn craft_chinese_face() -> Option<Vec<u8>> {
-    filmcraft_text::fonts::CRAFT_FONTS.iter().find(|f| f.family == "Noto Sans CJK SC" && f.style == "Regular").map(|f| f.bytes.to_vec())
+    hopecut_pro_text::fonts::CRAFT_FONTS.iter().find(|f| f.family == "Noto Sans CJK SC" && f.style == "Regular").map(|f| f.bytes.to_vec())
 }
 
 /// Chinese on the web, where the face is not embedded: the first choice asks the host for it and
@@ -484,8 +484,8 @@ fn push(out: &mut Vec<String>, s: &str) {
     }
 }
 
-fn settings_rows(list: &[filmcraft_engine::settings::Row], out: &mut Vec<String>) {
-    use filmcraft_engine::settings::{Kind, Row};
+fn settings_rows(list: &[hopecut_pro_engine::settings::Row], out: &mut Vec<String>) {
+    use hopecut_pro_engine::settings::{Kind, Row};
     for r in list {
         match r {
             Row::Field(f) => {
@@ -511,21 +511,21 @@ fn settings_rows(list: &[filmcraft_engine::settings::Row], out: &mut Vec<String>
 /// schemas from the engine and the other crates, and the UI's own enums.
 fn dynamic_names() -> Vec<String> {
     let mut out = Vec::new();
-    for c in filmcraft_engine::settings::categories() {
+    for c in hopecut_pro_engine::settings::categories() {
         push(&mut out, c.title);
         settings_rows(c.rows, &mut out);
     }
-    filmcraft_engine::settings::DURATION_UNITS.iter().for_each(|(_, l)| push(&mut out, l));
-    for top in filmcraft_project::vtransition::EFFECT_TOP_FOLDERS {
-        push(&mut out, filmcraft_project::vtransition::effect_folder_label(top));
+    hopecut_pro_engine::settings::DURATION_UNITS.iter().for_each(|(_, l)| push(&mut out, l));
+    for top in hopecut_pro_project::vtransition::EFFECT_TOP_FOLDERS {
+        push(&mut out, hopecut_pro_project::vtransition::effect_folder_label(top));
     }
-    for d in filmcraft_project::effect_defs() {
+    for d in hopecut_pro_project::effect_defs() {
         push(&mut out, d.name);
         d.category.iter().for_each(|c| push(&mut out, c));
         for p in &d.params {
             push(&mut out, p.label);
             p.group.iter().for_each(|g| push(&mut out, g));
-            if let filmcraft_project::ParamKind::Choice(opts) = p.kind {
+            if let hopecut_pro_project::ParamKind::Choice(opts) = p.kind {
                 opts.iter().for_each(|o| push(&mut out, o));
             }
         }
@@ -558,19 +558,19 @@ fn dynamic_names() -> Vec<String> {
         "Appearance",
     ];
     sections.iter().for_each(|s| push(&mut out, s));
-    for p in filmcraft_render::lumetri_presets::presets() {
+    for p in hopecut_pro_render::lumetri_presets::presets() {
         push(&mut out, p.name);
         push(&mut out, p.folder);
         push(&mut out, p.description);
     }
     crate::dock::PanelKind::ALL.iter().for_each(|p| push(&mut out, p.title()));
     crate::dock::WORKSPACES.iter().for_each(|w| push(&mut out, w));
-    filmcraft_project::Label::ALL.iter().for_each(|l| push(&mut out, l.name()));
+    hopecut_pro_project::Label::ALL.iter().for_each(|l| push(&mut out, l.name()));
     crate::panels::panel_state::SCOPE_PRESETS.iter().for_each(|p| push(&mut out, p.0));
-    filmcraft_time::TimeDisplay::ALL.iter().for_each(|d| push(&mut out, d.label()));
-    use filmcraft_engine::panels::Level;
+    hopecut_pro_time::TimeDisplay::ALL.iter().for_each(|d| push(&mut out, d.label()));
+    use hopecut_pro_engine::panels::Level;
     [Level::Info, Level::Warning, Level::Error].iter().for_each(|l| push(&mut out, l.label()));
-    use filmcraft_scopes as sc;
+    use hopecut_pro_scopes as sc;
     sc::ScopeKind::ALL.iter().for_each(|k| push(&mut out, k.label()));
     sc::WaveformType::ALL.iter().for_each(|k| push(&mut out, k.label()));
     sc::ParadeType::ALL.iter().for_each(|k| push(&mut out, k.label()));
@@ -580,29 +580,29 @@ fn dynamic_names() -> Vec<String> {
     [sc::Targets::Percent75, sc::Targets::Percent100].iter().for_each(|k| push(&mut out, k.label()));
     crate::state::PlaybackRes::ALL.iter().for_each(|r| push(&mut out, r.label()));
     crate::state::Tool::ALL.iter().for_each(|t| push(&mut out, t.label()));
-    filmcraft_project::TimeInterpolation::ALL.iter().for_each(|m| push(&mut out, m.label()));
-    filmcraft_project::CaptionFormat::ALL.iter().for_each(|f| push(&mut out, f.label()));
-    filmcraft_project::MaskMode::ALL.iter().for_each(|m| push(&mut out, m.label()));
-    use filmcraft_project::essential as es;
+    hopecut_pro_project::TimeInterpolation::ALL.iter().for_each(|m| push(&mut out, m.label()));
+    hopecut_pro_project::CaptionFormat::ALL.iter().for_each(|f| push(&mut out, f.label()));
+    hopecut_pro_project::MaskMode::ALL.iter().for_each(|m| push(&mut out, m.label()));
+    use hopecut_pro_project::essential as es;
     for kind in es::AudioType::ALL {
         push(&mut out, kind.label());
         kind.sections().iter().for_each(|s| push(&mut out, s.label()));
     }
     es::EQ_PRESETS.iter().for_each(|p| push(&mut out, p.name));
     es::REVERB_PRESETS.iter().for_each(|p| push(&mut out, p.name));
-    filmcraft_engine::essential_sound::presets(&filmcraft_engine::Session::default()).iter().for_each(|p| push(&mut out, &p.name));
-    filmcraft_project::TrackMethod::ALL.iter().for_each(|m| push(&mut out, m.label()));
-    filmcraft_project::AutomationMode::ALL.iter().for_each(|m| push(&mut out, m.label()));
-    filmcraft_project::graphic_design::RollMode::ALL.iter().for_each(|m| push(&mut out, m.label()));
-    filmcraft_project::InputMap::ALL.iter().for_each(|m| push(&mut out, m.label()));
-    filmcraft_engine::panels::LOG_FIELDS.iter().for_each(|f| push(&mut out, f));
-    filmcraft_engine::project_panel::BUILTIN_COLUMNS.iter().for_each(|c| push(&mut out, c));
-    filmcraft_engine::project_panel::PROXY_WORDS.iter().for_each(|w| push(&mut out, w));
-    filmcraft_project::find::COLUMNS.iter().for_each(|c| push(&mut out, c));
-    filmcraft_project::FindOp::ALL.iter().for_each(|o| push(&mut out, o.label()));
-    filmcraft_engine::media_browser::ALL_COLUMNS.iter().for_each(|c| push(&mut out, c));
+    hopecut_pro_engine::essential_sound::presets(&hopecut_pro_engine::Session::default()).iter().for_each(|p| push(&mut out, &p.name));
+    hopecut_pro_project::TrackMethod::ALL.iter().for_each(|m| push(&mut out, m.label()));
+    hopecut_pro_project::AutomationMode::ALL.iter().for_each(|m| push(&mut out, m.label()));
+    hopecut_pro_project::graphic_design::RollMode::ALL.iter().for_each(|m| push(&mut out, m.label()));
+    hopecut_pro_project::InputMap::ALL.iter().for_each(|m| push(&mut out, m.label()));
+    hopecut_pro_engine::panels::LOG_FIELDS.iter().for_each(|f| push(&mut out, f));
+    hopecut_pro_engine::project_panel::BUILTIN_COLUMNS.iter().for_each(|c| push(&mut out, c));
+    hopecut_pro_engine::project_panel::PROXY_WORDS.iter().for_each(|w| push(&mut out, w));
+    hopecut_pro_project::find::COLUMNS.iter().for_each(|c| push(&mut out, c));
+    hopecut_pro_project::FindOp::ALL.iter().for_each(|o| push(&mut out, o.label()));
+    hopecut_pro_engine::media_browser::ALL_COLUMNS.iter().for_each(|c| push(&mut out, c));
     // export: presets, settings choices, ranges and pixel aspects
-    use filmcraft_engine::export as ex;
+    use hopecut_pro_engine::export as ex;
     for p in ex::builtin_presets() {
         push(&mut out, &p.name);
         push(&mut out, &p.category);
@@ -616,39 +616,39 @@ fn dynamic_names() -> Vec<String> {
     [ex::H264Profile::Baseline, ex::H264Profile::Main, ex::H264Profile::High, ex::H264Profile::High10].iter().for_each(|p| push(&mut out, p.label()));
     crate::panels::export_mode::RANGES.iter().for_each(|(_, l)| push(&mut out, l));
     crate::panels::export_mode::PARS.iter().for_each(|(l, _)| push(&mut out, l));
-    for template in filmcraft_project::gtemplate::builtin_templates() {
+    for template in hopecut_pro_project::gtemplate::builtin_templates() {
         push(&mut out, &template.name);
         push(&mut out, &template.category);
         push(&mut out, &template.description);
         template.controls.iter().for_each(|c| push(&mut out, &c.name));
     }
     // effect presets (Effects panel ▸ Presets)
-    for p in filmcraft_engine::presets::builtin_presets() {
+    for p in hopecut_pro_engine::presets::builtin_presets() {
         push(&mut out, &p.name);
         push(&mut out, &p.description);
     }
     // every command (Keyboard Shortcuts dialog, History panel) and the shortcut contexts
-    let app = crate::FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+    let app = crate::HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
     for c in app.session.shortcuts.commands() {
         push(&mut out, &c.label);
         push(&mut out, &c.category);
     }
-    push(&mut out, filmcraft_engine::shortcuts::APPLICATION);
-    filmcraft_engine::shortcuts::PANELS.iter().for_each(|p| push(&mut out, p));
-    filmcraft_engine::shortcuts::PANELS.iter().for_each(|p| push(&mut out, filmcraft_engine::shortcuts::panel_label(p)));
+    push(&mut out, hopecut_pro_engine::shortcuts::APPLICATION);
+    hopecut_pro_engine::shortcuts::PANELS.iter().for_each(|p| push(&mut out, p));
+    hopecut_pro_engine::shortcuts::PANELS.iter().for_each(|p| push(&mut out, hopecut_pro_engine::shortcuts::panel_label(p)));
     // metadata rows, item types and history entries of the demo project
-    let mut s = filmcraft_engine::Session::default();
+    let mut s = hopecut_pro_engine::Session::default();
     let _ = s.execute("file.openDemoProject", serde_json::json!({}));
     for it in s.project.items.values() {
         push(&mut out, it.type_label());
-        for f in filmcraft_engine::panels::metadata_fields(&s.project, it.id, String::from) {
+        for f in hopecut_pro_engine::panels::metadata_fields(&s.project, it.id, String::from) {
             push(&mut out, f.section);
             push(&mut out, &f.name);
         }
     }
     // a clip's Dolby Vision caption, and every base layer name its label can show
-    push(&mut out, filmcraft_engine::dolby_vision::CAPTION);
-    for name in filmcraft_engine::dolby_vision::BaseLayer::NAMES {
+    push(&mut out, hopecut_pro_engine::dolby_vision::CAPTION);
+    for name in hopecut_pro_engine::dolby_vision::BaseLayer::NAMES {
         push(&mut out, name);
     }
     out
@@ -660,7 +660,7 @@ fn tl_literals_are_found_and_unescaped() {
     assert_eq!(tl_literals(src), ["Save", "Say \"hi\"\n", "{n} file(s)"]);
 }
 
-type App = crate::FilmcraftApp;
+type App = crate::HopeCutApp;
 
 fn switch(app: &mut App, ctx: &egui::Context, cmd: &str) -> serde_json::Value {
     crate::menus::invoke(app, ctx, cmd, serde_json::json!({})).unwrap()
@@ -677,7 +677,7 @@ fn assert_ui_persists(app: &App, code: &str) {
 /// A restart with the saved prefs comes up in the language of `code`.
 fn assert_restart_keeps(app: &App, code: &str) {
     let prefs = serde_json::to_string(&app.session.prefs).unwrap();
-    let mut restarted = filmcraft_engine::Session::default();
+    let mut restarted = hopecut_pro_engine::Session::default();
     restarted.prefs = serde_json::from_str(&prefs).unwrap();
     assert_eq!(App::new(restarted, &egui::Context::default()).ui.language, code);
 }
@@ -689,7 +689,7 @@ fn language_rows(app: &App) -> Vec<(String, String, Option<bool>)> {
     let bar = crate::menu_model::build(app);
     bar.items()
         .into_iter()
-        .filter(|it| it.command.id == craft::menu::LANGUAGE_COMMAND)
+        .filter(|it| it.command.id == webyt::menu::LANGUAGE_COMMAND)
         .filter_map(|it| {
             let code = it.command.params.get("lang")?.as_str()?;
             let (id, _) = crate::menus::LANGUAGE_IDS.iter().find(|(_, c)| c.eq_ignore_ascii_case(code))?;
@@ -745,7 +745,7 @@ fn switch_and_check(app: &mut App, ctx: &egui::Context, name: &str, code: &str, 
 fn language_commands_switch_and_persist_without_a_document() {
     let _english = English::hold();
     let ctx = with_build_fonts();
-    let mut app = App::new(filmcraft_engine::Session::default(), &ctx);
+    let mut app = App::new(hopecut_pro_engine::Session::default(), &ctx);
     // Japanese needs a face that draws it (see `japanese_needs_an_installed_font`); skip that step without one
     if crate::appearance::covers_language(&ctx, "ja") {
         switch(&mut app, &ctx, "app.language.japanese");
@@ -1112,7 +1112,7 @@ fn turkish_casing_and_search_folding() {
 /// Edit ▸ Language and Settings ▸ Interface Language offer the same languages in the same order.
 #[test]
 fn language_menu_and_settings_choices_are_in_the_same_order() {
-    use filmcraft_engine::settings::{Kind, Row};
+    use hopecut_pro_engine::settings::{Kind, Row};
     fn choices(rows: &[Row], out: &mut Vec<String>) {
         for r in rows {
             match r {
@@ -1128,15 +1128,15 @@ fn language_menu_and_settings_choices_are_in_the_same_order() {
     }
     let _english = English::hold();
     let mut settings = Vec::new();
-    for c in filmcraft_engine::settings::categories() {
+    for c in hopecut_pro_engine::settings::categories() {
         choices(c.rows, &mut settings);
     }
     let ctx = without_cjk();
-    let app = App::new(filmcraft_engine::Session::default(), &ctx);
+    let app = App::new(hopecut_pro_engine::Session::default(), &ctx);
     let menu: Vec<String> = crate::menu_model::build(&app)
         .items()
         .into_iter()
-        .filter(|it| it.command.id == craft::menu::LANGUAGE_COMMAND)
+        .filter(|it| it.command.id == webyt::menu::LANGUAGE_COMMAND)
         .filter_map(|it| Some(it.command.params.get("lang")?.as_str()?.to_ascii_lowercase()))
         // the Automatic row is Settings' "system", which the comparison leaves out on both sides
         .filter(|code| code != "auto")

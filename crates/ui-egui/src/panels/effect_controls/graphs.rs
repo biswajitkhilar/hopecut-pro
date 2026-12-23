@@ -1,14 +1,14 @@
 //! Inline value and velocity graphs for an effect parameter.
 
-use craft::timeline::ui::{Cell, DragEvent, GraphCurve, GraphEditor, GraphKey, GraphLayout, GraphMode, GraphRange, GraphScale, HandleSide, KeyframeId};
-use craft::ui::contract::{Bind, Props as _, Show as _};
-use craft::ui::runtime::env::Env;
-use filmcraft_project::{ClipId, Interpolation, ParamDef, ParamKind, ParamValue};
-use filmcraft_time::{TICKS_PER_SECOND, Tick};
+use webyt::timeline::ui::{Cell, DragEvent, GraphCurve, GraphEditor, GraphKey, GraphLayout, GraphMode, GraphRange, GraphScale, HandleSide, KeyframeId};
+use webyt::ui::contract::{Bind, Props as _, Show as _};
+use webyt::ui::runtime::env::Env;
+use hopecut_pro_project::{ClipId, Interpolation, ParamDef, ParamKind, ParamValue};
+use hopecut_pro_time::{TICKS_PER_SECOND, Tick};
 use serde_json::{Value, json};
 
 use super::{ParamAt, keys, rows, timeline_time_of};
-use crate::{FilmcraftApp, state::KeyframeRef};
+use crate::{HopeCutApp, state::KeyframeRef};
 
 fn components(value: &ParamValue) -> Vec<f64> {
     match value {
@@ -70,7 +70,7 @@ fn speed_steps(n: usize, frame: f64) -> usize {
 }
 
 /// Fills one detail cell with the parameter's inline graph or its range labels.
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, cell: Cell, at: ParamAt<'_>, speed: bool) {
+pub(crate) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, cell: Cell, at: ParamAt<'_>, speed: bool) {
     let ParamAt { clip, it, idx, e, mask, pd } = at;
     let param = match mask {
         Some(m) => e.masks.get(m).and_then(|m| m.param(pd.id)),
@@ -83,7 +83,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, cell: Cell, at: Pa
     let duration = it.duration.0.max(1) as f64;
     let rate = it.speed.abs().max(1e-6);
     let media = |f: f64| it.source_in + Tick((f * duration * rate) as i64);
-    let shown = craft::timeline::ui::time_axis(&Env::of(ui).view()).filter(|_| cell == Cell::DetailLane).map_or((0.0, 1.0), |axis| {
+    let shown = webyt::timeline::ui::time_axis(&Env::of(ui).view()).filter(|_| cell == Cell::DetailLane).map_or((0.0, 1.0), |axis| {
         let fraction = |x: f32| (axis.tick_at(x, 0.0) - it.start).0 as f64 / duration;
         let (from, to) = (fraction(0.0), fraction(ui.available_width()));
         if it.reverse { (1.0 - to, 1.0 - from) } else { (from, to) }
@@ -174,7 +174,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, cell: Cell, at: Pa
     }
     // A graph shown for the first time starts at its curves' own range, which it then widens and holds.
     if !app.ui.graph_ranges.contains_key(&range_key) {
-        (range.low, range.high) = craft::timeline::ui::auto_range(&curves, range.mode);
+        (range.low, range.high) = webyt::timeline::ui::auto_range(&curves, range.mode);
     }
     // read before the editor runs: its plot takes the clicks
     let double = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary).then(|| i.pointer.interact_pos()).flatten());
@@ -240,7 +240,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, cell: Cell, at: Pa
 /// inside the clip, so the keyframe navigator reaches it. A point is one keyframe: the curve nearer the pointer takes
 /// the pointer's value, the other coordinate keeps the value sampled at that time.
 fn insert_on_double_click(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ui: &egui::Ui,
     double: Option<egui::Pos2>,
     response: &egui::Response,
@@ -254,9 +254,9 @@ fn insert_on_double_click(
     if !plot.contains(pos) || !ui.rect_contains_pointer(plot) {
         return;
     }
-    let Some(axis) = craft::timeline::ui::time_axis(&Env::of(ui).view()) else { return };
+    let Some(axis) = webyt::timeline::ui::time_axis(&Env::of(ui).view()) else { return };
     // The plot's value scale, as the inline graph draws it: its range widened to its curves.
-    let auto = craft::timeline::ui::auto_range(curves, range.mode);
+    let auto = webyt::timeline::ui::auto_range(curves, range.mode);
     let (low, high) = (range.low.min(auto.0), range.high.max(auto.1));
     let span = (high - low).max(f64::EPSILON);
     let height = f64::from(plot.height().max(f32::EPSILON));

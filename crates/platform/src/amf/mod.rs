@@ -13,7 +13,7 @@ mod session;
 
 use std::sync::{Once, OnceLock};
 
-use filmcraft_export::ColorSignal;
+use hopecut_pro_export::ColorSignal;
 
 pub use session::{Codec, Config, Packet, Profile, Session};
 

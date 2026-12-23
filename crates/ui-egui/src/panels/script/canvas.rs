@@ -4,21 +4,21 @@
 use std::collections::HashMap;
 
 use crate::drag::DragPayload;
-use craft::behavior::DropOperation;
-use craft::timeline::ui::{
+use webyt::behavior::DropOperation;
+use webyt::timeline::ui::{
     LinedScript, ScriptEditor, ScriptEvent, ScriptField, ScriptGeometry, ScriptHit, ScriptMargins, ScriptMarkInfo, ScriptMenu, ScriptRowInfo, ScriptSelection,
     ScriptSetupInfo, ScriptTakeInfo, ScriptTarget as MenuOn, ScriptView,
 };
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::Divider;
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::primitives::{ContentPainterCx, LineBreak};
-use craft::ui::runtime::drag::{DropMark, DropTarget, DropZone, zone_target};
-use craft::ui::runtime::env::Label;
+use webyt::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::display::Divider;
+use webyt::ui::menu::{Menu, MenuItem};
+use webyt::ui::primitives::{ContentPainterCx, LineBreak};
+use webyt::ui::runtime::drag::{DropMark, DropTarget, DropZone, zone_target};
+use webyt::ui::runtime::env::Label;
 use egui::{Rect, pos2};
 
 use super::{
-    Action, Arc, FilmcraftApp, ItemId, MenuAct, ScriptColor, ScriptDocument, ScriptTake, Tick, candle_distance, candle_width, json, recovery, row_spacing,
+    Action, Arc, HopeCutApp, ItemId, MenuAct, ScriptColor, ScriptDocument, ScriptTake, Tick, candle_distance, candle_width, json, recovery, row_spacing,
     script_color, select_line, selected_range, selected_take_lines, take_by_id, thumbnail_width, toggle_offscreen, truncate,
 };
 
@@ -62,8 +62,8 @@ struct TakeRows {
     id: u64,
     first: usize,
     last: usize,
-    color: Option<craft::theme::color::Srgba>,
-    row_colors: Vec<(usize, Option<craft::theme::color::Srgba>)>,
+    color: Option<webyt::theme::color::Srgba>,
+    row_colors: Vec<(usize, Option<webyt::theme::color::Srgba>)>,
     offscreen: Vec<usize>,
     marks: Vec<ScriptMarkInfo>,
     number: String,
@@ -83,7 +83,7 @@ struct SetupRows {
 
 /// The setups of `doc` in document order, each take's rows as indexes; a take whose lines are not in the script is
 /// left out, and a setup left with no take with it.
-fn setup_rows(app: &FilmcraftApp, doc: &ScriptDocument, indices: &HashMap<u64, usize>) -> Vec<SetupRows> {
+fn setup_rows(app: &HopeCutApp, doc: &ScriptDocument, indices: &HashMap<u64, usize>) -> Vec<SetupRows> {
     let mut setups = Vec::with_capacity(doc.slates.len());
     for slate in &doc.slates {
         let mut takes = Vec::with_capacity(slate.takes.len());
@@ -128,14 +128,14 @@ fn setup_rows(app: &FilmcraftApp, doc: &ScriptDocument, indices: &HashMap<u64, u
 }
 
 /// The take a setup's thumbnail shows: the selected one of its takes, else its first.
-fn shown_take<'d>(app: &FilmcraftApp, doc: &'d ScriptDocument, slate: u64) -> Option<&'d ScriptTake> {
+fn shown_take<'d>(app: &HopeCutApp, doc: &'d ScriptDocument, slate: u64) -> Option<&'d ScriptTake> {
     let slate = doc.slates.iter().find(|candidate| candidate.id.0 == slate)?;
     slate.takes.iter().find(|take| app.ui.script.selected_take == Some(take.id.0)).or_else(|| slate.takes.first())
 }
 
 /// The source frame a take's thumbnail shows: its own thumbnail time, its first visible mark, else the start of its
 /// source; with the item the picture comes from.
-fn picture_of(app: &FilmcraftApp, doc: &ScriptDocument, take: &ScriptTake) -> Option<(ItemId, Tick)> {
+fn picture_of(app: &HopeCutApp, doc: &ScriptDocument, take: &ScriptTake) -> Option<(ItemId, Tick)> {
     let project = &super::practice::source_session(app, take.source?).project;
     let source = project.item(take.source?)?;
     let resolved = project.resolve_media(source.id);
@@ -147,12 +147,12 @@ fn picture_of(app: &FilmcraftApp, doc: &ScriptDocument, take: &ScriptTake) -> Op
     Some((item, time))
 }
 
-pub(super) fn content(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: &Arc<ScriptDocument>, actions: &mut Vec<Action>) {
+pub(super) fn content(app: &mut HopeCutApp, ui: &mut egui::Ui, doc: &Arc<ScriptDocument>, actions: &mut Vec<Action>) {
     let indices: HashMap<u64, usize> = doc.lines.iter().enumerate().map(|(index, line)| (line.id.0, index)).collect();
     // A coverage trim keeps annotations in the model, but a selected mark stops being selected as soon as its row is
     // hidden.
     let visible_mark = |take_id: u64, mark_id: u64| {
-        doc.take(filmcraft_project::ScriptTakeId(take_id)).is_some_and(|take| {
+        doc.take(hopecut_pro_project::ScriptTakeId(take_id)).is_some_and(|take| {
             let Some((&start, &end)) = indices.get(&take.start_line.0).zip(indices.get(&take.end_line.0)) else { return false };
             take.marks.iter().any(|mark| mark.id.0 == mark_id && indices.get(&mark.line.0).is_some_and(|row| (start..=end).contains(row)))
         })
@@ -301,11 +301,11 @@ pub(super) fn content(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: &Arc<Scrip
 /// the text as one edit when it changed, and closes the editor. A label editor commits on Enter or on leaving.
 /// `editing` is the field, the line id and the row index of the editor shown; `text_before` its text before the pass.
 fn finish_editor(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     doc: &ScriptDocument,
     editing: (ScriptField, u64, usize),
     text_before: &str,
-    response: &craft::ui::contract::EditResponse<String>,
+    response: &webyt::ui::contract::EditResponse<String>,
     actions: &mut Vec<Action>,
 ) {
     let (field, line, row) = editing;
@@ -365,7 +365,7 @@ fn slate_of(doc: &ScriptDocument, take: u64) -> Option<u64> {
 }
 
 /// Applies one thing the user did in the script, as production's click and drag rules do.
-fn apply_event(app: &mut FilmcraftApp, doc: &ScriptDocument, anchors: &HashMap<u64, usize>, event: ScriptEvent, actions: &mut Vec<Action>) {
+fn apply_event(app: &mut HopeCutApp, doc: &ScriptDocument, anchors: &HashMap<u64, usize>, event: ScriptEvent, actions: &mut Vec<Action>) {
     let item = app.ui.script.item;
     let state = &mut app.ui.script;
     match event {
@@ -538,7 +538,7 @@ fn entry_items(ui: &mut egui::Ui, entries: &[Entry<MenuAct>]) -> Option<MenuAct>
 }
 
 /// The context menu the script asked for, built from what it is on.
-fn show_menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: &ScriptDocument, menu: &ScriptMenu, actions: &mut Vec<Action>) {
+fn show_menu(app: &mut HopeCutApp, ui: &mut egui::Ui, doc: &ScriptDocument, menu: &ScriptMenu, actions: &mut Vec<Action>) {
     let picked = match menu.on {
         MenuOn::Row(row) => doc.lines.get(row).and_then(|line| {
             let entries = [
@@ -570,7 +570,7 @@ fn show_menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: &ScriptDocument, me
 
 /// A candle's menu: Move Left and Right among several takes, the source rows, Candle Color, and Mark or Clear
 /// Offscreen over the selected rows of the take.
-fn take_menu(app: &FilmcraftApp, ui: &mut egui::Ui, doc: &ScriptDocument, take: &ScriptTake, opener: &egui::Response) -> Option<MenuAct> {
+fn take_menu(app: &HopeCutApp, ui: &mut egui::Ui, doc: &ScriptDocument, take: &ScriptTake, opener: &egui::Response) -> Option<MenuAct> {
     let id = take.id.0;
     let mut moves = Vec::new();
     if let Some(slate) = doc.slates.iter().find(|slate| slate.takes.iter().any(|candidate| candidate.id == take.id))
@@ -608,7 +608,7 @@ fn take_menu(app: &FilmcraftApp, ui: &mut egui::Ui, doc: &ScriptDocument, take: 
 }
 
 /// Runs a context menu row.
-fn apply_menu(app: &mut FilmcraftApp, doc: &ScriptDocument, act: MenuAct, actions: &mut Vec<Action>) {
+fn apply_menu(app: &mut HopeCutApp, doc: &ScriptDocument, act: MenuAct, actions: &mut Vec<Action>) {
     let item = app.ui.script.item;
     match act {
         MenuAct::EditLine(line) => {
@@ -655,7 +655,7 @@ fn apply_menu(app: &mut FilmcraftApp, doc: &ScriptDocument, act: MenuAct, action
 /// Explicit thumbnail targets and missing sources precede row-range setup creation, in the order the script's parts
 /// take presses (the topmost thumbnail, then the candle on top).
 fn project_object_drop_target(
-    app: &FilmcraftApp,
+    app: &HopeCutApp,
     doc: &ScriptDocument,
     geometry: &ScriptGeometry,
     at: egui::Pos2,
@@ -686,7 +686,7 @@ fn project_object_drop_target(
 
 /// The Project drop target over the script's body: a thumbnail or a candle that takes the clip, else the selected
 /// rows (or the row under the pointer) for a new setup at the pointer's place across the take columns.
-fn project_drop(app: &FilmcraftApp, ui: &egui::Ui, doc: &ScriptDocument, geometry: &ScriptGeometry, range: Option<(usize, usize)>, actions: &mut Vec<Action>) {
+fn project_drop(app: &HopeCutApp, ui: &egui::Ui, doc: &ScriptDocument, geometry: &ScriptGeometry, range: Option<(usize, usize)>, actions: &mut Vec<Action>) {
     let body = geometry.body();
     let target = ScriptTarget(|payload: &DragPayload, at: egui::Pos2| {
         let source = match payload {

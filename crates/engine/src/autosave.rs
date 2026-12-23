@@ -5,7 +5,7 @@
 //! project as `<name>-YYYY-MM-DD_HH-MM-SS.fcproj`, keeping at most *Maximum Project Versions* files.
 //! Optionally the project file itself is saved too.
 //!
-//! **Recovery journal** (FilmCraft addition): while the project has unsaved changes, a snapshot is
+//! **Recovery journal** (HopeCUT Pro addition): while the project has unsaved changes, a snapshot is
 //! written to `<data dir>/Recovery/<session>/snapshot.fcproj` shortly after each change (debounced,
 //! and at least every *N* seconds while edits keep coming). Each running app holds an OS lock on
 //! `<session>/lock`; when the process dies (crash, `kill -9`, power cut) the lock is released, so on
@@ -29,8 +29,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use filmcraft_format::autosave as names;
-use filmcraft_project::Project;
+use hopecut_pro_format::autosave as names;
+use hopecut_pro_project::Project;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use web_time::{Instant, SystemTime, UNIX_EPOCH};
@@ -105,8 +105,8 @@ pub struct PlaybackPrefs {
     /// a paused frame. Off by default.
     pub draft_decode: bool,
     /// "Hardware decoding": `auto` (default: the system's hardware decoder for streams it
-    /// supports, e.g. VideoToolbox H.264 / HEVC on macOS, falling back to FilmCraft's own decoder)
-    /// or `off` (always FilmCraft's own decoders). Media already open keeps its decoder until it
+    /// supports, e.g. VideoToolbox H.264 / HEVC on macOS, falling back to HopeCUT Pro's own decoder)
+    /// or `off` (always HopeCUT Pro's own decoders). Media already open keeps its decoder until it
     /// is reopened.
     pub hardware_decoding: String,
 }
@@ -200,9 +200,9 @@ pub struct Preferences {
     /// Media Browser: Favorites, recent directories, file types, view, columns.
     pub media_browser: crate::media_browser::MediaBrowserPrefs,
     /// Settings ▸ AI Integrations: whether agents may connect without the suite's `AI-MCP` flag
-    /// ([`Integrations::connect_agents`]; with the flag the ArtCraft Launcher's switch decides), the
+    /// ([`Integrations::connect_agents`]; with the flag the WebYT Launcher's switch decides), the
     /// control port they connect on, the folders they open from and save to, and what
-    /// `filmcraft-cli mcp` does while the app is closed. Only the person changes them: `prefs.set`
+    /// `hopecut-pro-cli mcp` does while the app is closed. Only the person changes them: `prefs.set`
     /// and `prefs.reset` refuse this section ([`crate::Session::set_agent_settings`] is the dialog's
     /// way in).
     pub integrations: Integrations,
@@ -240,22 +240,22 @@ impl Default for Preferences {
 
 /// Settings ▸ AI Integrations: the framework's agent settings, saved flat in the `integrations`
 /// section (`allowAgentControl`, `controlPort`, `readRoot`, `writeRoot`, `whenAppClosed`), and
-/// FilmCraft's own consent, `connectAgents`, as PhotoCraft saves them.
+/// HopeCUT Pro's own consent, `connectAgents`, as PhotoCraft saves them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Integrations {
     #[serde(flatten)]
-    pub agents: craft::control::agents::AgentSettings,
+    pub agents: webyt::control::agents::AgentSettings,
     /// Without the suite's `AI-MCP` flag, agents may connect: the desktop app serves its agent link
-    /// on loopback for plain `filmcraft-cli mcp`, and starts or stops it at once when this changes.
+    /// on loopback for plain `hopecut-pro-cli mcp`, and starts or stops it at once when this changes.
     /// Off by default, also in a file saved before it existed (a saved Control Port alone doesn't
-    /// turn it on); the `legacy` consent of `craft::control::agents::agents_allowed`. With the flag
-    /// the ArtCraft Launcher's switch decides instead.
+    /// turn it on); the `legacy` consent of `webyt::control::agents::agents_allowed`. With the flag
+    /// the WebYT Launcher's switch decides instead.
     pub connect_agents: bool,
 }
 
 impl std::ops::Deref for Integrations {
-    type Target = craft::control::agents::AgentSettings;
+    type Target = webyt::control::agents::AgentSettings;
     fn deref(&self) -> &Self::Target {
         &self.agents
     }
@@ -352,7 +352,7 @@ impl Default for MediaPrefs {
 }
 
 /// Essential Sound: user presets saved from the panel (built-in presets live in
-/// `filmcraft_project::essential`).
+/// `hopecut_pro_project::essential`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct EssentialSoundPrefs {
@@ -362,7 +362,7 @@ pub struct EssentialSoundPrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UserSoundPreset {
     pub name: String,
-    pub settings: filmcraft_project::EssentialSound,
+    pub settings: hopecut_pro_project::EssentialSound,
 }
 
 /// Preferences ▸ Audio (the mixer-automation part) and the Track Mixer panel-menu toggle.
@@ -431,12 +431,12 @@ impl Default for AudioPrefs {
 
 impl AudioPrefs {
     /// Auto-Match target for an audio type.
-    pub fn loudness_target(&self, t: filmcraft_project::AudioType) -> f64 {
+    pub fn loudness_target(&self, t: hopecut_pro_project::AudioType) -> f64 {
         match t {
-            filmcraft_project::AudioType::Dialogue => self.dialogue_target_lufs,
-            filmcraft_project::AudioType::Music => self.music_target_lufs,
-            filmcraft_project::AudioType::Sfx => self.sfx_target_lufs,
-            filmcraft_project::AudioType::Ambience => self.ambience_target_lufs,
+            hopecut_pro_project::AudioType::Dialogue => self.dialogue_target_lufs,
+            hopecut_pro_project::AudioType::Music => self.music_target_lufs,
+            hopecut_pro_project::AudioType::Sfx => self.sfx_target_lufs,
+            hopecut_pro_project::AudioType::Ambience => self.ambience_target_lufs,
         }
     }
     fn clamp(&mut self) {
@@ -562,7 +562,7 @@ impl Preferences {
         if let Some(d) = path.parent() {
             fs::create_dir_all(d)?;
         }
-        filmcraft_format::atomic_write(path, &serde_json::to_vec_pretty(self).unwrap_or_default())
+        hopecut_pro_format::atomic_write(path, &serde_json::to_vec_pretty(self).unwrap_or_default())
     }
 }
 
@@ -598,28 +598,32 @@ pub fn data_dir_override() -> Option<&'static Path> {
 }
 
 /// The data directory. A selected private root ([`set_data_dir_override`]) wins; otherwise
-/// `FILMCRAFT_DATA_DIR` overrides; a portable install ([`PORTABLE_MARKER`] next to the executable)
+/// `HOPECUT_PRO_DATA_DIR` overrides; a portable install ([`PORTABLE_MARKER`] next to the executable)
 /// uses `<exe dir>/data`; otherwise the per-user directory:
-/// macOS `~/Library/Application Support/FilmCraft`, Windows `%APPDATA%\FilmCraft`,
-/// elsewhere `$XDG_DATA_HOME/filmcraft` or `~/.local/share/filmcraft`.
+/// macOS `~/Library/Application Support/HopeCUT Pro`, Windows `%APPDATA%\HopeCUT Pro`,
+/// elsewhere `$XDG_DATA_HOME/hopecut-pro` or `~/.local/share/hopecut-pro`.
 pub fn default_data_dir() -> Option<PathBuf> {
     if let Some(root) = data_dir_override() {
         return Some(root.to_path_buf());
     }
     let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    if let Some(d) = env("FILMCRAFT_DATA_DIR") {
+    if let Some(d) = env("HOPECUT_PRO_DATA_DIR").or_else(|| env("FILMCRAFT_DATA_DIR")) {
         return Some(d);
     }
     if let Some(d) = std::env::current_exe().ok().and_then(|exe| exe.parent().and_then(portable_data_dir)) {
         return Some(d);
     }
-    if cfg!(target_os = "macos") {
-        return env("HOME").map(|h| h.join("Library/Application Support/FilmCraft"));
-    }
-    if cfg!(windows) {
-        return env("APPDATA").map(|h| h.join("FilmCraft"));
-    }
-    env("XDG_DATA_HOME").map(|d| d.join("filmcraft")).or_else(|| env("HOME").map(|h| h.join(".local/share/filmcraft")))
+    let (base, name, legacy) = if cfg!(target_os = "macos") {
+        (env("HOME")?.join("Library/Application Support"), "HopeCUT Pro", "FilmCraft")
+    } else if cfg!(windows) {
+        (env("APPDATA")?, "HopeCUT Pro", "FilmCraft")
+    } else {
+        (env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))?, "hopecut-pro", "filmcraft")
+    };
+    // Reuse an existing profile so upgrades retain recovery files, settings and downloaded models.
+    let current = base.join(name);
+    let previous = base.join(legacy);
+    Some(if !current.exists() && previous.is_dir() { previous } else { current })
 }
 
 fn log_io<T>(what: &str, r: io::Result<T>) {
@@ -742,7 +746,7 @@ const CHECKPOINT: &[u8] = b"FilmCraft checkpoint 1\n";
 
 #[cfg(not(target_arch = "wasm32"))]
 fn publish_pointer(path: &Path, pointer: &[u8], confirm: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
-    filmcraft_format::atomic_write_no_follow(path, pointer)?;
+    hopecut_pro_format::atomic_write_no_follow(path, pointer)?;
     // A rename alone cannot authorize deleting the last recoverable generation.
     confirm()
 }
@@ -750,14 +754,14 @@ fn publish_pointer(path: &Path, pointer: &[u8], confirm: impl FnOnce() -> io::Re
 #[cfg(all(test, unix))]
 #[test]
 fn failed_pointer_sync_keeps_both_checkpoint_generations() {
-    use filmcraft_format::project_folder::{CheckpointStore, load_checkpoint};
+    use hopecut_pro_format::project_folder::{CheckpointStore, load_checkpoint};
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path();
     let path = dir.join(SNAPSHOT);
     let write = |name: &str, confirm: fn() -> io::Result<()>| {
         // Starting a new store forces a new file, just like compaction.
         CheckpointStore::new(dir)
-            .write(&Arc::new(filmcraft_project::Project::new(name)), |checkpoint| publish_pointer(&path, &serde_json::to_vec(checkpoint)?, confirm))
+            .write(&Arc::new(hopecut_pro_project::Project::new(name)), |checkpoint| publish_pointer(&path, &serde_json::to_vec(checkpoint)?, confirm))
     };
     let read = || serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     write("Previous", || Ok(())).unwrap();
@@ -770,15 +774,15 @@ fn failed_pointer_sync_keeps_both_checkpoint_generations() {
 }
 
 /// Load a candidate's snapshot.
-pub fn load_candidate(c: &RecoveryCandidate) -> Result<filmcraft_format::Loaded, String> {
-    let b = filmcraft_media::reader::read_regular_file_bounded(&c.dir.join(SNAPSHOT), filmcraft_format::MAX_PROJECT_BYTES)
+pub fn load_candidate(c: &RecoveryCandidate) -> Result<hopecut_pro_format::Loaded, String> {
+    let b = hopecut_pro_media::reader::read_regular_file_bounded(&c.dir.join(SNAPSHOT), hopecut_pro_format::MAX_PROJECT_BYTES)
         .map_err(|e| format!("{}: {e}", c.dir.display()))?;
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(pointer) = b.strip_prefix(CHECKPOINT) {
         let checkpoint = serde_json::from_slice(pointer).map_err(|e| e.to_string())?;
-        return filmcraft_format::project_folder::load_checkpoint(&c.dir, &checkpoint).map_err(|e| e.to_string());
+        return hopecut_pro_format::project_folder::load_checkpoint(&c.dir, &checkpoint).map_err(|e| e.to_string());
     }
-    filmcraft_format::decode(&b).map_err(|e| e.to_string())
+    hopecut_pro_format::decode(&b).map_err(|e| e.to_string())
 }
 
 pub fn discard_candidate(c: &RecoveryCandidate) -> io::Result<()> {
@@ -943,11 +947,11 @@ impl Persistence {
             first_pending: None,
             last_change: Instant::now(),
             next_autosave: Instant::now(),
-            meta: JournalMeta { pid, started_unix: started, generator: filmcraft_format::generator(), ..Default::default() },
+            meta: JournalMeta { pid, started_unix: started, generator: hopecut_pro_format::generator(), ..Default::default() },
         };
         w.next_autosave = Instant::now() + w.autosave_interval();
         let worker_failure = failure.clone();
-        let thread = std::thread::Builder::new().name("filmcraft-autosave".into()).spawn(move || {
+        let thread = std::thread::Builder::new().name("hopecut-pro-autosave".into()).spawn(move || {
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.run(rx))).is_err() {
                 worker_failure.report();
             }
@@ -1059,7 +1063,7 @@ impl Persistence {
             if let Some(mut m) = read_meta(&meta_path) {
                 m.clean_exit = true;
                 match serde_json::to_vec_pretty(&m) {
-                    Ok(b) => log_io("mark clean exit", filmcraft_format::atomic_write(&meta_path, &b)),
+                    Ok(b) => log_io("mark clean exit", hopecut_pro_format::atomic_write(&meta_path, &b)),
                     Err(e) => log::warn!("serialise journal meta failed: {:?}", e.classify()),
                 }
             }
@@ -1155,7 +1159,7 @@ struct Worker {
     /// Revision currently in the journal (0 = none) / last auto-saved revision.
     journaled: u64,
     #[cfg(not(target_arch = "wasm32"))]
-    checkpoints: Option<filmcraft_format::project_folder::CheckpointStore>,
+    checkpoints: Option<hopecut_pro_format::project_folder::CheckpointStore>,
     space_retry: SpaceRetry,
     autosaved: u64,
     first_pending: Option<Instant>,
@@ -1265,7 +1269,7 @@ impl Worker {
             let path = self.session_dir.join(SNAPSHOT);
             #[cfg(not(target_arch = "wasm32"))]
             if s.path.as_deref().is_some_and(crate::folder_edit::is_manifest) {
-                let store = self.checkpoints.get_or_insert_with(|| filmcraft_format::project_folder::CheckpointStore::new(&self.session_dir));
+                let store = self.checkpoints.get_or_insert_with(|| hopecut_pro_format::project_folder::CheckpointStore::new(&self.session_dir));
                 // The record file is durable before publication. Serialization is interleaved
                 // with appends, so its elapsed time is included in write_ms.
                 let written = store.write(&s.project, |checkpoint| {
@@ -1280,14 +1284,14 @@ impl Worker {
                 return Ok(written as usize);
             }
             let stored = crate::doc_path::project_for_document(&s.project, s.path.as_deref(), |p| s.media.follow(p));
-            let bytes = filmcraft_format::encode(&stored, false);
+            let bytes = hopecut_pro_format::encode(&stored, false);
             serialize_ms = start.elapsed().as_secs_f64() * 1000.0;
-            filmcraft_format::atomic_write(&path, &bytes)?;
+            hopecut_pro_format::atomic_write(&path, &bytes)?;
             Ok(bytes.len())
         })()
         .and_then(|bytes| {
             meta.bytes = bytes;
-            filmcraft_format::atomic_write(&self.session_dir.join(META), &serde_json::to_vec_pretty(&meta)?)?;
+            hopecut_pro_format::atomic_write(&self.session_dir.join(META), &serde_json::to_vec_pretty(&meta)?)?;
             Ok(bytes)
         });
         let write_ms = start.elapsed().as_secs_f64() * 1000.0 - serialize_ms;
@@ -1348,7 +1352,7 @@ impl Worker {
         // auto-save directory, and the project file when Auto Save also saves the project (#3067).
         let dst = dir.join(names::auto_save_name(&name, unix, (self.local_offset)(unix)));
         let stored = crate::doc_path::project_for_document(&s.project, dst.to_str(), |p| s.media.follow(p));
-        let bytes = filmcraft_format::encode(&stored, false);
+        let bytes = hopecut_pro_format::encode(&stored, false);
         let serialize_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let t1 = Instant::now();
         let r = names::write_auto_save(&dir, &name, unix, (self.local_offset)(unix), &bytes, self.prefs.max_versions as usize);
@@ -1364,7 +1368,7 @@ impl Worker {
                     && !std::path::Path::new(p).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("fcmod"))
                 {
                     let stored = crate::doc_path::project_for_document(&s.project, Some(p.as_str()), |x| s.media.follow(x));
-                    match filmcraft_format::atomic_write(Path::new(p), &filmcraft_format::encode(&stored, false)) {
+                    match hopecut_pro_format::atomic_write(Path::new(p), &hopecut_pro_format::encode(&stored, false)) {
                         Ok(()) => {
                             let _ = self.events.send(WorkerEvent::SavedProject { path: p.clone(), revision: s.revision });
                         }
@@ -1392,7 +1396,7 @@ mod durability_tests {
         let _ = fs::remove_dir_all(&d);
         let old_dir = recovery_root(&d).join("1-1");
         fs::create_dir_all(&old_dir).unwrap();
-        let bytes = filmcraft_format::encode(&Project::default(), false);
+        let bytes = hopecut_pro_format::encode(&Project::default(), false);
         let original = old_dir.join(SNAPSHOT);
         fs::write(&original, &bytes).unwrap();
         let mut session = crate::Session::default();
@@ -1451,7 +1455,7 @@ mod worker_failure_tests {
         let path = dir.join("manual.fcproj");
         s.execute("file.saveAs", json!({"path": path.to_string_lossy()})).unwrap();
         assert!(!s.is_dirty());
-        let loaded = filmcraft_format::decode(&fs::read(&path).unwrap()).unwrap();
+        let loaded = hopecut_pro_format::decode(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(loaded.project, *s.project);
         s.poll_persistence();
         assert_eq!(failure_toasts(s), 0);

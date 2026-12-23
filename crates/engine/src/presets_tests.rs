@@ -5,8 +5,8 @@ use serde_json::json;
 
 use crate::presets::{KeyframeMode, retime};
 use crate::{Services, Session};
-use filmcraft_project::{ClipId, ParamValue, TrackItem};
-use filmcraft_time::{TICKS_PER_SECOND, Tick};
+use hopecut_pro_project::{ClipId, ParamValue, TrackItem};
+use hopecut_pro_time::{TICKS_PER_SECOND, Tick};
 
 fn demo() -> (Session, Vec<ClipId>) {
     let mut s = Session::default();
@@ -250,7 +250,7 @@ fn presets_with_masks_and_intrinsics_round_trip_through_files() {
     let bw = ia.effects.iter().position(|e| e.effect == "black_white").unwrap();
     let op = ia.effects.iter().position(|e| e.effect == "opacity").unwrap();
     s.execute("presets.save", json!({"name": "masked bw", "effects": [bw, op], "description": "test"})).unwrap();
-    let dir = std::env::temp_dir().join(format!("filmcraft-presets-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-presets-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.json").to_string_lossy().to_string();
     let r = s.execute("presets.export", json!({"path": path, "names": ["masked bw", "Fade In"]})).unwrap();
@@ -292,7 +292,7 @@ fn builtins_apply_and_user_presets_persist() {
     assert_eq!(op.keyframes.last().unwrap().time, it.source_in + media_len(&it));
     assert!(s.execute("presets.delete", json!({"name": "Fade In"})).is_err(), "built-ins stay");
     // persistence through the data directory
-    let dir = std::env::temp_dir().join(format!("filmcraft-presets-lib-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-presets-lib-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     s.presets.set_dir(&dir);
     s.state.selection = vec![clips[1]];
@@ -493,7 +493,7 @@ fn mixed_supported_and_unsupported_preset_reports_warning() {
     assert_eq!(parsed.presets[0].effects.len(), 1);
     assert_eq!(parsed.presets[0].effects[0].effect, "black_white");
     assert!(
-        parsed.warnings.iter().any(|w| w.contains("effects not supported by FilmCraft") && w.contains("AE.ThirdParty.UnsupportedWarp")),
+        parsed.warnings.iter().any(|w| w.contains("effects not supported by HopeCUT Pro") && w.contains("AE.ThirdParty.UnsupportedWarp")),
         "expected warning for unsupported effect in mixed preset, got: {:?}",
         parsed.warnings
     );
@@ -501,7 +501,7 @@ fn mixed_supported_and_unsupported_preset_reports_warning() {
 
 #[test]
 fn unreadable_user_presets_are_backed_up_with_unique_names() {
-    let dir = std::env::temp_dir().join(format!("filmcraft-presets-backup-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-presets-backup-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -548,7 +548,7 @@ fn bypassed_parameterless_effect_remains_disabled_on_import() {
 
 #[test]
 fn import_collision_picks_suffixed_filename() {
-    let dir = std::env::temp_dir().join(format!("filmcraft-import-collision-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-import-collision-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -592,9 +592,9 @@ fn applying_a_preset_does_not_reuse_a_missing_pin_target_of_an_untouched_layer()
         let sid = s.state.active_sequence.unwrap();
         let it = Arc::make_mut(&mut s.project).sequence_mut(sid).unwrap().find_item_mut(clip).unwrap().1;
         let e = it.effects.iter_mut().find(|e| e.effect == effect).unwrap();
-        e.layer = Some(Box::new(filmcraft_project::graphic_design::LayerExtra {
+        e.layer = Some(Box::new(hopecut_pro_project::graphic_design::LayerExtra {
             uid,
-            pin: pin.map(|uid| filmcraft_project::graphic_design::Pin { to: filmcraft_project::graphic_design::PinTarget::Layer(uid), ..Default::default() }),
+            pin: pin.map(|uid| hopecut_pro_project::graphic_design::Pin { to: hopecut_pro_project::graphic_design::PinTarget::Layer(uid), ..Default::default() }),
             ..Default::default()
         }));
     };
@@ -620,7 +620,7 @@ fn applying_a_preset_does_not_reuse_a_missing_pin_target_of_an_untouched_layer()
 
     let it = item(&s, b);
     let tint = it.effects.iter().find(|e| e.effect == "tint").unwrap();
-    assert_eq!(tint.layer.as_ref().unwrap().pin.as_ref().unwrap().to, filmcraft_project::graphic_design::PinTarget::Layer(1));
+    assert_eq!(tint.layer.as_ref().unwrap().pin.as_ref().unwrap().to, hopecut_pro_project::graphic_design::PinTarget::Layer(1));
     let added = it.effects.iter().find(|e| e.effect == "brightness_contrast").unwrap();
     assert_ne!(added.layer.as_ref().unwrap().uid, 1, "the added layer reuses the missing parent's UID");
 }
@@ -642,7 +642,7 @@ fn applying_a_preset_without_layer_keeps_the_clicked_uid() {
     {
         let sid = s.state.active_sequence.unwrap();
         let it = Arc::make_mut(&mut s.project).sequence_mut(sid).unwrap().find_item_mut(b).unwrap().1;
-        it.effects[bi].layer = Some(Box::new(filmcraft_project::graphic_design::LayerExtra { uid: 2, ..Default::default() }));
+        it.effects[bi].layer = Some(Box::new(hopecut_pro_project::graphic_design::LayerExtra { uid: 2, ..Default::default() }));
     }
     s.execute("presets.applyEffect", json!({"clip": b.0, "index": bi, "preset": "plain tint"})).unwrap();
 
@@ -655,7 +655,7 @@ fn set_test_layer(s: &mut Session, clip: ClipId, effect: &str, uid: u64) {
     let sid = s.state.active_sequence.unwrap();
     let it = Arc::make_mut(&mut s.project).sequence_mut(sid).unwrap().find_item_mut(clip).unwrap().1;
     let e = it.effects.iter_mut().find(|e| e.effect == effect).unwrap();
-    e.layer = Some(Box::new(filmcraft_project::graphic_design::LayerExtra { uid, ..Default::default() }));
+    e.layer = Some(Box::new(hopecut_pro_project::graphic_design::LayerExtra { uid, ..Default::default() }));
 }
 
 /// With no clicked UID to retain, an incoming UID that already belongs to another layer of the
@@ -712,7 +712,7 @@ fn a_preset_without_a_point_places_it_like_a_new_effect() {
     // the gradient's first corner)
     let fresh: Vec<_> = ids
         .map(|id| {
-            let mut e = filmcraft_project::find_effect(id).unwrap().instance();
+            let mut e = hopecut_pro_project::find_effect(id).unwrap().instance();
             match id {
                 "lens_flare" => e.params.remove("center"),
                 "four_color_gradient" => e.params.remove("p1"),

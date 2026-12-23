@@ -2,7 +2,7 @@
 //! Equalizer, Multiband Compressor, Dynamics): opened from Effect Controls ("Custom Setup ▸
 //! Edit…") and from a mixer effect slot, driven by automation id and by pointer drags.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also write PNGs of the windows (`fx-editor-*.png`).
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also write PNGs of the windows (`fx-editor-*.png`).
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, pointer_drag_by, save_snapshot, with_snapshots};
 use serde_json::{Value, json};

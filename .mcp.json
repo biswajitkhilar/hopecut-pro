@@ -1,11 +1,11 @@
 {
   "mcpServers": {
-    "filmcraft": {
-      "command": "target/release/filmcraft-cli",
+    "hopecut-pro": {
+      "command": "target/release/hopecut-pro-cli",
       "args": ["mcp", "--bridge", "127.0.0.1:9886"]
     },
-    "filmcraft-headless": {
-      "command": "target/release/filmcraft-cli",
+    "hopecut-pro-headless": {
+      "command": "target/release/hopecut-pro-cli",
       "args": ["mcp", "--demo"]
     }
   }

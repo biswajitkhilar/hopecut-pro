@@ -8,7 +8,7 @@
 //! | `file.closeAllProjects` / `file.closeAllOtherProjects` | File ▸ Close All Projects / Close All Other Projects |
 //! | `file.saveAsTemplate` | File ▸ Save as Template… (`file.templates`, `file.newProjectFromTemplate`) |
 //! | `file.importFromMediaBrowser` | File ▸ Import from Media Browser (⌥⌘I) |
-//! | `file.exportSelectionProject` | File ▸ Export ▸ Selection as FilmCraft Project… |
+//! | `file.exportSelectionProject` | File ▸ Export ▸ Selection as HopeCUT Pro Project… |
 //! | `file.exportAle` | File ▸ Export ▸ Avid Log Exchange… |
 //! | `file.mediaPropertiesFile` / `file.mediaProperties` | File ▸ Get Media File Properties for ▸ File… / Selection… (⇧⌘H) |
 //! | `file.projectSettings.general` / `.scratchDisks` | File ▸ Project Settings ▸ General… / Scratch Disks… (a video `videoDisplay` in General also sets the active sequence's display, in the same undo step) |
@@ -25,8 +25,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use filmcraft_project::{BinEntry, FindOp, FindQuery, FindRow, ItemId, ItemKind, MarkerKind, MediaRef, Project, SearchBin, TrackKind};
-use filmcraft_time::{Tick, TimeDisplay, TimeRange};
+use hopecut_pro_project::{BinEntry, FindOp, FindQuery, FindRow, ItemId, ItemKind, MarkerKind, MediaRef, Project, SearchBin, TrackKind};
+use hopecut_pro_time::{Tick, TimeDisplay, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -127,7 +127,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         }),
         spec(
             "file.exportSelectionProject",
-            "Selection as FilmCraft Project…",
+            "Selection as HopeCUT Pro Project…",
             &["File", "Export"],
             None,
             r#"{"path":str,"items":[id]?}"#,
@@ -338,7 +338,7 @@ fn only_one_project(_: &Session) -> std::result::Result<(), String> {
     Err("only one project is open".into())
 }
 
-const NO_CAPTIONS: &str = "the clip's media has no embedded captions FilmCraft can read (embedded CEA-608/708 caption streams are not supported yet)";
+const NO_CAPTIONS: &str = "the clip's media has no embedded captions HopeCUT Pro can read (embedded CEA-608/708 caption streams are not supported yet)";
 
 fn no_embedded_captions(_: &Session) -> std::result::Result<(), String> {
     Err(NO_CAPTIONS.into())
@@ -374,11 +374,11 @@ pub(crate) fn targets(s: &Session, p: &Value) -> Vec<ItemId> {
 }
 
 /// The media clip behind an item (subclips resolve to their parent).
-fn media_of(p: &Project, id: ItemId) -> Option<(ItemId, &filmcraft_project::MediaClip)> {
+fn media_of(p: &Project, id: ItemId) -> Option<(ItemId, &hopecut_pro_project::MediaClip)> {
     p.resolve_media(id).map(|(root, media, _)| (root, media))
 }
 
-fn file_path(m: &filmcraft_project::MediaClip) -> Option<&str> {
+fn file_path(m: &hopecut_pro_project::MediaClip) -> Option<&str> {
     match &m.media {
         MediaRef::File { path } => Some(path),
         MediaRef::Generator(_) => None,
@@ -455,7 +455,7 @@ fn new_search_bin(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| q.rows.iter().find(|r| !r.text.is_empty()).map(|r| r.text.clone()).unwrap_or_default());
     let b = s.edit("New Search Bin", |pr, _| {
-        let id = filmcraft_project::BinId(pr.alloc_id());
+        let id = hopecut_pro_project::BinId(pr.alloc_id());
         let b = SearchBin { id, name, query: q };
         pr.search_bins.push(b.clone());
         Ok(b)
@@ -519,7 +519,7 @@ pub struct FindState {
 }
 
 /// The marker search of a Find in the Markers scope.
-fn marker_query(f: &FindState) -> Result<filmcraft_project::find::markers::MarkerQuery> {
+fn marker_query(f: &FindState) -> Result<hopecut_pro_project::find::markers::MarkerQuery> {
     let text = f.query.rows.iter().find(|r| !r.text.is_empty()).map(|r| r.text.as_str()).unwrap_or_default();
     let p = json!({"text": text, "in": f.within, "caseSensitive": f.query.case_sensitive, "color": f.color, "kind": f.kind});
     crate::marker_find::query_p(&p, "edit.find")
@@ -528,8 +528,8 @@ fn marker_query(f: &FindState) -> Result<filmcraft_project::find::markers::Marke
 /// One timeline Find hit.
 #[derive(Clone, Debug, PartialEq)]
 enum Hit {
-    Clip(filmcraft_project::ClipId, Tick),
-    Marker(filmcraft_project::MarkerId, Tick),
+    Clip(hopecut_pro_project::ClipId, Tick),
+    Marker(hopecut_pro_project::MarkerId, Tick),
 }
 
 fn timeline_hits(s: &Session, f: &FindState) -> Vec<Hit> {
@@ -691,7 +691,7 @@ fn save_as_template(s: &mut Session, p: &Value) -> Result<Value> {
     proj.name = name.clone();
     proj.root.name = name.clone();
     let stored = crate::doc_path::project_for_document(&proj, Some(&path), |p| s.media.follow(p));
-    s.services.write_file(&path, &filmcraft_format::encode(&stored, false)).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    s.services.write_file(&path, &hopecut_pro_format::encode(&stored, false)).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     Ok(json!({"path": path, "name": name}))
 }
 
@@ -720,8 +720,8 @@ fn new_from_template(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         templates_dir(s).map(|d| d.join(format!("{}.fcproj", sanitize(t))).to_string_lossy().to_string()).unwrap_or_else(|| t.to_string())
     };
-    let bytes = s.services.read_file_bounded(&path, filmcraft_format::MAX_PROJECT_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let mut proj = filmcraft_format::decode(&bytes).map_err(|e| EngineError::Other(e.to_string()))?.project;
+    let bytes = s.services.read_file_bounded(&path, hopecut_pro_format::MAX_PROJECT_BYTES).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let mut proj = hopecut_pro_format::decode(&bytes).map_err(|e| EngineError::Other(e.to_string()))?.project;
     crate::doc_path::absolutize(&mut proj, Some(&path), crate::doc_path::FindMedia::of(s));
     if s.is_dirty() && !bool_p(p, "force").unwrap_or(false) {
         return Err(EngineError::Other("the project has unsaved changes: save it first, or pass {\"force\": true} to discard them".into()));
@@ -828,7 +828,7 @@ pub fn closure(p: &Project, roots: &[ItemId]) -> BTreeSet<ItemId> {
 
 /// A copy of `p` with only `keep` (bins that end up empty are dropped).
 pub fn project_subset(p: &Project, keep: &BTreeSet<ItemId>) -> Project {
-    fn prune(b: &mut filmcraft_project::Bin, keep: &BTreeSet<ItemId>) {
+    fn prune(b: &mut hopecut_pro_project::Bin, keep: &BTreeSet<ItemId>) {
         b.children.retain_mut(|c| match c {
             BinEntry::Item(i) => keep.contains(i),
             BinEntry::Bin(x) => {
@@ -866,7 +866,7 @@ fn export_selection(s: &mut Session, p: &Value) -> Result<Value> {
     sub.name = name.clone();
     sub.root.name = name;
     let stored = crate::doc_path::project_for_document(&sub, Some(&path), |p| s.media.follow(p));
-    s.services.write_file(&path, &filmcraft_format::encode(&stored, false)).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    s.services.write_file(&path, &hopecut_pro_format::encode(&stored, false)).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     Ok(json!({"path": path, "items": keep.iter().map(|i| i.0).collect::<Vec<_>>()}))
 }
 
@@ -881,11 +881,11 @@ fn export_ale(s: &mut Session, p: &Value) -> Result<Value> {
         s.project.root.all_items(&mut items);
     }
     let resolved = crate::doc_path::resolved_project(&s.project, |p| s.media.follow(p));
-    let doc = filmcraft_interchange::ale::export_items(&resolved, &items);
+    let doc = hopecut_pro_interchange::ale::export_items(&resolved, &items);
     if doc.rows.is_empty() {
         return Err(EngineError::Other("none of the items is a clip that can be logged".into()));
     }
-    s.services.write_file(&path, filmcraft_interchange::ale::write(&doc).as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    s.services.write_file(&path, hopecut_pro_interchange::ale::write(&doc).as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     Ok(json!({"path": path, "clips": doc.rows.len()}))
 }
 
@@ -894,7 +894,7 @@ fn export_ale(s: &mut Session, p: &Value) -> Result<Value> {
 // ---------------------------------------------------------------------------------------------
 
 /// File properties of a probed media file (Get Media File Properties).
-pub fn info_json(name: &str, path: Option<&str>, info: &filmcraft_media::MediaInfo) -> Value {
+pub fn info_json(name: &str, path: Option<&str>, info: &hopecut_pro_media::MediaInfo) -> Value {
     let rate = info.frame_rate();
     let secs = info.duration.seconds();
     let mut v = json!({
@@ -903,8 +903,8 @@ pub fn info_json(name: &str, path: Option<&str>, info: &filmcraft_media::MediaIn
         "type": format!("{:?}", info.kind),
         "container": info.container,
         "fileSize": info.file_size,
-        "duration": {"ticks": info.duration.0, "seconds": secs, "timecode": filmcraft_time::format_timecode_frames(rate.frame_at(info.duration), rate, info.drop_frame_timecode)},
-        "startTimecode": info.start_timecode.map(|f| filmcraft_time::format_timecode_frames(f, rate, info.drop_frame_timecode)),
+        "duration": {"ticks": info.duration.0, "seconds": secs, "timecode": hopecut_pro_time::format_timecode_frames(rate.frame_at(info.duration), rate, info.drop_frame_timecode)},
+        "startTimecode": info.start_timecode.map(|f| hopecut_pro_time::format_timecode_frames(f, rate, info.drop_frame_timecode)),
         "dataRateKbps": info.file_size.filter(|_| secs > 0.0).map(|b| (b as f64 * 8.0 / secs / 1000.0).round()),
     });
     if let Some(vs) = &info.video {
@@ -954,10 +954,10 @@ fn pair_p(p: &Value, k: &str) -> Option<(f64, f64)> {
     Some((a.first()?.as_f64()?.clamp(0.0, 50.0), a.get(1)?.as_f64()?.clamp(0.0, 50.0)))
 }
 
-pub const RENDERER_GPU: &str = "FilmCraft GPU Acceleration (wgpu)";
-pub const RENDERER_SOFTWARE: &str = "FilmCraft Software Only (CPU)";
+pub const RENDERER_GPU: &str = "HopeCUT Pro GPU Acceleration (wgpu)";
+pub const RENDERER_SOFTWARE: &str = "HopeCUT Pro Software Only (CPU)";
 
-fn general_json(st: &filmcraft_project::ProjectSettings) -> Value {
+fn general_json(st: &hopecut_pro_project::ProjectSettings) -> Value {
     json!({
         "renderer": st.renderer,
         "renderers": [RENDERER_GPU, RENDERER_SOFTWARE],
@@ -1031,7 +1031,7 @@ pub fn scratch_paths(s: &Session) -> Value {
     let same = |o: &Option<String>| o.clone().or(project_dir.clone()).unwrap_or_else(|| "(data directory until the project is saved)".into());
     let auto_save = match s.path.as_deref() {
         Some(p) => trusted_scratch(sc.auto_save.as_deref(), Some(p), &s.prefs.auto_save.scratch_folders)
-            .unwrap_or_else(|| filmcraft_format::autosave::auto_save_dir(std::path::Path::new(p)))
+            .unwrap_or_else(|| hopecut_pro_format::autosave::auto_save_dir(std::path::Path::new(p)))
             .to_string_lossy()
             .to_string(),
         None => same(&None),
@@ -1050,7 +1050,7 @@ pub fn scratch_paths(s: &Session) -> Value {
 }
 
 /// Render previews folder of the open project: Scratch Disks ▸ Video Previews / `<project
-/// name>`, else `FilmCraft Previews/<project name>` next to the project (None while unsaved).
+/// name>`, else `HopeCUT Pro Previews/<project name>` next to the project (None while unsaved).
 pub fn previews_dir(s: &Session) -> Option<std::path::PathBuf> {
     s.path.as_deref().map(|p| previews_dir_for(&s.project, p, &s.prefs.auto_save.scratch_folders))
 }
@@ -1067,7 +1067,7 @@ pub fn previews_dir_for(project: &Project, path: &str, chosen: &[String]) -> std
 }
 
 /// The Scratch Disks folder `dir` from the settings of the project saved at `project_path`, if
-/// FilmCraft may write there: a folder chosen in Project Settings ▸ Scratch Disks on this computer
+/// HopeCUT Pro may write there: a folder chosen in Project Settings ▸ Scratch Disks on this computer
 /// (`chosen`, kept in the preferences), or a folder inside the project's own folder. Other folders
 /// named in a project file, and paths [`crate::doc_path::resolve`] refuses (other computers,
 /// devices), give None: the default location.
@@ -1119,7 +1119,7 @@ pub(crate) fn remember_scratch_folders(s: &mut Session, dirs: &[String]) {
 }
 
 /// Log and tell the user once when the project just opened names Scratch Disks folders that
-/// FilmCraft will not write to (see [`trusted_scratch`]).
+/// HopeCUT Pro will not write to (see [`trusted_scratch`]).
 pub(crate) fn warn_untrusted_scratch(s: &mut Session) {
     let sc = &s.project.settings.scratch;
     let ignored: Vec<String> = [&sc.auto_save, &sc.video_previews, &sc.captured, &sc.audio_previews]
@@ -1184,7 +1184,7 @@ pub(crate) fn openable_original(path: &str) -> std::result::Result<(), String> {
     if !real.is_file() {
         return Err(format!("“{name}” is not a file"));
     }
-    if !filmcraft_media::is_importable(std::path::Path::new(path)) || !filmcraft_media::is_importable(&real) {
+    if !hopecut_pro_media::is_importable(std::path::Path::new(path)) || !hopecut_pro_media::is_importable(&real) {
         return Err(format!("Edit Original opens media files only; “{name}” is not one"));
     }
     Ok(())
@@ -1245,7 +1245,7 @@ fn xml_escape(s: &str) -> String {
 
 /// An XMP packet (ISO 16684-1) with the item's name and log metadata (Dublin Core and the XMP
 /// Dynamic Media schema).
-pub fn xmp_packet(it: &filmcraft_project::ProjectItem) -> String {
+pub fn xmp_packet(it: &hopecut_pro_project::ProjectItem) -> String {
     let meta = |k: &str| it.metadata.iter().find(|(x, _)| x.eq_ignore_ascii_case(k)).map(|(_, v)| xml_escape(v));
     let mut body = format!("   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:title>\n", xml_escape(&it.name));
     if let Some(d) = meta("Description") {
@@ -1257,7 +1257,7 @@ pub fn xmp_packet(it: &filmcraft_project::ProjectItem) -> String {
         }
     }
     format!(
-        "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:xmpDM=\"http://ns.adobe.com/xmp/1.0/DynamicMedia/\" xmp:CreatorTool=\"FilmCraft\">\n{body}  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>\n"
+        "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:xmpDM=\"http://ns.adobe.com/xmp/1.0/DynamicMedia/\" xmp:CreatorTool=\"HopeCUT Pro\">\n{body}  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>\n"
     )
 }
 
@@ -1284,7 +1284,7 @@ fn update_metadata(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let side = sidecar_path(&file);
         if let Ok(old) = s.services.read_file(&side)
-            && !String::from_utf8_lossy(&old).contains("xmp:CreatorTool=\"FilmCraft\"")
+            && !String::from_utf8_lossy(&old).contains("xmp:CreatorTool=\"HopeCUT Pro\"")
         {
             skipped.push(json!({"item": id.0, "path": side, "reason": "an XMP file written by another application exists"}));
             continue;
@@ -1358,7 +1358,7 @@ fn place_selection(s: &mut Session, p: &Value) -> Result<Value> {
     let mut plan: Vec<(ItemId, TimeRange)> = Vec::new();
     for id in &items {
         let Some(mut r) = crate::clip_ops::item_range(&s.project, *id, s.prefs.timeline.still_duration(s.sequence_rate())) else { continue };
-        let is_still = s.project.item(*id).and_then(|i| i.as_media()).is_some_and(|m| matches!(m.info.kind, filmcraft_media::MediaKind::Still));
+        let is_still = s.project.item(*id).and_then(|i| i.as_media()).is_some_and(|m| matches!(m.info.kind, hopecut_pro_media::MediaKind::Still));
         if is_still && let Some(d) = still {
             r = TimeRange::new(r.start, d);
         }
@@ -1403,7 +1403,7 @@ fn place_selection(s: &mut Session, p: &Value) -> Result<Value> {
             let mut links = std::collections::HashMap::new();
             for t in q.video_tracks.iter_mut().chain(q.audio_tracks.iter_mut()) {
                 if !t.locked && (t.sync_lock || dests.contains(&t.id)) {
-                    filmcraft_edit::insert_track_gap(t, first, len, ctx, &mut links);
+                    hopecut_pro_edit::insert_track_gap(t, first, len, ctx, &mut links);
                 }
             }
             Ok(())
@@ -1446,7 +1446,7 @@ fn place_selection(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let clips: Vec<u64> = placed.iter().flat_map(|(_, ids)| ids.iter().map(|c| c.0)).collect();
-    s.state.selection = clips.iter().map(|c| filmcraft_project::ClipId(*c)).collect();
+    s.state.selection = clips.iter().map(|c| hopecut_pro_project::ClipId(*c)).collect();
     Ok(json!({"placed": placed.len(), "clips": clips, "transitions": transitions, "starts": starts.iter().map(|t| t.0).collect::<Vec<_>>()}))
 }
 
@@ -1459,9 +1459,9 @@ fn place_selection(s: &mut Session, p: &Value) -> Result<Value> {
 pub fn system_report() -> Value {
     let cpus = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     let formats: Vec<Value> =
-        filmcraft_export::Format::ALL.iter().map(|f| json!({"format": f.label(), "available": filmcraft_export::available(*f)})).collect();
+        hopecut_pro_export::Format::ALL.iter().map(|f| json!({"format": f.label(), "available": hopecut_pro_export::available(*f)})).collect();
     json!({
-        "app": format!("FilmCraft {}", env!("CARGO_PKG_VERSION")),
+        "app": format!("HopeCUT Pro {}", env!("CARGO_PKG_VERSION")),
         "os": std::env::consts::OS,
         "family": std::env::consts::FAMILY,
         "arch": std::env::consts::ARCH,

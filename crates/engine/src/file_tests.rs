@@ -24,7 +24,7 @@ fn saved_file_is_versioned_and_save_copy_keeps_state() {
     let mut s = demo();
     s.execute("file.saveAs", json!({"path": path})).unwrap();
     let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(v["schema_version"], filmcraft_format::SCHEMA_VERSION);
+    assert_eq!(v["schema_version"], hopecut_pro_format::SCHEMA_VERSION);
     assert_eq!(v["format"], "filmcraft.project");
     s.execute("sequence.addEdit", json!({"seconds": 1.0})).unwrap();
     assert!(s.is_dirty());
@@ -64,15 +64,15 @@ fn legacy_project_opens_and_first_save_keeps_a_backup() {
     assert!(backup.ends_with("old (schema v1 backup).fcproj"), "{backup}");
     assert_eq!(std::fs::read(&backup).unwrap(), std::fs::read(&fixture).unwrap());
     let v: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(v["schema_version"], filmcraft_format::SCHEMA_VERSION);
+    assert_eq!(v["schema_version"], hopecut_pro_format::SCHEMA_VERSION);
     // Second save: no new backup.
     assert!(s.execute("file.save", json!({})).unwrap()["backup"].is_null());
     // A file from the future is refused clearly.
     let mut v = v;
-    v["schema_version"] = json!(filmcraft_format::SCHEMA_VERSION + 1);
+    v["schema_version"] = json!(hopecut_pro_format::SCHEMA_VERSION + 1);
     std::fs::write(&path, serde_json::to_vec(&v).unwrap()).unwrap();
     let e = Session::default().execute("file.open", json!({"path": p})).unwrap_err().to_string();
-    assert!(e.contains("newer version of FilmCraft"), "{e}");
+    assert!(e.contains("newer version of HopeCUT Pro"), "{e}");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -108,7 +108,7 @@ fn failed_save_as_keeps_the_project_name() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// A bounded read refuses an oversize file before its bytes are read (audit: FilmCraft F1).
+/// A bounded read refuses an oversize file before its bytes are read (audit: HopeCUT Pro F1).
 #[test]
 fn bounded_read_refuses_a_file_over_the_limit() {
     let d = temp_dir("bounded-read");
@@ -249,27 +249,27 @@ fn media_paths_are_stored_relative_to_the_project_file() {
     let media = d.join("media");
     std::fs::create_dir_all(&media).unwrap();
     let clip = media.join("clip.mov");
-    crate::media_test_util::make_movie(&clip, filmcraft_media::DemoScene::OceanSunset, 64, 36, 4);
+    crate::media_test_util::make_movie(&clip, hopecut_pro_media::DemoScene::OceanSunset, 64, 36, 4);
     let mut s = Session::default();
     let r = s.execute("file.import", json!({"paths": [clip.to_string_lossy()]})).unwrap();
     assert_eq!(r["errors"], json!([]), "{r}");
-    let item = filmcraft_project::ItemId(r["items"][0].as_u64().unwrap());
+    let item = hopecut_pro_project::ItemId(r["items"][0].as_u64().unwrap());
     let proj = d.join("cut.fcproj");
     s.execute("file.saveAs", json!({"path": proj.to_string_lossy()})).unwrap();
     // the file holds the relative form; the session keeps the path it imported
-    let loaded = filmcraft_format::decode(&std::fs::read(&proj).unwrap()).unwrap();
+    let loaded = hopecut_pro_format::decode(&std::fs::read(&proj).unwrap()).unwrap();
     let m = loaded.project.item(item).and_then(|i| i.as_media()).unwrap();
-    assert_eq!(m.media, filmcraft_project::MediaRef::File { path: "media/clip.mov".into() });
+    assert_eq!(m.media, hopecut_pro_project::MediaRef::File { path: "media/clip.mov".into() });
     assert!(
-        matches!(&s.project.item(item).unwrap().as_media().unwrap().media, filmcraft_project::MediaRef::File { path } if path == clip.to_string_lossy().as_ref())
+        matches!(&s.project.item(item).unwrap().as_media().unwrap().media, hopecut_pro_project::MediaRef::File { path } if path == clip.to_string_lossy().as_ref())
     );
     // Save As to another folder rebases the stored path, it does not blindly copy it.
     let other = d.join("nested").join("saveas.fcproj");
     std::fs::create_dir_all(other.parent().unwrap()).unwrap();
     s.execute("file.saveAs", json!({"path": other.to_string_lossy()})).unwrap();
-    let loaded = filmcraft_format::decode(&std::fs::read(&other).unwrap()).unwrap();
+    let loaded = hopecut_pro_format::decode(&std::fs::read(&other).unwrap()).unwrap();
     let m = loaded.project.item(item).and_then(|i| i.as_media()).unwrap();
-    assert_eq!(m.media, filmcraft_project::MediaRef::File { path: "../media/clip.mov".into() });
+    assert_eq!(m.media, hopecut_pro_project::MediaRef::File { path: "../media/clip.mov".into() });
     // Move the whole folder: the moved project opens with its media found.
     // Windows does not rename a folder with files open in it: close the session first.
     drop(s);
@@ -280,7 +280,7 @@ fn media_paths_are_stored_relative_to_the_project_file() {
     let r = t.execute("file.open", json!({"path": moved.join("cut.fcproj").to_string_lossy()})).unwrap();
     assert_eq!(r["missingMedia"], json!(0), "{r}");
     let m = t.project.item(item).and_then(|i| i.as_media()).unwrap();
-    assert_eq!(m.media, filmcraft_project::MediaRef::File { path: moved.join("media").join("clip.mov").to_string_lossy().into_owned() });
+    assert_eq!(m.media, hopecut_pro_project::MediaRef::File { path: moved.join("media").join("clip.mov").to_string_lossy().into_owned() });
     // A file written by an older build holds absolute paths; it opens and finds its media too.
     let mut doc: Value = serde_json::from_slice(&std::fs::read(moved.join("cut.fcproj")).unwrap()).unwrap();
     doc["project"]["items"][item.0.to_string()]["kind"]["Media"]["media"]["File"]["path"] = json!(moved.join("media").join("clip.mov").to_string_lossy());
@@ -293,10 +293,10 @@ fn media_paths_are_stored_relative_to_the_project_file() {
 }
 
 /// The media and proxy paths of `item` in a loaded project.
-fn file_paths(p: &filmcraft_project::Project, item: filmcraft_project::ItemId) -> (String, Option<String>) {
+fn file_paths(p: &hopecut_pro_project::Project, item: hopecut_pro_project::ItemId) -> (String, Option<String>) {
     let m = p.item(item).and_then(|i| i.as_media()).unwrap();
-    let path = |r: &filmcraft_project::MediaRef| match r {
-        filmcraft_project::MediaRef::File { path } => path.clone(),
+    let path = |r: &hopecut_pro_project::MediaRef| match r {
+        hopecut_pro_project::MediaRef::File { path } => path.clone(),
         other => panic!("not a file: {other:?}"),
     };
     (path(&m.media), m.proxy.as_ref().map(path))
@@ -313,11 +313,11 @@ fn a_project_file_copied_away_from_its_media_still_finds_it() {
     std::fs::create_dir_all(template_dir.join("media")).unwrap();
     let clip = template_dir.join("media").join("logo.mov");
     let proxy = template_dir.join("media").join("logo proxy.mov");
-    crate::media_test_util::make_movie(&clip, filmcraft_media::DemoScene::OceanSunset, 64, 36, 4);
-    crate::media_test_util::make_movie(&proxy, filmcraft_media::DemoScene::OceanSunset, 32, 18, 4);
+    crate::media_test_util::make_movie(&clip, hopecut_pro_media::DemoScene::OceanSunset, 64, 36, 4);
+    crate::media_test_util::make_movie(&proxy, hopecut_pro_media::DemoScene::OceanSunset, 32, 18, 4);
     let mut s = Session::default();
     let r = s.execute("file.import", json!({"paths": [clip.to_string_lossy()]})).unwrap();
-    let item = filmcraft_project::ItemId(r["items"][0].as_u64().unwrap());
+    let item = hopecut_pro_project::ItemId(r["items"][0].as_u64().unwrap());
     s.execute("media.attachProxies", json!({"item": item.0, "path": proxy.to_string_lossy()})).unwrap();
     let template = template_dir.join("intro.fcproj");
     s.execute("file.saveAs", json!({"path": template.to_string_lossy()})).unwrap();
@@ -325,7 +325,7 @@ fn a_project_file_copied_away_from_its_media_still_finds_it() {
     drop(s);
 
     // The file stores both paths relative, as #3067 asks.
-    let stored = filmcraft_format::decode(&std::fs::read(&template).unwrap()).unwrap().project;
+    let stored = hopecut_pro_format::decode(&std::fs::read(&template).unwrap()).unwrap().project;
     let (media, proxy_path) = file_paths(&stored, item);
     assert!(!std::path::Path::new(&media).is_absolute() && !std::path::Path::new(proxy_path.as_deref().unwrap()).is_absolute());
 
@@ -393,14 +393,14 @@ fn open_demo_project_clears_saved_path_so_save_does_not_overwrite() {
     let mut reopen = Session::default();
     reopen.execute("file.open", json!({"path": original})).unwrap();
     assert!(
-        reopen.project.root.children.iter().any(|e| matches!(e, filmcraft_project::BinEntry::Bin(b) if b.name == "ORIGINAL")),
+        reopen.project.root.children.iter().any(|e| matches!(e, hopecut_pro_project::BinEntry::Bin(b) if b.name == "ORIGINAL")),
         "original.fcproj still has the ORIGINAL bin"
     );
     let _ = std::fs::remove_dir_all(&d);
 }
 
 /// The Demo Project's name, which its auto-save versions are named after.
-const DEMO: &str = "FilmCraft – Demo Project";
+const DEMO: &str = "HopeCUT Pro – Demo Project";
 
 fn snapshot_session(tag: &str) -> (Session, std::path::PathBuf) {
     let d = std::env::temp_dir().join(format!("fc-{tag}-{}", std::process::id()));
@@ -426,7 +426,7 @@ fn new_project_snapshots_a_dirty_never_saved_project_first() {
     let r = s.execute("file.newProject", json!({"name": "Next"})).unwrap();
     let snap = r["snapshot"].as_str().expect("returns the snapshot path").to_string();
     assert_eq!(listed_auto_saves(&mut s, DEMO), vec![snap.clone()]);
-    let restored = filmcraft_format::decode(&std::fs::read(&snap).unwrap()).unwrap();
+    let restored = hopecut_pro_format::decode(&std::fs::read(&snap).unwrap()).unwrap();
     assert_eq!(restored.project, before, "the snapshot holds the replaced project");
     assert_eq!(s.project.name, "Next");
 }
@@ -456,7 +456,7 @@ fn open_snapshots_a_dirty_project_first() {
     let r = s.execute("file.open", json!({"path": other})).unwrap();
     let snap = r["snapshot"].as_str().expect("snapshot path").to_string();
     assert_eq!(listed_auto_saves(&mut s, DEMO).len(), 1);
-    let restored = filmcraft_format::decode(&std::fs::read(&snap).unwrap()).unwrap();
+    let restored = hopecut_pro_format::decode(&std::fs::read(&snap).unwrap()).unwrap();
     assert_eq!(restored.project, before);
 }
 
@@ -549,7 +549,7 @@ fn a_snapshot_that_cannot_be_kept_refuses_the_replacement() {
     s.prefs.auto_save.max_versions = 1;
     s.execute("file.openDemoProject", json!({})).unwrap();
     s.execute("sequence.addEdit", json!({"seconds": 1.0})).unwrap();
-    let dir = d.join(filmcraft_format::autosave::AUTO_SAVE_DIR);
+    let dir = d.join(hopecut_pro_format::autosave::AUTO_SAVE_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(format!("{DEMO}-2026-01-01_00-00-00-9223372036854775807.fcproj")), b"x").unwrap();
     let e = s.execute("file.newProject", json!({"name": "Next"})).unwrap_err().to_string();
@@ -604,15 +604,15 @@ fn a_snapshot_keeps_document_relative_media_pointing_at_the_original_files() {
     let id = *s.project.items.iter().find(|(_, i)| i.as_media().is_some()).map(|(id, _)| id).unwrap();
     let relative = "media/clip.mp4";
     let mut p = (*s.project).clone();
-    p.items.get_mut(&id).and_then(|i| i.as_media_mut()).unwrap().media = filmcraft_project::MediaRef::File { path: relative.into() };
+    p.items.get_mut(&id).and_then(|i| i.as_media_mut()).unwrap().media = hopecut_pro_project::MediaRef::File { path: relative.into() };
     let cut = films.join("cut.fcproj").to_string_lossy().to_string();
-    std::fs::write(&cut, filmcraft_format::encode(&p, false)).unwrap();
+    std::fs::write(&cut, hopecut_pro_format::encode(&p, false)).unwrap();
     s.execute("file.open", json!({"path": cut})).unwrap();
     s.execute("sequence.addEdit", json!({"seconds": 1.0})).unwrap();
     let snap = s.execute("file.newProject", json!({"name": "Next"})).unwrap()["snapshot"].as_str().unwrap().to_string();
-    let restored = filmcraft_format::decode(&std::fs::read(&snap).unwrap()).unwrap().project;
+    let restored = hopecut_pro_format::decode(&std::fs::read(&snap).unwrap()).unwrap().project;
     let want = films.join(relative).to_string_lossy().to_string();
-    let Some(filmcraft_project::MediaRef::File { path }) = restored.items.get(&id).and_then(|i| i.as_media()).map(|m| m.media.clone()) else {
+    let Some(hopecut_pro_project::MediaRef::File { path }) = restored.items.get(&id).and_then(|i| i.as_media()).map(|m| m.media.clone()) else {
         panic!("file media")
     };
     // read the way a document's stored paths are read: relative to the snapshot's own folder
@@ -650,7 +650,7 @@ fn the_demo_project_does_not_replace_unsaved_changes_silently() {
     t.execute("sequence.addEdit", json!({"seconds": 1.0})).unwrap();
     let edited = (*t.project).clone();
     let snap = t.execute("file.openDemoProject", json!({})).unwrap()["snapshot"].as_str().expect("snapshot path").to_string();
-    assert_eq!(filmcraft_format::decode(&std::fs::read(&snap).unwrap()).unwrap().project, edited);
+    assert_eq!(hopecut_pro_format::decode(&std::fs::read(&snap).unwrap()).unwrap().project, edited);
     // dropping the changes on purpose
     s.execute("file.openDemoProject", json!({"force": true})).unwrap();
 }
@@ -679,13 +679,13 @@ fn a_snapshot_and_an_auto_save_in_the_same_second_both_survive() {
     s.execute("file.openDemoProject", json!({})).unwrap();
     s.execute("sequence.addEdit", json!({"seconds": 1.0})).unwrap();
     let replaced = (*s.project).clone();
-    // a project of the same name, so both write `FilmCraft Demo-<second>`
+    // a project of the same name, so both write `HopeCUT Pro Demo-<second>`
     let snap = s.execute("file.newProject", json!({"name": DEMO})).unwrap()["snapshot"].as_str().unwrap().to_string();
     s.execute("file.newSequence", json!({"name": "S", "width": 1280, "height": 720, "fps": 24})).unwrap();
     let worker = s.execute("file.autoSaveNow", json!({})).unwrap()["path"].as_str().expect("the worker wrote a version").to_string();
     assert_ne!(snap, worker, "two writers, two files");
-    assert_eq!(filmcraft_format::decode(&std::fs::read(&snap).unwrap()).unwrap().project, replaced, "the snapshot keeps the replaced project");
-    assert_ne!(filmcraft_format::decode(&std::fs::read(&worker).unwrap()).unwrap().project, replaced);
+    assert_eq!(hopecut_pro_format::decode(&std::fs::read(&snap).unwrap()).unwrap().project, replaced, "the snapshot keeps the replaced project");
+    assert_ne!(hopecut_pro_format::decode(&std::fs::read(&worker).unwrap()).unwrap().project, replaced);
     assert_eq!(listed_auto_saves(&mut s, DEMO).len(), 2);
 }
 
@@ -705,7 +705,7 @@ fn reopening_the_open_project_keeps_its_unsaved_edits() {
     let snap = r["snapshot"].as_str().expect("the edits were kept").to_string();
     assert!(listed_auto_saves(&mut s, "film").contains(&snap), "listed with the project's versions");
     assert!(s.drain_events().iter().any(|e| matches!(e, Event::Toast { message, .. } if message.contains("auto-save"))), "the user is told");
-    let back = filmcraft_format::decode(&std::fs::read(&snap).unwrap()).unwrap().project;
+    let back = hopecut_pro_format::decode(&std::fs::read(&snap).unwrap()).unwrap().project;
     assert_eq!(back, edited, "the snapshot holds the edit");
 }
 

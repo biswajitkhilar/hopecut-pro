@@ -28,36 +28,36 @@ pub(crate) fn rgb(rgba: &[u8], w: u32, h: u32) -> Result<Vec<u8>> {
 
 /// An uncompressed Targa file in bottom-up order.
 pub(crate) fn tga(rgba: &[u8], w: u32, h: u32, alpha: bool) -> Result<Vec<u8>> {
-    craft_tga::rgba8_raw::encode_rgba8_raw(rgba, w, h, alpha).map_err(|e| match e {
-        craft_tga::rgba8_raw::Rgba8EncodeError::FrameSize => ExportError::Encode("frame size".into()),
-        craft_tga::rgba8_raw::Rgba8EncodeError::Dimensions => ExportError::Unsupported(format!("Targa frames are at most 65535×65535 (got {w}×{h})")),
-        craft_tga::rgba8_raw::Rgba8EncodeError::OutOfMemory => ExportError::Encode(format!("out of memory for a {w}×{h} Targa frame")),
+    webyt_tga::rgba8_raw::encode_rgba8_raw(rgba, w, h, alpha).map_err(|e| match e {
+        webyt_tga::rgba8_raw::Rgba8EncodeError::FrameSize => ExportError::Encode("frame size".into()),
+        webyt_tga::rgba8_raw::Rgba8EncodeError::Dimensions => ExportError::Unsupported(format!("Targa frames are at most 65535×65535 (got {w}×{h})")),
+        webyt_tga::rgba8_raw::Rgba8EncodeError::OutOfMemory => ExportError::Encode(format!("out of memory for a {w}×{h} Targa frame")),
     })
 }
 
 /// A 10-bit RGB DPX file.
 pub(crate) fn dpx(rgba: &[u8], w: u32, h: u32) -> Result<Vec<u8>> {
-    craft_dpx::rgba8_dpx10::encode_rgba8_dpx10(rgba, w, h, "FilmCraft").map_err(|e| match e {
-        craft_dpx::rgba8_dpx10::Rgba8EncodeError::FrameSize => ExportError::Encode("frame size".into()),
-        craft_dpx::rgba8_dpx10::Rgba8EncodeError::TooLarge => ExportError::Unsupported(format!("a {w}×{h} DPX frame exceeds 4 GB")),
-        craft_dpx::rgba8_dpx10::Rgba8EncodeError::OutOfMemory => ExportError::Encode(format!("out of memory for a {w}×{h} DPX frame")),
+    webyt_dpx::rgba8_dpx10::encode_rgba8_dpx10(rgba, w, h, "HopeCUT Pro").map_err(|e| match e {
+        webyt_dpx::rgba8_dpx10::Rgba8EncodeError::FrameSize => ExportError::Encode("frame size".into()),
+        webyt_dpx::rgba8_dpx10::Rgba8EncodeError::TooLarge => ExportError::Unsupported(format!("a {w}×{h} DPX frame exceeds 4 GB")),
+        webyt_dpx::rgba8_dpx10::Rgba8EncodeError::OutOfMemory => ExportError::Encode(format!("out of memory for a {w}×{h} DPX frame")),
     })
 }
 
 #[cfg(test)]
-use craft_exr::rgba8::{half, rle};
+use webyt_exr::rgba8::{half, rle};
 
-/// Write a scanline OpenEXR using FilmCraft's color conversion table.
+/// Write a scanline OpenEXR using HopeCUT Pro's color conversion table.
 pub(crate) fn exr(rgba: &[u8], w: u32, h: u32, alpha: bool, compression: ExrCompression) -> Result<Vec<u8>> {
     let compression = match compression {
-        ExrCompression::None => craft_exr::rgba8::Compression::None,
-        ExrCompression::Rle => craft_exr::rgba8::Compression::Rle,
-        ExrCompression::Zips => craft_exr::rgba8::Compression::Zips,
-        ExrCompression::Zip => craft_exr::rgba8::Compression::Zip,
+        ExrCompression::None => webyt_exr::rgba8::Compression::None,
+        ExrCompression::Rle => webyt_exr::rgba8::Compression::Rle,
+        ExrCompression::Zips => webyt_exr::rgba8::Compression::Zips,
+        ExrCompression::Zip => webyt_exr::rgba8::Compression::Zip,
     };
-    craft_exr::rgba8::write_rgba8(rgba, w, h, alpha, compression, filmcraft_color::srgb_u8_to_linear_table()).map_err(|e| match e {
-        craft_exr::rgba8::Error::FrameSize => ExportError::Encode("frame size".into()),
-        craft_exr::rgba8::Error::TooLarge => ExportError::Unsupported(format!("an OpenEXR frame of {w}×{h} is too large")),
+    webyt_exr::rgba8::write_rgba8(rgba, w, h, alpha, compression, hopecut_pro_color::srgb_u8_to_linear_table()).map_err(|e| match e {
+        webyt_exr::rgba8::Error::FrameSize => ExportError::Encode("frame size".into()),
+        webyt_exr::rgba8::Error::TooLarge => ExportError::Unsupported(format!("an OpenEXR frame of {w}×{h} is too large")),
     })
 }
 
@@ -270,22 +270,22 @@ mod tests {
         }
     }
 
-    /// What FilmCraft exports as OpenEXR, FilmCraft opens again (the media crate's reader, which
+    /// What HopeCUT Pro exports as OpenEXR, HopeCUT Pro opens again (the media crate's reader, which
     /// image-sequence import uses): the same pixels in every compression, in linear light.
     #[test]
     fn exported_exr_reopens_with_the_same_pixels() {
         let (px, w, h) = picture();
-        let floats = |d: &filmcraft_media::still::exr::Decoded| match &d.frame.data {
-            filmcraft_frame::PixelData::RgbaF32(p) => p.clone(),
+        let floats = |d: &hopecut_pro_media::still::exr::Decoded| match &d.frame.data {
+            hopecut_pro_frame::PixelData::RgbaF32(p) => p.clone(),
             _ => panic!("EXR frames are float"),
         };
         for alpha in [false, true] {
-            let open = |c| filmcraft_media::still::exr::decode("x.exr", &exr(&px, w, h, alpha, c).unwrap()).unwrap();
+            let open = |c| hopecut_pro_media::still::exr::decode("x.exr", &exr(&px, w, h, alpha, c).unwrap()).unwrap();
             let plain = open(ExrCompression::None);
             assert_eq!((plain.frame.width, plain.frame.height), (w, h));
             let want = floats(&plain);
             // pixel (5, 3) is opaque: its colour is the sRGB value in linear light
-            let table = filmcraft_color::srgb_u8_to_linear_table();
+            let table = hopecut_pro_color::srgb_u8_to_linear_table();
             let at = ((3 * w + 5) * 4) as usize;
             for (k, v) in px[at..at + 3].iter().enumerate() {
                 let (got, meant) = (want[at + k], table[usize::from(*v)]);
@@ -301,11 +301,11 @@ mod tests {
     /// light, premultiplied alpha, rows top to bottom; in every compression.
     #[test]
     fn exr_decodes_in_ffmpeg() {
-        let Some(ffmpeg) = filmcraft_testkit::ffmpeg_or_skip("OpenEXR stills") else { return };
+        let Some(ffmpeg) = hopecut_pro_testkit::ffmpeg_or_skip("OpenEXR stills") else { return };
         let (px, w, h) = picture();
-        let dir = filmcraft_testkit::fixtures::workspace_root().join("target").join("export-tests").join(format!("exr-{}", std::process::id()));
+        let dir = hopecut_pro_testkit::fixtures::workspace_root().join("target").join("export-tests").join(format!("exr-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let lin = filmcraft_color::srgb_u8_to_linear_table();
+        let lin = hopecut_pro_color::srgb_u8_to_linear_table();
         for c in ExrCompression::ALL {
             for alpha in [false, true] {
                 let path = dir.join(format!("f{alpha}-{c:?}.exr"));

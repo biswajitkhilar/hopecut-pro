@@ -7,16 +7,16 @@
 //! failing that the frame asked for a refresh earlier, so the picture follows a scrub or a value
 //! that is dragged instead of waiting for the mouse to rest.
 
-use craft::theme::TypeRole;
-use craft_ui::contract::{Props as _, Show as _, ShowContainer as _};
-use craft_ui::display::{Shade, Text};
-use craft_ui::layout_components::Stack;
+use webyt::theme::TypeRole;
+use webyt_ui::contract::{Props as _, Show as _, ShowContainer as _};
+use webyt_ui::display::{Shade, Text};
+use webyt_ui::layout_components::Stack;
 use egui::{Rect, pos2, vec2};
-use filmcraft_project::ItemKind;
-use filmcraft_time::{Tick, TimeDisplay, format_time};
+use hopecut_pro_project::ItemKind;
+use hopecut_pro_time::{Tick, TimeDisplay, format_time};
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Target};
 use crate::panels::monitor_view;
 use crate::state::DisplayMode;
@@ -28,7 +28,7 @@ pub enum Which {
 }
 
 /// A monitor's transient runtime state in `UiState::monitors`: Source is slot 0, Program slot 1.
-pub(crate) fn runtime(app: &FilmcraftApp, which: Which) -> &crate::state::MonitorRuntime {
+pub(crate) fn runtime(app: &HopeCutApp, which: Which) -> &crate::state::MonitorRuntime {
     &app.ui.monitors[match which {
         Which::Source => 0,
         Which::Program => 1,
@@ -36,7 +36,7 @@ pub(crate) fn runtime(app: &FilmcraftApp, which: Which) -> &crate::state::Monito
 }
 
 /// [`runtime`], mutable.
-pub(crate) fn runtime_mut(app: &mut FilmcraftApp, which: Which) -> &mut crate::state::MonitorRuntime {
+pub(crate) fn runtime_mut(app: &mut HopeCutApp, which: Which) -> &mut crate::state::MonitorRuntime {
     &mut app.ui.monitors[match which {
         Which::Source => 0,
         Which::Program => 1,
@@ -46,7 +46,7 @@ pub(crate) fn runtime_mut(app: &mut FilmcraftApp, which: Which) -> &mut crate::s
 #[derive(Clone, Copy)]
 struct FrameRequest {
     target: Target,
-    rate: filmcraft_time::FrameRate,
+    rate: hopecut_pro_time::FrameRate,
     time: Tick,
     duration: Tick,
     prefix: &'static str,
@@ -59,7 +59,7 @@ struct PreparedPicture {
 }
 
 /// Request the frame and update playback state before painting the picture.
-fn prepare_picture(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which, mv: &crate::state::MonitorView, pc: &FrameRequest) -> PreparedPicture {
+fn prepare_picture(app: &mut HopeCutApp, ctx: &egui::Context, which: Which, mv: &crate::state::MonitorView, pc: &FrameRequest) -> PreparedPicture {
     let FrameRequest { target, rate, time, duration, prefix, .. } = *pc;
     let display = mv.display_mode().unwrap_or(DisplayMode::Composite);
     let playing = if which == Which::Program { app.playback.playing } else { app.source_playback.clock.playing };
@@ -86,7 +86,7 @@ fn prepare_picture(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which, mv
     let editing = rt.editing_picture;
     let auto = res == crate::state::PlaybackRes::Auto && !mv.high_quality;
     let meter = if which == Which::Program { &mut app.playback.meter } else { &mut app.source_playback.clock.meter };
-    let pressure = editing || (auto && playing && mv.cpu_preview == craft_preview_policy::Mode::Adaptive && meter.adaptive_pressure());
+    let pressure = editing || (auto && playing && mv.cpu_preview == webyt_preview_policy::Mode::Adaptive && meter.adaptive_pressure());
     let limit = mv.cpu_preview.scale_limit(auto, playing || editing, pressure);
     let scale = quantize_scale(res.scale().min(limit as f32));
     let size_key = (scale * 1000.0) as u32;
@@ -95,7 +95,7 @@ fn prepare_picture(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which, mv
     let cpu_target = target;
     let target = match (app.gpu.as_ref().filter(|_| use_gpu), target) {
         (Some(g), Target::Sequence(s)) => {
-            let caps = filmcraft_render::plan::DeviceCaps {
+            let caps = hopecut_pro_render::plan::DeviceCaps {
                 resident_nv12: g.resident_nv12.as_ref().is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed)),
                 ..g.compositor.caps()
             };
@@ -108,7 +108,7 @@ fn prepare_picture(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which, mv
     let draft = crate::frames::draft_playback(
         playing,
         scale,
-        app.session.prefs.playback.draft_decode && (use_gpu || mv.cpu_preview != craft_preview_policy::Mode::Accuracy),
+        app.session.prefs.playback.draft_decode && (use_gpu || mv.cpu_preview != webyt_preview_policy::Mode::Accuracy),
     );
     let key = FrameKey { target, frame, size: size_key, revision: rev, draft };
     let project = app.session.project.clone();
@@ -213,8 +213,8 @@ const EMPTY_PREVIEW: egui::Color32 = egui::Color32::from_rgb(0xF5, 0xF5, 0xF5);
 /// A Rotoscope click on the Program monitor: run `roto.seed` at the clicked clip pixel of the
 /// first selected video clip under the playhead. The model must be downloaded first; without the
 /// `roto` feature the click says so instead of pretending to track.
-fn roto_seed_click(app: &mut FilmcraftApp, point: craft::behavior::kurbo::Point) {
-    if !filmcraft_engine::masks::roto_available() {
+fn roto_seed_click(app: &mut HopeCutApp, point: webyt::behavior::kurbo::Point) {
+    if !hopecut_pro_engine::masks::roto_available() {
         app.ui.status = tl!("Rotoscope is not in this build").into();
         return;
     }
@@ -229,7 +229,7 @@ fn roto_seed_click(app: &mut FilmcraftApp, point: craft::behavior::kurbo::Point)
         .selection
         .iter()
         .filter_map(|c| seq.find_item(*c))
-        .find(|(t, it)| ph >= it.start && ph < it.end() && seq.track(*t).is_some_and(|tr| tr.kind == filmcraft_project::TrackKind::Video))
+        .find(|(t, it)| ph >= it.start && ph < it.end() && seq.track(*t).is_some_and(|tr| tr.kind == hopecut_pro_project::TrackKind::Video))
     else {
         app.ui.status = tl!("Select a video clip under the playhead first").into();
         return;
@@ -247,25 +247,25 @@ fn roto_seed_click(app: &mut FilmcraftApp, point: craft::behavior::kurbo::Point)
     }
 }
 
-fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePass<'_>) {
+fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<'_>) {
     let PicturePass { area, which, mv, frame, texture, reference, cinema, name } = picture;
-    use craft::behavior::{
+    use webyt::behavior::{
         Axis, PixelSize, ZoomScheme,
         geometry::{SnapOptions, SnapTargets},
         kurbo::{Point, Rect as DocRect},
     };
-    use craft::ui::canvas::{
+    use webyt::ui::canvas::{
         AppPaint, Canvas, HandTool, NavigationOptions, RasterDisplay, Rulers, Snap, ToolHost, ViewCommands, ViewFit, WheelScheme, canvas_space, tool_pass,
     };
-    use craft::ui::canvas_controls::{Guides, SafeMargins};
-    use craft::ui::contract::{Bind, Pad, RowAlign};
-    use craft::ui::layout_components::{Row, Stack};
-    use craft::ui::primitives::Checker;
-    use craft::ui::runtime::{env::Env, focus::FocusRequest};
+    use webyt::ui::canvas_controls::{Guides, SafeMargins};
+    use webyt::ui::contract::{Bind, Pad, RowAlign};
+    use webyt::ui::layout_components::{Row, Stack};
+    use webyt::ui::primitives::Checker;
+    use webyt::ui::runtime::{env::Env, focus::FocusRequest};
     use std::sync::Arc;
 
     let ctx = ui.ctx().clone();
-    if !craft::ui::runtime::measure::effect(&ctx, "monitor canvas") {
+    if !webyt::ui::runtime::measure::effect(&ctx, "monitor canvas") {
         return;
     }
     let prefix = if which == Which::Program { "program" } else { "source" };
@@ -277,7 +277,7 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
     let size = PixelSize::new(doc.width().round() as u32, frame.1);
     let scheme = Env::of_root(&ctx).view().get::<ZoomScheme>();
     let force_fit = reference || cinema || mv.display == DisplayMode::Comparison;
-    let mut held = if force_fit { craft::ui::dialog::FullWindowView::new() } else { runtime(app, which).view };
+    let mut held = if force_fit { webyt::ui::dialog::FullWindowView::new() } else { runtime(app, which).view };
     held = held.settled(area, size, ctx.pixels_per_point(), &scheme).fitting(ViewFit::EdgeToEdge);
     if !force_fit {
         match mv.zoom {
@@ -365,7 +365,7 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                 }
                 if let Some(pass) = tool_pass(&body.env) {
                     if which == Which::Source {
-                        use craft::behavior::{PointerButton, PressPhase};
+                        use webyt::behavior::{PointerButton, PressPhase};
                         source_double_click = matches!(pass.press.phase, PressPhase::Release { start, click: true, .. }
                         if start.button == PointerButton::Primary && start.clicks == 2
                             && pass.space.as_ref().is_some_and(|space| {
@@ -389,7 +389,7 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                         // Click-to-seed: a primary click on the picture runs `roto.seed` at the
                         // clicked clip pixel (the document point inverted through the clip's
                         // placement, as the mask pen places its points).
-                        use craft::behavior::{PointerButton, PressPhase};
+                        use webyt::behavior::{PointerButton, PressPhase};
                         if let PressPhase::Release { start, click: true, .. } = &pass.press.phase
                             && start.button == PointerButton::Primary
                             && let Some(space) = canvas_space(&body.env)
@@ -403,8 +403,8 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                         }
                     } else if which == Which::Source {
                         let response = ToolHost::new().run(ui, &pass, &mut runtime_mut(app, which).drag_tool);
-                        if matches!(pass.press.phase, craft::behavior::PressPhase::DragStart { .. })
-                            && matches!(response.gesture, Some(craft::behavior::GesturePhase::Update))
+                        if matches!(pass.press.phase, webyt::behavior::PressPhase::DragStart { .. })
+                            && matches!(response.gesture, Some(webyt::behavior::GesturePhase::Update))
                         {
                             app.stop_source();
                         }
@@ -422,7 +422,7 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
             // canvas's dark ground. (Cinema keeps its black; the Source monitor is untouched.)
             let empty_preview = texture.is_none() && which == Which::Program;
             let mut picture_rect = None;
-            let paint = AppPaint::new(|painter: &craft::ui::primitives::ContentPainterCx<'_>, view: craft::behavior::CanvasView| {
+            let paint = AppPaint::new(|painter: &webyt::ui::primitives::ContentPainterCx<'_>, view: webyt::behavior::CanvasView| {
                 let rect = Rect::from_points(&view.quad(doc));
                 picture_rect = Some(rect);
                 if cinema {
@@ -513,14 +513,14 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
     }
 }
 
-fn reference_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, rate: filmcraft_time::FrameRate, drop_frame: bool, display: TimeDisplay) {
-    use craft::ui::bars::{Bar, BarKind};
-    use craft::ui::buttons::Button;
+fn reference_bar(app: &mut HopeCutApp, ui: &mut egui::Ui, rate: hopecut_pro_time::FrameRate, drop_frame: bool, display: TimeDisplay) {
+    use webyt::ui::bars::{Bar, BarKind};
+    use webyt::ui::buttons::Button;
 
     let reference = Tick(app.ui.program.compare_ref.unwrap_or(app.session.playhead().0));
     let tc = format_time(reference, rate, drop_frame, display, 48_000);
     // Production's bar: the reference time at the start, then previous, next and Set as small filled buttons at the end.
-    let filled = craft::ui::buttons::FILLED;
+    let filled = webyt::ui::buttons::FILLED;
     let app = std::cell::RefCell::new(app);
     Bar::new(tl!("Reference"), BarKind::Status)
         .trailing(|ui, _| {
@@ -567,9 +567,9 @@ fn shown_view(saved: &crate::state::MonitorView, cinema: bool) -> crate::state::
 /// The Source panel's menu rows: `source.open {item}` per history entry, `source.close` and
 /// `source.closeAll`, the two Close rows together after the clips as production listed them. The clip's Close is keyed
 /// `closeClip`: a host row keyed `close` stands for Close Panel and the dock lifts it into the closing rows.
-pub fn source_panel_rows(app: &FilmcraftApp) -> Vec<craft_ui::menu::PanelRow> {
-    use craft::keymap::CommandRef;
-    use craft_ui::menu::PanelRow;
+pub fn source_panel_rows(app: &HopeCutApp) -> Vec<webyt_ui::menu::PanelRow> {
+    use webyt::keymap::CommandRef;
+    use webyt_ui::menu::PanelRow;
 
     let mut rows: Vec<_> = app
         .session
@@ -590,7 +590,7 @@ pub fn source_panel_rows(app: &FilmcraftApp) -> Vec<craft_ui::menu::PanelRow> {
 }
 
 /// The In/Out draft in progress on a monitor.
-pub fn range_draft(app: &FilmcraftApp, which: Which) -> Option<filmcraft_time::TimeRange> {
+pub fn range_draft(app: &HopeCutApp, which: Which) -> Option<hopecut_pro_time::TimeRange> {
     let item = match which {
         Which::Source => app.session.state.source_item,
         Which::Program => app.session.state.active_sequence,
@@ -603,7 +603,7 @@ pub(crate) fn empty_monitor(ui: &mut egui::Ui, rect: Rect, text: &str) {
     super::empty_state(text.to_owned()).show(&mut child);
 }
 
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, which: Which) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect, which: Which) {
     // The voice-over countdown and recording badge stand at the top of the Program monitor, as production's.
     if which == Which::Program {
         super::voiceover::overlay(app, ui, rect);
@@ -641,7 +641,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, which: Which)
                 return;
             };
             let Some(pi) = app.session.project.item(item) else { return };
-            let Some(view) = filmcraft_engine::clip_ops::source_view(&app.session, item) else { return };
+            let Some(view) = hopecut_pro_engine::clip_ops::source_view(&app.session, item) else { return };
             // a subclip shows its parent media's frames
             let size = match app.session.project.item(view.media).map(|i| &i.kind) {
                 Some(ItemKind::Media(m)) => m.info.video.as_ref().map(|v| (v.width, v.height)).unwrap_or((0, 0)),
@@ -681,7 +681,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, which: Which)
         end: duration,
         time,
         rate,
-        format: craft::timeline::TimeFormat::timecode(rate).drop_frame(drop_frame).display(time_display),
+        format: webyt::timeline::TimeFormat::timecode(rate).drop_frame(drop_frame).display(time_display),
         mark_in,
         mark_out,
     };
@@ -698,8 +698,8 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, which: Which)
                 // The strip stands in from the panel's sides as the controls bar's content does, as production's.
                 Stack::new()
                     .fill_width()
-                    .pad(craft::ui::contract::Pad::Regular)
-                    .pad_edges(craft::ui::contract::PadEdges::Inline)
+                    .pad(webyt::ui::contract::Pad::Regular)
+                    .pad_edges(webyt::ui::contract::PadEdges::Inline)
                     .show(ui, |ui, _| crate::panels::monitor_time::strip(&mut app, ui, which, &strip));
                 if show_transport {
                     crate::panels::monitor_transport::row(&mut app, ui, which);
@@ -708,7 +708,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, which: Which)
             .show_at(ui, rect, |ui, body| {
                 // The picture stands clear of the timecode row under it.
                 let mut area = body.rect;
-                area.max.y -= craft::ui::runtime::env::Env::of(ui).tokens.tokens().space.gap.row.min(area.height());
+                area.max.y -= webyt::ui::runtime::env::Env::of(ui).tokens.tokens().space.gap.row.min(area.height());
                 picture_content(&mut app.borrow_mut(), ui, area, &data);
             });
     }
@@ -719,7 +719,7 @@ struct PictureContent<'a> {
     which: Which,
     target: Target,
     frame_size: (u32, u32),
-    rate: filmcraft_time::FrameRate,
+    rate: hopecut_pro_time::FrameRate,
     time: Tick,
     duration: Tick,
     drop_frame: bool,
@@ -729,9 +729,9 @@ struct PictureContent<'a> {
     cinema: bool,
 }
 
-fn picture_content(app: &mut FilmcraftApp, ui: &mut egui::Ui, area: Rect, data: &PictureContent<'_>) {
-    use craft::ui::contract::Gap;
-    use craft::ui::layout_components::Row;
+fn picture_content(app: &mut HopeCutApp, ui: &mut egui::Ui, area: Rect, data: &PictureContent<'_>) {
+    use webyt::ui::contract::Gap;
+    use webyt::ui::layout_components::Row;
 
     let mv = shown_view(monitor_view::view(app, data.which), data.cinema);
     let multicam = !data.cinema && data.which == Which::Program && mv.multicam;
@@ -750,11 +750,11 @@ fn picture_content(app: &mut FilmcraftApp, ui: &mut egui::Ui, area: Rect, data: 
     });
 }
 
-fn picture_video(app: &mut FilmcraftApp, ui: &mut egui::Ui, video_area: Rect, data: &PictureContent<'_>) {
+fn picture_video(app: &mut HopeCutApp, ui: &mut egui::Ui, video_area: Rect, data: &PictureContent<'_>) {
     let PictureContent { which, target, frame_size, rate, time, duration, drop_frame, time_display, name, strip, cinema } = *data;
     let prefix = if which == Which::Program { "program" } else { "source" };
     let ctx = ui.ctx().clone();
-    if !craft::ui::runtime::measure::effect(&ctx, "monitor picture") {
+    if !webyt::ui::runtime::measure::effect(&ctx, "monitor picture") {
         return;
     }
     let mv = shown_view(monitor_view::view(app, which), cinema);
@@ -780,15 +780,15 @@ fn picture_video(app: &mut FilmcraftApp, ui: &mut egui::Ui, video_area: Rect, da
         return;
     }
     if compare {
-        use craft::ui::contract::Gap;
-        use craft::ui::layout_components::Row;
+        use webyt::ui::contract::Gap;
+        use webyt::ui::layout_components::Row;
         let app = std::cell::RefCell::new(app);
         Stack::new()
             .fill()
             // One bar under both pictures, as production's.
             .footer(|ui, _| reference_bar(&mut app.borrow_mut(), ui, rate, drop_frame, time_display))
             .show_at(ui, video_area, |ui, body| {
-                if !craft::ui::runtime::measure::effect(ui.ctx(), "comparison frame request") {
+                if !webyt::ui::runtime::measure::effect(ui.ctx(), "comparison frame request") {
                     return;
                 }
                 let request = FrameRequest { target, rate, time, duration, prefix, compare: true };
@@ -821,7 +821,7 @@ const ASKED_KEYS: usize = 64;
 /// is, and showing it keeps the picture one pass behind the mouse instead of frozen until the
 /// mouse rests. Playback has its own schedule and remembers nothing (what was on screen before
 /// Play is no stand-in for where it stopped).
-pub(crate) fn asked_before(app: &mut FilmcraftApp, prefix: &str, key: FrameKey, playing: bool) -> Vec<FrameKey> {
+pub(crate) fn asked_before(app: &mut HopeCutApp, prefix: &str, key: FrameKey, playing: bool) -> Vec<FrameKey> {
     let asked = app.monitor_asked.entry(prefix.to_string()).or_default();
     if playing {
         asked.clear();
@@ -844,7 +844,7 @@ fn play_direction(speed: f64) -> i64 {
 
 /// While playing, a frame to show when the one due is not ready at the project's revision: the
 /// same frame (or one just played) rendered for one of the last few revisions (#1673).
-fn playing_recent(app: &FilmcraftApp, key: FrameKey, dir: Option<i64>) -> Option<FrameKey> {
+fn playing_recent(app: &HopeCutApp, key: FrameKey, dir: Option<i64>) -> Option<FrameKey> {
     dir.and_then(|dir| app.frames.recent(key, dir, crate::frames::PLAYING_RECENT_BACK, crate::frames::PLAYING_REVISION_LAG))
 }
 
@@ -853,7 +853,7 @@ fn playing_recent(app: &FilmcraftApp, key: FrameKey, dir: Option<i64>) -> Option
 /// with the display mode's channel mapping. Returns the texture and the frame it shows. The monitor
 /// itself calls [`cpu_texture_as`] with the GPU path's look-back while playing.
 pub(crate) fn cpu_texture(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ctx: &egui::Context,
     name: &str,
     key: FrameKey,
@@ -868,7 +868,7 @@ pub(crate) fn cpu_texture(
 /// ones, and keeping the frame's alpha when `alpha` is set (the Transparency Grid).
 #[allow(clippy::too_many_arguments)]
 fn cpu_texture_as(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ctx: &egui::Context,
     name: &str,
     key: FrameKey,

@@ -5,7 +5,7 @@
 //! another size must continue in software with the software decoder's exact output; what the
 //! hardware path does not take is declined; damaged samples give errors or fall back, never
 //! crash or hang. Skips without ffmpeg (fixture generator) or without an NVIDIA GPU; with
-//! `FILMCRAFT_REQUIRE_NVDEC=1` (and `FILMCRAFT_REQUIRE_ORACLES=1`, so a missing ffmpeg fails
+//! `HOPECUT_PRO_REQUIRE_NVDEC=1` (and `HOPECUT_PRO_REQUIRE_ORACLES=1`, so a missing ffmpeg fails
 //! too) a missing NVDEC decoder fails instead of skipping, so a named hardware run cannot pass
 //! without exercising the hardware path. Its own
 //! test binary: one test turns the process-wide Hardware decoding switch off and on.
@@ -17,25 +17,25 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use filmcraft_codecs::VideoDecoder;
-use filmcraft_codecs::hw::{FrameStreamInfo, NalCodec, NalStreamInfo, StreamInfo};
-use filmcraft_isobmff::{CodecConfig, FourCc, SampleEntry};
-use filmcraft_platform::HybridDecoder;
-use filmcraft_platform::nvdec::NvDecoder;
+use hopecut_pro_codecs::VideoDecoder;
+use hopecut_pro_codecs::hw::{FrameStreamInfo, NalCodec, NalStreamInfo, StreamInfo};
+use hopecut_pro_isobmff::{CodecConfig, FourCc, SampleEntry};
+use hopecut_pro_platform::HybridDecoder;
+use hopecut_pro_platform::nvdec::NvDecoder;
 
-/// A named hardware run (`FILMCRAFT_REQUIRE_NVDEC=1`) must not skip: a missing NVDEC decoder
+/// A named hardware run (`HOPECUT_PRO_REQUIRE_NVDEC=1`) must not skip: a missing NVDEC decoder
 /// fails the test instead of letting it pass without exercising the hardware path.
 fn require_hardware() -> bool {
-    std::env::var_os("FILMCRAFT_REQUIRE_NVDEC").is_some_and(|v| v == "1")
+    std::env::var_os("HOPECUT_PRO_REQUIRE_NVDEC").is_some_and(|v| v == "1")
 }
 
 fn hardware(s: &Stream) -> Option<Box<dyn VideoDecoder>> {
-    match filmcraft_platform::nvdec_factory(&s.entry) {
+    match hopecut_pro_platform::nvdec_factory(&s.entry) {
         Some(Ok(d)) => Some(d),
         Some(Err(e)) => panic!("factory error: {e}"),
         None => {
             if require_hardware() {
-                panic!("FILMCRAFT_REQUIRE_NVDEC is set but no NVDEC hardware decoder for {}", s.entry.codec.name());
+                panic!("HOPECUT_PRO_REQUIRE_NVDEC is set but no NVDEC hardware decoder for {}", s.entry.codec.name());
             }
             eprintln!("SKIPPED: no NVDEC hardware decoder for {}", s.entry.codec.name());
             None
@@ -44,11 +44,11 @@ fn hardware(s: &Stream) -> Option<Box<dyn VideoDecoder>> {
 }
 
 fn software(s: &Stream) -> Box<dyn VideoDecoder> {
-    filmcraft_codecs::software_video_decoder(&s.entry).unwrap()
+    hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap()
 }
 
 /// The NVDEC stream description of `entry`: NAL for H.264 / HEVC, frame-coded (VP8) otherwise.
-fn stream_info(entry: &filmcraft_isobmff::SampleEntry) -> Option<StreamInfo> {
+fn stream_info(entry: &hopecut_pro_isobmff::SampleEntry) -> Option<StreamInfo> {
     match NalStreamInfo::from_entry(entry) {
         Some(Ok(info)) => Some(StreamInfo::Nal(info)),
         _ => FrameStreamInfo::from_entry(entry).and_then(|r| r.ok()).map(StreamInfo::Frame),
@@ -141,7 +141,7 @@ fn streams(ff: &std::path::Path) -> Vec<(String, Stream)> {
 
 #[test]
 fn bit_exact_with_the_software_decoder() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let mut vp8_selected = false;
     for (name, s) in streams(&ff) {
         let Some(mut hw) = hardware(&s) else { continue };
@@ -180,12 +180,12 @@ fn bit_exact_with_the_software_decoder() {
         assert_same(&format!("{name} after resets"), &decode_all(hw.as_mut(), &s.samples), &decode_all(sw.as_mut(), &s.samples));
         assert!(hw.name().starts_with("NVDEC"), "{name}: stayed in hardware ({})", hw.name());
     }
-    assert!(!require_hardware() || vp8_selected, "FILMCRAFT_REQUIRE_NVDEC is set but the VP8 stream never selected NVDEC");
+    assert!(!require_hardware() || vp8_selected, "HOPECUT_PRO_REQUIRE_NVDEC is set but the VP8 stream never selected NVDEC");
 }
 
 #[test]
 fn mid_stream_failure_continues_in_software() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let mut vp8_ran = false;
     for (name, s) in streams(&ff) {
         let info = stream_info(&s.entry).unwrap();
@@ -193,7 +193,7 @@ fn mid_stream_failure_continues_in_software() {
             Ok(_) => {}
             Err(e) => {
                 if require_hardware() {
-                    panic!("FILMCRAFT_REQUIRE_NVDEC is set but no NVDEC hardware decoder for {name}: {e}");
+                    panic!("HOPECUT_PRO_REQUIRE_NVDEC is set but no NVDEC hardware decoder for {name}: {e}");
                 }
                 eprintln!("SKIPPED: no NVDEC hardware decoder for {name}");
                 continue;
@@ -213,7 +213,7 @@ fn mid_stream_failure_continues_in_software() {
             assert_same(&format!("{name} failing at sample {fail_at}"), &out, &reference);
         }
     }
-    assert!(!require_hardware() || vp8_ran, "FILMCRAFT_REQUIRE_NVDEC is set but the VP8 stream never ran on NVDEC");
+    assert!(!require_hardware() || vp8_ran, "HOPECUT_PRO_REQUIRE_NVDEC is set but the VP8 stream never ran on NVDEC");
 }
 
 /// A later VP8 keyframe of another size than the sample entry's (the start of a smaller VP8
@@ -222,7 +222,7 @@ fn mid_stream_failure_continues_in_software() {
 /// stream to the software decoder at that keyframe, producing its exact pictures.
 #[test]
 fn vp8_later_keyframe_size_change_continues_in_software() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let big = vp8_fixture(&ff, "nv_vp8.ivf", "testsrc2=s=640x360:r=24:d=3,noise=alls=12:allf=t");
     let small = vp8_fixture(&ff, "nv_vp8_small.ivf", "testsrc2=s=320x240:r=24:d=1,noise=alls=12:allf=t");
     let info = stream_info(&big.entry).unwrap();
@@ -236,7 +236,7 @@ fn vp8_later_keyframe_size_change_continues_in_software() {
         Ok(_) => {}
         Err(e) => {
             if require_hardware() {
-                panic!("FILMCRAFT_REQUIRE_NVDEC is set but no NVDEC hardware decoder for nv_vp8.ivf: {e}");
+                panic!("HOPECUT_PRO_REQUIRE_NVDEC is set but no NVDEC hardware decoder for nv_vp8.ivf: {e}");
             }
             eprintln!("SKIPPED: no NVDEC hardware decoder for nv_vp8.ivf");
             return;
@@ -275,7 +275,7 @@ fn vp8_later_keyframe_size_change_continues_in_software() {
 
 #[test]
 fn declines_what_the_hardware_path_does_not_take() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let src = "testsrc2=s=640x360:r=24:d=1";
     let cases: [(&str, Vec<&str>); 3] = [
         ("va_h264_interlaced.mp4", vec!["-c:v", "libx264", "-x264-params", "interlaced=1:keyint=12", "-pix_fmt", "yuv420p"]),
@@ -285,19 +285,19 @@ fn declines_what_the_hardware_path_does_not_take() {
     for (name, enc) in cases {
         let args: Vec<&str> = ["-f", "lavfi", "-i", src].into_iter().chain(enc).collect();
         let Some(path) = fixture(&ff, name, &args) else { continue };
-        assert!(filmcraft_platform::nvdec_factory(&read_stream(&path).entry).is_none(), "{name}: declined");
+        assert!(hopecut_pro_platform::nvdec_factory(&read_stream(&path).entry).is_none(), "{name}: declined");
     }
     let Some(path) = named(&ff, "h264_high.mp4") else { return };
     let s = read_stream(&path);
-    filmcraft_codecs::hw::set_hardware_decoding(false);
-    let off = filmcraft_platform::nvdec_factory(&s.entry).is_none();
-    filmcraft_codecs::hw::set_hardware_decoding(true);
+    hopecut_pro_codecs::hw::set_hardware_decoding(false);
+    let off = hopecut_pro_platform::nvdec_factory(&s.entry).is_none();
+    hopecut_pro_codecs::hw::set_hardware_decoding(true);
     assert!(off, "declined while hardware decoding is Off");
 }
 
 #[test]
 fn damaged_samples_never_crash_or_hang() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     // the small fixtures only: the shared three and the VP8 one, not the 1080p streams
     for (name, s) in streams(&ff).into_iter().filter(|(name, _)| !name.contains("1080")) {
         if hardware(&s).is_none() {
@@ -310,7 +310,7 @@ fn damaged_samples_never_crash_or_hang() {
                 let r = std::panic::catch_unwind(move || {
                     let mut seed = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
                     // through the hybrid, and straight into the hardware decoder (no fallback)
-                    let mut d = filmcraft_platform::nvdec_factory(&entry).unwrap().unwrap();
+                    let mut d = hopecut_pro_platform::nvdec_factory(&entry).unwrap().unwrap();
                     let mut raw = NvDecoder::new(stream_info(&entry).unwrap()).unwrap();
                     for (i, (smp, pts)) in samples.iter().enumerate().take(40) {
                         let mut m = smp.clone();

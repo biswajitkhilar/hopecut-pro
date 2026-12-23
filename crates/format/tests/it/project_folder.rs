@@ -1,6 +1,6 @@
-use filmcraft_format::project_folder::{ROOT, checkout, history, pack, publish, records_from, rescue, restore_copy, save, save_records, save_with, unpack};
-use filmcraft_format::{SCHEMA_VERSION, atomic_write_new};
-use filmcraft_project::{ItemId, ItemKind, ProjectItem, Sequence};
+use hopecut_pro_format::project_folder::{ROOT, checkout, history, pack, publish, records_from, rescue, restore_copy, save, save_records, save_with, unpack};
+use hopecut_pro_format::{SCHEMA_VERSION, atomic_write_new};
+use hopecut_pro_project::{ItemId, ItemKind, ProjectItem, Sequence};
 use serde_json::Value;
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -25,16 +25,16 @@ fn legacy_roundtrips_match_ordinary_migration() {
         pack(&src, &folder, atomic_write_new).unwrap();
         unpack(&folder, &out).unwrap();
         let result = fs::read(out).unwrap();
-        let schema = craft_fcproj_format::detect_bytes(&bytes).unwrap();
-        let expected = craft_fcproj_format::migrate_with(craft_fcproj_format::MIGRATIONS, serde_json::from_slice(&bytes).unwrap(), schema).unwrap();
+        let schema = webyt_fcproj_format::detect_bytes(&bytes).unwrap();
+        let expected = webyt_fcproj_format::migrate_with(webyt_fcproj_format::MIGRATIONS, serde_json::from_slice(&bytes).unwrap(), schema).unwrap();
         assert_eq!(serde_json::from_slice::<Value>(&result).unwrap(), expected);
-        assert_eq!(filmcraft_format::decode(&result).unwrap().project, filmcraft_format::decode(&bytes).unwrap().project);
+        assert_eq!(hopecut_pro_format::decode(&result).unwrap().project, hopecut_pro_format::decode(&bytes).unwrap().project);
     }
 }
 
 pub(super) fn current() -> Value {
-    let loaded = filmcraft_format::decode(&fixture("v1-edit.fcproj")).unwrap();
-    let mut doc: Value = serde_json::from_slice(&filmcraft_format::encode(&loaded.project, false)).unwrap();
+    let loaded = hopecut_pro_format::decode(&fixture("v1-edit.fcproj")).unwrap();
+    let mut doc: Value = serde_json::from_slice(&hopecut_pro_format::encode(&loaded.project, false)).unwrap();
     doc["extra"] = json!({"unknown":[null,{}]});
     doc["view"] = json!({"open_sequences":[21,73],"active_sequence":73});
     let p = &mut doc["project"];
@@ -52,14 +52,14 @@ pub(super) fn current() -> Value {
 
 #[test]
 fn camera_raw_settings_survive_pack_and_unpack() {
-    use filmcraft_project::{ItemKind, Label, ScriptDocument};
+    use hopecut_pro_project::{ItemKind, Label, ScriptDocument};
     use std::sync::Arc;
 
     let tmp = tempdir().unwrap();
-    let mut project = filmcraft_format::decode(&fixture("v1-edit.fcproj")).unwrap().project;
+    let mut project = hopecut_pro_format::decode(&fixture("v1-edit.fcproj")).unwrap().project;
     let script = ScriptDocument::from_text("A camera test").unwrap();
     let script_id = project.add_item("Script", Label::Blue, ItemKind::Script(Arc::new(script.clone())), None);
-    let mut document: Value = serde_json::from_slice(&filmcraft_format::encode(&project, false)).unwrap();
+    let mut document: Value = serde_json::from_slice(&hopecut_pro_format::encode(&project, false)).unwrap();
     let settings = json!({
         "white_balance": {"Custom": {"temperature": 3200.0, "tint": 12.5}},
         "exposure": -0.75,
@@ -83,7 +83,7 @@ fn camera_raw_settings_survive_pack_and_unpack() {
         let exported = fs::read(&export).unwrap();
         let exported_document: Value = serde_json::from_slice(&exported).unwrap();
         assert_eq!(exported_document.pointer(raw_path), Some(&settings));
-        let reopened = filmcraft_format::decode(&exported).unwrap();
+        let reopened = hopecut_pro_format::decode(&exported).unwrap();
         assert_eq!(reopened.schema_version, SCHEMA_VERSION);
         assert_eq!(reopened.project.item(script_id).unwrap().as_script(), Some(&script));
         assert_eq!(fs::read(source).unwrap(), source_bytes);
@@ -113,14 +113,14 @@ fn offline_sources_and_proxies_follow_the_document_and_views_and_opaque_fields_s
     assert_eq!(fs::read(&src).unwrap(), bytes);
     let result = fs::read(&out).unwrap();
     let mut actual: Value = serde_json::from_slice(&result).unwrap();
-    let view = filmcraft_format::decode(&result).unwrap().view.unwrap();
-    assert_eq!(view.active_sequence, Some(filmcraft_project::ItemId(73)));
-    assert_eq!(view, filmcraft_format::decode(&bytes).unwrap().view.unwrap());
+    let view = hopecut_pro_format::decode(&result).unwrap().view.unwrap();
+    assert_eq!(view.active_sequence, Some(hopecut_pro_project::ItemId(73)));
+    assert_eq!(view, hopecut_pro_format::decode(&bytes).unwrap().view.unwrap());
     for ptr in [orig, proxy] {
         let value = actual.pointer_mut(ptr).unwrap();
         assert_eq!(
-            craft_docpath::resolve_absolute(value["File"]["path"].as_str().unwrap(), Some(&out)).unwrap(),
-            craft_docpath::resolve_absolute(expected.pointer(ptr).unwrap()["File"]["path"].as_str().unwrap(), Some(&src)).unwrap()
+            webyt_docpath::resolve_absolute(value["File"]["path"].as_str().unwrap(), Some(&out)).unwrap(),
+            webyt_docpath::resolve_absolute(expected.pointer(ptr).unwrap()["File"]["path"].as_str().unwrap(), Some(&src)).unwrap()
         );
         *value = expected.pointer(ptr).unwrap().clone();
     }
@@ -229,7 +229,7 @@ fn invalid_inputs_never_publish_a_destination() {
     let input = tmp.path().join("input.fcproj");
     let folder = tmp.path().join("folder");
     let mut project = current();
-    project["schema_version"] = json!(filmcraft_format::SCHEMA_VERSION + 1);
+    project["schema_version"] = json!(hopecut_pro_format::SCHEMA_VERSION + 1);
     fs::write(&input, serde_json::to_vec(&project).unwrap()).unwrap();
     assert!(pack(&input, &folder, atomic_write_new).is_err());
     assert!(!folder.exists());
@@ -487,7 +487,7 @@ fn too_many_records_in_memory_are_refused_before_anything_is_written() {
 #[test]
 fn moving_a_sequence_survives_writer_death_at_each_publication_boundary() {
     // The subprocess exits without running any Rust destructors, including the writer guard.
-    const CHILD: &str = "FILMCRAFT_FOLDER_MOVE_EXIT_TEST";
+    const CHILD: &str = "HOPECUT_PRO_FOLDER_MOVE_EXIT_TEST";
     if let Some(dir) = std::env::var_os(CHILD) {
         let dir = Path::new(&dir);
         let base = fs::read_to_string(dir.join("base")).unwrap();
@@ -606,7 +606,7 @@ fn historical_cut_restores_as_a_new_sequence_and_keeps_todays_edits() {
     let out = tmp.path().join("result");
     unpack(&folder, &out).unwrap();
     let result_bytes = fs::read(out).unwrap();
-    let reopened = filmcraft_format::decode(&result_bytes).unwrap();
+    let reopened = hopecut_pro_format::decode(&result_bytes).unwrap();
     assert_eq!(reopened.schema_version, SCHEMA_VERSION);
     assert!(reopened.project.sequence(ItemId(id)).is_some());
     let result: Value = serde_json::from_slice(&result_bytes).unwrap();
@@ -660,10 +660,10 @@ fn rescue_recovers_nested_sources_despite_unrelated_damage_but_refuses_missing_r
     let out = tmp.path().join("rescue.fcproj");
     rescue(&folder, &base, 73, &out).unwrap();
     let bytes = fs::read(&out).unwrap();
-    let loaded = filmcraft_format::decode(&bytes).unwrap();
+    let loaded = hopecut_pro_format::decode(&bytes).unwrap();
     assert_eq!(loaded.schema_version, SCHEMA_VERSION);
     assert_eq!(loaded.project.items.keys().map(|id| id.0).collect::<Vec<_>>(), [5, 21, 73]);
-    assert_eq!(loaded.view.unwrap().active_sequence, Some(filmcraft_project::ItemId(73)));
+    assert_eq!(loaded.view.unwrap().active_sequence, Some(hopecut_pro_project::ItemId(73)));
     let saved: Value = serde_json::from_slice(&bytes).unwrap();
     for id in ["5", "21", "73"] {
         assert_eq!(saved["project"]["items"][id], doc["project"]["items"][id]);
@@ -716,17 +716,17 @@ fn a_legacy_project_saved_by_the_editor_restores_against_its_unchanged_sources()
     let base = checkout(&folder, &checked_out).unwrap();
     let packed: Value = serde_json::from_slice(&fs::read(&checked_out).unwrap()).unwrap();
     // Save from the editor: read and write the project as the app does, changing only the cut.
-    let mut project = filmcraft_format::decode(&fs::read(&checked_out).unwrap()).unwrap().project;
+    let mut project = hopecut_pro_format::decode(&fs::read(&checked_out).unwrap()).unwrap().project;
     project.item_mut(ItemId(21)).unwrap().name = "Today's cut".into();
     let saved = tmp.path().join("saved.fcproj");
-    fs::write(&saved, filmcraft_format::encode(&project, false)).unwrap();
+    fs::write(&saved, hopecut_pro_format::encode(&project, false)).unwrap();
     let today = save(&folder, &base, &saved).unwrap();
     let written: Value = serde_json::from_slice(&fs::read(&saved).unwrap()).unwrap();
     assert_ne!(written["project"]["items"]["5"], packed["project"]["items"]["5"], "the editor rewrote the untouched media record");
     let (id, _) = restore_copy(&folder, &today, &base, 21).unwrap();
     let out = tmp.path().join("result");
     unpack(&folder, &out).unwrap();
-    let reopened = filmcraft_format::decode(&fs::read(out).unwrap()).unwrap().project;
+    let reopened = hopecut_pro_format::decode(&fs::read(out).unwrap()).unwrap().project;
     assert!(reopened.sequence(ItemId(id)).is_some());
     assert_eq!(reopened.item(ItemId(21)).unwrap().name, "Today's cut");
 }

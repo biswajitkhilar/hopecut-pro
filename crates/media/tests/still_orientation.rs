@@ -10,10 +10,10 @@
 
 use std::sync::Arc;
 
-use filmcraft_media::sequence::{FrameLoader, ImageSequenceSource};
-use filmcraft_media::still::{Raster, decode_raster, probe_geometry};
-use filmcraft_media::{FrameRequest, MediaSource, open_bytes};
-use filmcraft_time::{FrameRate, Tick};
+use hopecut_pro_media::sequence::{FrameLoader, ImageSequenceSource};
+use hopecut_pro_media::still::{Raster, decode_raster, probe_geometry};
+use hopecut_pro_media::{FrameRequest, MediaSource, open_bytes};
+use hopecut_pro_time::{FrameRate, Tick};
 use image::ImageEncoder;
 use image::metadata::Orientation;
 
@@ -213,7 +213,7 @@ fn opened_still_reports_the_upright_size() {
     assert_eq!((v.width, v.height), (H * 8, W * 8));
     let f = s.video_frame(FrameRequest::full(Tick::ZERO)).unwrap();
     assert_eq!((f.width, f.height), (v.width, v.height));
-    let filmcraft_frame::PixelData::Rgba8(p) = &f.data else { panic!("not RGBA8") };
+    let hopecut_pro_frame::PixelData::Rgba8(p) = &f.data else { panic!("not RGBA8") };
     assert_oriented(
         &Raster { width: f.width, height: f.height, rgba: p.to_vec(), has_alpha: false, orientation: Orientation::Rotate90 },
         6,
@@ -232,7 +232,7 @@ fn image_sequence_frames_are_upright() {
     assert_eq!((v.width, v.height), (H, W));
     for i in 0..2 {
         let f = s.video_frame(FrameRequest::full(FrameRate::FPS_24.tick_of(i))).unwrap();
-        let filmcraft_frame::PixelData::Rgba8(p) = &f.data else { panic!("not RGBA8") };
+        let hopecut_pro_frame::PixelData::Rgba8(p) = &f.data else { panic!("not RGBA8") };
         assert_oriented(
             &Raster { width: f.width, height: f.height, rgba: p.to_vec(), has_alpha: false, orientation: Orientation::Rotate270 },
             8,
@@ -255,7 +255,7 @@ fn sequence_frames_with_different_orientations_each_decode_upright() {
     assert_eq!((v.width, v.height), (W, H));
     for (i, o) in [(0, 1), (1, 6)] {
         let f = s.video_frame(FrameRequest::full(FrameRate::FPS_24.tick_of(i))).unwrap();
-        let filmcraft_frame::PixelData::Rgba8(p) = &f.data else { panic!("not RGBA8") };
+        let hopecut_pro_frame::PixelData::Rgba8(p) = &f.data else { panic!("not RGBA8") };
         assert_oriented(
             &Raster {
                 width: f.width,

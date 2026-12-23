@@ -6,15 +6,15 @@
 //! Stereo, mono and adaptive tracks carry two channels. 5.1 tracks carry six (L, R, C, LFE, Ls,
 //! Rs): their clips play the source's first six channels (or the six `source_channels` picked with
 //! Modify ▸ Audio Channels); mono and stereo sources on a 5.1 track are upmixed onto the front
-//! speakers ([`filmcraft_audio_dsp::channels`]). The clip Panner (stereo balance) does not apply to
+//! speakers ([`hopecut_pro_audio_dsp::channels`]). The clip Panner (stereo balance) does not apply to
 //! 5.1 clips, and Channel Volume's left/right levels apply to L and R.
 
 use std::collections::HashMap;
 
-use filmcraft_audio_dsp::channels::{self as chans, Layout, Mixdown};
-use filmcraft_frame::AudioBuffer;
-use filmcraft_project::{AudioChannels, Project, Sequence, Track, TrackId, TrackItem};
-use filmcraft_time::{Tick, TimeRange};
+use hopecut_pro_audio_dsp::channels::{self as chans, Layout, Mixdown};
+use hopecut_pro_frame::AudioBuffer;
+use hopecut_pro_project::{AudioChannels, Project, Sequence, Track, TrackId, TrackItem};
+use hopecut_pro_time::{Tick, TimeRange};
 
 use crate::mixer::Override;
 use crate::{SourceProvider, transitions};
@@ -346,7 +346,7 @@ pub(crate) type SourceAudio<'a> = &'a dyn Fn(i64, usize) -> Option<AudioBuffer>;
 
 /// The clip's audio after speed/reverse and clip effects (before clip gain, Volume and Panner) for
 /// timeline samples `[a0, a0 + n)`, `w` channels.
-fn effected(item: &TrackItem, src: SourceAudio, a0: i64, n: usize, sr: u32, w: usize, source: Option<&filmcraft_media::SharedSource>) -> Vec<Vec<f32>> {
+fn effected(item: &TrackItem, src: SourceAudio, a0: i64, n: usize, sr: u32, w: usize, source: Option<&hopecut_pro_media::SharedSource>) -> Vec<Vec<f32>> {
     let read = |x0: i64, len: usize| raw_channels(item, src, x0, len, sr, w);
     if crate::audio_fx::has_effects(item) { crate::audio_fx::process_for_source(item, a0, n, sr, &read, source) } else { read(a0, n) }
 }

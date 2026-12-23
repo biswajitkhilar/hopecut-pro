@@ -1,8 +1,8 @@
 //! Crash-recovery checkpoints.
 use super::folder_session::trim;
 use super::project_folder::current;
-use filmcraft_format::project_folder::{Checkpoint, CheckpointStore, load_checkpoint};
-use filmcraft_project::{ItemId, Project};
+use hopecut_pro_format::project_folder::{Checkpoint, CheckpointStore, load_checkpoint};
+use hopecut_pro_project::{ItemId, Project};
 use std::path::{Path, PathBuf};
 use std::{fs, io, io::Write, sync::Arc};
 use tempfile::{TempDir, tempdir};
@@ -19,7 +19,7 @@ struct Editing {
 impl Editing {
     fn new() -> Self {
         let dir = tempdir().unwrap();
-        let project = filmcraft_format::decode(&serde_json::to_vec(&current()).unwrap()).unwrap().project;
+        let project = hopecut_pro_format::decode(&serde_json::to_vec(&current()).unwrap()).unwrap().project;
         Self { store: CheckpointStore::new(dir.path()), dir, project: Arc::new(project) }
     }
 
@@ -60,7 +60,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 }
 
 fn note(marker: &Path, checkpoint: &Checkpoint) -> io::Result<()> {
-    filmcraft_format::atomic_write(marker, &serde_json::to_vec(checkpoint)?)
+    hopecut_pro_format::atomic_write(marker, &serde_json::to_vec(checkpoint)?)
 }
 
 fn full(_: &Checkpoint) -> io::Result<()> {
@@ -102,7 +102,7 @@ fn every_kind_of_project_recovers_as_a_snapshot_of_it_would() {
     let mut checked = 0;
     for entry in fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")).unwrap() {
         let path = entry.unwrap().path();
-        let Some(Ok(loaded)) = path.extension().is_some_and(|ext| ext == "fcproj").then(|| filmcraft_format::decode(&fs::read(&path).unwrap())) else {
+        let Some(Ok(loaded)) = path.extension().is_some_and(|ext| ext == "fcproj").then(|| hopecut_pro_format::decode(&fs::read(&path).unwrap())) else {
             continue;
         };
         let project = Arc::new(loaded.project);
@@ -114,7 +114,7 @@ fn every_kind_of_project_recovers_as_a_snapshot_of_it_would() {
                 Ok(())
             })
             .unwrap();
-        let snapshot = filmcraft_format::decode(&filmcraft_format::encode(&project, false)).unwrap().project;
+        let snapshot = hopecut_pro_format::decode(&hopecut_pro_format::encode(&project, false)).unwrap().project;
         assert_eq!(load_checkpoint(dir.path(), &latest.unwrap()).unwrap().project, snapshot, "{}", path.display());
         checked += 1;
     }

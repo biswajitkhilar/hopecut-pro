@@ -5,11 +5,11 @@
 
 use crate::support::{Drive, bars_and_subclip, builder, demo_session, driver, launch, start};
 use egui_kittest::kittest::Queryable as _;
-use filmcraft_project::{ClipId, ItemId};
-use filmcraft_time::{FrameRate, Tick, TimeDisplay, format_time, parse_timecode};
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::panels::panel_state::{TcMode, TcSource, TimecodeRow};
-use filmcraft_ui_egui::panels::timecode::row_text;
+use hopecut_pro_project::{ClipId, ItemId};
+use hopecut_pro_time::{FrameRate, Tick, TimeDisplay, format_time, parse_timecode};
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::panels::panel_state::{TcMode, TcSource, TimecodeRow};
+use hopecut_pro_ui_egui::panels::timecode::row_text;
 use serde_json::json;
 
 driver!(Driver);
@@ -43,7 +43,7 @@ impl Driver {
         s.sequence_rate().frame_at(s.playhead())
     }
     fn source_rate(&self) -> FrameRate {
-        filmcraft_engine::clip_ops::source_view(&self.harness.state().session, filmcraft_project::ItemId(5)).unwrap().rate
+        hopecut_pro_engine::clip_ops::source_view(&self.harness.state().session, hopecut_pro_project::ItemId(5)).unwrap().rate
     }
     fn source_frame(&self) -> i64 {
         self.source_rate().frame_at(self.harness.state().session.state.source_playhead)
@@ -85,7 +85,7 @@ fn the_program_in_out_row_reads_the_range_export_takes() {
     d.exec("markers.markOut", json!({"target": "program", "frame": 19}));
     let in_out = d.panel_frames(TcSource::Program, TcMode::InOut);
     let s = &d.harness.state().session;
-    let range = filmcraft_export::export_range(&s.project, s.state.active_sequence.unwrap(), &Default::default()).unwrap();
+    let range = hopecut_pro_export::export_range(&s.project, s.state.active_sequence.unwrap(), &Default::default()).unwrap();
     assert_eq!(in_out, s.sequence_rate().frame_at(range.duration), "In/Out reads the range Export takes, Out frame included");
 }
 
@@ -181,18 +181,18 @@ fn compact_floating_monitor_timecodes_keep_drag_typing_escape_and_caret_routing(
 }
 
 /// What the Timecode panel's row of `source` in `mode` reads, as timecode.
-fn reads(app: &FilmcraftApp, source: TcSource, mode: TcMode) -> String {
+fn reads(app: &HopeCutApp, source: TcSource, mode: TcMode) -> String {
     row_text(app, &TimecodeRow { source, mode, display: Some(TimeDisplay::Timecode) }).value
 }
 
 /// The bars of [`bars_and_subclip`] with a start timecode, so a row that leaves it out reads another time, in an app.
-fn bars_with_timecode(restrict_trims: bool) -> (FilmcraftApp, ItemId, ItemId, FrameRate) {
+fn bars_with_timecode(restrict_trims: bool) -> (HopeCutApp, ItemId, ItemId, FrameRate) {
     // to the movie's last frame: see `a_subclip_source_rows_read_as_its_movie_marked_at_its_range`
     let (mut session, bars, subclip) = bars_and_subclip((1920, 1080), (10, 100), restrict_trims);
     session.execute("clip.modifyTimecode", json!({"item": bars.0, "timecode": "01:00:00:00"})).unwrap();
     let rate = session.project.item_rate(bars);
     assert_ne!(rate, FrameRate::default(), "the movie carries a rate of its own");
-    (FilmcraftApp::new(session, &egui::Context::default()), bars, subclip, rate)
+    (HopeCutApp::new(session, &egui::Context::default()), bars, subclip, rate)
 }
 
 /// A subclip has no rate, timecode or marks of its own. Its Source rows read what the movie's read at the same media
@@ -205,8 +205,8 @@ fn bars_with_timecode(restrict_trims: bool) -> (FilmcraftApp, ItemId, ItemId, Fr
 fn a_subclip_source_rows_read_as_its_movie_marked_at_its_range() {
     for restrict_trims in [true, false] {
         let (mut app, bars, subclip, rate) = bars_with_timecode(restrict_trims);
-        let rows = |app: &FilmcraftApp| [TcMode::Current, TcMode::Media, TcMode::InOut, TcMode::Remaining].map(|mode| reads(app, TcSource::Source, mode));
-        let open_at = |app: &mut FilmcraftApp, item: ItemId| {
+        let rows = |app: &HopeCutApp| [TcMode::Current, TcMode::Media, TcMode::InOut, TcMode::Remaining].map(|mode| reads(app, TcSource::Source, mode));
+        let open_at = |app: &mut HopeCutApp, item: ItemId| {
             app.session.execute("source.open", json!({"item": item.0})).unwrap();
             // inside the range, off its ends
             app.session.execute("source.setPlayhead", json!({"time": rate.tick_of(37).0})).unwrap();
@@ -215,8 +215,8 @@ fn a_subclip_source_rows_read_as_its_movie_marked_at_its_range() {
         let shown = rows(&app);
         let range = app.session.project.item(subclip).unwrap().duration();
         assert_eq!(reads(&app, TcSource::Source, TcMode::Duration), format_time(range, rate, false, TimeDisplay::Timecode, 48000));
-        let view = filmcraft_engine::clip_ops::source_view(&app.session, subclip).unwrap();
-        assert_eq!(Some(view.end), filmcraft_engine::clip_ops::source_view(&app.session, bars).map(|v| v.end), "the subclip ends where the movie does");
+        let view = hopecut_pro_engine::clip_ops::source_view(&app.session, subclip).unwrap();
+        assert_eq!(Some(view.end), hopecut_pro_engine::clip_ops::source_view(&app.session, bars).map(|v| v.end), "the subclip ends where the movie does");
         let marks = json!({"item": bars.0, "in": view.mark_in.unwrap_or(view.start).0, "out": view.mark_out.map(|t| t.0)});
         app.session.execute("project.setMarks", marks).unwrap();
         open_at(&mut app, bars);
@@ -235,7 +235,7 @@ fn the_program_media_row_reads_a_subclip_clip_as_its_movie() {
             json!({"item": item.0, "track": "V1", "audio": false, "time": rate.tick_of(at).0, "sourceIn": rate.tick_of(30).0, "duration": rate.tick_of(20).0});
         app.session.execute("timeline.place", p).unwrap();
     }
-    let at = |app: &mut FilmcraftApp, t: Tick| {
+    let at = |app: &mut HopeCutApp, t: Tick| {
         app.session.execute("playhead.set", json!({"time": t.0})).unwrap();
         reads(app, TcSource::Program, TcMode::Media)
     };
@@ -349,7 +349,7 @@ fn the_media_rows_count_a_drop_frame_source_drop_frame() {
     session.execute("file.newSequence", json!({"fps": 29.97, "video": 1, "audio": 0})).unwrap();
     let r = session.execute("file.newOfflineFile", json!({"fps": 29.97, "timecode": "00:00:59;28", "seconds": 10, "video": true, "audio": false})).unwrap();
     let item = r["item"].as_u64().unwrap();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let rate = app.session.project.item_rate(ItemId(item));
     app.session.execute("source.open", json!({"item": item})).unwrap();
     app.session.execute("source.setPlayhead", json!({"time": rate.tick_of(2).0})).unwrap();

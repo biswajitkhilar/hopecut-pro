@@ -2,13 +2,13 @@
 //! switches, Interpret Footage ▸ Color Management and the sequence colour settings, driven by
 //! automation id through the control channel.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write `color-*.png`.
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write `color-*.png`.
 
 #![allow(dead_code)]
 
 use std::sync::Arc;
 
-use craft::host::{Files, PickKind, Picked, ScriptedFiles};
+use webyt::host::{Files, PickKind, Picked, ScriptedFiles};
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, with_snapshots};
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ impl Driver {
     fn scripted_files(&mut self) -> Arc<ScriptedFiles> {
         let files = Arc::new(ScriptedFiles::held());
         let ctx = &self.harness.ctx;
-        let host = craft::host::Host::try_of_ctx(ctx).expect("host installed");
+        let host = webyt::host::Host::try_of_ctx(ctx).expect("host installed");
         host.with_files(files.clone()).install(ctx);
         files
     }
@@ -202,7 +202,7 @@ fn interpret_footage_and_sequence_color_dialogs_and_hdr_scopes() {
     // (the HDR render runs on the scope worker; the waveform appears when it is done)
     d.wait_for("scopes.hdrWaveform");
     // the program slot's own result, so a texture job on the worker cannot satisfy it
-    assert_eq!(filmcraft_ui_egui::panels::scopes::worker_signal_pq(d.app(), "program"), Some(true), "the HDR scope render ran on the scope worker");
+    assert_eq!(hopecut_pro_ui_egui::panels::scopes::worker_signal_pq(d.app(), "program"), Some(true), "the HDR scope render ran on the scope worker");
     d.snapshot("color-hdr-scopes", None);
     // undo the working space and the interpretation
     d.exec("edit.undo", json!({}));
@@ -299,7 +299,7 @@ fn hdr_lumetri_controls_hsl_refine_and_comparison_view() {
     // then uses its reference frame
     d.click("lumetri.section.Color Wheels & Match");
     d.click("lumetri.match.comparisonView");
-    assert_eq!(d.app().ui.program.display_mode(), Some(filmcraft_ui_egui::state::DisplayMode::Comparison));
+    assert_eq!(d.app().ui.program.display_mode(), Some(hopecut_pro_ui_egui::state::DisplayMode::Comparison));
     assert!(!d.ids("program.compare.reference").is_empty());
     let seq = d.exec("sequence.inspect", json!({}));
     let last = seq["video"][0]["items"].as_array().unwrap().last().unwrap().clone();
@@ -312,7 +312,7 @@ fn hdr_lumetri_controls_hsl_refine_and_comparison_view() {
     let e = lumetri(&mut d, clip);
     assert!(e["params"]["wheel_highlights"]["value"].as_str().unwrap() != "Vec2(Vec2 { x: 0.0, y: 0.0 })", "matched to the comparison reference: {e}");
     d.click("lumetri.match.comparisonView");
-    assert_ne!(d.app().ui.program.display_mode(), Some(filmcraft_ui_egui::state::DisplayMode::Comparison));
+    assert_ne!(d.app().ui.program.display_mode(), Some(hopecut_pro_ui_egui::state::DisplayMode::Comparison));
 }
 
 #[test]
@@ -333,7 +333,7 @@ fn lumetri_presets_in_the_effects_panel() {
     assert_eq!(e["params"]["saturation"]["value"], json!("Float(0.0)"), "{e}");
     d.exec("edit.undo", json!({}));
     // maximized (wide) panel: the folder's thumbnail grid next to the tree
-    d.app().ui.keys.maximized = Some(filmcraft_ui_egui::dock::PanelKind::Effects);
+    d.app().ui.keys.maximized = Some(hopecut_pro_ui_egui::dock::PanelKind::Effects);
     d.frames(4);
     assert!(!d.ids("effects.presetGrid").is_empty(), "no grid: {:?}", d.ids("effects."));
     let cells = d.ids("effects.presetGrid.");
@@ -380,10 +380,10 @@ fn interpret_footage_from_the_item_menu_takes_the_whole_selection() {
     let mut d = Driver::demo();
     d.ok("ui.panel.show", json!({"panel": "Project"}));
     d.exec("project.view.set", json!({"view": "list"}));
-    let wav: std::sync::Arc<[u8]> = filmcraft_engine::previews::write_wav_f32(&[0.0; 9_600], 48_000).into();
+    let wav: std::sync::Arc<[u8]> = hopecut_pro_engine::previews::write_wav_f32(&[0.0; 9_600], 48_000).into();
     let media: Vec<u64> = ["/takes/a.wav", "/takes/b.wav", "/takes/c.wav"]
         .iter()
-        .map(|n| filmcraft_engine::commands::import_bytes(&mut d.harness.state_mut().session, n, wav.clone(), None).unwrap().0)
+        .map(|n| hopecut_pro_engine::commands::import_bytes(&mut d.harness.state_mut().session, n, wav.clone(), None).unwrap().0)
         .collect();
     let (a, b, c) = (media[0], media[1], media[2]);
     d.exec("project.select", json!({"items": [a, b]}));
@@ -427,7 +427,7 @@ fn a_dragged_lumetri_curve_point_undoes_and_redoes() {
     d.frames(2);
     let curve = |d: &mut Driver| {
         let q = d.app().session.active_sequence().unwrap().clone();
-        let (_, it) = q.find_item(filmcraft_project::ClipId(clip)).unwrap();
+        let (_, it) = q.find_item(hopecut_pro_project::ClipId(clip)).unwrap();
         let e = it.effects.iter().find(|e| e.effect == "lumetri").unwrap();
         e.param("curve_luma").and_then(|p| p.value.as_curve().map(|c| c.to_vec())).unwrap_or_default()
     };
@@ -470,7 +470,7 @@ fn a_curve_drag_keeps_the_untouched_points_as_stored() {
         .session
         .active_sequence()
         .unwrap()
-        .find_item(filmcraft_project::ClipId(clip))
+        .find_item(hopecut_pro_project::ClipId(clip))
         .unwrap()
         .1
         .effects
@@ -484,7 +484,7 @@ fn a_curve_drag_keeps_the_untouched_points_as_stored() {
     d.frames(2);
     let curve = |d: &mut Driver| {
         let q = d.app().session.active_sequence().unwrap().clone();
-        let (_, it) = q.find_item(filmcraft_project::ClipId(clip)).unwrap();
+        let (_, it) = q.find_item(hopecut_pro_project::ClipId(clip)).unwrap();
         let e = it.effects.iter().find(|e| e.effect == "lumetri").unwrap();
         e.param("curve_luma").and_then(|p| p.value.as_curve().map(|c| c.to_vec())).unwrap_or_default()
     };
@@ -512,7 +512,7 @@ fn lumetri_panel_menu_offers_export_cube() {
     d.click("panel.menu.LumetriColor");
     assert!(d.element("panel.menu.LumetriColor.exportCube").is_some(), "Export .cube… is in the panel menu");
     // with a path the menu command exports straight away; without one it asks where (a save dialog)
-    let path = std::env::temp_dir().join(format!("filmcraft-ui-grade-{}.cube", std::process::id()));
+    let path = std::env::temp_dir().join(format!("hopecut-pro-ui-grade-{}.cube", std::process::id()));
     let r = d.ok("ui.menu.invoke", json!({"id": "lumetri.exportCube", "params": {"path": path.to_string_lossy(), "size": 9}}));
     assert_eq!(r["size"], 9, "{r}");
     let text = std::fs::read_to_string(&path).unwrap();
@@ -527,7 +527,7 @@ fn export_cube_dialog_honours_an_explicit_clip_without_a_selection() {
     let clip = select_first_clip(&mut d);
     d.exec("effects.apply", json!({"clips": [clip], "effect": "lumetri"}));
     d.harness.state_mut().session.state.selection.clear();
-    let path = std::env::temp_dir().join(format!("filmcraft-explicit-grade-{}.cube", std::process::id()));
+    let path = std::env::temp_dir().join(format!("hopecut-pro-explicit-grade-{}.cube", std::process::id()));
     let files = d.scripted_files();
     let result = d.ok("ui.menu.invoke", json!({"id": "lumetri.exportCube", "params": {"clip": clip, "size": 9}}));
     assert_eq!(result["dialog"], "open", "{result}");
@@ -565,7 +565,7 @@ fn panel_export_cube_uses_the_shown_clip_and_names_what_is_left_out() {
     toggle(&mut d, shown);
     toggle(&mut d, other);
     d.exec("effects.setParam", json!({"clip": shown, "effect": "lumetri", "param": "vignette_amount", "value": -2.0}));
-    let path = std::env::temp_dir().join(format!("filmcraft-shown-grade-{}.cube", std::process::id()));
+    let path = std::env::temp_dir().join(format!("hopecut-pro-shown-grade-{}.cube", std::process::id()));
     let files = d.scripted_files();
     d.frames(3);
     // the open menu follows the change
@@ -651,7 +651,7 @@ fn effect_controls_lut_browse_skips_a_slot_another_effect_took() {
         .session
         .active_sequence()
         .unwrap()
-        .find_item(filmcraft_project::ClipId(clip))
+        .find_item(hopecut_pro_project::ClipId(clip))
         .unwrap()
         .1
         .effects
@@ -680,7 +680,7 @@ fn the_top_right_curve_point_is_not_under_the_scroll_bar() {
     d.frames(2);
     let curve = |d: &mut Driver| {
         let q = d.app().session.active_sequence().unwrap().clone();
-        let (_, it) = q.find_item(filmcraft_project::ClipId(clip)).unwrap();
+        let (_, it) = q.find_item(hopecut_pro_project::ClipId(clip)).unwrap();
         let e = it.effects.iter().find(|e| e.effect == "lumetri").unwrap();
         e.param("curve_luma").and_then(|p| p.value.as_curve().map(|c| c.to_vec())).unwrap_or_default()
     };

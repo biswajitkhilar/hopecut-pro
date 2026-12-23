@@ -1,19 +1,19 @@
 //! The Captions tab: the caption list with editable times and text, the tool bar, the track choice, the
 //! empty state and the track style strip.
 
-use super::{FilmcraftApp, Rect, Value, json, run};
-use craft::behavior::{DisplayOrder, EditEvent, ItemSource, Selection, SelectionChange};
-use craft::font_catalog::Catalog;
-use craft::font_manager::picker::FontPicker;
-use craft::timeline::{TimeFormat, ui::TimecodeField};
-use craft::ui::bars::{Bar, BarItem, BarItems, BarKind};
-use craft::ui::contract::{Bind, CollectionEvent, Entry, Pad, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{LeadAlign, LeadColumn, List, ListRow, RowEvent};
-use craft::ui::pickers::Select;
-use craft::ui::style::SurfaceKind;
-use craft::ui::text::{FieldLook, TextField};
-use filmcraft_project::{CaptionAlign, CaptionAnchor, CaptionFormat};
+use super::{HopeCutApp, Rect, Value, json, run};
+use webyt::behavior::{DisplayOrder, EditEvent, ItemSource, Selection, SelectionChange};
+use webyt::font_catalog::Catalog;
+use webyt::font_manager::picker::FontPicker;
+use webyt::timeline::{TimeFormat, ui::TimecodeField};
+use webyt::ui::bars::{Bar, BarItem, BarItems, BarKind};
+use webyt::ui::contract::{Bind, CollectionEvent, Entry, Pad, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
+use webyt::ui::layout_components::{Row, Stack};
+use webyt::ui::list::{LeadAlign, LeadColumn, List, ListRow, RowEvent};
+use webyt::ui::pickers::Select;
+use webyt::ui::style::SurfaceKind;
+use webyt::ui::text::{FieldLook, TextField};
+use hopecut_pro_project::{CaptionAlign, CaptionAnchor, CaptionFormat};
 
 /// Shows the track font picker and returns a committed family.
 pub(super) fn font_picker(ui: &mut egui::Ui, font: &str) -> Option<String> {
@@ -22,7 +22,7 @@ pub(super) fn font_picker(ui: &mut egui::Ui, font: &str) -> Option<String> {
 
 #[derive(Clone, Debug, PartialEq)]
 enum TrackPick {
-    Track(filmcraft_project::TrackId),
+    Track(hopecut_pro_project::TrackId),
     New(CaptionFormat),
 }
 
@@ -35,22 +35,22 @@ fn format_label(format: CaptionFormat) -> &'static str {
     }
 }
 
-struct CaptionRows<'a>(&'a [filmcraft_project::Caption]);
+struct CaptionRows<'a>(&'a [hopecut_pro_project::Caption]);
 
-impl DisplayOrder<filmcraft_project::ClipId> for CaptionRows<'_> {
+impl DisplayOrder<hopecut_pro_project::ClipId> for CaptionRows<'_> {
     fn len(&self) -> usize {
         self.0.len()
     }
-    fn key(&self, at: usize) -> filmcraft_project::ClipId {
+    fn key(&self, at: usize) -> hopecut_pro_project::ClipId {
         self.0[at].id
     }
-    fn index_of(&self, key: &filmcraft_project::ClipId) -> Option<usize> {
+    fn index_of(&self, key: &hopecut_pro_project::ClipId) -> Option<usize> {
         self.0.iter().position(|caption| caption.id == *key)
     }
 }
-impl ItemSource<filmcraft_project::ClipId> for CaptionRows<'_> {}
+impl ItemSource<hopecut_pro_project::ClipId> for CaptionRows<'_> {}
 
-pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub(super) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     let project = app.session.project.clone();
     let Some(seq) = app.session.state.active_sequence.and_then(|id| project.sequence(id)) else {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
@@ -58,9 +58,9 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         return;
     };
     if seq.caption_tracks.is_empty() {
-        use craft::behavior::IconId;
-        use craft::ui::notices::{NoticeAction, NoticeIcon};
-        use craft::ui::primitives::IconSpec;
+        use webyt::behavior::IconId;
+        use webyt::ui::notices::{NoticeAction, NoticeIcon};
+        use webyt::ui::primitives::IconSpec;
 
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         let notice = crate::panels::empty_state(tl!("Create a caption track or import a caption file."))
@@ -93,7 +93,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
             Stack::new()
                 .fill_width()
                 .room_height(rect.height() * 0.5)
-                .scroll(craft::ui::contract::Scroll::vertical())
+                .scroll(webyt::ui::contract::Scroll::vertical())
                 .show(ui, |ui, _| style_strip(ui, track, &styles, &mut footer_actions));
         })
         .show(&mut child, |ui, _| {
@@ -102,7 +102,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                     .placeholder(tl!("Search"))
                     // Production's search was about 150 px wide, so the tools beside the track picker kept their room.
                     .width_chars(16)
-                    .doc_key(craft::behavior::DocKey::new("filmcraft.find-text"))
+                    .doc_key(webyt::behavior::DocKey::new("hopecut-pro.find-text"))
                     .automation_key("text.captions.search")
                     .show(ui);
                 let mut entries: Vec<Entry<TrackPick>> = seq
@@ -136,7 +136,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                     .into_iter()
                     .enumerate()
                     .map(|(section, (command, key, enabled, params))| {
-                        BarItem::new(craft::keymap::CommandRef::with_params(command, params)).section(section as u16).automation_key(key).enabled(enabled)
+                        BarItem::new(webyt::keymap::CommandRef::with_params(command, params)).section(section as u16).automation_key(key).enabled(enabled)
                     })
                     .collect();
                 BarItems::new(items).label(tl!("Caption tools")).show(ui);
@@ -275,9 +275,9 @@ struct StyleMenu {
 
 /// The Save Caption Style Preset form, bound to the track it was opened for: picking another track meanwhile does not
 /// change what it saves. Automation keys `text.captions.style.preset.name`, `.ok`, `.cancel`.
-fn open_preset_save(app: &mut FilmcraftApp, ctx: &egui::Context, track: u64) {
+fn open_preset_save(app: &mut HopeCutApp, ctx: &egui::Context, track: u64) {
     use crate::panels::command_forms::{self, Accepted, ActionDone, FormOwner};
-    use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+    use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 
     /// The track the form saves, in the document (`Session::document_epoch`) it was opened in: another project opened
     /// meanwhile closes the form, even one with a caption track of the same id.
@@ -286,10 +286,10 @@ fn open_preset_save(app: &mut FilmcraftApp, ctx: &egui::Context, track: u64) {
         epoch: u64,
     }
     impl FormOwner for SavePreset {
-        fn each_pass(&mut self, app: &mut FilmcraftApp, _: &egui::Context, _: &mut HostedParamDialog) -> ActionDone {
+        fn each_pass(&mut self, app: &mut HopeCutApp, _: &egui::Context, _: &mut HostedParamDialog) -> ActionDone {
             if app.session.document_epoch == self.epoch { ActionDone::Stay } else { ActionDone::Close }
         }
-        fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+        fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> Accepted {
             if app.session.document_epoch != self.epoch {
                 return Accepted::Close;
             }
@@ -313,10 +313,10 @@ fn open_preset_save(app: &mut FilmcraftApp, ctx: &egui::Context, track: u64) {
 }
 
 /// The Style menu: copy and paste a track's style, save it as a preset, and apply or delete a saved preset.
-fn style_menu(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &StyleMenu, actions: &mut Vec<(String, Value)>) {
-    use craft::ui::buttons::Button;
-    use craft::ui::contract::Trigger;
-    use craft::ui::menu::{Menu, MenuItem};
+fn style_menu(ui: &mut egui::Ui, tr: &hopecut_pro_project::CaptionTrack, menu: &StyleMenu, actions: &mut Vec<(String, Value)>) {
+    use webyt::ui::buttons::Button;
+    use webyt::ui::contract::Trigger;
+    use webyt::ui::menu::{Menu, MenuItem};
 
     let track = tr.id.0;
     let opener = Button::new(tl!("Style")).tooltip(tl!("Caption style actions and presets")).automation_key("text.captions.style.menu").show(ui);
@@ -327,12 +327,12 @@ fn style_menu(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &St
         if MenuItem::new(tl!("Paste Track Style")).enabled(menu.can_paste).automation_key("text.captions.style.paste").show(ui).ran {
             actions.push(("captions.pasteStyle".into(), json!({"track": track})));
         }
-        craft::ui::display::Divider::horizontal().show(ui);
+        webyt::ui::display::Divider::horizontal().show(ui);
         if MenuItem::new(tl!("Save Current Style as Preset…")).automation_key("text.captions.style.preset.openSave").show(ui).ran {
             actions.push((OPEN_PRESET_SAVE.into(), json!({"track": track})));
         }
         if !menu.presets.is_empty() {
-            craft::ui::display::Divider::horizontal().show(ui);
+            webyt::ui::display::Divider::horizontal().show(ui);
             for (index, name) in menu.presets.iter().enumerate() {
                 if MenuItem::new(name.clone()).automation_key(format!("text.captions.style.preset.{index}.apply")).show(ui).ran {
                     actions.push(("captions.stylePreset.apply".into(), json!({"track": track, "name": name})));
@@ -350,7 +350,7 @@ fn style_menu(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &St
 }
 
 /// The track style controls, wrapping at the width of the panel.
-fn style_strip(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &StyleMenu, actions: &mut Vec<(String, Value)>) {
+fn style_strip(ui: &mut egui::Ui, tr: &hopecut_pro_project::CaptionTrack, menu: &StyleMenu, actions: &mut Vec<(String, Value)>) {
     let st = &tr.style;
     Bar::new(tl!("Caption style"), BarKind::Options).wrap().show(ui, |ui, _| {
         style_menu(ui, tr, menu, actions);
@@ -363,7 +363,7 @@ fn style_strip(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &S
         {
             actions.push(("captions.setStyle".into(), json!({"track": tr.id.0, "fontStyle": style})));
         }
-        let size = craft::ui::text::NumberField::new(tl!("Caption size"), Bind::given(Some(f64::from(st.size))))
+        let size = webyt::ui::text::NumberField::new(tl!("Caption size"), Bind::given(Some(f64::from(st.size))))
             .range(8.0..=200.0)
             // production's size dragged half a pixel per point
             .scrub_step(0.5)
@@ -382,8 +382,8 @@ fn style_strip(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &S
             }
         }
         let [r, g, b, _] = st.color;
-        let color = craft::theme::Srgba::rgb(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0);
-        let picked = craft::color_ui::ui::ColorPopover::new(tl!("Text colour"), Bind::given(craft::color_ui::ui::PickedColor::rgb(color)))
+        let color = webyt::theme::Srgba::rgb(f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0);
+        let picked = webyt::color_ui::ui::ColorPopover::new(tl!("Text colour"), Bind::given(webyt::color_ui::ui::PickedColor::rgb(color)))
             .automation_key("text.captions.style.color")
             .picker(|picker| picker.automation_key("text.captions.style.color.picker"))
             .show(ui);
@@ -393,7 +393,7 @@ fn style_strip(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &S
                 actions.push(("captions.setStyle".into(), json!({"track": tr.id.0, "color": [r, g, b, st.color[3]]})));
             }
         }
-        let bg = craft::ui::choice::Checkbox::new(Bind::given(st.background)).label(tl!("Box")).automation_key("text.captions.style.background").show(ui);
+        let bg = webyt::ui::choice::Checkbox::new(Bind::given(st.background)).label(tl!("Box")).automation_key("text.captions.style.background").show(ui);
         for event in &bg.events {
             if let EditEvent::Commit { after, .. } | EditEvent::Set { after, .. } = event {
                 actions.push(("captions.setStyle".into(), json!({"track": tr.id.0, "background": after})));
@@ -409,8 +409,8 @@ fn style_strip(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &S
         ];
         // Each caption is its buttons' field, so the bar wraps the two as one member: a caption never ends a line
         // whose next line starts with its buttons. No output when the bar has not shown the field this frame.
-        let align = craft::ui::form::Field::new(tl!("Align"))
-            .show(ui, |ui, _| craft::ui::choice::Segmented::new(tl!("Align"), Bind::given(st.align), &aligns).show(ui))
+        let align = webyt::ui::form::Field::new(tl!("Align"))
+            .show(ui, |ui, _| webyt::ui::choice::Segmented::new(tl!("Align"), Bind::given(st.align), &aligns).show(ui))
             .inner;
         for event in align.iter().flat_map(|out| &out.events) {
             if let EditEvent::Commit { after, .. } | EditEvent::Set { after, .. } = event {
@@ -427,8 +427,8 @@ fn style_strip(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &S
             Entry::new(CaptionAnchor::Middle, tl!("M")).description(tl!("Position: middle")).full_key("text.captions.style.anchor.middle"),
             Entry::new(CaptionAnchor::Bottom, tl!("B")).description(tl!("Position: bottom")).full_key("text.captions.style.anchor.bottom"),
         ];
-        let anchor = craft::ui::form::Field::new(tl!("Position"))
-            .show(ui, |ui, _| craft::ui::choice::Segmented::new(tl!("Position"), Bind::given(st.anchor), &anchors).show(ui))
+        let anchor = webyt::ui::form::Field::new(tl!("Position"))
+            .show(ui, |ui, _| webyt::ui::choice::Segmented::new(tl!("Position"), Bind::given(st.anchor), &anchors).show(ui))
             .inner;
         for event in anchor.iter().flat_map(|out| &out.events) {
             if let EditEvent::Commit { after, .. } | EditEvent::Set { after, .. } = event {
@@ -446,20 +446,20 @@ fn style_strip(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, menu: &S
 /// The track's subtitle outline (#5479): a switch, its width and its colour. Off is an outline of 0; turning it on
 /// takes the default width. The width and colour stay shown, greyed out, while the outline is off. A drag on the width
 /// is one edit, committed where it ends (the field's gesture: Escape cancels it).
-fn outline_controls(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, actions: &mut Vec<(String, Value)>) {
+fn outline_controls(ui: &mut egui::Ui, tr: &hopecut_pro_project::CaptionTrack, actions: &mut Vec<(String, Value)>) {
     const DEFAULT_WIDTH: f32 = 2.0;
     let st = &tr.style;
     let track = tr.id.0;
     let enabled = st.outline > 0.0;
     let width = if enabled { st.outline } else { DEFAULT_WIDTH };
-    let on = craft::ui::choice::Checkbox::new(Bind::given(enabled)).label(tl!("Outline")).automation_key("text.captions.style.outline").show(ui);
+    let on = webyt::ui::choice::Checkbox::new(Bind::given(enabled)).label(tl!("Outline")).automation_key("text.captions.style.outline").show(ui);
     for event in &on.events {
         if let EditEvent::Commit { after, .. } | EditEvent::Set { after, .. } = event {
             let outline = if *after { width } else { 0.0 };
             actions.push(("captions.setStyle".into(), json!({"track": track, "outline": outline})));
         }
     }
-    let field = craft::ui::text::NumberField::new(tl!("Outline Width"), Bind::given(Some(f64::from(width))))
+    let field = webyt::ui::text::NumberField::new(tl!("Outline Width"), Bind::given(Some(f64::from(width))))
         .range(0.1..=40.0)
         // a fine scrub, as production's outline width dragged 0.2 px per point
         .scrub_step(0.2)
@@ -478,14 +478,14 @@ fn outline_controls(ui: &mut egui::Ui, tr: &filmcraft_project::CaptionTrack, act
     }
     let [r, g, b, a] = st.outline_color;
     let channel = |v: u8| f32::from(v) / 255.0;
-    let color = craft::theme::Srgba::new(channel(r), channel(g), channel(b), channel(a));
+    let color = webyt::theme::Srgba::new(channel(r), channel(g), channel(b), channel(a));
     // The popover has no enabled prop of its own: the scope greys it out while there is no outline. An egui scope
     // opens where the cursor is, which a wrapping bar does not measure, so a row holds it: the bar moves the row to
     // a new line when the swatch does not fit the rest of this one. No output when the bar has not shown it.
     let picked = Row::new()
         .show(ui, |ui, _| {
             ui.add_enabled_ui(enabled, |ui| {
-                craft::color_ui::ui::ColorPopover::new(tl!("Outline Color"), Bind::given(craft::color_ui::ui::PickedColor::rgb(color)))
+                webyt::color_ui::ui::ColorPopover::new(tl!("Outline Color"), Bind::given(webyt::color_ui::ui::PickedColor::rgb(color)))
                     .automation_key("text.captions.style.outlineColor")
                     .picker(|picker| picker.alpha(true).automation_key("text.captions.style.outlineColor.picker"))
                     .show(ui)

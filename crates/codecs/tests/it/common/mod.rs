@@ -6,16 +6,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-use filmcraft_frame::{PixelData, VideoFrame};
-use filmcraft_media::reader::{ByteReader, MemReader};
+use hopecut_pro_frame::{PixelData, VideoFrame};
+use hopecut_pro_media::reader::{ByteReader, MemReader};
 
 pub fn dir() -> PathBuf {
-    filmcraft_testkit::fixtures_dir("codecs")
+    hopecut_pro_testkit::fixtures_dir("codecs")
 }
 
 /// Generate `name` with `ffmpeg -y -v error <args> <out>` (cached).
 pub fn fixture(ff: &Path, name: &str, args: &[&str]) -> Option<PathBuf> {
-    filmcraft_testkit::fixtures::generate_with_ffmpeg(ff, &dir().join(name), args)
+    hopecut_pro_testkit::fixtures::generate_with_ffmpeg(ff, &dir().join(name), args)
 }
 
 pub fn bytes(p: &Path) -> Arc<[u8]> {

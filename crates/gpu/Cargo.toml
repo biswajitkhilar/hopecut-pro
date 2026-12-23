@@ -1,5 +1,5 @@
 [package]
-name = "filmcraft-gpu"
+name = "hopecut-pro-gpu"
 description = "wgpu compositor: YUV/RGB layer sampling, linear-light premultiplied compositing in WGSL"
 version.workspace = true
 edition.workspace = true
@@ -10,12 +10,12 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-filmcraft-color = { workspace = true }
-filmcraft-frame = { workspace = true }
-filmcraft-geom = { workspace = true }
-filmcraft-project = { workspace = true }
-filmcraft-render = { workspace = true }
-filmcraft-time = { workspace = true }
+hopecut-pro-color = { workspace = true }
+hopecut-pro-frame = { workspace = true }
+hopecut-pro-geom = { workspace = true }
+hopecut-pro-project = { workspace = true }
+hopecut-pro-render = { workspace = true }
+hopecut-pro-time = { workspace = true }
 wgpu = { version = "30", default-features = false, features = ["wgsl"] }
 bytemuck = "1"
 log = { workspace = true }
@@ -24,11 +24,11 @@ rayon = { workspace = true }
 
 [dev-dependencies]
 # The HLG → SDR reference values the shader is checked against.
-craft-color-transform = { workspace = true }
+webyt-color-transform = { workspace = true }
 pollster = "1"
 tempfile = "3"
-filmcraft-export = { workspace = true }
+hopecut-pro-export = { workspace = true }
 image = { version = "0.25", default-features = false, features = ["png"] }
 wgpu = { version = "30", features = ["wgsl", "metal", "vulkan", "dx12", "gles"] }
-filmcraft-media = { workspace = true }
-filmcraft-time = { workspace = true }
+hopecut-pro-media = { workspace = true }
+hopecut-pro-time = { workspace = true }

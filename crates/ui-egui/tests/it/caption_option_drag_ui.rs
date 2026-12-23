@@ -1,5 +1,5 @@
 //! Option-drag of a caption in the Timeline leaves it where it was and drops a copy where it is
-//! released, as with clips. The real `FilmcraftApp` under `egui_kittest` with the demo project.
+//! released, as with clips. The real `HopeCutApp` under `egui_kittest` with the demo project.
 
 use crate::support::{Drive, Launch, driver};
 use egui::{Modifiers, Pos2, Rect, pos2};

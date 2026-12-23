@@ -79,7 +79,7 @@ pub trait VideoEncoder: Send {
         None
     }
     /// First-pass statistics of a two-pass encode (H.264).
-    fn pass_stats(&self) -> Option<craft_video::h264::PassStats> {
+    fn pass_stats(&self) -> Option<webyt_video::h264::PassStats> {
         None
     }
     /// Work on a rendered picture that needs nothing of the encoder's state (H.264: the colour
@@ -89,7 +89,7 @@ pub trait VideoEncoder: Send {
     fn prepare_ahead(&self) -> Option<PrepareAhead> {
         None
     }
-    /// The hardware encoder doing the work ("NVENC", "VideoToolbox"), `None` for FilmCraft's own
+    /// The hardware encoder doing the work ("NVENC", "VideoToolbox"), `None` for HopeCUT Pro's own
     /// software encoders: what the export's [`crate::Report::encoder`] names.
     fn hardware(&self) -> Option<&'static str> {
         None
@@ -155,8 +155,8 @@ pub fn encoder_registered(f: EncoderFactory) -> bool {
 }
 
 /// Renders one export frame on something other than the CPU reference renderer — today the GPU
-/// compositor (`filmcraft-gpu`), registered by the app or CLI at startup. `render` returns the
-/// frame exactly as [`filmcraft_render::render_sequence`] would (same size, premultiplied
+/// compositor (`hopecut-pro-gpu`), registered by the app or CLI at startup. `render` returns the
+/// frame exactly as [`hopecut_pro_render::render_sequence`] would (same size, premultiplied
 /// linear-light RGBA), or `None` to let the CPU render this frame (no adapter, a plan the GPU
 /// cannot draw, any internal error): the CPU renderer is the reference and the fallback.
 pub trait FrameRenderer: Send {
@@ -165,17 +165,17 @@ pub trait FrameRenderer: Send {
         project: &Project,
         seq: ItemId,
         t: Tick,
-        opts: filmcraft_render::RenderOptions,
+        opts: hopecut_pro_render::RenderOptions,
         sources: &dyn SourceProvider,
-    ) -> Option<filmcraft_render::Image>;
+    ) -> Option<hopecut_pro_render::Image>;
 
     /// What the renderer's device runs. The export plans with it before taking a renderer
-    /// ([`filmcraft_render::plan::is_cpu_frame`]), so a frame the device can't composite renders
+    /// ([`hopecut_pro_render::plan::is_cpu_frame`]), so a frame the device can't composite renders
     /// on the export's own thread instead of on the CPU inside the renderer.
-    fn caps(&self) -> filmcraft_render::plan::DeviceCaps;
+    fn caps(&self) -> hopecut_pro_render::plan::DeviceCaps;
 
     /// The frame as [`render`](Self::render) followed by
-    /// [`over_black_rgba8`](filmcraft_render::Image::over_black_rgba8) would give it: opaque 8-bit
+    /// [`over_black_rgba8`](hopecut_pro_render::Image::over_black_rgba8) would give it: opaque 8-bit
     /// sRGB RGBA at the render size, `(width, height, pixels)`. The export asks for this instead
     /// when it needs nothing else done to the picture (SDR, no alpha, no resampling or placement,
     /// no overlay), so a renderer can hand over the final bytes without making the float frame.
@@ -185,13 +185,13 @@ pub trait FrameRenderer: Send {
         project: &Project,
         seq: ItemId,
         t: Tick,
-        opts: filmcraft_render::RenderOptions,
+        opts: hopecut_pro_render::RenderOptions,
         sources: &dyn SourceProvider,
     ) -> Option<(usize, usize, Vec<u8>)> {
         self.render(project, seq, t, opts, sources).map(|img| {
             let rgba = img.over_black_rgba8();
             let (w, h) = (img.w, img.h);
-            filmcraft_frame::pool::recycle_f32(img.px);
+            hopecut_pro_frame::pool::recycle_f32(img.px);
             (w, h, rgba)
         })
     }
@@ -205,7 +205,7 @@ pub trait FrameRenderer: Send {
         _project: &Project,
         _seq: ItemId,
         _t: Tick,
-        _opts: filmcraft_render::RenderOptions,
+        _opts: hopecut_pro_render::RenderOptions,
         _sources: &dyn SourceProvider,
     ) -> Option<GpuRgba8Render> {
         None

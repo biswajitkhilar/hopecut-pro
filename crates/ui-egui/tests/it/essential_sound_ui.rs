@@ -1,7 +1,7 @@
-//! Headless UI test of the Essential Sound panel: the real `FilmcraftApp` under `egui_kittest`,
+//! Headless UI test of the Essential Sound panel: the real `HopeCutApp` under `egui_kittest`,
 //! driven by automation id and by frame-by-frame pointer drags.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
 //! `essential-sound-*.png` there; without it no GPU is needed.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, with_snapshots};

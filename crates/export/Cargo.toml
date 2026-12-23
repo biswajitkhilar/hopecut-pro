@@ -1,5 +1,5 @@
 [package]
-name = "filmcraft-export"
+name = "hopecut-pro-export"
 description = "Export pipeline: parallel render → encode → mux, presets, progress/cancel"
 version.workspace = true
 edition.workspace = true
@@ -10,26 +10,26 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-craft-audio = { workspace = true }
-craft-jpeg = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-exr = { workspace = true }
-craft-png = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-tga = { workspace = true }
-craft-tiff = { workspace = true, features = ["plain-rgba16"] }
-craft-dpx = { workspace = true }
-craft-video = { workspace = true, features = ["rawvideo"] }
-filmcraft-time = { workspace = true }
-filmcraft-frame = { workspace = true }
-filmcraft-color = { workspace = true }
-filmcraft-media = { workspace = true }
-craft-media = { workspace = true, features = ["mxf", "matroska"] }
-filmcraft-codecs = { workspace = true }
-filmcraft-project = { workspace = true }
-filmcraft-render = { workspace = true }
-filmcraft-audio-dsp = { workspace = true }
-filmcraft-geom = { workspace = true }
-filmcraft-text = { workspace = true }
-filmcraft-isobmff = { workspace = true }
+webyt-audio = { workspace = true }
+webyt-jpeg = { path = "../../vendor/webyt/crates/jpeg" }
+webyt-exr = { workspace = true }
+webyt-png = { path = "../../vendor/webyt/crates/png" }
+webyt-tga = { workspace = true }
+webyt-tiff = { workspace = true, features = ["plain-rgba16"] }
+webyt-dpx = { workspace = true }
+webyt-video = { workspace = true, features = ["rawvideo"] }
+hopecut-pro-time = { workspace = true }
+hopecut-pro-frame = { workspace = true }
+hopecut-pro-color = { workspace = true }
+hopecut-pro-media = { workspace = true }
+webyt-media = { workspace = true, features = ["mxf", "matroska"] }
+hopecut-pro-codecs = { workspace = true }
+hopecut-pro-project = { workspace = true }
+hopecut-pro-render = { workspace = true }
+hopecut-pro-audio-dsp = { workspace = true }
+hopecut-pro-geom = { workspace = true }
+hopecut-pro-text = { workspace = true }
+hopecut-pro-isobmff = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -40,4 +40,4 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 
 [dev-dependencies]
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-filmcraft-testkit = { workspace = true }
+hopecut-pro-testkit = { workspace = true }

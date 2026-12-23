@@ -2,7 +2,7 @@ mod hlg_sdr;
 mod pool_trim;
 mod renderer_reentrancy;
 
-/// The frame pool (`filmcraft_frame::pool`) is one per process, and the tests of this binary run
+/// The frame pool (`hopecut_pro_frame::pool`) is one per process, and the tests of this binary run
 /// as threads of one process. A test that renders in this process holds this for its whole run, so
 /// `pool_trim`'s pool numbers count only its own export.
 static FRAME_POOL: std::sync::Mutex<()> = std::sync::Mutex::new(());

@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use filmcraft_geom::Vec2;
+use hopecut_pro_geom::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::keyframe::{Param, ParamValue};
@@ -374,10 +374,10 @@ impl EffectInstance {
         self.param(REFERENCE_LIGHT_LEAKS).and_then(|p| p.value.as_bool()) == Some(true)
     }
 
-    pub fn f64_at(&self, id: &str, t: filmcraft_time::Tick) -> f64 {
+    pub fn f64_at(&self, id: &str, t: hopecut_pro_time::Tick) -> f64 {
         self.params.get(id).map(|p| p.f64_at(t)).or_else(|| self.def().and_then(|d| d.param(id)).and_then(|p| self.missing_value(p).as_f64())).unwrap_or(0.0)
     }
-    pub fn vec2_at(&self, id: &str, t: filmcraft_time::Tick) -> Vec2 {
+    pub fn vec2_at(&self, id: &str, t: hopecut_pro_time::Tick) -> Vec2 {
         self.params.get(id).map(|p| p.vec2_at(t)).unwrap_or_default()
     }
     pub fn is_animated(&self) -> bool {
@@ -1160,7 +1160,7 @@ pub fn find_effect_by_name(name: &str) -> Option<&'static EffectDef> {
 
 /// Names a user may type into the Effects panel search for an effect whose display label
 /// changed (`"Lumetri"` → Color Grading) or whose current reference name differs from the
-/// FilmCraft label (`"Color Mixer"` → Channel Mix, `"Motion Tile"` → Clone). Search terms
+/// HopeCUT Pro label (`"Color Mixer"` → Channel Mix, `"Motion Tile"` → Clone). Search terms
 /// only: never display labels, never written to a project or an interchange file.
 pub fn search_aliases(def: &EffectDef) -> &'static [&'static str] {
     match def.id {
@@ -1198,7 +1198,7 @@ mod tests {
     /// instance that lacks those fields (a hand-written project or preset) keeps the earlier values.
     #[test]
     fn lighting_effects_without_the_fields_keep_the_earlier_lights() {
-        let t = filmcraft_time::Tick::ZERO;
+        let t = hopecut_pro_time::Tick::ZERO;
         let fresh = find_effect("lighting_effects").unwrap().instance();
         let mut sparse = fresh.clone();
         for id in ["l1_major", "l2_intensity", "l3_angle", "material"] {
@@ -1214,7 +1214,7 @@ mod tests {
     /// or preset saved without its cutoff keeps the cutoff it had before.
     #[test]
     fn pass_filters_saved_without_a_cutoff_keep_the_old_one() {
-        let t = filmcraft_time::Tick::ZERO;
+        let t = hopecut_pro_time::Tick::ZERO;
         for (id, wider) in [("highpass", false), ("lowpass", true)] {
             let fresh = find_effect(id).unwrap().instance();
             let mut saved = fresh.clone();

@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use web_time::Instant;
 
-use filmcraft_color::ColorInfo;
-use filmcraft_frame::{Region, VideoFrame};
+use hopecut_pro_color::ColorInfo;
+use hopecut_pro_frame::{Region, VideoFrame};
 
 use crate::CodecError;
 use crate::video::VideoDecoder;
@@ -127,7 +127,7 @@ pub trait VideoSamples: Sync {
         None
     }
     fn make_decoder(&self) -> crate::Result<Box<dyn VideoDecoder>>;
-    /// The decoder for a request for exact pictures ([`filmcraft_media::cancel::with_exact`]):
+    /// The decoder for a request for exact pictures ([`hopecut_pro_media::cancel::with_exact`]):
     /// never one registered with a tolerance ([`VideoDecoder::tolerance`]). A reader that makes
     /// its decoder with [`crate::make_video_decoder`] makes this one with
     /// [`crate::exact_video_decoder`]; one that always makes our own decoders keeps this default.
@@ -159,7 +159,7 @@ fn decoder_for(s: &dyn VideoSamples, exact: bool) -> crate::Result<Box<dyn Video
 /// Rounded to the nearest unit (#73): muxers round frame times to the timescale (Matroska usually
 /// to 1 ms), so a stamp can sit up to half a unit after the true time, and flooring missed every
 /// frame stamped late.
-pub(crate) fn lookup_time(t: filmcraft_time::Tick, num: i64, den: i64, rate: filmcraft_time::FrameRate, snap: bool) -> i64 {
+pub(crate) fn lookup_time(t: hopecut_pro_time::Tick, num: i64, den: i64, rate: hopecut_pro_time::FrameRate, snap: bool) -> i64 {
     (if snap { rate.snap(t) } else { t }).to_rational_round(num, den)
 }
 
@@ -176,12 +176,12 @@ pub(crate) fn lookup_time(t: filmcraft_time::Tick, num: i64, den: i64, rate: fil
 /// is no constant rate. A variable-rate track with samples 2, 1, 2 units long at two units a frame
 /// has a stamp between two nominal frames, and snapping would move a request at it onto the
 /// frame before. Such a track keeps #73's lookup by the nearest unit.
-pub(crate) fn snap_coarse_units(stamps: impl IntoIterator<Item = i64>, num: i64, den: i64, rate: filmcraft_time::FrameRate) -> bool {
-    let unit = filmcraft_time::Tick::from_rational(1, num, den);
+pub(crate) fn snap_coarse_units(stamps: impl IntoIterator<Item = i64>, num: i64, den: i64, rate: hopecut_pro_time::FrameRate) -> bool {
+    let unit = hopecut_pro_time::Tick::from_rational(1, num, den);
     if unit.0.saturating_mul(2) < rate.frame_duration().0 {
         return false;
     }
-    stamps.into_iter().all(|p| lookup_time(rate.snap_nearest(filmcraft_time::Tick::from_rational(p, num, den)), num, den, rate, true) == p)
+    stamps.into_iter().all(|p| lookup_time(rate.snap_nearest(hopecut_pro_time::Tick::from_rational(p, num, den)), num, den, rate, true) == p)
 }
 
 /// A container's sync sample for `i` when leading pictures need the GOP before: `sync` is the
@@ -241,7 +241,7 @@ struct State {
     /// (not around the newest decoded picture). Walking a long GOP dumps pictures in decode
     /// order; a window around those would throw away the playhead frame and force another walk.
     pin: i64,
-    /// Only background requests (thumbnails, [`filmcraft_media::cancel::with_background`]) have
+    /// Only background requests (thumbnails, [`hopecut_pro_media::cancel::with_background`]) have
     /// used the decoder since it was made: it is given up as soon as another background request
     /// is done, whatever the caches' recency.
     background: bool,
@@ -289,7 +289,7 @@ impl State {
             self.bytes = self.bytes.saturating_sub(f.byte_size());
             pool.bytes.fetch_sub(f.byte_size(), Ordering::Relaxed);
             EVICTED.fetch_add(1, Ordering::Relaxed);
-            filmcraft_frame::pool::recycle(f);
+            hopecut_pro_frame::pool::recycle(f);
         }
     }
 
@@ -654,9 +654,9 @@ fn decode_pool() -> Option<&'static rayon::ThreadPool> {
 /// rayon worker would also run other jobs of its pool while it waits for the decode pool, some
 /// of them asking for a cache's lock while it holds this one: it waits on a plain thread instead.
 fn isolated<T: Send>(f: impl FnOnce() -> crate::Result<T> + Send) -> crate::Result<T> {
-    let ctx = filmcraft_media::cancel::Context::current();
-    let resident = filmcraft_frame::wants_resident_nv12();
-    let job = move || filmcraft_frame::with_resident_nv12(resident, || ctx.run(f));
+    let ctx = hopecut_pro_media::cancel::Context::current();
+    let resident = hopecut_pro_frame::wants_resident_nv12();
+    let job = move || hopecut_pro_frame::with_resident_nv12(resident, || ctx.run(f));
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(pool) = decode_pool() {
         if rayon::current_thread_index().is_none() {
@@ -696,11 +696,11 @@ const MAX_RANDOM_ACCESS_PROBE_BYTES: usize = 512 << 20;
 fn random_access_at_or_before(s: &dyn VideoSamples, mut key: usize, mut is_ra: impl FnMut(&[u8]) -> Option<bool>) -> crate::Result<usize> {
     let (mut probes, mut bytes) = (0usize, 0usize);
     // polled before the sample-zero exit too: a cancelled request must not go on to decode from there
-    if filmcraft_media::cancel::cancelled() {
+    if hopecut_pro_media::cancel::cancelled() {
         return Err(CodecError::Cancelled);
     }
     while key > 0 {
-        if filmcraft_media::cancel::cancelled() {
+        if hopecut_pro_media::cancel::cancelled() {
             return Err(CodecError::Cancelled);
         }
         // refused before the read: a claimed keyframe that is one huge sample must not be loaded
@@ -789,7 +789,7 @@ impl GopCache {
     /// `f` with the container's colour, which costs nothing (raw frames carry it too).
     fn colored(&self, mut f: VideoFrame) -> VideoFrame {
         if let Some(c) = self.explicit_color
-            && !matches!(f.data, filmcraft_frame::PixelData::Rgba8(_) | filmcraft_frame::PixelData::RgbaF32(_))
+            && !matches!(f.data, hopecut_pro_frame::PixelData::Rgba8(_) | hopecut_pro_frame::PixelData::RgbaF32(_))
         {
             f.color = c;
         }
@@ -818,7 +818,7 @@ impl GopCache {
     /// `t`'s frame with [`Self::finish`] applied, which must run without the cache's lock. The
     /// finished frame replaces the raw one in the cache unless that was evicted or replaced meanwhile.
     fn finished(&self, t: Taken, s: &dyn VideoSamples, target: i64) -> crate::Result<Arc<VideoFrame>> {
-        let frame = if matches!(t.frame.data, filmcraft_frame::PixelData::Nv12(_)) {
+        let frame = if matches!(t.frame.data, hopecut_pro_frame::PixelData::Nv12(_)) {
             match t.frame.cpu_pixels() {
                 Ok(frame) => Arc::new(frame),
                 Err(err) => return self.recover_cpu(&t, s, target, &err),
@@ -837,7 +837,7 @@ impl GopCache {
         }
         drop(st);
         // the raw planes serve the next decoded pictures once nothing else holds them
-        filmcraft_frame::pool::recycle(t.frame);
+        hopecut_pro_frame::pool::recycle(t.frame);
         Ok(done)
     }
 
@@ -848,7 +848,7 @@ impl GopCache {
         let i = s.sample_at(target.max(0)).or_else(|| (n > 0).then(|| n - 1)).ok_or_else(|| CodecError::Decode(cause.to_owned()))?;
         log::warn!("Downloading the NVDEC picture failed, decoding again: {cause}");
         let want_pts = s.pts(i);
-        let (recovered, tolerance) = filmcraft_frame::with_resident_nv12(false, || self.private_decode(s, i, want_pts, n))?;
+        let (recovered, tolerance) = hopecut_pro_frame::with_resident_nv12(false, || self.private_decode(s, i, want_pts, n))?;
         let mut st = self.shared.state.lock().unwrap_or_else(PoisonError::into_inner);
         // Keep both a cached stand-in and a later request's replacement under their own timestamps.
         if recovered.pts == want_pts && want_pts == t.pts && st.frames.get(&t.pts).is_some_and(|f| Arc::ptr_eq(f, &t.frame)) {
@@ -884,7 +884,7 @@ impl GopCache {
         st.raw.remove(&pts);
         if let Some(old) = st.frames.insert(pts, f.clone()) {
             st.bytes -= old.byte_size();
-            filmcraft_frame::pool::recycle(old);
+            hopecut_pro_frame::pool::recycle(old);
         }
         // Evict frames far from the request (pin), not the newest decode. A frame-threaded
         // decoder can emit a burst past the playhead; pivoting on those pts used to drop the
@@ -917,7 +917,7 @@ impl GopCache {
                 st.bytes -= v.byte_size();
                 EVICTED.fetch_add(1, Ordering::Relaxed);
                 // its planes serve the next decoded pictures instead of going back to the allocator
-                filmcraft_frame::pool::recycle(v);
+                hopecut_pro_frame::pool::recycle(v);
             }
         }
         let pool = &self.shared.pool;
@@ -961,7 +961,7 @@ impl GopCache {
     /// (no other picture depends on them, so the wanted frame decodes exactly as it would
     /// otherwise; a later request for a skipped frame re-seeks).
     ///
-    /// Inside [`filmcraft_media::cancel::with_draft`]`(true, …)` the decoder runs in draft mode
+    /// Inside [`hopecut_pro_media::cancel::with_draft`]`(true, …)` the decoder runs in draft mode
     /// ([`VideoDecoder::set_draft`]); its draft frames are cached for draft requests only, and an
     /// exact request for one re-decodes it.
     pub fn frame_late(&self, s: &dyn VideoSamples, target: i64, late_before: Option<i64>) -> crate::Result<Arc<VideoFrame>> {
@@ -974,7 +974,7 @@ impl GopCache {
     /// thumbnail leaves the decoders of earlier thumbnails no reason to stay: each costs hundreds
     /// of MB at 4K.
     fn after_request(&self) {
-        if filmcraft_media::cancel::background() {
+        if hopecut_pro_media::cancel::background() {
             drop(self.shared.pool.release_background(&self.shared));
         }
     }
@@ -985,14 +985,14 @@ impl GopCache {
     /// every frame of playback is too slow (#3467).
     pub fn frame_late_unturned(&self, s: &dyn VideoSamples, target: i64, late_before: Option<i64>) -> crate::Result<(Arc<VideoFrame>, u8)> {
         let r = self.frame_late_locked(s, target, late_before).and_then(|t| {
-            let wants_gpu = filmcraft_frame::wants_resident_nv12();
+            let wants_gpu = hopecut_pro_frame::wants_resident_nv12();
             if self.crop.is_none() && wants_gpu {
                 return Ok((t.frame, if t.raw { self.rotation } else { 0 }));
             }
             if !t.raw || self.crop.is_some() {
                 return self.finished(t, s, target).map(|frame| (frame, 0));
             }
-            let frame = if matches!(t.frame.data, filmcraft_frame::PixelData::Nv12(_)) {
+            let frame = if matches!(t.frame.data, hopecut_pro_frame::PixelData::Nv12(_)) {
                 match t.frame.cpu_pixels() {
                     Ok(frame) => Arc::new(frame),
                     Err(err) => return self.recover_cpu(&t, s, target, &err).map(|frame| (frame, 0)),
@@ -1016,8 +1016,8 @@ impl GopCache {
         if DecodingGuard::active(me) {
             return self.private_frame(s, i, want_pts, n);
         }
-        let draft = filmcraft_media::cancel::draft();
-        let exact = filmcraft_media::cancel::exact();
+        let draft = hopecut_pro_media::cancel::draft();
+        let exact = hopecut_pro_media::cancel::exact();
         // Idle caches' decoders released below. Declared before the lock guard, so it is dropped
         // after the guard on every return path: dropping a decoder can block (a hardware session
         // waits for its frames in flight) and must not hold this cache's lock.
@@ -1033,7 +1033,7 @@ impl GopCache {
             st.release_frames(&self.shared.pool, || true);
             st.inexact = false;
         }
-        let background = filmcraft_media::cancel::background();
+        let background = hopecut_pro_media::cancel::background();
         if let Some(frame) = st.cached(want_pts, draft).cloned() {
             HITS.fetch_add(1, Ordering::Relaxed);
             // a monitor asking for a frame of a thumbnail's clip makes its decoder one in use
@@ -1069,7 +1069,7 @@ impl GopCache {
         released.extend(self.shared.pool.trim_decoders(&self.shared));
         // Nothing cached: the work ahead (possibly a seek and a GOP of decoding) is only worth it
         // while someone still wants the frame.
-        if filmcraft_media::cancel::cancelled() {
+        if hopecut_pro_media::cancel::cancelled() {
             return Err(CodecError::Cancelled);
         }
         if st.intra {
@@ -1121,7 +1121,7 @@ impl GopCache {
             }
         };
         while st.next < limit {
-            if filmcraft_media::cancel::cancelled() {
+            if hopecut_pro_media::cancel::cancelled() {
                 // The decoder state stays consistent (`next`, `out_max`): a later request continues.
                 return Err(CodecError::Cancelled);
             }
@@ -1170,16 +1170,16 @@ impl GopCache {
 
     /// [`Self::private_frame`], and whether its decoder had a tolerance.
     fn private_decode(&self, s: &dyn VideoSamples, i: usize, want_pts: i64, n: usize) -> crate::Result<(Taken, bool)> {
-        let mut d = decoder_for(s, filmcraft_media::cancel::exact())?;
+        let mut d = decoder_for(s, hopecut_pro_media::cancel::exact())?;
         let mut next = usize::MAX;
         let out = Self::decode_to(s, d.as_mut(), &mut next, i, want_pts, n)?;
         let picture = out.into_iter().filter(|p| p.pts <= want_pts).max_by_key(|p| p.pts).ok_or_else(|| CodecError::Decode("frame not produced".into()))?;
         let pixels = match picture.frame.cpu_pixels() {
             Ok(pixels) => pixels,
             // A lost device fails the download: decode this request again with CPU-backed output.
-            Err(cause) if filmcraft_frame::wants_resident_nv12() => {
+            Err(cause) if hopecut_pro_frame::wants_resident_nv12() => {
                 log::warn!("Downloading the NVDEC picture failed, decoding again: {cause}");
-                return filmcraft_frame::with_resident_nv12(false, || self.private_decode(s, i, want_pts, n));
+                return hopecut_pro_frame::with_resident_nv12(false, || self.private_decode(s, i, want_pts, n));
             }
             Err(cause) => return Err(CodecError::Decode(cause)),
         };

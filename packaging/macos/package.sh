@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build, sign and (optionally) notarize the macOS release artifacts:
 #
-#   $DIST/filmcraft-<version>-macos-<arch>.dmg          FilmCraft.app on a drag-to-Applications DMG
-#   $DIST/filmcraft-cli-<version>-macos-<arch>.zip      the headless CLI, for use without the app
+#   $DIST/hopecut-pro-<version>-macos-<arch>.dmg          HopeCUT Pro.app on a drag-to-Applications DMG
+#   $DIST/hopecut-pro-cli-<version>-macos-<arch>.zip      the headless CLI, for use without the app
 #
-# FilmCraft.app also carries the CLI matching it, at Contents/MacOS/filmcraft-cli (see below).
+# HopeCUT Pro.app also carries the CLI matching it, at Contents/MacOS/hopecut-pro-cli (see below).
 #
 # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
 #
@@ -41,9 +41,9 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 SHORT_VERSION="${VERSION%%-*}"
 WORK="$CARGO_TARGET_DIR/macos-package"
-APP="$WORK/FilmCraft.app"
-DMG="$DIST/filmcraft-$VERSION-macos-$ARCH.dmg"
-CLI_ZIP="$DIST/filmcraft-cli-$VERSION-macos-$ARCH.zip"
+APP="$WORK/HopeCUT Pro.app"
+DMG="$DIST/hopecut-pro-$VERSION-macos-$ARCH.dmg"
+CLI_ZIP="$DIST/hopecut-pro-cli-$VERSION-macos-$ARCH.zip"
 
 NOTARIZE=0
 if [[ "$IDENTITY" = "-" ]]; then
@@ -54,14 +54,14 @@ else
   warn "macOS: APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID incomplete; signed but not notarized"
 fi
 
-echo "==> FilmCraft $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
+echo "==> HopeCUT Pro $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
 
 # ---- build -------------------------------------------------------------------------------------
 if [[ "$SKIP_BUILD" = 0 ]]; then
   args=()
   for t in "${TARGETS[@]}"; do args+=(--target "$t"); done
   # Official packages include Kokoro natural voices (downloaded on first use). #2318 #3773
-  (cd "$ROOT" && cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices "${args[@]}")
+  (cd "$ROOT" && cargo build --release --locked -p hopecut-pro -p hopecut-pro-cli --features hopecut-pro/neural-voices "${args[@]}")
 fi
 
 rm -rf "$WORK"
@@ -71,7 +71,7 @@ case "$ARCH" in
   aarch64)   want_archs="arm64" ;;
   x86_64)    want_archs="x86_64" ;;
 esac
-for bin in filmcraft filmcraft-cli; do
+for bin in hopecut-pro hopecut-pro-cli; do
   inputs=()
   for t in "${TARGETS[@]}"; do inputs+=("$CARGO_TARGET_DIR/$t/release/$bin"); done
   if [[ "${#inputs[@]}" -eq 1 ]]; then
@@ -134,20 +134,20 @@ notarize() {
   fi
 }
 
-# ---- FilmCraft.app ----------------------------------------------------------------------------
+# ---- HopeCUT Pro.app ----------------------------------------------------------------------------
 echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
-cp "$WORK/bin/filmcraft" "$APP/Contents/MacOS/FilmCraft"
+cp "$WORK/bin/hopecut-pro" "$APP/Contents/MacOS/HopeCUT Pro"
 # The CLI rides along, so an agent always has the one matching this app. Contents/MacOS is where
-# ArtCraft Launcher's AI agents switch looks for a Craft app's CLI on macOS, and from there
-# `filmcraft-cli mcp` can open this app (`open -a`) when Settings > AI Integrations > When FilmCraft
+# WebYT Launcher's AI agents switch looks for a Craft app's CLI on macOS, and from there
+# `hopecut-pro-cli mcp` can open this app (`open -a`) when Settings > AI Integrations > When HopeCUT Pro
 # Is Closed says to launch it.
-cp "$WORK/bin/filmcraft-cli" "$APP/Contents/MacOS/filmcraft-cli"
-cp "$ROOT/assets/app-icon/filmcraft.icns" "$APP/Contents/Resources/FilmCraft.icns"
+cp "$WORK/bin/hopecut-pro-cli" "$APP/Contents/MacOS/hopecut-pro-cli"
+cp "$ROOT/assets/app-icon/hopecut-pro.icns" "$APP/Contents/Resources/HopeCUT Pro.icns"
 cp "$ROOT/NOTICE" "$APP/Contents/Resources/"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
-  -e "s/@BUILD_SHA@/${FILMCRAFT_BUILD_SHA:-unknown}/g" \
+  -e "s/@BUILD_SHA@/${HOPECUT_PRO_BUILD_SHA:-unknown}/g" \
   "$HERE/Info.plist.in" >"$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
@@ -158,14 +158,14 @@ copy_font_licences "$APP/Contents/Resources"
 # The nested code is the main executable and the CLI; frameworks/helpers would be signed here too.
 # The CLI gets the hardened runtime without the app's entitlements (microphone): it records
 # nothing. A CLI that records would need entitlements.plist here too.
-sign --options runtime "$APP/Contents/MacOS/filmcraft-cli"
-sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/FilmCraft"
+sign --options runtime "$APP/Contents/MacOS/hopecut-pro-cli"
+sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/HopeCUT Pro"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
 
 if [[ "$NOTARIZE" = 1 ]]; then
-  ditto -c -k --keepParent "$APP" "$WORK/FilmCraft-notarize.zip"
-  notarize "$WORK/FilmCraft-notarize.zip"
+  ditto -c -k --keepParent "$APP" "$WORK/HopeCUT Pro-notarize.zip"
+  notarize "$WORK/HopeCUT Pro-notarize.zip"
   stapler_retry staple "$APP"
   stapler_retry validate "$APP"
   spctl --assess --type execute -vvv "$APP"
@@ -175,17 +175,14 @@ fi
 echo "==> building $DMG"
 STAGE="$WORK/dmg"
 mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/FilmCraft.app"
+ditto "$APP" "$STAGE/HopeCUT Pro.app"
 ln -s /Applications "$STAGE/Applications"
-# Finder window layout: background, icon size and positions (packaging/macos/dmg/README.md).
-mkdir -p "$STAGE/.background"
-cp "$HERE/dmg/background.tiff" "$STAGE/.background/background.tiff"
-cp "$HERE/dmg/dmg-layout.DS_Store" "$STAGE/.DS_Store"
+# Use the standard Finder layout for the HopeCUT Pro bundle.
 rm -f "$DMG" "$WORK/raw.dmg"
 # makehybrid + convert builds the image without attaching a device, unlike `create -srcfolder`,
 # which is flaky on CI runners ("Resource busy") and hangs in sandboxed sessions.
 # The volume name has no version: .DS_Store finds the background through an alias that includes it.
-hdiutil makehybrid -hfs -hfs-volume-name "FilmCraft" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
+hdiutil makehybrid -hfs -hfs-volume-name "HopeCUT Pro" -hfs-openfolder "$STAGE" -o "$WORK/raw.dmg" "$STAGE"
 hdiutil convert "$WORK/raw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG"
 rm -f "$WORK/raw.dmg"
 sign "$DMG"
@@ -199,17 +196,17 @@ fi
 
 # ---- CLI ---------------------------------------------------------------------------------------
 echo "==> building $CLI_ZIP"
-CLI_DIR="$WORK/filmcraft-cli-$VERSION-macos-$ARCH"
+CLI_DIR="$WORK/hopecut-pro-cli-$VERSION-macos-$ARCH"
 mkdir -p "$CLI_DIR"
-cp "$WORK/bin/filmcraft-cli" "$CLI_DIR/"
+cp "$WORK/bin/hopecut-pro-cli" "$CLI_DIR/"
 copy_docs "$CLI_DIR"
-sign --options runtime "$CLI_DIR/filmcraft-cli"
-codesign --verify --strict --verbose=2 "$CLI_DIR/filmcraft-cli"
+sign --options runtime "$CLI_DIR/hopecut-pro-cli"
+codesign --verify --strict --verbose=2 "$CLI_DIR/hopecut-pro-cli"
 rm -f "$CLI_ZIP"
 ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
 # A bare Mach-O can't carry a stapled ticket; Gatekeeper looks the notarization up online.
 if [[ "$NOTARIZE" = 1 ]]; then notarize "$CLI_ZIP"; fi
-# The same CLI also ships inside FilmCraft.app; this zip is for using it without the app.
+# The same CLI also ships inside HopeCUT Pro.app; this zip is for using it without the app.
 
 # Smoke-test both signed copies: the one inside the app and the standalone one. Each runs where
 # this host can: natively when the build's architecture matches (or is universal), through Rosetta
@@ -229,7 +226,7 @@ smoke_cli() {
     warn "macOS: skipped $cli --version (cannot execute $ARCH binary on $host host)"
   fi
 }
-smoke_cli "$APP/Contents/MacOS/filmcraft-cli"
-smoke_cli "$CLI_DIR/filmcraft-cli"
+smoke_cli "$APP/Contents/MacOS/hopecut-pro-cli"
+smoke_cli "$CLI_DIR/hopecut-pro-cli"
 echo "==> done"
 ls -lh "$DMG" "$CLI_ZIP"

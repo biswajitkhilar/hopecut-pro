@@ -4,9 +4,9 @@
 
 use std::collections::BTreeSet;
 
-use filmcraft_engine::Session;
-use filmcraft_project::{ClipId, ItemId, Marker, MarkerId};
-use filmcraft_time::Tick;
+use hopecut_pro_engine::Session;
+use hopecut_pro_project::{ClipId, ItemId, Marker, MarkerId};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 struct Fixture {
@@ -53,7 +53,7 @@ fn fixture(s: &mut Session) -> Fixture {
     let clip_note = s
         .edit("Add Clip Marker", |p, _| {
             let id = MarkerId(p.alloc_id());
-            let (_, it) = p.sequence_mut(b).and_then(|q| q.find_item_mut(clip)).ok_or_else(|| filmcraft_engine::EngineError::Other("no clip".into()))?;
+            let (_, it) = p.sequence_mut(b).and_then(|q| q.find_item_mut(clip)).ok_or_else(|| hopecut_pro_engine::EngineError::Other("no clip".into()))?;
             let start = it.source_in + rate.tick_of(24);
             it.markers.push(Marker {
                 url: String::new(),
@@ -64,8 +64,8 @@ fn fixture(s: &mut Session) -> Fixture {
                 duration: Tick::ZERO,
                 name: "Clip note".into(),
                 comment: String::new(),
-                kind: filmcraft_project::MarkerKind::WebLink,
-                color: filmcraft_project::Label::Blue,
+                kind: hopecut_pro_project::MarkerKind::WebLink,
+                color: hopecut_pro_project::Label::Blue,
             });
             Ok(id.0)
         })
@@ -212,7 +212,7 @@ fn find_next_moves_past_a_marker_it_cannot_go_to() {
     let hidden = s
         .edit("Add Clip Marker", |p, _| {
             let id = MarkerId(p.alloc_id());
-            let (_, it) = p.sequence_mut(f.b).and_then(|q| q.find_item_mut(f.clip)).ok_or_else(|| filmcraft_engine::EngineError::Other("no clip".into()))?;
+            let (_, it) = p.sequence_mut(f.b).and_then(|q| q.find_item_mut(f.clip)).ok_or_else(|| hopecut_pro_engine::EngineError::Other("no clip".into()))?;
             let mut m = it.markers[0].clone();
             m.id = id;
             m.start = it.source_out() + Tick(1);

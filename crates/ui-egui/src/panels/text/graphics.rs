@@ -5,19 +5,19 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use craft::behavior::{Selection, SelectionChange, keyed};
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::contract::{Bind, CollectionEvent, Pad, Politeness, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, announce};
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::list::{LeadColumn, List, ListRow, RowEvent};
-use craft::ui::style::SurfaceKind;
-use craft::ui::text::{FieldLook, TextField};
-use filmcraft_project::ClipId;
-use filmcraft_time::{Tick, format_time};
+use webyt::behavior::{Selection, SelectionChange, keyed};
+use webyt::ui::bars::{Bar, BarKind};
+use webyt::ui::contract::{Bind, CollectionEvent, Pad, Politeness, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, announce};
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::layout_components::Stack;
+use webyt::ui::list::{LeadColumn, List, ListRow, RowEvent};
+use webyt::ui::style::SurfaceKind;
+use webyt::ui::text::{FieldLook, TextField};
+use hopecut_pro_project::ClipId;
+use hopecut_pro_time::{Tick, format_time};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 
 /// A text layer of a graphic clip in the active sequence.
@@ -40,8 +40,8 @@ pub(super) struct GraphicText {
 }
 
 /// Text layers in timeline order, sampled at the playhead or their clip's start.
-pub(super) fn graphic_texts(seq: &filmcraft_project::Sequence, at: Tick) -> Vec<GraphicText> {
-    use filmcraft_project::graphic::{TEXT_LAYER, layer_indices};
+pub(super) fn graphic_texts(seq: &hopecut_pro_project::Sequence, at: Tick) -> Vec<GraphicText> {
+    use hopecut_pro_project::graphic::{TEXT_LAYER, layer_indices};
     let mut out = Vec::new();
     for (ti, track) in seq.video_tracks.iter().enumerate() {
         for it in &track.items {
@@ -50,11 +50,11 @@ pub(super) fn graphic_texts(seq: &filmcraft_project::Sequence, at: Tick) -> Vec<
             for (layer, ei) in layer_indices(&it.effects).into_iter().enumerate() {
                 let Some(e) = it.effects.get(ei).filter(|e| e.effect == TEXT_LAYER) else { continue };
                 let text = match e.param("text").map(|p| p.value_at(mt)) {
-                    Some(filmcraft_project::ParamValue::Text(s)) => s,
+                    Some(hopecut_pro_project::ParamValue::Text(s)) => s,
                     _ => String::new(),
                 };
                 let name = match e.param("name").map(|p| p.value.clone()) {
-                    Some(filmcraft_project::ParamValue::Text(n)) if !n.trim().is_empty() => Some(n),
+                    Some(hopecut_pro_project::ParamValue::Text(n)) if !n.trim().is_empty() => Some(n),
                     _ => None,
                 };
                 out.push((ti, GraphicText { clip: it.id, layer, start: it.start, track: format!("V{}", ti + 1), name, text, at: t }));
@@ -80,7 +80,7 @@ fn follow_ids() -> (egui::Id, egui::Id, egui::Id) {
 /// Keeps the Graphics list's record of the selection current while another Text tab is shown, so
 /// returning to the Graphics tab neither follows a selection that did not change nor misses a
 /// clip that was deselected and selected again meanwhile (that one is left to follow).
-pub(super) fn track_selection(app: &FilmcraftApp, ui: &egui::Ui) {
+pub(super) fn track_selection(app: &HopeCutApp, ui: &egui::Ui) {
     let (previous_id, follow_id, _) = follow_ids();
     let sel_clips = &app.session.state.selection;
     let previous: Option<Arc<Vec<ClipId>>> = ui.data(|d| d.get_temp(previous_id));
@@ -99,7 +99,7 @@ pub(super) fn track_selection(app: &FilmcraftApp, ui: &egui::Ui) {
 }
 
 /// Shows the sequence's searchable graphic text layers.
-pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) {
+pub(super) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: egui::Rect) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("text-graphics"));
     let project = app.session.project.clone();
     let Some((sequence, seq)) = app.session.state.active_sequence.and_then(|id| project.sequence(id).map(|seq| (id, seq))) else {
@@ -117,9 +117,9 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) 
     let listed = |clip: &ClipId| listed_clips.contains(clip);
     // Selected layers belong to the first selected graphic clip, the one graphics commands act on
     // (it may hold only shape layers, in which case no text row is narrowed to a layer).
-    let primary_clip = sel_clips.iter().copied().find(|&clip| filmcraft_engine::graphics::is_graphic(&app.session, seq, clip));
+    let primary_clip = sel_clips.iter().copied().find(|&clip| hopecut_pro_engine::graphics::is_graphic(&app.session, seq, clip));
     let layer_clip = primary_clip.filter(|&clip| {
-        let layers = seq.find_item(clip).map_or(0, |(_, it)| filmcraft_project::graphic::layer_indices(&it.effects).len());
+        let layers = seq.find_item(clip).map_or(0, |(_, it)| hopecut_pro_project::graphic::layer_indices(&it.effects).len());
         sel_layers.iter().any(|&layer| layer < layers)
     });
     // The other clips' rows are selected as a whole clip.
@@ -145,7 +145,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) 
     };
     // Follow a graphic clip that joined the selection (a click, or one added with Shift). A newer
     // one replaces a reveal that is still waiting for its row to show or a text field to let go.
-    let waiting: Option<(filmcraft_project::ItemId, ClipId)> = ui.data(|d| d.get_temp(follow_id));
+    let waiting: Option<(hopecut_pro_project::ItemId, ClipId)> = ui.data(|d| d.get_temp(follow_id));
     let mut follow =
         added.map(|clip| (sequence, clip)).or_else(|| waiting.filter(|&(seq, clip)| seq == sequence && sel_clips.contains(&clip) && listed(&clip)));
     let actions = Rc::new(RefCell::new(Vec::<(String, Value)>::new()));
@@ -208,7 +208,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) 
                         .striped(icx.row.striped)
                         .lead_column(LeadColumn::new("00:00:00:00").time(time).text(label))
                         .label_field(field, move |out| {
-                            if craft::ui::runtime::focus::is_focused(&out.response.ctx, out.response.id) {
+                            if webyt::ui::runtime::focus::is_focused(&out.response.ctx, out.response.id) {
                                 // Choosing the row by editing it needs no scroll or announcement when the field lets go.
                                 edited.set(Some(clip));
                                 if !layer_selected {
@@ -277,7 +277,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) 
                 d.insert_temp(follow_id, target);
             }
             None => {
-                d.remove::<(filmcraft_project::ItemId, ClipId)>(follow_id);
+                d.remove::<(hopecut_pro_project::ItemId, ClipId)>(follow_id);
             }
         }
     });

@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource};
-use filmcraft_time::Tick;
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource};
+use hopecut_pro_time::Tick;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{CODEC_TYPE_AAC, CODEC_TYPE_ALAC, CODEC_TYPE_FLAC, CODEC_TYPE_MP3, CodecParameters, CodecType, Decoder, DecoderOptions};
 use symphonia::core::formats::{FormatOptions, Packet};
@@ -80,9 +80,9 @@ impl SymphoniaDecoder {
 
 enum Inner {
     /// Our own AAC decoder (craft-audio): AAC-LC, and HE-AAC with its SBR high band when the
-    /// stream plays at twice the core rate (see [`craft_audio::aac::Decoder::set_sbr`]).
+    /// stream plays at twice the core rate (see [`webyt_audio::aac::Decoder::set_sbr`]).
     /// Surround output is reordered to WAV/SMPTE order (see [`aac_to_wav_order`]).
-    Aac { dec: Box<craft_audio::aac::Decoder>, asc: Vec<u8> },
+    Aac { dec: Box<webyt_audio::aac::Decoder>, asc: Vec<u8> },
     /// AAC whose configuration arrives with the first frame (ADTS / LATM).
     AacPending,
     /// MPEG audio at this rate whose layer arrives with the first frame (MP4 / QuickTime name the
@@ -90,13 +90,13 @@ enum Inner {
     MpegPending(u32),
     /// Our own Opus decoder (always 48 kHz output; pre-skip is left to container timestamps).
     /// `order` maps output channel → decoded channel (Vorbis → WAV/SMPTE order for surround).
-    Opus { dec: Box<craft_audio::opus::Decoder>, order: Option<&'static [usize]> },
+    Opus { dec: Box<webyt_audio::opus::Decoder>, order: Option<&'static [usize]> },
     /// Bootstrap decoders (MP3, ALAC, FLAC, HE-AAC…) via symphonia.
     Symphonia(SymphoniaDecoder),
     /// Our AC-3 and E-AC-3 decoder (ATSC A/52, Annex E).
-    Ac3(Box<craft_audio::ac3::Decoder>),
+    Ac3(Box<webyt_audio::ac3::Decoder>),
     /// Our MPEG-1/2 audio Layer I and II decoder (ISO/IEC 11172-3, 13818-3).
-    Mpa(Box<craft_audio::mpa::Decoder>),
+    Mpa(Box<webyt_audio::mpa::Decoder>),
 }
 
 /// Opus always decodes at 48 kHz (RFC 7845 §5.1: the input rate in the header is informational).
@@ -143,16 +143,16 @@ fn aac_to_wav_order(channel_config: u8) -> Option<&'static [usize]> {
 /// The number of channels AudioSpecificConfig `asc` decodes to, counting the elements of a program
 /// config element when the channel configuration is 0. `None` if it can't be read or names none.
 pub(crate) fn aac_channels(asc: &[u8]) -> Option<u32> {
-    let n = craft_audio::aac::AudioSpecificConfig::parse(asc).ok()?.channels();
+    let n = webyt_audio::aac::AudioSpecificConfig::parse(asc).ok()?.channels();
     u32::try_from(n).ok().filter(|&n| n > 0)
 }
 
 /// [`aac_to_wav_order`] for a stream's configuration. Configuration 0 takes the speakers its
-/// program config element spells out (`craft_audio::aac::speaker_config`), so a PCE carried in an
+/// program config element spells out (`webyt_audio::aac::speaker_config`), so a PCE carried in an
 /// MP4 `esds` or in LATM's `StreamMuxConfig` in the shape of 5.1 is reordered like configuration 6;
 /// a layout that cannot be told keeps the decoded order.
-fn aac_wav_order(asc: &craft_audio::aac::AudioSpecificConfig) -> Option<&'static [usize]> {
-    aac_to_wav_order(craft_audio::aac::speaker_config(asc))
+fn aac_wav_order(asc: &webyt_audio::aac::AudioSpecificConfig) -> Option<&'static [usize]> {
+    aac_to_wav_order(webyt_audio::aac::speaker_config(asc))
 }
 
 /// `channels` reordered by `order` (output channel → decoded channel). A decode whose channel count
@@ -168,7 +168,7 @@ fn reorder(mut channels: Vec<Vec<f32>>, order: Option<&[usize]>) -> Vec<Vec<f32>
 /// without parsing frame lengths. For a multistream packet this is the first stream's TOC, which
 /// every stream shares. `None` for an empty or invalid (> 120 ms) packet.
 pub fn opus_packet_samples(data: &[u8]) -> Option<usize> {
-    let toc = craft_audio::opus::Toc::parse(*data.first()?);
+    let toc = webyt_audio::opus::Toc::parse(*data.first()?);
     let frames = match data[0] & 3 {
         0 => 1,
         1 | 2 => 2,
@@ -201,7 +201,7 @@ impl PacketDecoder {
     /// object types. `sample_rate` is the stream's output rate: when it is twice the core rate
     /// (HE-AAC, see [`aac_output_rate`]) the SBR high band is decoded at that rate.
     pub fn aac(asc: &[u8], sample_rate: u32) -> Result<Self> {
-        if let Ok(mut dec) = craft_audio::aac::Decoder::new(asc) {
+        if let Ok(mut dec) = webyt_audio::aac::Decoder::new(asc) {
             let sbr = decodes_sbr(dec.sample_rate(), sample_rate);
             dec.set_sbr(sbr);
             return Ok(Self { inner: Inner::Aac { dec: Box::new(dec), asc: asc.to_vec() }, channels: 0, fail_next: false });
@@ -210,10 +210,10 @@ impl PacketDecoder {
     }
     /// Opus from an `OpusHead` (Matroska `CodecPrivate`, Ogg) or a `dOps` box payload. Output is
     /// 48 kHz; pre-skip is *not* trimmed here (Matroska `CodecDelay` / MP4 edit lists do that).
-    pub fn opus(head: craft_audio::opus::OpusHead) -> Result<Self> {
+    pub fn opus(head: webyt_audio::opus::OpusHead) -> Result<Self> {
         // The decoder applies the header's output gain (RFC 7845 §5.1), so pass the head as stored:
         // zeroing it would import a gain-tagged clip at the wrong level.
-        let dec = craft_audio::opus::Decoder::from_head(head, OPUS_RATE).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?;
+        let dec = webyt_audio::opus::Decoder::from_head(head, OPUS_RATE).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?;
         let channels = dec.channels();
         let order = if dec.head().mapping_family == 1 { vorbis_to_wav_order(channels) } else { None };
         Ok(Self { inner: Inner::Opus { dec: Box::new(dec), order }, channels, fail_next: false })
@@ -245,20 +245,20 @@ impl PacketDecoder {
         {
             return Ok(());
         }
-        let dec = craft_audio::aac::Decoder::new(asc).map_err(|e| CodecError::Unsupported(format!("AAC: {e}")))?;
+        let dec = webyt_audio::aac::Decoder::new(asc).map_err(|e| CodecError::Unsupported(format!("AAC: {e}")))?;
         self.inner = Inner::Aac { dec: Box::new(dec), asc: asc.to_vec() };
         Ok(())
     }
     /// AC-3 and E-AC-3 (ATSC A/52, Annex E).
     pub fn ac3() -> Result<Self> {
-        Ok(Self { inner: Inner::Ac3(Box::new(craft_audio::ac3::Decoder::new())), channels: 0, fail_next: false })
+        Ok(Self { inner: Inner::Ac3(Box::new(webyt_audio::ac3::Decoder::new())), channels: 0, fail_next: false })
     }
     /// Whether this decodes Opus (which needs [`OPUS_PRE_ROLL`] of pre-roll after a seek).
     pub fn is_opus(&self) -> bool {
         matches!(self.inner, Inner::Opus { .. })
     }
-    pub fn for_isobmff(c: &filmcraft_isobmff::CodecConfig, rate: u32) -> Result<Self> {
-        use filmcraft_isobmff::CodecConfig as C;
+    pub fn for_isobmff(c: &hopecut_pro_isobmff::CodecConfig, rate: u32) -> Result<Self> {
+        use hopecut_pro_isobmff::CodecConfig as C;
         match c {
             C::Aac(a) => Self::aac(&a.asc, if rate > 0 { rate } else { a.sample_rate }),
             C::Mp3 => Ok(Self::lazy_mpeg_audio(rate)),
@@ -266,7 +266,7 @@ impl PacketDecoder {
             C::Alac { cookie } => Self::new(CODEC_TYPE_ALAC, rate, Some(cookie.clone())),
             // the decoder needs the STREAMINFO body: `dfLa` holds it after the 4-byte block header
             C::Flac(f) => Self::new(CODEC_TYPE_FLAC, rate, f.metadata_blocks.get(4..38).map(<[u8]>::to_vec)),
-            C::Opus(o) => Self::opus(craft_audio::opus::OpusHead::from_dops(&o.to_bytes()).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?),
+            C::Opus(o) => Self::opus(webyt_audio::opus::OpusHead::from_dops(&o.to_bytes()).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?),
             other => Err(CodecError::Unsupported(format!("{} audio", other.name()))),
         }
     }
@@ -395,9 +395,9 @@ pub fn mpeg_audio_layer(frame: &[u8]) -> Option<u8> {
 
 /// The output rate of an AAC stream: twice the core rate for HE-AAC (ISO/IEC 14496-3 §1.6.5),
 /// from the `AudioSpecificConfig` or, with implicit signalling, the first access units
-/// ([`craft_audio::aac::output_rate`]). `None` if `asc` is not one our decoder reads.
+/// ([`webyt_audio::aac::output_rate`]). `None` if `asc` is not one our decoder reads.
 pub fn aac_output_rate<'a>(asc: &[u8], first_units: impl IntoIterator<Item = &'a [u8]>) -> Option<u32> {
-    craft_audio::aac::output_rate(asc, first_units)
+    webyt_audio::aac::output_rate(asc, first_units)
 }
 
 /// Whether [`PacketDecoder::aac`] decodes the SBR high band of an AAC core at `core` Hz to play
@@ -429,13 +429,13 @@ pub enum FixedFrames<'a> {
 pub fn fixed_packet_samples(codec: FixedFrames, first: &[u8], rate: u32) -> Option<i64> {
     let mpegts = match codec {
         FixedFrames::Aac(asc) => {
-            let core = craft_audio::aac::Decoder::new(asc).ok()?.sample_rate();
+            let core = webyt_audio::aac::Decoder::new(asc).ok()?.sample_rate();
             return Some(if decodes_sbr(core, rate) { 2048 } else { 1024 });
         }
         FixedFrames::Eac3 => {
             let mut samples = 0usize;
             let mut p = 0;
-            while let Some(h) = first.get(p..).and_then(|b| craft_audio::ac3::parse_header(b).ok()) {
+            while let Some(h) = first.get(p..).and_then(|b| webyt_audio::ac3::parse_header(b).ok()) {
                 if h.is_primary() {
                     if h.sample_rate != rate {
                         return None;
@@ -446,10 +446,10 @@ pub fn fixed_packet_samples(codec: FixedFrames, first: &[u8], rate: u32) -> Opti
             }
             return i64::try_from(samples).ok().filter(|&n| n > 0);
         }
-        FixedFrames::MpegAudio => craft_media::mpegts::Codec::MpegAudio,
-        FixedFrames::Ac3 => craft_media::mpegts::Codec::Ac3,
+        FixedFrames::MpegAudio => webyt_media::mpegts::Codec::MpegAudio,
+        FixedFrames::Ac3 => webyt_media::mpegts::Codec::Ac3,
     };
-    let f = craft_media::mpegts::frame_info(&mpegts, first)?;
+    let f = webyt_media::mpegts::frame_info(&mpegts, first)?;
     (f.sample_rate == rate && f.samples > 0).then_some(f.samples as i64)
 }
 
@@ -502,38 +502,38 @@ fn asc_bytes(object_type: u8, sf_index: u8, channel_config: u8) -> Vec<u8> {
     v.to_be_bytes().to_vec()
 }
 
-/// An ADTS frame (ISO/IEC 13818-7 §6.2, parsed by [`craft_audio::aac::AdtsHeader`]): the
+/// An ADTS frame (ISO/IEC 13818-7 §6.2, parsed by [`webyt_audio::aac::AdtsHeader`]): the
 /// equivalent AudioSpecificConfig and the raw data block. Frames with several raw data blocks are
 /// not split (`None`).
 pub fn adts_split(frame: &[u8]) -> Option<(Vec<u8>, &[u8])> {
-    let h = craft_audio::aac::AdtsHeader::parse(frame).ok().filter(|h| h.raw_data_blocks == 1)?;
+    let h = webyt_audio::aac::AdtsHeader::parse(frame).ok().filter(|h| h.raw_data_blocks == 1)?;
     let end = h.frame_length.min(frame.len());
     (end > h.header_length).then(|| (asc_bytes(h.object_type, h.sf_index, h.channel_config), &frame[h.header_length..end]))
 }
 
 /// LOAS / LATM (AAC in MPEG transport streams): craft-audio reads the StreamMuxConfig and the
 /// payload of the single sub-frame.
-pub use craft_audio::aac::{LatmConfig, latm_config, latm_split};
+pub use webyt_audio::aac::{LatmConfig, latm_config, latm_split};
 
 /// Blu-ray and DVD LPCM packet decoding from the shared audio library.
-pub use craft_audio::lpcm::{BlurayLpcm, bluray_lpcm_header, decode_bluray_lpcm, decode_dvd_lpcm, dvd_lpcm_group_bytes};
+pub use webyt_audio::lpcm::{BlurayLpcm, bluray_lpcm_header, decode_bluray_lpcm, decode_dvd_lpcm, dvd_lpcm_group_bytes};
 
 /// Decode interleaved PCM bytes into planar f32.
-pub fn decode_pcm(data: &[u8], cfg: &filmcraft_isobmff::PcmConfig) -> Vec<Vec<f32>> {
+pub fn decode_pcm(data: &[u8], cfg: &hopecut_pro_isobmff::PcmConfig) -> Vec<Vec<f32>> {
     let mut out = vec![Vec::new(); cfg.channels.max(1) as usize];
-    let format = craft_audio::pcm_interleaved::Format { bits: cfg.bits, float: cfg.float, big_endian: cfg.big_endian, signed: cfg.signed };
-    craft_audio::pcm_interleaved::decode_into(data, format, &mut out);
+    let format = webyt_audio::pcm_interleaved::Format { bits: cfg.bits, float: cfg.float, big_endian: cfg.big_endian, signed: cfg.signed };
+    webyt_audio::pcm_interleaved::decode_into(data, format, &mut out);
     out
 }
 
 /// Resample-read `frames` from planar source audio at `src_rate` into a buffer at `rate`,
 /// starting at output sample `start` (linear interpolation; the audio crate adds sinc later).
-pub fn read_resampled(src: &[Vec<f32>], src_rate: u32, start: i64, frames: usize, rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+pub fn read_resampled(src: &[Vec<f32>], src_rate: u32, start: i64, frames: usize, rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
     if rate == 0 {
         return Err(MediaError::Decode("audio sample rate must be nonzero".into()));
     }
     let ch = src.len().max(1);
-    filmcraft_media::validate_audio_buffer_shape(ch, frames)?;
+    hopecut_pro_media::validate_audio_buffer_shape(ch, frames)?;
     let mut out = AudioBuffer::silence(rate, ch, frames);
     let total = src.first().map_or(0, Vec::len);
     let ratio = src_rate as f64 / rate as f64;
@@ -577,8 +577,8 @@ impl AudioFileSource {
     fn decode_inner(name: &str, bytes: Arc<[u8]>, make_decoder: impl FnOnce(&CodecParameters) -> Result<SymphoniaDecoder>) -> Result<Self> {
         let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
         if ext == "mp3" {
-            let (audio, decoded) = craft_audio::decode(&bytes, Some("mp3")).map_err(|e| match e {
-                craft_audio::AudioError::Unsupported(message) | craft_audio::AudioError::TooLarge(message) => {
+            let (audio, decoded) = webyt_audio::decode(&bytes, Some("mp3")).map_err(|e| match e {
+                webyt_audio::AudioError::Unsupported(message) | webyt_audio::AudioError::TooLarge(message) => {
                     CodecError::Unsupported(format!("{name}: {message}"))
                 }
                 error => CodecError::Decode(format!("{name}: {error}")),
@@ -759,10 +759,10 @@ pub(crate) fn check_decoded_budget(retained: usize, add: usize) -> Result<()> {
     Ok(())
 }
 
-/// The length of the ADTS frame starting `b` ([`craft_audio::aac::AdtsHeader`]: sync word, layer
+/// The length of the ADTS frame starting `b` ([`webyt_audio::aac::AdtsHeader`]: sync word, layer
 /// `00`, 13-bit `frame_length` including the header), when it starts with a header and fits in `b`.
 fn adts_frame_len(b: &[u8]) -> Option<usize> {
-    let h = craft_audio::aac::AdtsHeader::parse(b).ok()?;
+    let h = webyt_audio::aac::AdtsHeader::parse(b).ok()?;
     (h.frame_length > h.header_length && h.frame_length <= b.len()).then_some(h.frame_length)
 }
 
@@ -842,13 +842,13 @@ fn decode_mpeg_layer12(bytes: &[u8]) -> Result<Option<(u8, u32, Vec<Vec<f32>>)>>
 
 fn decode_mpeg_layer12_with(bytes: &[u8], budget: usize) -> Result<Option<(u8, u32, Vec<Vec<f32>>)>> {
     let mut p = id3v2_len(bytes);
-    let frame_at = |p: usize| bytes.get(p..).and_then(|b| craft_audio::mpa::parse_header(b).ok()).filter(|h| h.frame_bytes > 0);
+    let frame_at = |p: usize| bytes.get(p..).and_then(|b| webyt_audio::mpa::parse_header(b).ok()).filter(|h| h.frame_bytes > 0);
     let Some(first) = frame_at(p) else { return Ok(None) };
     let next = p.saturating_add(first.frame_bytes);
     if first.layer == 3 || (next < bytes.len() && frame_at(next).is_none_or(|h| h.layer != first.layer || h.sample_rate != first.sample_rate)) {
         return Ok(None);
     }
-    let mut dec = craft_audio::mpa::Decoder::new();
+    let mut dec = webyt_audio::mpa::Decoder::new();
     let mut out: Vec<Vec<f32>> = vec![Vec::new(); first.channels()];
     let mut total = 0usize;
     while let Some(rest) = bytes.get(p..).filter(|r| r.len() >= 4) {
@@ -909,7 +909,7 @@ mod resample_bounds_tests {
     fn read_resampled_rejects_an_oversized_window() {
         let src = vec![vec![0.0f32; 48]; 2];
         assert!(read_resampled(&src, 48_000, 0, usize::MAX / 8, 48_000).is_err());
-        assert!(read_resampled(&src, 48_000, 0, filmcraft_media::MAX_AUDIO_BUFFER_BYTES, 48_000).is_err());
+        assert!(read_resampled(&src, 48_000, 0, hopecut_pro_media::MAX_AUDIO_BUFFER_BYTES, 48_000).is_err());
         assert_eq!(read_resampled(&src, 48_000, 0, 24, 48_000).unwrap().channels[0].len(), 24);
         assert!(read_resampled(&src, 48_000, 0, 24, 0).is_err(), "a zero output rate must not divide");
     }
@@ -923,7 +923,7 @@ mod mpeg_layer12_tests {
     fn silent_frame(bitrate_index: u8, mode: u8) -> Vec<u8> {
         let h = [0xFF, 0xFD, bitrate_index << 4 | 0x04, mode << 6];
         let mut f = h.to_vec();
-        f.resize(craft_audio::mpa::parse_header(&h).unwrap().frame_bytes, 0);
+        f.resize(webyt_audio::mpa::parse_header(&h).unwrap().frame_bytes, 0);
         f
     }
 
@@ -1006,7 +1006,7 @@ mod he_aac_tests {
     /// the same stream at its core rate stays AAC-LC. A reset keeps the SBR choice.
     #[test]
     fn he_aac_decodes_its_sbr_band_at_the_output_rate() {
-        let mut enc = craft_audio::aac::Encoder::new(craft_audio::aac::EncoderConfig::cbr(22_050, 2, 64_000)).unwrap();
+        let mut enc = webyt_audio::aac::Encoder::new(webyt_audio::aac::EncoderConfig::cbr(22_050, 2, 64_000)).unwrap();
         let tone: Vec<f32> = (0..22_050).map(|i| (i as f32 * std::f32::consts::TAU * 440.0 / 22_050.0).sin() * 0.5).collect();
         let mut aus = enc.encode(&[&tone, &tone]);
         aus.extend(enc.flush());
@@ -1044,7 +1044,7 @@ mod surround_order_tests {
     }
 
     /// #721: 5.1 AAC (configuration 6, coded C L R Ls Rs LFE) decodes to WAV/SMPTE order
-    /// L R C LFE Ls Rs, as the rest of FilmCraft and the AAC export path expect.
+    /// L R C LFE Ls Rs, as the rest of HopeCUT Pro and the AAC export path expect.
     #[test]
     fn aac_51_decodes_in_wav_order() {
         let rate = 48_000u32;
@@ -1054,7 +1054,7 @@ mod surround_order_tests {
         let wav: Vec<Vec<f32>> = hz.iter().map(|&f| tone(f)).collect();
         // the encoder takes AAC element order (as the exporter feeds it): C L R Ls Rs LFE
         let coded: Vec<&[f32]> = [2usize, 0, 1, 4, 5, 3].iter().map(|&c| wav[c].as_slice()).collect();
-        let mut enc = craft_audio::aac::Encoder::new(craft_audio::aac::EncoderConfig::cbr(rate, 6, 384_000)).unwrap();
+        let mut enc = webyt_audio::aac::Encoder::new(webyt_audio::aac::EncoderConfig::cbr(rate, 6, 384_000)).unwrap();
         let mut units = enc.encode(&coded);
         units.extend(enc.flush());
 
@@ -1088,7 +1088,7 @@ mod surround_order_tests {
     /// pair-first PCE (ffmpeg's 5.1(side)) already decodes in WAV order and is left alone.
     #[test]
     fn a_program_config_element_in_the_shape_of_5_1_is_reordered_like_configuration_6() {
-        use craft_audio::aac::{AudioSpecificConfig, ProgramConfig};
+        use webyt_audio::aac::{AudioSpecificConfig, ProgramConfig};
         let with = |front: Vec<(bool, u8)>, side: Vec<(bool, u8)>, back: Vec<(bool, u8)>, lfe: Vec<u8>| {
             let mut pce = ProgramConfig::default();
             (pce.front, pce.side, pce.back, pce.lfe) = (front, side, back, lfe);
@@ -1225,7 +1225,7 @@ mod mpeg_audio_tests {
     #[test]
     fn mp4_mpeg_audio_decodes_the_layer_its_frames_name() {
         for layer in [2u8, 3] {
-            let mut d = PacketDecoder::for_isobmff(&filmcraft_isobmff::CodecConfig::Mp3, 48_000).unwrap();
+            let mut d = PacketDecoder::for_isobmff(&hopecut_pro_isobmff::CodecConfig::Mp3, 48_000).unwrap();
             // a packet without a frame header is an error, not a crash, and configures nothing
             assert!(d.decode(&[0u8; 16], 0).is_err());
             d.reset();
@@ -1309,7 +1309,7 @@ mod decode_pcm_tests {
 
     #[test]
     fn pcm_adapter_decodes_interleaved_big_endian_samples() {
-        let cfg = filmcraft_isobmff::PcmConfig { bits: 16, float: false, big_endian: true, signed: true, channels: 2, sample_rate: 48_000.0 };
+        let cfg = hopecut_pro_isobmff::PcmConfig { bits: 16, float: false, big_endian: true, signed: true, channels: 2, sample_rate: 48_000.0 };
         assert_eq!(decode_pcm(&[0x40, 0, 0xc0, 0, 0xff], &cfg), [vec![0.5], vec![-0.5]]);
     }
 
@@ -1317,7 +1317,7 @@ mod decode_pcm_tests {
     fn zero_bits_decode_to_empty_channels_without_panicking() {
         // A hostile `ipcm`/`fpcm` sample entry with `sample_size == 0` used to divide by zero
         // (`bps * ch == 0`) and panic the audio worker on import/playback.
-        let cfg = filmcraft_isobmff::PcmConfig { bits: 0, float: false, big_endian: true, signed: true, channels: 2, sample_rate: 48_000.0 };
+        let cfg = hopecut_pro_isobmff::PcmConfig { bits: 0, float: false, big_endian: true, signed: true, channels: 2, sample_rate: 48_000.0 };
         let out = decode_pcm(&[0u8; 64], &cfg);
         assert_eq!(out.len(), 2);
         assert!(out.iter().all(Vec::is_empty));

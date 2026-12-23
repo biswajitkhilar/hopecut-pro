@@ -1,6 +1,6 @@
 use super::*;
-use filmcraft_media::generators::GeneratorSource;
-use filmcraft_media::{DemoScene, MediaSource};
+use hopecut_pro_media::generators::GeneratorSource;
+use hopecut_pro_media::{DemoScene, MediaSource};
 
 /// Adds a media item of what `src` generates, as a project holds a generated clip.
 pub(crate) fn add_generator_clip(p: &mut Project, name: &str, src: &GeneratorSource) -> ItemId {
@@ -459,7 +459,7 @@ fn source_par_follows_interpret_footage_subclips_and_sequences() {
 
 #[test]
 fn sequence_display_format_round_trips_and_old_files_load_as_timecode() {
-    use filmcraft_time::TimeDisplay;
+    use hopecut_pro_time::TimeDisplay;
     for d in [TimeDisplay::Timecode, TimeDisplay::Feet35, TimeDisplay::Feet16, TimeDisplay::Frames] {
         let st = SequenceSettings { display: d, ..Default::default() };
         let back: SequenceSettings = serde_json::from_str(&serde_json::to_string(&st).unwrap()).unwrap();

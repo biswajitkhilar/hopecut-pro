@@ -55,7 +55,7 @@ mod tests {
     use std::sync::{Arc, Barrier};
     use std::time::{Duration, Instant};
 
-    const CHILD: &str = "FILMCRAFT_DRIVER_ORDER_CHILD";
+    const CHILD: &str = "HOPECUT_PRO_DRIVER_ORDER_CHILD";
 
     /// The first VA-API display, NVENC session, NVDEC probe and CUDA device of a process, all
     /// started at once, finish instead of hanging inside the driver. First use happens once per

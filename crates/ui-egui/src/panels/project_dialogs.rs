@@ -2,19 +2,19 @@
 
 use std::borrow::Cow;
 
-use craft::behavior::{DisplayOrder, ItemSource};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, CollectionEvent, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Divider, Text};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow, RowEvent};
-use craft::ui::patterns::form_dialogs::{ActionEnabled, FormDialog, HostedListManager, ListManagerAction, ListManagerEntry};
-use craft::ui::table::{FieldKey, MetadataGroup, MetadataRow, MetadataTable};
-use craft::ui::text::TextField;
+use webyt::behavior::{DisplayOrder, ItemSource};
+use webyt::ui::buttons::Button;
+use webyt::ui::contract::{Bind, CollectionEvent, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
+use webyt::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use webyt::ui::display::{Divider, Text};
+use webyt::ui::layout_components::{Row, Stack};
+use webyt::ui::list::{List, ListRow, RowEvent};
+use webyt::ui::patterns::form_dialogs::{ActionEnabled, FormDialog, HostedListManager, ListManagerAction, ListManagerEntry};
+use webyt::ui::table::{FieldKey, MetadataGroup, MetadataRow, MetadataTable};
+use webyt::ui::text::TextField;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::{chooser, dialogs, project_forms};
 
 struct Rows<'a>(&'a [String]);
@@ -53,7 +53,7 @@ fn order_rows(ui: &mut egui::Ui, columns: &mut [String]) {
 }
 
 /// Production's Metadata Display window: 478 points across, less the dialog's padding on both sides.
-const METADATA_DISPLAY: craft::ui::contract::LeastWidth = craft::ui::contract::LeastWidth::Points(462);
+const METADATA_DISPLAY: webyt::ui::contract::LeastWidth = webyt::ui::contract::LeastWidth::Points(462);
 
 /// The rows the Metadata Display field list shows before it scrolls.
 const FIELD_ROWS: u16 = 12;
@@ -126,7 +126,7 @@ impl StackDialog for MetadataDisplayDialog {
                             let name = self.filter.trim();
                             if !name.is_empty() {
                                 // the column's id: a known field's own key, else the custom field exactly as typed (#2535)
-                                let column = filmcraft_engine::project_panel::metadata_column(name);
+                                let column = hopecut_pro_engine::project_panel::metadata_column(name);
                                 if !columns.contains(&column) {
                                     columns.push(column);
                                 }
@@ -150,9 +150,9 @@ impl StackDialog for MetadataDisplayDialog {
 }
 
 /// Open the metadata column chooser.
-pub(crate) fn open_metadata_display(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn open_metadata_display(app: &mut HopeCutApp, ctx: &egui::Context) {
     let dialog = MetadataDisplayDialog {
-        all: filmcraft_engine::project_panel::all_columns(&app.session.project),
+        all: hopecut_pro_engine::project_panel::all_columns(&app.session.project),
         columns: app.session.prefs.project_panel.view.columns.iter().map(|c| c.name.clone()).collect(),
         filter: String::new(),
     };
@@ -162,7 +162,7 @@ pub(crate) fn open_metadata_display(app: &mut FilmcraftApp, ctx: &egui::Context)
 }
 
 /// Open the form for saving a view preset.
-pub(crate) fn open_save_preset(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn open_save_preset(app: &mut HopeCutApp, ctx: &egui::Context) {
     project_forms::open_save_preset(app, ctx);
 }
 
@@ -172,8 +172,8 @@ const EMPTY: u32 = 1;
 
 /// One row per slot, labelled `{n}. {name}`; the entry's id is the 1-based slot, and the row is keyed
 /// `projectDialog.preset.<slot>`, production's key.
-fn preset_entries(app: &FilmcraftApp) -> Vec<ListManagerEntry> {
-    (0..filmcraft_engine::project_panel::PRESET_SLOTS)
+fn preset_entries(app: &HopeCutApp) -> Vec<ListManagerEntry> {
+    (0..hopecut_pro_engine::project_panel::PRESET_SLOTS)
         .map(|i| {
             let preset = app.session.prefs.project_panel.presets.get(i).and_then(Option::as_ref);
             let label = match preset {
@@ -188,7 +188,7 @@ fn preset_entries(app: &FilmcraftApp) -> Vec<ListManagerEntry> {
 }
 
 /// Open the saved view preset manager.
-pub(crate) fn open_manage_presets(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn open_manage_presets(app: &mut HopeCutApp, ctx: &egui::Context) {
     let on_filled = ActionEnabled::on_entry_of_kind(FILLED);
     let actions = vec![
         ListManagerAction::new("rename", tl!("Rename"), on_filled).keeps_open(),
@@ -209,7 +209,7 @@ pub(crate) fn open_manage_presets(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// Apply answers from the metadata chooser and preset manager.
-pub(crate) fn pump(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut HopeCutApp, ctx: &egui::Context) {
     let host = dialogs::host(ctx);
     let columns = host.with(|host| host.take::<MetadataDisplayDialog>().and_then(DialogResult::ok));
     if let Some(columns) = columns

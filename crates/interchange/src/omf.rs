@@ -16,10 +16,10 @@
 //! ([`crate::essence::NestNeeds::Render`]), is media like any other, in a clip named after the
 //! sequence. Premiere Pro's OMF export does the same.
 
-pub(crate) use craft_aaf::omf::bento;
+pub(crate) use webyt_aaf::omf::bento;
 pub(crate) mod shared_model;
 
-use filmcraft_project::{ItemId, Project};
+use hopecut_pro_project::{ItemId, Project};
 use serde::{Deserialize, Serialize};
 
 use crate::comp::{self, ExtractedMedia};
@@ -52,9 +52,9 @@ pub fn export(project: &Project, sequence: ItemId, opts: &OmfOptions) -> Result<
         report.info("video tracks are not written to OMF (audio only)");
     }
     let identity =
-        craft_aaf::Identity { company: "FilmCraft", product: "FilmCraft", version: env!("CARGO_PKG_VERSION"), platform: "FilmCraft", product_id: [0; 16] };
-    let mut shared_report = craft_aaf::Report::default();
-    let bytes = craft_aaf::omf::write(&shared_model::to_shared(doc), &identity, &mut shared_report).map_err(shared_model::error)?;
+        webyt_aaf::Identity { company: "WebYT", product: "HopeCUT Pro", version: env!("CARGO_PKG_VERSION"), platform: "HopeCUT Pro", product_id: [0; 16] };
+    let mut shared_report = webyt_aaf::Report::default();
+    let bytes = webyt_aaf::omf::write(&shared_model::to_shared(doc), &identity, &mut shared_report).map_err(shared_model::error)?;
     shared_model::merge_report(&mut report, shared_report);
     Ok((bytes, report))
 }
@@ -63,8 +63,8 @@ pub fn export(project: &Project, sequence: ItemId, opts: &OmfOptions) -> Result<
 /// structures). Embedded audio is returned as WAV files.
 pub fn import(bytes: &[u8], opts: &ImportOptions) -> Result<(Imported, Vec<ExtractedMedia>, Report)> {
     let mut report = Report::default();
-    let mut shared_report = craft_aaf::Report::default();
-    let doc = craft_aaf::omf::read(bytes, &mut shared_report).map_err(shared_model::error)?;
+    let mut shared_report = webyt_aaf::Report::default();
+    let doc = webyt_aaf::omf::read(bytes, &mut shared_report).map_err(shared_model::error)?;
     shared_model::merge_report(&mut report, shared_report);
     let doc = shared_model::from_shared(doc);
     let (imported, extracted) = comp::to_project(doc, opts, &mut report)?;

@@ -7,7 +7,7 @@
 # proprietary localisation resource, string table or product UI was consulted or copied; add
 # entries the same way. Product, format and technology names (HopeCUT Pro, ProRes, LUT, AV1 ...) keep
 # their English spelling. AI-assisted; the wording is shared with storytold/craft-i18n
-# (locales/hi/filmcraft.tsv, then locales/hi/common.tsv, at craft-i18n@02f59568), and the rows that
+# (locales/hi/hopecut-pro.tsv, then locales/hi/common.tsv, at craft-i18n@02f59568), and the rows that
 # catalog lacked were written here the same way.
 
 	   Angle	   कोण
@@ -3302,7 +3302,7 @@
 	Text to Speech	टेक्स्ट से वाणी
 	TextPanel	टेक्स्ट पैनल
 	The clip's effects changed while the LUT was chosen; the LUT was not set.	LUT चुनते समय क्लिप के इफ़ेक्ट बदल गए; LUT सेट नहीं हुआ।
-	The control server is disabled: FILMCRAFT_CONTROL_TOKEN must contain 64 random hex characters (see docs/control-protocol.md)	कंट्रोल सर्वर बंद है: FILMCRAFT_CONTROL_TOKEN में 64 यादृच्छिक हेक्स वर्ण होने चाहिए (docs/control-protocol.md देखें)
+	The control server is disabled: HOPECUT_PRO_CONTROL_TOKEN must contain 64 random hex characters (see docs/control-protocol.md)	कंट्रोल सर्वर बंद है: HOPECUT_PRO_CONTROL_TOKEN में 64 यादृच्छिक हेक्स वर्ण होने चाहिए (docs/control-protocol.md देखें)
 	The default graphics are used from the next start.	अगली शुरुआत से डिफ़ॉल्ट ग्राफ़िक्स इस्तेमाल होंगे।
 	The language changed but could not be saved: {e}	भाषा बदली पर सहेजी नहीं जा सकी: {e}
 	The media cache holds render previews of unsaved projects and other files HopeCUT Pro can recreate. Deleting them is always safe; HopeCUT Pro rebuilds them as needed.	मीडिया कैश में बिना सहेजे प्रोजेक्ट के रेंडर प्रीव्यू और अन्य फ़ाइलें हैं जिन्हें HopeCUT Pro फिर बना सकता है। उन्हें हटाना हमेशा सुरक्षित है; ज़रूरत पर HopeCUT Pro उन्हें फिर बनाता है।

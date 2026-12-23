@@ -25,8 +25,8 @@ use std::time::Duration;
 
 use web_time::Instant;
 
-use filmcraft_media::MediaInfo;
-use filmcraft_project::ItemId;
+use hopecut_pro_media::MediaInfo;
+use hopecut_pro_project::ItemId;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -77,9 +77,9 @@ pub const ALL_COLUMNS: [&str; 10] =
     ["Name", "Media Type", "Size", "Date Modified", "Frame Rate", "Media Duration", "Video Info", "Audio Info", "Video Codec", "Audio Codec"];
 pub const DEFAULT_COLUMNS: [&str; 5] = ["Name", "Frame Rate", "Media Duration", "Video Info", "Size"];
 
-/// Project and interchange files the browser can import: FilmCraft projects and every
+/// Project and interchange files the browser can import: HopeCUT Pro projects and every
 /// interchange document `file.import` reads ([`crate::interchange::EXTENSIONS`], AAF and OMF
-/// included). Avid Log Exchange (`.ale`) is left out: FilmCraft writes it (File ▸ Export) but,
+/// included). Avid Log Exchange (`.ale`) is left out: HopeCUT Pro writes it (File ▸ Export) but,
 /// like Premiere, does not read it (#1292).
 const PROJECT_EXTENSIONS: [&str; 9] = ["fcproj", "edl", "xml", "fcpxml", "otio", "aaf", "omf", "omfi", "prproj"];
 const CAPTION_EXTENSIONS: [&str; 3] = ["srt", "vtt", "scc"];
@@ -264,11 +264,11 @@ fn ext_of(name: &str) -> String {
 /// The kind of file a name is, or None when the browser doesn't show it.
 pub fn kind_of(name: &str) -> Option<&'static str> {
     let e = ext_of(name);
-    if filmcraft_media::VIDEO_EXTENSIONS.contains(&e.as_str()) {
+    if hopecut_pro_media::VIDEO_EXTENSIONS.contains(&e.as_str()) {
         Some("video")
-    } else if filmcraft_media::AUDIO_EXTENSIONS.contains(&e.as_str()) {
+    } else if hopecut_pro_media::AUDIO_EXTENSIONS.contains(&e.as_str()) {
         Some("audio")
-    } else if filmcraft_media::STILL_EXTENSIONS.contains(&e.as_str()) {
+    } else if hopecut_pro_media::STILL_EXTENSIONS.contains(&e.as_str()) {
         Some("image")
     } else if PROJECT_EXTENSIONS.contains(&e.as_str()) {
         Some("project")
@@ -296,10 +296,10 @@ pub fn passes(filter: &str, kind: &str, name: &str) -> bool {
 
 /// Every extension the browser lists (for the file-type menu).
 pub fn extensions() -> Vec<&'static str> {
-    filmcraft_media::VIDEO_EXTENSIONS
+    hopecut_pro_media::VIDEO_EXTENSIONS
         .iter()
-        .chain(filmcraft_media::AUDIO_EXTENSIONS)
-        .chain(filmcraft_media::STILL_EXTENSIONS)
+        .chain(hopecut_pro_media::AUDIO_EXTENSIONS)
+        .chain(hopecut_pro_media::STILL_EXTENSIONS)
         .chain(&PROJECT_EXTENSIONS)
         .chain(&CAPTION_EXTENSIONS)
         .copied()
@@ -363,7 +363,7 @@ pub fn list(services: &dyn Services, dir: &str, filter: &str) -> std::io::Result
             if !passes(filter, kind, &e.name) {
                 return None;
             }
-            let numbered = kind == "image" && filmcraft_media::sequence::Numbered::parse(&path).is_some();
+            let numbered = kind == "image" && hopecut_pro_media::sequence::Numbered::parse(&path).is_some();
             Some(Entry { numbered, name: e.name, path, is_dir: false, kind, size: e.size, modified: e.modified })
         })
         .collect();
@@ -657,7 +657,7 @@ fn import_into(s: &mut Session, files: &[String], bin: Option<u64>, out: &mut se
 /// sub-folder becomes a bin inside it (Premiere's Media Browser keeps the folder structure).
 fn import_folder(s: &mut Session, folder: &Folder, parent: Option<u64>, out: &mut serde_json::Map<String, Value>) -> Result<()> {
     let name = folder.name.clone();
-    let bin = s.edit("New Bin", |pr, _| Ok(pr.add_bin(&name, parent.map(filmcraft_project::BinId))))?;
+    let bin = s.edit("New Bin", |pr, _| Ok(pr.add_bin(&name, parent.map(hopecut_pro_project::BinId))))?;
     merge_import(out, json!({"bins": [bin.0]}));
     if !folder.files.is_empty() {
         import_into(s, &folder.files, Some(bin.0), out);
@@ -703,7 +703,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
                     if skipped > 0 {
                         walk_errors.push(skipped_message(&path, skipped));
                     }
-                    let numbered = |e: &Entry| !e.is_dir && filmcraft_media::sequence::Numbered::parse(&e.path).is_some();
+                    let numbered = |e: &Entry| !e.is_dir && hopecut_pro_media::sequence::Numbered::parse(&e.path).is_some();
                     let frames: Vec<String> = entries.into_iter().filter(numbered).map(|e| e.path).collect();
                     if frames.is_empty() {
                         walk_errors.push(format!("{path}: no numbered images"));
@@ -785,7 +785,7 @@ pub fn item_for_path(s: &Session, path: &str) -> Option<ItemId> {
         .values()
         .find(|i| {
             i.as_media().is_some_and(|m| {
-                matches!(&m.media, filmcraft_project::MediaRef::File { path: p }
+                matches!(&m.media, hopecut_pro_project::MediaRef::File { path: p }
                     if s.media.follow(p).ok().map(|f| file(&f)).as_deref() == Some(path.as_str()))
             })
         })
@@ -842,22 +842,22 @@ pub(crate) fn probe_at(s: &mut Session, path: &str, now: Instant) -> Option<Medi
     // The pending flag is shared by every read on this thread: take it so only this probe's
     // reads are attributed to it, and put back a flag left by another operation's on every
     // return path.
-    let stale = filmcraft_media::pending::take();
+    let stale = hopecut_pro_media::pending::take();
     let info = if kind_of(path).is_some_and(|k| matches!(k, "video" | "audio" | "image")) {
         s.media.probe_file(path, &*s.services).ok().map(|src| src.info().clone())
     } else {
         None
     };
-    if filmcraft_media::pending::is_set() {
+    if hopecut_pro_media::pending::is_set() {
         // Still fetching: no answer yet, so nothing is cached as a miss; the next attempt is
         // scheduled after the backoff. This probe's flag is consumed, and a flag taken from
         // another operation is put back. The reader's missing chunk distinguishes new ranges
         // from cache refills; available bytes remain a fallback for readers without range data.
-        let available = filmcraft_media::pending::available_bytes();
-        let requested_chunk = filmcraft_media::pending::requested_chunk();
-        let _ = filmcraft_media::pending::take();
+        let available = hopecut_pro_media::pending::available_bytes();
+        let requested_chunk = hopecut_pro_media::pending::requested_chunk();
+        let _ = hopecut_pro_media::pending::take();
         if stale {
-            filmcraft_media::pending::mark();
+            hopecut_pro_media::pending::mark();
         }
         let attempts = {
             let p = s.browser.pending_probes.entry(path.to_string()).or_default();
@@ -875,7 +875,7 @@ pub(crate) fn probe_at(s: &mut Session, path: &str, now: Instant) -> Option<Medi
         return None;
     }
     if stale {
-        filmcraft_media::pending::mark();
+        hopecut_pro_media::pending::mark();
     }
     s.browser.pending_probes.remove(path);
     s.browser.probes.insert(path.to_string(), info.clone());
@@ -933,7 +933,7 @@ pub fn probe_background(s: &mut Session, path: &str) -> Option<Option<MediaInfo>
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| media.probe_file(&key, &*services).ok().map(|src| src.info().clone()))).ok().flatten();
         results.lock().unwrap_or_else(PoisonError::into_inner).push((key, info));
     };
-    if std::thread::Builder::new().name("filmcraft-browser-probe".into()).spawn(run).is_ok() {
+    if std::thread::Builder::new().name("hopecut-pro-browser-probe".into()).spawn(run).is_ok() {
         s.browser.probing.insert(path.to_string());
         None
     } else {
@@ -981,7 +981,7 @@ pub fn column_text(e: &Entry, column: &str, probe: Option<&MediaInfo>) -> String
             .map(|i| {
                 let rate = i.video.as_ref().map(|v| v.frame_rate).unwrap_or_default();
                 // counted as the file counts its timecode, drop-frame when it does, as the Project panel's column
-                filmcraft_time::format_time(i.duration, rate, i.drop_frame_timecode, filmcraft_time::TimeDisplay::Timecode, 48000)
+                hopecut_pro_time::format_time(i.duration, rate, i.drop_frame_timecode, hopecut_pro_time::TimeDisplay::Timecode, 48000)
             })
             .unwrap_or_default(),
         "Video Info" => probe.and_then(|i| i.video.as_ref()).map(|v| format!("{} x {}", v.width, v.height)).unwrap_or_default(),

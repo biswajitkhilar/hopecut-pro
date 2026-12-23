@@ -1,4 +1,4 @@
-//! DNG camera raw stills and CinemaDNG frames (decoded by `filmcraft-dng`).
+//! DNG camera raw stills and CinemaDNG frames (decoded by `hopecut-pro-dng`).
 //!
 //! The raw image is developed the way the DNG specification describes (linearisation, black and
 //! white levels, the camera's as-shot white balance, demosaic, default crop, colour matrices and
@@ -11,9 +11,9 @@
 
 use std::sync::Arc;
 
-use filmcraft_color::{ColorInfo, Transfer};
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_time::FrameRate;
+use hopecut_pro_color::{ColorInfo, Transfer};
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_time::FrameRate;
 use image::metadata::Orientation;
 
 use super::DEFAULT_STILL_DURATION;
@@ -35,7 +35,7 @@ pub fn is_camera_raw(info: &MediaInfo) -> bool {
 
 /// Whether `b` is a DNG file.
 pub fn sniff(b: &[u8]) -> bool {
-    filmcraft_dng::sniff(b)
+    hopecut_pro_dng::sniff(b)
 }
 
 /// The colour of developed frames: scene-linear light, Rec. 709 primaries.
@@ -47,26 +47,26 @@ pub struct Decoded {
     pub frame: VideoFrame,
     /// For the media info, e.g. "Bayer 12-bit raw (lossless JPEG)".
     pub pixel_format: String,
-    pub info: filmcraft_dng::Info,
+    pub info: hopecut_pro_dng::Info,
 }
 
-fn error(name: &str, e: filmcraft_dng::Error) -> MediaError {
+fn error(name: &str, e: hopecut_pro_dng::Error) -> MediaError {
     match e {
-        filmcraft_dng::Error::Unsupported(m) => MediaError::Unsupported(format!("{name}: {m}")),
+        hopecut_pro_dng::Error::Unsupported(m) => MediaError::Unsupported(format!("{name}: {m}")),
         e => MediaError::Decode(format!("{name}: {e}")),
     }
 }
 
 /// The pixel format shown in the media info, e.g. "Bayer 12-bit raw (lossless JPEG)".
-pub fn pixel_format(i: &filmcraft_dng::Info) -> String {
+pub fn pixel_format(i: &hopecut_pro_dng::Info) -> String {
     let kind = if i.cfa { "Bayer" } else { "linear" };
     format!("{kind} {}-bit raw ({})", i.bits, i.compression)
 }
 
 /// Read a DNG's metadata without developing it: the developed size, pixel format and tags (for
 /// CinemaDNG in MXF, whose descriptor may not describe the picture).
-pub fn probe(name: &str, bytes: &[u8]) -> Result<(u32, u32, String, filmcraft_dng::Info)> {
-    let i = filmcraft_dng::probe(bytes).map_err(|e| error(name, e))?;
+pub fn probe(name: &str, bytes: &[u8]) -> Result<(u32, u32, String, hopecut_pro_dng::Info)> {
+    let i = hopecut_pro_dng::probe(bytes).map_err(|e| error(name, e))?;
     let (Ok(w), Ok(h)) = (u32::try_from(i.width), u32::try_from(i.height)) else { return Err(MediaError::Decode(format!("{name}: picture too large"))) };
     if w == 0 || h == 0 {
         return Err(MediaError::Decode(format!("{name}: empty picture")));
@@ -82,7 +82,7 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Decoded> {
 /// Develop a DNG file with raw `settings` at reduced-resolution `level` ([`raw::scale_level`]: the
 /// picture may be smaller than the file's, never smaller than 1 / 2^level of it).
 pub fn decode_with(name: &str, bytes: &[u8], settings: &RawSettings, level: u8) -> Result<Decoded> {
-    let dng = filmcraft_dng::Dng::parse(bytes).map_err(|e| error(name, e))?;
+    let dng = hopecut_pro_dng::Dng::parse(bytes).map_err(|e| error(name, e))?;
     let target = if level == 0 {
         None
     } else {
@@ -105,14 +105,14 @@ pub fn decode_with(name: &str, bytes: &[u8], settings: &RawSettings, level: u8) 
 /// The developed still's default-crop size, read without developing the picture.
 /// DNG ignores EXIF orientation.
 pub fn geometry(bytes: &[u8]) -> Option<(u32, u32, Orientation)> {
-    let info = filmcraft_dng::Dng::parse(bytes).ok()?.info().ok()?;
+    let info = hopecut_pro_dng::Dng::parse(bytes).ok()?.info().ok()?;
     Some((u32::try_from(info.width).ok()?, u32::try_from(info.height).ok()?, Orientation::NoTransforms))
 }
 
 /// The as-shot white balance of a DNG as (temperature in kelvin, tint), when it has the colour
 /// calibration to say.
 pub fn as_shot(bytes: &[u8]) -> Option<(f64, f64)> {
-    filmcraft_dng::Dng::parse(bytes).ok()?.as_shot_temperature_tint().ok().flatten()
+    hopecut_pro_dng::Dng::parse(bytes).ok()?.as_shot_temperature_tint().ok().flatten()
 }
 
 /// A DNG still: developed with its raw settings, once per reduced-resolution level asked for.
@@ -187,29 +187,29 @@ impl MediaSource for DngStill {
 
 /// The frame rate and start time code (in frames at that rate) of a CinemaDNG sequence whose first
 /// frame is `info`: the FrameRate tag when present (else `default`), the TimeCodes tag when present.
-pub fn sequence_timing(info: &filmcraft_dng::Info, default: FrameRate) -> (FrameRate, Option<i64>) {
+pub fn sequence_timing(info: &hopecut_pro_dng::Info, default: FrameRate) -> (FrameRate, Option<i64>) {
     let rate = info.frame_rate.map(|(n, d)| FrameRate::new(n, d).sane()).unwrap_or(default);
     (rate, sequence_timecode(info, rate))
 }
 
 /// Whether the embedded time code counts drop-frame at `rate` (only the rates that have it do).
-pub(crate) fn sequence_drop_frame(info: &filmcraft_dng::Info, rate: FrameRate) -> bool {
+pub(crate) fn sequence_drop_frame(info: &hopecut_pro_dng::Info, rate: FrameRate) -> bool {
     info.timecode.is_some_and(|t| t.drop_frame) && rate.supports_drop_frame()
 }
 
 /// The embedded start timecode expressed in frames at the sequence's playback rate.
-pub(crate) fn sequence_timecode(info: &filmcraft_dng::Info, rate: FrameRate) -> Option<i64> {
+pub(crate) fn sequence_timecode(info: &hopecut_pro_dng::Info, rate: FrameRate) -> Option<i64> {
     let drop = sequence_drop_frame(info, rate);
-    info.timecode.map(|t| filmcraft_time::fields_to_frames(i64::from(t.hours), i64::from(t.minutes), i64::from(t.seconds), i64::from(t.frames), rate, drop))
+    info.timecode.map(|t| hopecut_pro_time::fields_to_frames(i64::from(t.hours), i64::from(t.minutes), i64::from(t.seconds), i64::from(t.frames), rate, drop))
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
 
-    use filmcraft_dng::tiff::tags;
-    use filmcraft_dng::writer::{Compression, Options, Value, write};
-    use filmcraft_frame::PixelData;
+    use hopecut_pro_dng::tiff::tags;
+    use hopecut_pro_dng::writer::{Compression, Options, Value, write};
+    use hopecut_pro_frame::PixelData;
 
     use super::*;
     use crate::sequence::{FrameLoader, ImageSequenceSource};
@@ -262,7 +262,7 @@ mod tests {
         assert_eq!((v.width, v.height, v.codec.as_str(), v.has_alpha), (16, 12, "DNG", false));
         assert_eq!(v.pixel_format, "Bayer 12-bit raw (lossless JPEG)");
         assert_eq!(v.color.transfer, Transfer::Linear);
-        let frame = src.video_frame(FrameRequest::full(filmcraft_time::Tick(0))).unwrap();
+        let frame = src.video_frame(FrameRequest::full(hopecut_pro_time::Tick(0))).unwrap();
         assert_eq!(frame.color.transfer, Transfer::Linear);
         assert!((red(&frame) - 0.5).abs() < 1e-3, "{}", red(&frame));
         assert!(crate::STILL_EXTENSIONS.contains(&"dng"));
@@ -336,21 +336,21 @@ mod tests {
         let src = crate::open_bytes("A001_C001_0001.dng", f.clone(), &[]).unwrap();
         // no ColorMatrix: no as-shot temperature to offer, default settings in use
         assert_eq!(src.raw_info(), Some(RawInfo { as_shot: None, settings: RawSettings::default() }));
-        let base = red(&src.video_frame(FrameRequest::full(filmcraft_time::Tick(0))).unwrap());
+        let base = red(&src.video_frame(FrameRequest::full(hopecut_pro_time::Tick(0))).unwrap());
         assert!((base - 0.25).abs() < 1e-3, "{base}");
         // +1 stop doubles the scene-linear values, -2 quarters them
         for (stops, factor) in [(1.0, 2.0), (-2.0, 0.25)] {
             let s = src.with_raw_settings(&RawSettings { exposure: stops, ..Default::default() }).unwrap();
             assert_eq!(s.raw_info().unwrap().settings.exposure, stops);
             assert_eq!(s.info(), src.info());
-            let v = red(&s.video_frame(FrameRequest::full(filmcraft_time::Tick(0))).unwrap());
+            let v = red(&s.video_frame(FrameRequest::full(hopecut_pro_time::Tick(0))).unwrap());
             assert!((v - base * factor).abs() < 1e-3, "{stops}: {v}");
         }
         // the original source is unchanged
-        assert!((red(&src.video_frame(FrameRequest::full(filmcraft_time::Tick(0))).unwrap()) - base).abs() < 1e-6);
+        assert!((red(&src.video_frame(FrameRequest::full(hopecut_pro_time::Tick(0))).unwrap()) - base).abs() < 1e-6);
         // the fast demosaic gives the same flat field
         let fast = src.with_raw_settings(&RawSettings { demosaic: raw::DemosaicQuality::Fast, ..Default::default() }).unwrap();
-        assert!((red(&fast.video_frame(FrameRequest::full(filmcraft_time::Tick(0))).unwrap()) - base).abs() < 1e-3);
+        assert!((red(&fast.video_frame(FrameRequest::full(hopecut_pro_time::Tick(0))).unwrap()) - base).abs() < 1e-3);
         // other sources are not camera raw
         let png = crate::still::StillSource::from_rgba("x.png", 2, 2, vec![0; 16], false, 16);
         assert!(png.raw_info().is_none());
@@ -363,10 +363,10 @@ mod tests {
     fn reduced_resolution_requests_develop_smaller_pictures() {
         let f: Arc<[u8]> = grey_dng(0.5, vec![]).into();
         let src = crate::open_bytes("x.dng", f, &[]).unwrap();
-        let full = src.video_frame(FrameRequest::full(filmcraft_time::Tick(0))).unwrap();
+        let full = src.video_frame(FrameRequest::full(hopecut_pro_time::Tick(0))).unwrap();
         assert_eq!((full.width, full.height), (16, 12));
         // the decoder may develop a smaller picture, never one smaller than the request
-        let half = src.video_frame(FrameRequest { time: filmcraft_time::Tick(0), scale: 0.5 }).unwrap();
+        let half = src.video_frame(FrameRequest { time: hopecut_pro_time::Tick(0), scale: 0.5 }).unwrap();
         assert!((8..16).contains(&half.width) && (6..12).contains(&half.height), "{}x{}", half.width, half.height);
         assert!((red_at(&half, 2, 2) - 0.5).abs() < 1e-3);
         // the media info keeps the full size
@@ -407,9 +407,9 @@ mod tests {
     fn reduced_development_matches_the_box_filtered_full_picture() {
         let bytes = edge_dng();
         let src = crate::open_bytes("edge.dng", bytes.into(), &[]).unwrap();
-        let full = src.video_frame(FrameRequest::full(filmcraft_time::Tick(0))).unwrap();
+        let full = src.video_frame(FrameRequest::full(hopecut_pro_time::Tick(0))).unwrap();
         for (scale, k) in [(0.5f32, 2usize), (0.25, 4)] {
-            let small = src.video_frame(FrameRequest { time: filmcraft_time::Tick(0), scale }).unwrap();
+            let small = src.video_frame(FrameRequest { time: hopecut_pro_time::Tick(0), scale }).unwrap();
             assert_eq!((small.width as usize * k, small.height as usize * k), (full.width as usize, full.height as usize), "1/{k}");
             let (sw, sh) = (small.width as usize, small.height as usize);
             let mut worst = 0.0f32;
@@ -468,12 +468,12 @@ mod tests {
 
     #[test]
     fn timing_without_cinemadng_tags_is_the_callers() {
-        let info = filmcraft_dng::probe(&grey_dng(0.5, vec![])).unwrap();
+        let info = hopecut_pro_dng::probe(&grey_dng(0.5, vec![])).unwrap();
         assert_eq!(sequence_timing(&info, FrameRate::FPS_25), (FrameRate::FPS_25, None));
         // drop frame only where the rate has it
         let mut i = info.clone();
         i.frame_rate = Some((30_000, 1001));
-        i.timecode = Some(filmcraft_dng::Timecode { hours: 0, minutes: 1, seconds: 0, frames: 2, drop_frame: true });
+        i.timecode = Some(hopecut_pro_dng::Timecode { hours: 0, minutes: 1, seconds: 0, frames: 2, drop_frame: true });
         assert_eq!(sequence_timing(&i, FrameRate::FPS_25), (FrameRate::FPS_29_97, Some(1800)));
         i.frame_rate = Some((25, 1));
         assert_eq!(sequence_timing(&i, FrameRate::FPS_24), (FrameRate::FPS_25, Some(1502)));

@@ -1,22 +1,22 @@
 //! Edit, Clip and File menu command forms.
 
-use craft::behavior::{ColumnKey, ColumnWidth, keyed};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, CollectionEvent, ColumnKind, ColumnSpec, Props as _, Show as _, ShowCollection as _, ShowContainer as _, ToggleColumn};
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::Row;
-use craft::ui::list::{ListRow, ToggleCell, ToggleState};
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::style::TypeRole;
-use craft::ui::table::Table;
-use craft::ui::text::NumberField;
-use filmcraft_project::{AudioChannelMap, AudioChannels, ItemKind};
+use webyt::behavior::{ColumnKey, ColumnWidth, keyed};
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::{Bind, CollectionEvent, ColumnKind, ColumnSpec, Props as _, Show as _, ShowCollection as _, ShowContainer as _, ToggleColumn};
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::layout_components::Row;
+use webyt::ui::list::{ListRow, ToggleCell, ToggleState};
+use webyt::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::env::UnitKind;
+use webyt::ui::style::TypeRole;
+use webyt::ui::table::Table;
+use webyt::ui::text::NumberField;
+use hopecut_pro_project::{AudioChannelMap, AudioChannels, ItemKind};
 use serde_json::{Value, json};
 
 use super::attributes_dialog;
 use super::command_forms::{self, Accepted, FormOwner};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Dialog title and automation prefix of a command's dialog.
 fn meta(command: &str) -> Option<(&'static str, &'static str)> {
@@ -53,7 +53,7 @@ fn hold_on() -> [(&'static str, &'static str); 5] {
 /// What Clip ▸ Rename… renames, with its current name: the selected Project item when the Project
 /// panel has focus, else the selected Timeline clip (with its linked partners when they are
 /// selected too), else the one selected Project item. None when that is ambiguous or empty.
-fn rename_target(app: &FilmcraftApp) -> Option<Value> {
+fn rename_target(app: &HopeCutApp) -> Option<Value> {
     let s = &app.session;
     let item = || match s.state.project_selection[..] {
         [i] => s.project.item(i).map(|it| json!({"item": i.0, "name": it.name})),
@@ -72,7 +72,7 @@ fn rename_target(app: &FilmcraftApp) -> Option<Value> {
 }
 
 /// Menu / shortcut entry points without params open a dialog. Returns None for other ids.
-pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+pub fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
     if params.as_object().is_some_and(|m| !m.is_empty()) {
         return None;
     }
@@ -86,7 +86,7 @@ pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Val
         app.ui.status = e.clone();
         return Some(Err(e));
     }
-    if let Err(e) = filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session)) {
+    if let Err(e) = hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session)) {
         app.ui.status = e.clone();
         return Some(Err(e));
     }
@@ -124,7 +124,7 @@ pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Val
 const DURATION_ERROR: &str = "durationError";
 
 /// Initial parameters (and display info) of a command's dialog.
-fn defaults(app: &FilmcraftApp, id: &str) -> (Value, Value) {
+fn defaults(app: &HopeCutApp, id: &str) -> (Value, Value) {
     let s = &app.session;
     match id {
         attributes_dialog::PASTE | attributes_dialog::REMOVE => attributes_dialog::defaults(app, id),
@@ -136,15 +136,15 @@ fn defaults(app: &FilmcraftApp, id: &str) -> (Value, Value) {
                 Value::Null,
             )
         }
-        "clip.nest" => (json!({"name": filmcraft_engine::commands::next_nested_name(s)}), Value::Null),
+        "clip.nest" => (json!({"name": hopecut_pro_engine::commands::next_nested_name(s)}), Value::Null),
         "clip.rename" => (rename_target(app).unwrap_or(Value::Null), Value::Null),
         "clip.makeSubclip" => {
             let clip = s.state.selection.first().filter(|_| app.ui.focused == crate::dock::PanelKind::Timeline);
             // A selected clip that cannot be subclipped (a nest, title or adjustment layer) leaves
             // the dialog on the Source monitor's clip, as without a Timeline selection.
-            let timeline = clip.map(|id| json!({"clip": id.0})).and_then(|p| filmcraft_engine::clip_ops::subclip_defaults(s, &p).map(|d| (p, d)));
+            let timeline = clip.map(|id| json!({"clip": id.0})).and_then(|p| hopecut_pro_engine::clip_ops::subclip_defaults(s, &p).map(|d| (p, d)));
             let (mut params, defaults) =
-                timeline.unwrap_or_else(|| (json!({}), filmcraft_engine::clip_ops::subclip_defaults(s, &json!({})).unwrap_or_else(|| json!({}))));
+                timeline.unwrap_or_else(|| (json!({}), hopecut_pro_engine::clip_ops::subclip_defaults(s, &json!({})).unwrap_or_else(|| json!({}))));
             params["name"] = defaults["name"].clone();
             params["startFrame"] = defaults["startFrame"].clone();
             params["endFrame"] = defaults["endFrame"].clone();
@@ -179,7 +179,7 @@ fn defaults(app: &FilmcraftApp, id: &str) -> (Value, Value) {
                 .map(|(it, m)| {
                     let f = m.info.start_timecode.unwrap_or(0);
                     (
-                        filmcraft_time::format_timecode_frames(f, m.frame_rate(), m.info.drop_frame_timecode),
+                        hopecut_pro_time::format_timecode_frames(f, m.frame_rate(), m.info.drop_frame_timecode),
                         it.metadata.get("Tape Name").cloned().unwrap_or_default(),
                     )
                 })
@@ -195,7 +195,7 @@ fn defaults(app: &FilmcraftApp, id: &str) -> (Value, Value) {
                 .map(|i| {
                     // the frames clip.frameHoldOptions reads: a subclip's are its media's
                     let rate = s.project.item_rate(i.item);
-                    filmcraft_time::format_timecode_frames(rate.frame_at(i.frame_hold.unwrap_or(i.source_in)), rate, false)
+                    hopecut_pro_time::format_timecode_frames(rate.frame_at(i.frame_hold.unwrap_or(i.source_in)), rate, false)
                 })
                 .unwrap_or_else(|| "00:00:00:00".into());
             (json!({"enabled": enabled, "holdOn": "in", "timecode": tc, "holdFilters": hold_filters}), Value::Null)
@@ -207,11 +207,11 @@ fn defaults(app: &FilmcraftApp, id: &str) -> (Value, Value) {
             let it = q.and_then(|q| s.state.selection.iter().find_map(|c| q.find_item(*c).map(|x| x.1.clone())));
             let fps = q.map(|q| q.settings.frame_rate.as_f64()).unwrap_or(24.0);
             let speed = it.as_ref().map_or(1.0, |i| i.speed);
-            let interp = it.as_ref().map_or(filmcraft_project::TimeInterpolation::default(), |i| i.time_interpolation);
+            let interp = it.as_ref().map_or(hopecut_pro_project::TimeInterpolation::default(), |i| i.time_interpolation);
             let maintain_pitch = it.as_ref().is_some_and(|i| i.maintain_pitch);
-            let rate = filmcraft_time::FrameRate::from_f64(if fps.is_finite() && fps > 0.0 { fps } else { 24.0 });
+            let rate = hopecut_pro_time::FrameRate::from_f64(if fps.is_finite() && fps > 0.0 { fps } else { 24.0 });
             let duration = it.as_ref().map_or(0, |i| i.duration.0);
-            let duration_text = filmcraft_time::format_timecode_frames(rate.frame_at(filmcraft_time::Tick(duration)).max(1), rate, false);
+            let duration_text = hopecut_pro_time::format_timecode_frames(rate.frame_at(hopecut_pro_time::Tick(duration)).max(1), rate, false);
             (
                 json!({"speed": (speed.abs() * 100.0 * 100.0).round() / 100.0, "duration": duration_text, "reverse": speed < 0.0 || it.as_ref().is_some_and(|i| i.reverse), "maintainPitch": maintain_pitch, "ripple": false, "interpolation": interp.name()}),
                 // the setting the checkbox starts at: sent on OK only when changed, so a selection whose
@@ -267,7 +267,7 @@ fn prepare_fields(command: &str, info: &Value, fields: &mut DialogFields) {
     }
 }
 
-fn bool_row(key: impl Into<String>, label: impl Into<craft::ui::runtime::env::Label>) -> Param {
+fn bool_row(key: impl Into<String>, label: impl Into<webyt::ui::runtime::env::Label>) -> Param {
     Param::new(key, label, ParamKind::bool(false))
 }
 fn text_row(key: &str, label: &str) -> Param {
@@ -293,8 +293,8 @@ fn frames_row(key: &str, label: &str, fps: f64) -> Param {
             let out = field.show(ui);
             let next = out.edit.events.landed().copied().flatten();
             let n = next.or(value).unwrap_or(0.0) as i64;
-            let rate = filmcraft_time::FrameRate::from_f64(if fps.is_finite() && fps > 0.0 { fps } else { 24.0 });
-            Text::new(filmcraft_time::format_timecode_frames(n, rate, false)).role(TypeRole::Mono).shade(Shade::Muted).show(ui);
+            let rate = hopecut_pro_time::FrameRate::from_f64(if fps.is_finite() && fps > 0.0 { fps } else { 24.0 });
+            Text::new(hopecut_pro_time::format_timecode_frames(n, rate, false)).role(TypeRole::Mono).shade(Shade::Muted).show(ui);
             cx.gesture(&out.edit.events);
             (out.edit.response, next)
         });
@@ -461,7 +461,7 @@ fn params_for(command: &str, info: &Value, fields: &DialogFields) -> Vec<Param> 
                 p.push(
                     Param::custom(DURATION_ERROR, "", |ui, fields, _| {
                         let text = fields.text(DURATION_ERROR).unwrap_or_default().to_owned();
-                        Text::new(text).tone(craft::theme::variant::Tone::Bad).automation_key("speedDuration.error").show(ui)
+                        Text::new(text).tone(webyt::theme::variant::Tone::Bad).automation_key("speedDuration.error").show(ui)
                     })
                     .full_width(),
                 );
@@ -474,7 +474,7 @@ fn params_for(command: &str, info: &Value, fields: &DialogFields) -> Vec<Param> 
             p.push(radio(
                 "interpolation",
                 tl!("Time Interpolation"),
-                filmcraft_project::TimeInterpolation::ALL.into_iter().map(|m| (m.name().to_owned(), crate::i18n::t(m.label()).to_string())),
+                hopecut_pro_project::TimeInterpolation::ALL.into_iter().map(|m| (m.name().to_owned(), crate::i18n::t(m.label()).to_string())),
             ));
         }
         _ => {}
@@ -487,7 +487,7 @@ struct Owner {
     info: Value,
 }
 impl FormOwner for Owner {
-    fn edited(&mut self, _app: &mut FilmcraftApp, form: &mut HostedParamDialog, keys: &[String]) {
+    fn edited(&mut self, _app: &mut HopeCutApp, form: &mut HostedParamDialog, keys: &[String]) {
         if self.command == "clip.audioChannels" && self.info["items"].as_bool().unwrap_or(false) {
             let n = self.info["channels"].as_u64().unwrap_or(2).max(1) as u16;
             if keys.iter().any(|k| k == "format") {
@@ -508,15 +508,15 @@ impl FormOwner for Owner {
         }
         if self.command == "clip.speedDuration" {
             let fps = self.info["fps"].as_f64().unwrap_or(24.0);
-            let rate = filmcraft_time::FrameRate::from_f64(if fps.is_finite() && fps > 0.0 { fps } else { 24.0 });
+            let rate = hopecut_pro_time::FrameRate::from_f64(if fps.is_finite() && fps > 0.0 { fps } else { 24.0 });
             let span = self.info["duration"].as_i64().unwrap_or(0) as f64 * self.info["speed"].as_f64().unwrap_or(1.0);
             if keys.iter().any(|k| k == "speed") {
                 let speed = form.fields().number("speed").unwrap_or(100.0) / 100.0;
-                let ticks = filmcraft_time::Tick((span / speed).round() as i64);
-                form.set_field("duration", FieldValue::Text(filmcraft_time::format_timecode_frames(rate.frame_at(ticks).max(1), rate, false)));
+                let ticks = hopecut_pro_time::Tick((span / speed).round() as i64);
+                form.set_field("duration", FieldValue::Text(hopecut_pro_time::format_timecode_frames(rate.frame_at(ticks).max(1), rate, false)));
                 form.set_field(DURATION_ERROR, FieldValue::Text(String::new()));
             } else if keys.iter().any(|k| k == "duration") {
-                let speed = filmcraft_time::parse_timecode(form.fields().text("duration").unwrap_or_default(), rate, false, 0)
+                let speed = hopecut_pro_time::parse_timecode(form.fields().text("duration").unwrap_or_default(), rate, false, 0)
                     .ok()
                     .filter(|f| *f > 0)
                     .map(|f| rate.tick_of(f))
@@ -532,7 +532,7 @@ impl FormOwner for Owner {
             }
         }
     }
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         let value = serde_json::to_value(&result.fields).unwrap_or(Value::Null);
         let params = finish(&self.command, &value, &self.info);
         match app.session.execute(&self.command, params.clone()) {
@@ -560,7 +560,7 @@ fn finish(command: &str, fields: &Value, info: &Value) -> Value {
             // Confirm against the media rate displayed when the dialog opened. Untouched fields
             // keep their exact opening ticks, including ranges shorter than one media frame.
             if let Some(fields) = p.as_object_mut() {
-                let rate = filmcraft_time::FrameRate { num: info["rateNum"].as_i64().unwrap_or(24), den: info["rateDen"].as_i64().unwrap_or(1) };
+                let rate = hopecut_pro_time::FrameRate { num: info["rateNum"].as_i64().unwrap_or(24), den: info["rateDen"].as_i64().unwrap_or(1) };
                 for (key, ticks) in [("startFrame", "start"), ("endFrame", "end")] {
                     if let Some(value) = fields.remove(key) {
                         if value == info[key] {
@@ -619,14 +619,14 @@ pub(crate) mod tests {
     #[test]
     fn timeline_subclip_confirms_exact_opening_ticks_and_interprets_edits_at_the_displayed_rate() {
         let fields = json!({"clip": 1, "startFrame": 0, "endFrame": 0});
-        let info = json!({"startFrame": 0, "endFrame": 0, "start": 0, "end": filmcraft_time::FrameRate::FPS_60.tick_of(1).0,
+        let info = json!({"startFrame": 0, "endFrame": 0, "start": 0, "end": hopecut_pro_time::FrameRate::FPS_60.tick_of(1).0,
             "rateNum": 24, "rateDen": 1});
         let untouched = finish("clip.makeSubclip", &fields, &info);
         assert_eq!(untouched["end"], info["end"]);
         let mut edited = fields;
         edited["endFrame"] = json!(48);
         let confirmed = finish("clip.makeSubclip", &edited, &info);
-        assert_eq!(confirmed["end"], filmcraft_time::FrameRate::FPS_24.tick_of(48).0);
+        assert_eq!(confirmed["end"], hopecut_pro_time::FrameRate::FPS_24.tick_of(48).0);
         assert!(!confirmed.as_object().unwrap().contains_key("endFrame"));
     }
 
@@ -634,7 +634,7 @@ pub(crate) mod tests {
     /// touching it must not overwrite the other clips' settings (#1684).
     #[test]
     fn speed_duration_sends_maintain_pitch_only_when_the_checkbox_changed() {
-        use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue};
+        use webyt::ui::patterns::form_dialogs::{DialogFields, FieldValue};
 
         let mut fields = DialogFields::from_pairs([
             ("speed", FieldValue::Number(200.0)),
@@ -664,9 +664,9 @@ pub(crate) mod tests {
     /// checked as well. Non-undoable commands (views such as Properties) stay out of the shortcut
     /// editor by design, so they are not checked.
     pub(crate) fn assert_dialog_commands_bindable(table: &str, opens: impl Fn(&str) -> bool, except: &[&str]) {
-        let bindable = filmcraft_engine::Session::default().shortcuts.commands();
+        let bindable = hopecut_pro_engine::Session::default().shortcuts.commands();
         let checked: Vec<&str> =
-            filmcraft_engine::command_specs().iter().filter(|c| c.journal && opens(c.id) && !except.contains(&c.id)).map(|c| c.id).collect();
+            hopecut_pro_engine::command_specs().iter().filter(|c| c.journal && opens(c.id) && !except.contains(&c.id)).map(|c| c.id).collect();
         assert!(!checked.is_empty(), "{table}: no command was checked");
         let missing: Vec<&str> = checked.into_iter().filter(|id| !bindable.iter().any(|b| b.id == *id)).collect();
         assert!(

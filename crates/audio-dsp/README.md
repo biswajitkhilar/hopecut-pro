@@ -1,6 +1,6 @@
-# filmcraft-audio-dsp
+# hopecut-pro-audio-dsp
 
-Real-time audio DSP for FilmCraft. Layer **L1**, **no dependencies**, compiles for
+Real-time audio DSP for HopeCUT Pro. Layer **L1**, **no dependencies**, compiles for
 `wasm32-unknown-unknown`, no `unsafe`. Clean-room: written from the public standards
 (ITU-R BS.1770-4, EBU R128 / Tech 3341 / Tech 3342) and textbook DSP (RBJ cookbook biquads,
 Householder FDN, phase vocoder, spectral subtraction with the statistical late-reverberation
@@ -8,7 +8,7 @@ model).
 
 ## Stability
 
-This crate is internal to the FilmCraft workspace (layer **L1**, see `docs/architecture.md`)
+This crate is internal to the HopeCUT Pro workspace (layer **L1**, see `docs/architecture.md`)
 and is not published. Its public items exist for the other workspace crates (`engine`, `render`,
 `export`, `tts`, `ui-egui`) only and may change or be removed without notice; there is no
 supported use from outside the workspace and no deprecation policy. Items no workspace crate
@@ -69,7 +69,7 @@ id, name, range, default, `Unit`, log-scale hint and choice labels so UIs can be
 | `parametric_eq_full` | Premiere's Parametric Equalizer: master gain, high-pass and low-pass (12–48 dB/oct Butterworth cascades), low shelf, 5 peaking bands, high shelf |
 | `notch_filter` | 6 constant-bandwidth cuts (`FilterType::Cut` = 1 + (g − 1)·BP: the width stays f/Q however deep), Narrow / Very Narrow / Super Narrow |
 | `scientific_filter` | Bessel / Butterworth / Chebyshev I / elliptic, LP / HP / BP / BS, order 1–12 (`design`: analog prototype → frequency transform at pre-warped edges → bilinear → biquads; elliptic via Landen-transformation Jacobi functions after Orfanidis) |
-| `fft_filter` | 8-point gain curve, linear in hertz on new FilmCraft instances. Smooth curves and saved linear curves interpolate on a logarithmic frequency axis. √Hann STFT at 75 % overlap (latency = FFT size) |
+| `fft_filter` | 8-point gain curve, linear in hertz on new HopeCUT Pro instances. Smooth curves and saved linear curves interpolate on a logarithmic frequency axis. √Hann STFT at 75 % overlap (latency = FFT size) |
 | `dynamics_rack` | Dynamics: auto gate (hold) → expander → compressor (auto make-up) → limiter (soft clip), stereo-linked; gate and expander read the peak of the last 25 ms (a tone reads as its peak level), compressor and limiter the sample peak; `transfer_db` gives the static curve |
 | `multiband_compressor` | 4 bands with LR4 crossovers and all-pass phase compensation (bands sum to an all-pass: flat magnitude), per-band threshold/ratio/attack/release/gain/solo/bypass, output limiter, channel link |
 | `tube_compressor` | RMS detector, 10 dB soft knee, program-dependent release, gentle `tanh(x/2)·2` saturation |
@@ -114,7 +114,7 @@ Measured on synthetic signals (`effects::essential::tests`, 48 kHz):
 | `deesser` | 150 Hz harmonic voice + 5–10 kHz noise bursts | sibilance −6.2 dB (8 dB max) / −11.8 dB (16 dB max) during bursts; voice band ±0.01 dB; non-sibilant passages ±0.001 dB |
 | `dereverb` (100 %) | harmonic syllables (100 ms / 400 ms gaps) + Polack-model late reverb, RT60 0.8 s | tail-to-burst energy −5.0 → −10.1 dB (5.0 dB better); burst energy −1.7 dB |
 | `speech_enhance` | voice + fricative noise syllables over −60 dBFS noise | presence/mud tilt +5.5 dB; noise between syllables −8.7 dB; overall level +1.0 dB |
-| Dialogue chain | `denoise` + `parametric_eq` (2 HP bands) + `dehum` + `deesser` + `dereverb` + `compressor` + `simple_eq` + `speech_enhance` + `reverb`, 60 s stereo | 1.36 s = **44× realtime** on one core (release, Apple Silicon; `cargo test --release -p filmcraft-audio-dsp dialogue_chain_realtime -- --ignored --nocapture`) |
+| Dialogue chain | `denoise` + `parametric_eq` (2 HP bands) + `dehum` + `deesser` + `dereverb` + `compressor` + `simple_eq` + `speech_enhance` + `reverb`, 60 s stereo | 1.36 s = **44× realtime** on one core (release, Apple Silicon; `cargo test --release -p hopecut-pro-audio-dsp dialogue_chain_realtime -- --ignored --nocapture`) |
 
 ## Ducking analysis (`ducking`)
 
@@ -157,7 +157,7 @@ its nominal input position, moved by at most 8 ms to where its first hop best ma
 grain's natural continuation (normalised cross-correlation of a mono guide, coarse on every other
 sample and offset, then refined), so the crossfaded halves are in phase. `align` picks the
 position and `overlap` makes one output hop; the caller keeps the chain of positions and reads the
-input (the renderer keeps it per reader of a clip, see `filmcraft-render`'s `stretch`). The renderer
+input (the renderer keeps it per reader of a clip, see `hopecut-pro-render`'s `stretch`). The renderer
 builds the guide only from the source channels the clip plays and reads grains only from the clip's
 own source span (in to out point; outside it reads silence), so a handle or an unplayed channel
 never sounds or steers the alignment. Tested on tones from 110 Hz to 1 kHz at 50 %–300 %: pitch

@@ -1,12 +1,12 @@
-# Releasing FilmCraft
+# Releasing HopeCUT Pro
 
 Every push to the `release` branch runs `.github/workflows/release.yml`. The workflow builds
 installers for macOS, Windows, Linux (AppImage, deb, rpm, tarball, Flatpak) and FreeBSD, plus
 the web build, and creates or updates a **draft**
-GitHub Release named `FilmCraft v<version>`. Nobody sees a draft until a maintainer publishes it.
+GitHub Release named `HopeCUT Pro v<version>`. Nobody sees a draft until a maintainer publishes it.
 
-User-facing names say **FilmCraft**. Files, binaries and ids stay lowercase
-(`filmcraft-<version>-<platform>-<arch>.<ext>`, `ai.storyteller.filmcraft`).
+User-facing names say **HopeCUT Pro**. Files, binaries and ids stay lowercase
+(`hopecut-pro-<version>-<platform>-<arch>.<ext>`, `com.hopecut.pro`).
 
 ## Cutting a release
 
@@ -19,7 +19,7 @@ User-facing names say **FilmCraft**. Files, binaries and ids stay lowercase
    ```
 
    Commit the change (`Cargo.toml` + `Cargo.lock`) through the normal review flow, as a
-   `Release: FilmCraft v0.3.0` commit whose message says what changed for users.
+   `Release: HopeCUT Pro v0.3.0` commit whose message says what changed for users.
 2. **Review the release trust boundary, then merge `main` into `release`** (or fast-forward it)
    and push. The stable workflow starts by itself. Compare the proposed tree with the
    **previous trusted release**, not a manifest from main. Review and preserve:
@@ -37,7 +37,7 @@ User-facing names say **FilmCraft**. Files, binaries and ids stay lowercase
    Stop the sync if that closure is unreviewed. Actual top-level repository/event/branch checks
    and the existing environment restrictions provide authority, not permanent branch divergence.
 3. **Wait for the draft.** When every job is done (macOS notarization is the slow part), the
-   Releases page has a draft `FilmCraft v0.3.0`, targeting the pushed commit, with every artifact
+   Releases page has a draft `HopeCUT Pro v0.3.0`, targeting the pushed commit, with every artifact
    and `SHA256SUMS.txt`. The notes are generated from the merged pull requests.
 4. **Check it.** Download an installer or two and read the job summaries. A `::warning::` there
    means a signing secret was missing and that artifact is unsigned.
@@ -59,21 +59,21 @@ signing jobs are refused, and the draft-release job, which needs them, is skippe
 
 | Platform | Artifacts | Built on |
 |---|---|---|
-| macOS 11+ (Apple silicon, Intel, and universal) | `filmcraft-<v>-macos-<arch>.dmg`, `filmcraft-cli-<v>-macos-<arch>.zip` | `macos-15` |
-| Windows x64 | `filmcraft-<v>-windows-x64.msi`, `filmcraft-<v>-windows-x64-portable.zip` | `windows-latest` |
-| Windows x86 (32-bit) | `filmcraft-<v>-windows-x86.msi`, `filmcraft-<v>-windows-x86-portable.zip` | `windows-latest` |
-| Windows on ARM64 | `filmcraft-<v>-windows-arm64.msi`, `filmcraft-<v>-windows-arm64-portable.zip` | `windows-latest` (cross-compiled) |
-| Linux x86_64 | `filmcraft-<v>-linux-x86_64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04` |
-| Linux aarch64 | `filmcraft-<v>-linux-aarch64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04-arm` |
-| Linux riscv64 | `filmcraft-<v>-linux-riscv64.tar.gz` | `ubuntu-24.04`, cross-compiled (glibc 2.39+; CLI smoke-tested under QEMU) |
-| AppImage updates | `filmcraft-<v>-linux-{x86_64,aarch64}.AppImage.zsync` | with the AppImage |
-| Flatpak | `filmcraft-<v>-linux-x86_64.flatpak`, `filmcraft-<v>-linux-aarch64.flatpak` | `ubuntu-24.04`, `ubuntu-24.04-arm` (repackaged Linux tarball) |
-| FreeBSD 15.1+ x86_64 | `filmcraft-<v>-freebsd-x86_64.tar.gz` | FreeBSD 15.1-STABLE VM on `ubuntu-latest` |
-| Web | `filmcraft-web-<v>.zip`, a static site (see [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
+| macOS 11+ (Apple silicon, Intel, and universal) | `hopecut-pro-<v>-macos-<arch>.dmg`, `hopecut-pro-cli-<v>-macos-<arch>.zip` | `macos-15` |
+| Windows x64 | `hopecut-pro-<v>-windows-x64.msi`, `hopecut-pro-<v>-windows-x64-portable.zip` | `windows-latest` |
+| Windows x86 (32-bit) | `hopecut-pro-<v>-windows-x86.msi`, `hopecut-pro-<v>-windows-x86-portable.zip` | `windows-latest` |
+| Windows on ARM64 | `hopecut-pro-<v>-windows-arm64.msi`, `hopecut-pro-<v>-windows-arm64-portable.zip` | `windows-latest` (cross-compiled) |
+| Linux x86_64 | `hopecut-pro-<v>-linux-x86_64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04` |
+| Linux aarch64 | `hopecut-pro-<v>-linux-aarch64.{AppImage,deb,rpm,tar.gz}` | `ubuntu-22.04-arm` |
+| Linux riscv64 | `hopecut-pro-<v>-linux-riscv64.tar.gz` | `ubuntu-24.04`, cross-compiled (glibc 2.39+; CLI smoke-tested under QEMU) |
+| AppImage updates | `hopecut-pro-<v>-linux-{x86_64,aarch64}.AppImage.zsync` | with the AppImage |
+| Flatpak | `hopecut-pro-<v>-linux-x86_64.flatpak`, `hopecut-pro-<v>-linux-aarch64.flatpak` | `ubuntu-24.04`, `ubuntu-24.04-arm` (repackaged Linux tarball) |
+| FreeBSD 15.1+ x86_64 | `hopecut-pro-<v>-freebsd-x86_64.tar.gz` | FreeBSD 15.1-STABLE VM on `ubuntu-latest` |
+| Web | `hopecut-pro-web-<v>.zip`, a static site (see [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
 
 For macOS, `<arch>` is `aarch64` for Apple silicon, `x86_64` for Intel, or `universal` during the transition.
 
-`filmcraft --version` and `filmcraft-cli --version` print the version from `Cargo.toml`.
+`hopecut-pro --version` and `hopecut-pro-cli --version` print the version from `Cargo.toml`.
 
 **Fonts.** Every build job checks out [craft-fonts](https://github.com/storytold/craft-fonts) at a
 pinned commit (`craft-fonts-ref` in `.github/workflows/release.yml` and `freebsd.yml`) and builds
@@ -85,20 +85,20 @@ deliberately, in every job at once.
 ### macOS
 
 `packaging/macos/package.sh` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` with
-`MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo` and assembles `FilmCraft.app`:
+`MACOSX_DEPLOYMENT_TARGET=11.0`, joins them with `lipo` and assembles `HopeCUT Pro.app`:
 
-- `Info.plist` is generated from `Info.plist.in` (bundle id `ai.storyteller.filmcraft`, the
+- `Info.plist` is generated from `Info.plist.in` (bundle id `com.hopecut.pro`, the
   version and the build commit).
 - **Signing** uses the hardened runtime and a secure timestamp, with the entitlements in
   `entitlements.plist`. The Developer ID certificate is imported into a temporary keychain by
   `packaging/macos/import-cert.sh`.
 - **Notarization:** the app is sent with `xcrun notarytool submit`, then the ticket is stapled
   and checked with `stapler validate`. The app goes on a DMG (`hdiutil makehybrid`), which is
-  signed and notarized too. The universal `filmcraft-cli` is signed the same way (without the app's
-  entitlements) twice: inside the app at `Contents/MacOS/filmcraft-cli`, before the bundle is signed,
+  signed and notarized too. The universal `hopecut-pro-cli` is signed the same way (without the app's
+  entitlements) twice: inside the app at `Contents/MacOS/hopecut-pro-cli`, before the bundle is signed,
   and on its own, zipped, with the zip notarized.
   Its Finder window (background, icon size and positions) comes from
-  [`packaging/macos/dmg/`](../packaging/macos/dmg/README.md), and its volume is named `FilmCraft`
+  [`packaging/macos/dmg/`](../packaging/macos/dmg/README.md), and its volume is named `HopeCUT Pro`
   without the version, which the window's background needs; the DMG file name keeps the version.
 
 Locally, without certificates, the script signs ad hoc and skips notarization, which is enough to
@@ -109,13 +109,13 @@ check the bundle and the DMG on your own Mac (`packaging/macos/package.sh`).
 `packaging/windows/package.ps1 -Arch x64|x86|arm64` builds with `+crt-static`, so neither the MSI
 nor the portable zip needs the Visual C++ redistributable.
 
-- `filmcraft.wxs` (WiX) is a dual-scope package: per-user by default into
-  `%LOCALAPPDATA%\Programs\ArtCraft\FilmCraft`, per-machine into `Program Files\ArtCraft\FilmCraft` (`Program Files (x86)` for the 32-bit build)
+- `hopecut-pro.wxs` (WiX) is a dual-scope package: per-user by default into
+  `%LOCALAPPDATA%\Programs\WebYT\HopeCUT Pro`, per-machine into `Program Files\WebYT\HopeCUT Pro` (`Program Files (x86)` for the 32-bit build)
   (see `packaging/windows/INSTALLATION.md`). It has a Start Menu shortcut and
-  an App Paths entry (Win+R `filmcraft`). Same-version upgrades are allowed, so release candidates
+  an App Paths entry (Win+R `hopecut-pro`). Same-version upgrades are allowed, so release candidates
   replace each other.
 - The ARM64 build is cross-compiled on the x64 runner. `.github/workflows/windows-arm64.yml`
-  installs that MSI on a Windows 11 ARM64 runner, runs `filmcraft-cli --version` natively and
+  installs that MSI on a Windows 11 ARM64 runner, runs `hopecut-pro-cli --version` natively and
   uninstalls.
 - **Signing:** `packaging/windows/sign.ps1` signs the executables and then the `.msi` with
   `signtool`, using whichever material is present: a `.pfx` certificate (`WINDOWS_CERTIFICATE`,
@@ -146,7 +146,7 @@ After packaging, the job prints the `.deb`'s metadata and contents, runs `ldd` o
 runs each AppImage with `--version`.
 
 **AppImage updates.** Each AppImage embeds update information,
-`gh-releases-zsync|storytold|filmcraft|latest|filmcraft-*-linux-<arch>.AppImage.zsync`, and
+`gh-releases-zsync|storytold|hopecut-pro|latest|hopecut-pro-*-linux-<arch>.AppImage.zsync`, and
 `appimagetool` writes the matching `.zsync` beside it (the job installs `zsync` for
 `zsyncmake`). [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) and
 AppImageLauncher then fetch only the changed blocks from the newest published (non-pre-release)
@@ -154,23 +154,23 @@ release. The job checks both with `--appimage-updateinformation` and `test -s`.
 
 **Flatpak.** The `flatpak` jobs (x86_64 on `ubuntu-24.04`, aarch64 on `ubuntu-24.04-arm`) run
 `packaging/linux/flatpak-bundle.sh` on the Linux job's tarball: it installs the binaries with
-`packaging/linux/flatpak/ai.storyteller.filmcraft.bundle.yml` into a single-file bundle,
-`filmcraft-<v>-linux-<arch>.flatpak` (no Rust build, so it takes a minute), then installs it and
-runs `filmcraft-cli --version` in the sandbox. Users install it with
+`packaging/linux/flatpak/com.hopecut.pro.bundle.yml` into a single-file bundle,
+`hopecut-pro-<v>-linux-<arch>.flatpak` (no Rust build, so it takes a minute), then installs it and
+runs `hopecut-pro-cli --version` in the sandbox. Users install it with
 `flatpak install --user <file>`; the freedesktop runtime comes from Flathub.
-`packaging/linux/flatpak/ai.storyteller.filmcraft.yml` is the from-source manifest for a Flathub
+`packaging/linux/flatpak/com.hopecut.pro.yml` is the from-source manifest for a Flathub
 submission (its header says how to build it). Both manifests must keep the same runtime and
-`finish-args`, and install the same programs: the app and `filmcraft-cli`, which runs the
+`finish-args`, and install the same programs: the app and `hopecut-pro-cli`, which runs the
 headless commands and the MCP server in the sandbox
-(`flatpak run --command=filmcraft-cli ai.storyteller.filmcraft mcp`). packaging-lint checks this.
+(`flatpak run --command=hopecut-pro-cli com.hopecut.pro mcp`). packaging-lint checks this.
 
 ### FreeBSD
 
 GitHub has no FreeBSD runners, so the `freebsd` job builds in a FreeBSD 15.1-STABLE VM
 ([vmactions/freebsd-vm](https://github.com/vmactions/freebsd-vm), pinned by commit) on
 `ubuntu-latest`. `packaging/freebsd/package.sh` builds both programs and packs a
-`/usr/local`-style tree as `filmcraft-<v>-freebsd-x86_64.tar.gz`; install it with
-`tar -xzf filmcraft-<v>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local`. The build needs
+`/usr/local`-style tree as `hopecut-pro-<v>-freebsd-x86_64.tar.gz`; install it with
+`tar -xzf hopecut-pro-<v>-freebsd-x86_64.tar.gz --strip-components 1 -C /usr/local`. The build needs
 the packages listed in the job, including GTK 3 for the file dialogs and fontconfig. Playback and
 recording use CPAL and require a running PulseAudio-compatible server. `.github/workflows/freebsd.yml` builds and packages the same
 way nightly, so a FreeBSD break shows up before a release. `package.sh --dry-run` checks the
@@ -178,14 +178,14 @@ tree's layout with stub binaries on any OS (packaging-lint runs it).
 
 ### Web
 
-The web job builds `apps/filmcraft-web` with `cargo xtask web` (the `wasm-bindgen` CLI must match
+The web job builds `apps/hopecut-pro-web` with `cargo xtask web` (the `wasm-bindgen` CLI must match
 the crate's version exactly, `WASM_BINDGEN` in `xtask/src/main.rs`) and zips the static site with
 `packaging/web/package.sh`. [`packaging/web/README.md`](../packaging/web/README.md) covers hosting.
 
 ## The draft release
 
 The last job waits for every build, downloads their artifacts, writes `SHA256SUMS.txt` and creates
-the draft `FilmCraft v<version>` with notes generated from the merged pull requests. If the draft
+the draft `HopeCUT Pro v<version>` with notes generated from the merged pull requests. If the draft
 already exists, it replaces its assets and keeps it a draft. If that version is already published,
 the job fails and asks for a version bump (`cargo xtask version set`).
 
@@ -226,7 +226,7 @@ reviewed change and needs the project owner's ok.
 The release run builds and signs the Flatpak OCI images but pushes no registry tag
 (`stage-flatpak-oci: true`, storytold/craft-common-actions#536). Publishing the draft starts the
 Release workflow's `flatpak-oci` job, which pushes the staged images to
-`ghcr.io/storytold/filmcraft` (`<version>-<arch>` and, for a stable version, `stable-<arch>`), so
+`ghcr.io/biswajitkhilar/hopecut-pro` (`<version>-<arch>` and, for a stable version, `stable-<arch>`), so
 nothing reaches Flatpak users while the release is a draft. Publish in the GitHub UI or with `gh`
 as yourself: a release published with the workflow's `GITHUB_TOKEN` fires no `release` event. If
 the job fails, rerun it, or run the Release workflow by hand on `release` with `flatpak-oci-tag`

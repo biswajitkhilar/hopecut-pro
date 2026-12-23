@@ -1,12 +1,12 @@
 //! Menu commands that use host services or expose menu state.
 
-use craft::host::{PickRequest, Picked};
-use craft::ui::runtime::open::{OpenRequest, request_open};
+use webyt::host::{PickRequest, Picked};
+use webyt::ui::runtime::open::{OpenRequest, request_open};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Menu choices kept with the UI state.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -23,12 +23,12 @@ impl Default for Extras {
 }
 
 /// Check whether an engine command can run in the current session.
-pub(crate) fn enabled(app: &FilmcraftApp, id: &str) -> Result<(), String> {
-    filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))
+pub(crate) fn enabled(app: &HopeCutApp, id: &str) -> Result<(), String> {
+    hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))
 }
 
 /// The check mark of a menu command, when it has one.
-pub(crate) fn checked(app: &FilmcraftApp, id: &str) -> Option<bool> {
+pub(crate) fn checked(app: &HopeCutApp, id: &str) -> Option<bool> {
     match id {
         "view.dynamicAudioWaveforms" => Some(app.ui.extras.dynamic_waveforms),
         "view.boostQuietWaveforms" => Some(app.session.prefs.timeline.boost_quiet_waveforms),
@@ -38,19 +38,19 @@ pub(crate) fn checked(app: &FilmcraftApp, id: &str) -> Option<bool> {
 }
 
 /// Whether the software renderer is in use.
-pub fn software_renderer(app: &FilmcraftApp) -> bool {
-    app.session.project.settings.renderer == filmcraft_engine::project_tools::RENDERER_SOFTWARE
+pub fn software_renderer(app: &HopeCutApp) -> bool {
+    app.session.project.settings.renderer == hopecut_pro_engine::project_tools::RENDERER_SOFTWARE
 }
 
 /// The folder containing session logs.
-pub fn logs_dir(app: &FilmcraftApp) -> Result<PathBuf, String> {
+pub fn logs_dir(app: &HopeCutApp) -> Result<PathBuf, String> {
     match app.session.prefs_path.as_ref().and_then(|p| p.parent()) {
         Some(d) => Ok(d.join("Logs")),
-        None => filmcraft_engine::private_temp_dir().map(|d| d.join("Logs")).map_err(|e| format!("no private temporary folder: {e}")),
+        None => hopecut_pro_engine::private_temp_dir().map(|d| d.join("Logs")).map_err(|e| format!("no private temporary folder: {e}")),
     }
 }
 
-fn write_session_log(app: &FilmcraftApp) -> Result<PathBuf, String> {
+fn write_session_log(app: &HopeCutApp) -> Result<PathBuf, String> {
     let dir = logs_dir(app)?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let path = dir.join(format!("session-{}.log", std::process::id()));
@@ -63,8 +63,8 @@ fn write_session_log(app: &FilmcraftApp) -> Result<PathBuf, String> {
 }
 
 /// The engine's compatibility report, including the GPU adapter.
-pub fn system_report(app: &FilmcraftApp) -> Value {
-    let mut r = filmcraft_engine::project_tools::system_report();
+pub fn system_report(app: &HopeCutApp) -> Value {
+    let mut r = hopecut_pro_engine::project_tools::system_report();
     let gpu = app.gpu.as_ref().map(|g| {
         let i = g.render_state.adapter.get_info();
         json!({"name": i.name, "backend": format!("{:?}", i.backend), "type": format!("{:?}", i.device_type), "driver": i.driver, "driverInfo": i.driver_info})
@@ -88,7 +88,7 @@ fn picked_path(picked: Picked) -> Option<PathBuf> {
 }
 
 /// Route a menu command; with `dialogs` false no picker opens.
-pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value, dialogs: bool) -> Option<Result<Value, String>> {
+pub(crate) fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value, dialogs: bool) -> Option<Result<Value, String>> {
     match id {
         "colors.addCustomColor" => Some(crate::panels::custom_colors::open_add(app, ctx, crate::panels::custom_colors::ColorFor::Label(params.clone()))),
         "colors.manageColors" => {
@@ -134,7 +134,7 @@ pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, param
             let r = app.session.execute(id, params.clone()).map_err(|e| e.to_string());
             if let Ok(v) = &r {
                 for i in v["items"].as_array().into_iter().flatten().filter_map(Value::as_u64) {
-                    app.tl.peaks.forget(filmcraft_engine::project::ItemId(i));
+                    app.tl.peaks.forget(hopecut_pro_engine::project::ItemId(i));
                 }
             }
             Some(r)
@@ -163,12 +163,12 @@ pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, param
             if let Err(e) = enabled(app, id) {
                 return Some(Err(e));
             }
-            let has_lumetri = |c: &filmcraft_project::ClipId| {
+            let has_lumetri = |c: &hopecut_pro_project::ClipId| {
                 let (_, it) = app.session.active_sequence()?.find_item(*c)?;
                 it.effects.iter().any(|e| e.enabled && e.effect == "lumetri").then(|| (c.0, it.name.clone()))
             };
             let found = match params.get("clip").and_then(Value::as_u64) {
-                Some(c) => has_lumetri(&filmcraft_project::ClipId(c)),
+                Some(c) => has_lumetri(&hopecut_pro_project::ClipId(c)),
                 None => app.session.state.selection.iter().find_map(has_lumetri),
             };
             let Some((clip, stem)) = found else { return Some(Err("select a clip with Color Grading".into())) };
@@ -191,7 +191,7 @@ pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, param
         }
         "file.mediaPropertiesFile" if params.get("path").is_none() && dialogs => {
             let exts: Vec<&str> =
-                filmcraft_media::VIDEO_EXTENSIONS.iter().chain(filmcraft_media::AUDIO_EXTENSIONS).chain(filmcraft_media::STILL_EXTENSIONS).copied().collect();
+                hopecut_pro_media::VIDEO_EXTENSIONS.iter().chain(hopecut_pro_media::AUDIO_EXTENSIONS).chain(hopecut_pro_media::STILL_EXTENSIONS).copied().collect();
             let ctx = ctx.clone();
             Some(app.pick(PickRequest::open("file.mediaPropertiesFile").filter(tl!("Media"), &exts), move |app, picked| {
                 if let Some(path) = picked_path(picked) {

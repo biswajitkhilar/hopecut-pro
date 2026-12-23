@@ -20,7 +20,7 @@ impl Driver {
 
 #[test]
 fn properties_panel_edits_the_selected_caption() {
-    let dir = std::env::temp_dir().join(format!("filmcraft-caption-props-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-caption-props-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let srt = dir.join("two.srt");
     std::fs::write(&srt, "1\n00:00:01,000 --> 00:00:02,500\nFirst line\n\n2\n00:00:03,000 --> 00:00:04,000\nSecond line\n").expect("write srt");

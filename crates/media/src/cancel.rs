@@ -24,8 +24,8 @@
 
 use std::cell::Cell;
 
-use craft_media_source::cancel as shared;
-use filmcraft_time::Tick;
+use webyt_media_source::cancel as shared;
+use hopecut_pro_time::Tick;
 
 pub use shared::{cancelled, with_cancel};
 

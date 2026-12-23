@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use filmcraft_time::FrameRate;
+use hopecut_pro_time::FrameRate;
 
 /// Minimal ISO-BMFF box writer (the demuxer only needs headers and sample tables here).
 #[derive(Default)]
@@ -214,22 +214,22 @@ fn rtmd_sample(h: u8, m: u8, s: u8, f: u8, drop: u8) -> Vec<u8> {
 #[test]
 fn rtmd_start_timecode_is_read() {
     let file = file_with_rtmd(&rtmd_sample(3, 37, 12, 34, 0));
-    let src = filmcraft_codecs::open_bytes("fx3.mp4", Arc::from(file.into_boxed_slice())).unwrap();
+    let src = hopecut_pro_codecs::open_bytes("fx3.mp4", Arc::from(file.into_boxed_slice())).unwrap();
     let rate = FrameRate::new(60000, 1001);
     let tc = src.info().start_timecode.expect("rtmd start timecode");
     assert_eq!(tc, 781_954);
-    assert_eq!(filmcraft_time::format_timecode_frames(tc, rate, false), "03:37:12:34");
+    assert_eq!(hopecut_pro_time::format_timecode_frames(tc, rate, false), "03:37:12:34");
 }
 
 /// A drop-frame `rtmd` timecode is the drop-frame count, and the media says it counts drop-frame.
 #[test]
 fn rtmd_drop_frame_flag_is_kept() {
     let file = file_with_rtmd(&rtmd_sample(1, 0, 0, 0, 1));
-    let src = filmcraft_codecs::open_bytes("df.mp4", Arc::from(file.into_boxed_slice())).unwrap();
+    let src = hopecut_pro_codecs::open_bytes("df.mp4", Arc::from(file.into_boxed_slice())).unwrap();
     assert_eq!((src.info().start_timecode, src.info().drop_frame_timecode), (Some(215_784), true));
-    assert_eq!(filmcraft_time::format_timecode_frames(215_784, FrameRate::new(60000, 1001), true), "01;00;00;00");
+    assert_eq!(hopecut_pro_time::format_timecode_frames(215_784, FrameRate::new(60000, 1001), true), "01;00;00;00");
     let file = file_with_rtmd(&rtmd_sample(1, 0, 0, 0, 0));
-    let src = filmcraft_codecs::open_bytes("ndf.mp4", Arc::from(file.into_boxed_slice())).unwrap();
+    let src = hopecut_pro_codecs::open_bytes("ndf.mp4", Arc::from(file.into_boxed_slice())).unwrap();
     assert_eq!((src.info().start_timecode, src.info().drop_frame_timecode), (Some(216_000), false));
 }
 
@@ -237,7 +237,7 @@ fn rtmd_drop_frame_flag_is_kept() {
 fn rtmd_without_usable_sample_is_ignored() {
     // Too short to carry the timecode block: no start timecode, and no panic.
     let file = file_with_rtmd(&[0u8; 6]);
-    let src = filmcraft_codecs::open_bytes("short.mp4", Arc::from(file.into_boxed_slice())).unwrap();
+    let src = hopecut_pro_codecs::open_bytes("short.mp4", Arc::from(file.into_boxed_slice())).unwrap();
     assert_eq!(src.info().start_timecode, None);
 }
 
@@ -246,7 +246,7 @@ fn huge_claimed_rtmd_sample_does_not_exhaust_memory() {
     // The stsz size claims 16 MiB but only the header bytes exist: only the fixed-size header is
     // read, so a corrupt size cannot drive a huge allocation during open (issue #460 review).
     let file = file_with_rtmd_claimed(&rtmd_sample(1, 2, 3, 4, 0), 16 * 1024 * 1024, 60_000);
-    let src = filmcraft_codecs::open_bytes("big.mp4", Arc::from(file.into_boxed_slice())).unwrap();
+    let src = hopecut_pro_codecs::open_bytes("big.mp4", Arc::from(file.into_boxed_slice())).unwrap();
     assert_eq!(src.info().start_timecode, Some(223_384)); // 01:02:03:04 at 59.94
 }
 
@@ -254,7 +254,7 @@ fn huge_claimed_rtmd_sample_does_not_exhaust_memory() {
 fn damaged_timecode_fields_are_not_published() {
     for (h, m, s, f) in [(24, 0, 0, 0), (3, 60, 0, 0), (0, 0, 60, 0), (3, 37, 12, 60)] {
         let file = file_with_rtmd(&rtmd_sample(h, m, s, f, 0));
-        let src = filmcraft_codecs::open_bytes("bad.mp4", Arc::from(file.into_boxed_slice())).unwrap();
+        let src = hopecut_pro_codecs::open_bytes("bad.mp4", Arc::from(file.into_boxed_slice())).unwrap();
         assert_eq!(src.info().start_timecode, None, "{h:02}:{m:02}:{s:02}:{f:02}");
     }
 }
@@ -265,7 +265,7 @@ fn drop_frame_skipped_labels_are_not_published() {
         let start = |m, s, f| {
             let sample = rtmd_sample(0, m, s, f, 1);
             let file = file_with_rtmd_claimed(&sample, sample.len() as u32, timescale);
-            let src = filmcraft_codecs::open_bytes("df.mp4", Arc::from(file.into_boxed_slice())).unwrap();
+            let src = hopecut_pro_codecs::open_bytes("df.mp4", Arc::from(file.into_boxed_slice())).unwrap();
             src.info().start_timecode
         };
         assert_eq!(start(1, 0, 0), None);

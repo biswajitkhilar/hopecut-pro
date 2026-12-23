@@ -3,7 +3,7 @@
 //! right-clicking the body of a clip still opens the clip menu.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver};
-use filmcraft_engine::project::{ClipId, Sequence};
+use hopecut_pro_engine::project::{ClipId, Sequence};
 use serde_json::json;
 
 driver! {

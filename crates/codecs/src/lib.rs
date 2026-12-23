@@ -3,8 +3,8 @@
 //! - [`VideoDecoder`]: the trait every video codec implements (our own H.264/HEVC/VP9/ProRes/…, MJPEG, and
 //!   OS hardware decoders registered by the platform layer). Factories are tried in registration
 //!   order, so a hardware decoder can take precedence over the pure-Rust one.
-//! - [`Mp4Source`]: a [`MediaSource`](filmcraft_media::MediaSource) over MP4/MOV using
-//!   `filmcraft-isobmff`: GOP-aware random access (seek to the preceding sync sample and decode
+//! - [`Mp4Source`]: a [`MediaSource`](hopecut_pro_media::MediaSource) over MP4/MOV using
+//!   `hopecut-pro-isobmff`: GOP-aware random access (seek to the preceding sync sample and decode
 //!   forward, caching every decoded frame of the GOP), sequential fast path for playback, and
 //!   packet-cached audio decoding.
 //! - [`MkvSource`], [`MxfSource`] (OP1a / OP-Atom: AVC, MPEG-2 incl. D-10 / XDCAM, VC-3, ProRes,
@@ -60,7 +60,7 @@ pub enum CodecError {
     Decode(String),
     #[error("container: {0}")]
     Container(String),
-    /// The frame is no longer wanted (`filmcraft_media::cancel`).
+    /// The frame is no longer wanted (`hopecut_pro_media::cancel`).
     #[error("cancelled")]
     Cancelled,
 }
@@ -68,7 +68,7 @@ pub enum CodecError {
 pub type Result<T> = std::result::Result<T, CodecError>;
 
 /// What a read that an open can go on without gave: `None` where it failed. A read of bytes still
-/// being fetched (`WouldBlock`, see [`filmcraft_media::pending`]) fails the open instead, which the
+/// being fetched (`WouldBlock`, see [`hopecut_pro_media::pending`]) fails the open instead, which the
 /// media pool and the web import retry once the bytes are there, rather than going without what
 /// those bytes say for as long as the source stays open.
 pub(crate) fn unless_fetching<T>(read: std::io::Result<T>) -> Result<Option<T>> {
@@ -79,12 +79,12 @@ pub(crate) fn unless_fetching<T>(read: std::io::Result<T>) -> Result<Option<T>> 
     }
 }
 
-impl From<CodecError> for filmcraft_media::MediaError {
+impl From<CodecError> for hopecut_pro_media::MediaError {
     fn from(e: CodecError) -> Self {
         match e {
-            CodecError::Unsupported(s) => filmcraft_media::MediaError::Unsupported(s),
-            CodecError::Cancelled => filmcraft_media::MediaError::Cancelled,
-            other => filmcraft_media::MediaError::Decode(other.to_string()),
+            CodecError::Unsupported(s) => hopecut_pro_media::MediaError::Unsupported(s),
+            CodecError::Cancelled => hopecut_pro_media::MediaError::Cancelled,
+            other => hopecut_pro_media::MediaError::Decode(other.to_string()),
         }
     }
 }
@@ -127,7 +127,7 @@ pub fn register_video_decoder(f: VideoDecoderFactory) {
 /// Register a video decoder factory for a format that leaves rounding to its decoders, whose
 /// pictures may therefore differ from our own decoder's within a stated tolerance
 /// (#6446). Playback uses it like any registered decoder. A request for
-/// exact pictures ([`filmcraft_media::cancel::with_exact`]: an export, a proxy, a render preview)
+/// exact pictures ([`hopecut_pro_media::cancel::with_exact`]: an export, a proxy, a render preview)
 /// never does: [`exact_video_decoder`] skips it, and the frame cache keeps its pictures away from
 /// such a request. A factory registered both ways keeps its first registration.
 pub fn register_video_decoder_with_tolerance(f: VideoDecoderFactory) {
@@ -140,7 +140,7 @@ pub fn video_decoder_registered(f: VideoDecoderFactory) -> bool {
 }
 
 /// Create a decoder for a sample entry.
-pub fn make_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
+pub fn make_video_decoder(entry: &hopecut_pro_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
     let g = factories().read().unwrap_or_else(|e| e.into_inner());
     for (f, tolerance) in g.iter() {
         if let Some(r) = f(entry) {
@@ -152,8 +152,8 @@ pub fn make_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<Box<
 
 /// Create a decoder for a sample entry whose pictures are exact: [`make_video_decoder`] without
 /// the factories registered with a tolerance. What a reader makes for a request inside
-/// [`filmcraft_media::cancel::with_exact`].
-pub fn exact_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
+/// [`hopecut_pro_media::cancel::with_exact`].
+pub fn exact_video_decoder(entry: &hopecut_pro_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
     let g = factories().read().unwrap_or_else(|e| e.into_inner());
     for (f, _) in g.iter().filter(|(_, tolerance)| !tolerance) {
         if let Some(r) = f(entry) {
@@ -165,7 +165,7 @@ pub fn exact_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<Box
 
 /// Create one of our own (software) decoders for a sample entry, skipping registered factories:
 /// what a hardware decoder falls back to when it fails mid-stream.
-pub fn software_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
+pub fn software_video_decoder(entry: &hopecut_pro_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
     for f in BUILTIN_FACTORIES {
         if let Some(r) = f(entry) {
             return r;
@@ -177,21 +177,21 @@ pub fn software_video_decoder(entry: &filmcraft_isobmff::SampleEntry) -> Result<
 /// The codec a "no decoder" error names: the short codec name, or for a sample entry the parser
 /// keeps as `Unknown`, the label probe shows, so the message reads "no decoder for Apple
 /// Intermediate Codec video" rather than "no decoder for unknown video" (#3646).
-fn undecodable_codec(entry: &filmcraft_isobmff::SampleEntry) -> String {
+fn undecodable_codec(entry: &hopecut_pro_isobmff::SampleEntry) -> String {
     match &entry.codec {
-        c @ filmcraft_isobmff::CodecConfig::Unknown { .. } => mp4::codec_label(c),
+        c @ hopecut_pro_isobmff::CodecConfig::Unknown { .. } => mp4::codec_label(c),
         c => c.name().to_string(),
     }
 }
 
 /// Openers for the engine's media pool (MP4/MOV, Matroska/WebM, MXF, Ogg Opus/Vorbis, MPEG TS/PS and
 /// MPEG-1/2 video elementary streams, APV raw bitstreams, YUV4MPEG2, standalone audio).
-pub fn openers() -> Vec<filmcraft_media::Opener> {
+pub fn openers() -> Vec<hopecut_pro_media::Opener> {
     vec![mp4::opener, mkv::opener, mxf::opener, ogg::opener, mpeg::opener, apv::opener, avi::opener, y4m::opener, audio::opener]
 }
 
-fn reader_registry() -> &'static RwLock<Vec<filmcraft_media::ReaderOpener>> {
-    static R: std::sync::OnceLock<RwLock<Vec<filmcraft_media::ReaderOpener>>> = std::sync::OnceLock::new();
+fn reader_registry() -> &'static RwLock<Vec<hopecut_pro_media::ReaderOpener>> {
+    static R: std::sync::OnceLock<RwLock<Vec<hopecut_pro_media::ReaderOpener>>> = std::sync::OnceLock::new();
     R.get_or_init(|| {
         RwLock::new(vec![
             mp4::reader_opener,
@@ -206,15 +206,15 @@ fn reader_registry() -> &'static RwLock<Vec<filmcraft_media::ReaderOpener>> {
     })
 }
 
-/// Openers that read containers through a [`filmcraft_media::ByteReader`] (index now, samples on
+/// Openers that read containers through a [`hopecut_pro_media::ByteReader`] (index now, samples on
 /// demand) instead of the whole file, in the order they are tried.
-pub fn reader_openers() -> Vec<filmcraft_media::ReaderOpener> {
+pub fn reader_openers() -> Vec<hopecut_pro_media::ReaderOpener> {
     reader_registry().read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// Register a reader opener tried before the built-in ones (platform media sources such as the
 /// web app's WebCodecs-decoded MP4).
-pub fn register_reader_opener(f: filmcraft_media::ReaderOpener) {
+pub fn register_reader_opener(f: hopecut_pro_media::ReaderOpener) {
     let mut g = reader_registry().write().unwrap_or_else(|e| e.into_inner());
     if !g.iter().any(|x| std::ptr::fn_addr_eq(*x, f)) {
         g.insert(0, f);
@@ -224,9 +224,9 @@ pub fn register_reader_opener(f: filmcraft_media::ReaderOpener) {
 /// A media reader as the demuxers' byte source. The ISO BMFF and Matroska demuxers share one
 /// `ByteSource` trait (craft-media), so one impl serves both.
 #[derive(Clone)]
-pub(crate) struct Src(pub filmcraft_media::SharedReader);
+pub(crate) struct Src(pub hopecut_pro_media::SharedReader);
 
-impl filmcraft_isobmff::ByteSource for Src {
+impl hopecut_pro_isobmff::ByteSource for Src {
     fn len(&self) -> u64 {
         self.0.len()
     }
@@ -236,8 +236,8 @@ impl filmcraft_isobmff::ByteSource for Src {
 }
 
 /// Convenience: an `Arc` media source from bytes (tries MP4/MOV then audio files).
-pub fn open_bytes(name: &str, bytes: Arc<[u8]>) -> std::result::Result<filmcraft_media::SharedSource, filmcraft_media::MediaError> {
-    filmcraft_media::open_bytes(name, bytes, &openers())
+pub fn open_bytes(name: &str, bytes: Arc<[u8]>) -> std::result::Result<hopecut_pro_media::SharedSource, hopecut_pro_media::MediaError> {
+    hopecut_pro_media::open_bytes(name, bytes, &openers())
 }
 
 #[cfg(test)]

@@ -1,8 +1,8 @@
 //! Project-panel forms for retained saves of a local project folder.
 use super::command_forms::{self, Accepted, ActionDone, FormOwner};
-use crate::FilmcraftApp;
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use crate::HopeCutApp;
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use serde_json::{Value, json};
 use std::{
     sync::{
@@ -25,11 +25,11 @@ struct Owner {
     show_confirm: Arc<AtomicBool>,
 }
 
-fn execute(app: &mut FilmcraftApp, id: &str, p: Value) -> Result<Value, String> {
+fn execute(app: &mut HopeCutApp, id: &str, p: Value) -> Result<Value, String> {
     app.session.execute(id, p).map_err(|e| e.to_string())
 }
 
-pub(super) fn open(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str) -> Result<Value, String> {
+pub(super) fn open(app: &mut HopeCutApp, ctx: &egui::Context, id: &str) -> Result<Value, String> {
     let step = match id {
         "project.recoveryVersions" => Step::Versions { before: None },
         "project.recoveryRetention" => Step::Limits(execute(app, id, json!({}))?),
@@ -38,7 +38,7 @@ pub(super) fn open(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str) -> Res
     show(app, ctx, step)
 }
 
-fn show(app: &mut FilmcraftApp, ctx: &egui::Context, mut step: Step) -> Result<Value, String> {
+fn show(app: &mut HopeCutApp, ctx: &egui::Context, mut step: Step) -> Result<Value, String> {
     let mut fields = DialogFields::new();
     let mut rows = Vec::new();
     let note: String;
@@ -97,7 +97,7 @@ fn show(app: &mut FilmcraftApp, ctx: &egui::Context, mut step: Step) -> Result<V
             let repaint = ctx.clone();
             preview = Some(
                 std::thread::Builder::new()
-                    .name("filmcraft-backup-preview".into())
+                    .name("hopecut-pro-backup-preview".into())
                     .spawn(move || {
                         let result = task().map_err(|e| e.to_string());
                         repaint.request_repaint();
@@ -126,7 +126,7 @@ fn show(app: &mut FilmcraftApp, ctx: &egui::Context, mut step: Step) -> Result<V
 }
 
 impl FormOwner for Owner {
-    fn each_pass(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, form: &mut HostedParamDialog) -> ActionDone {
+    fn each_pass(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, form: &mut HostedParamDialog) -> ActionDone {
         if !Arc::ptr_eq(&self.project, &app.session.project_instance) {
             return ActionDone::Close;
         }
@@ -159,7 +159,7 @@ impl FormOwner for Owner {
         ActionDone::Stay
     }
 
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         if !Arc::ptr_eq(&self.project, &app.session.project_instance) {
             return Accepted::Refused(tl!("The project changed. Reopen this dialog.").into());
         }

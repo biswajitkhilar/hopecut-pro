@@ -7,7 +7,7 @@ use super::{
 };
 use crate::atomic::atomic_write_new_unsynced;
 use crate::atomic_write_new;
-use craft_fcproj_format::records::ProjectRecords;
+use webyt_fcproj_format::records::ProjectRecords;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::time::{SystemTime, UNIX_EPOCH};

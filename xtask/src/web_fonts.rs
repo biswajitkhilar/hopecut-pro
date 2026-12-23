@@ -1,5 +1,5 @@
 //! Publishes the web build's served interface fonts into `<dist>/fonts/ui/` using the same
-//! `craft_fonts_build::Embed::serve` and selection rule (`crates/text/build/served_faces.rs`)
+//! `webyt_fonts_build::Embed::serve` and selection rule (`crates/text/build/served_faces.rs`)
 //! that `crates/text/build.rs` uses to emit `SERVED_FONTS`.
 //!
 //! A no-op when `CRAFT_FONTS_DIR` is unset or empty. Respects `CRAFT_FONTS_REQUIRED`.
@@ -22,8 +22,8 @@ fn stage_from(root: &Path, craft_fonts: Option<&Path>, dist: &Path, required: Op
     let Some(dir) = craft_fonts else { return Ok(0) };
     let dir = if dir.is_absolute() { dir.to_path_buf() } else { root.join(dir) };
     // The generated table is discarded here; crates/text/build.rs writes the one compiled into the app.
-    let scratch = tempfile::Builder::new().prefix("filmcraft-web-fonts-").tempdir().map_err(|e| format!("scratch folder: {e}"))?;
-    let embed = craft_fonts_build::Embed::new().dir(dir);
+    let scratch = tempfile::Builder::new().prefix("hopecut-pro-web-fonts-").tempdir().map_err(|e| format!("scratch folder: {e}"))?;
+    let embed = webyt_fonts_build::Embed::new().dir(dir);
     let embed = match required {
         Some(req) => embed.required(req),
         None => embed,
@@ -47,10 +47,10 @@ fn stage_from(root: &Path, craft_fonts: Option<&Path>, dist: &Path, required: Op
 const CHINESE_FAMILY: &str = "Noto Sans CJK SC";
 
 /// Where the web build's Simplified Chinese face goes, beside the wasm; the app fetches this name
-/// (`apps/filmcraft-web`). The licence file sits beside it.
-pub const CHINESE_FILE: &str = "filmcraft-cjk-sc.otf";
+/// (`apps/hopecut-pro-web`). The licence file sits beside it.
+pub const CHINESE_FILE: &str = "hopecut-pro-cjk-sc.otf";
 
-/// Copy the Simplified Chinese face from `CRAFT_FONTS_DIR` (if set) to `dist/filmcraft-cjk-sc.otf`,
+/// Copy the Simplified Chinese face from `CRAFT_FONTS_DIR` (if set) to `dist/hopecut-pro-cjk-sc.otf`,
 /// with its licence. The face is the `Noto Sans CJK SC` Regular row of the manifest, found by its
 /// script (`Hans`) and not hard-coded to a path. It is neither embedded in the wasm nor listed in
 /// `fonts/ui/` (the CJK faces are kept out of the served set), so the app fetches it only when
@@ -65,7 +65,7 @@ fn stage_chinese_from(root: &Path, craft_fonts: Option<&Path>, dist: &Path) -> R
     let dir = if dir.is_absolute() { dir.to_path_buf() } else { root.join(dir) };
     let manifest = dir.join("fonts/manifest.txt");
     let text = std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
-    let entries = craft_fonts_build::parse_manifest(&text).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let entries = webyt_fonts_build::parse_manifest(&text).map_err(|e| format!("{}: {e}", manifest.display()))?;
     let face = entries
         .iter()
         .find(|e| e.family == CHINESE_FAMILY && e.style == "Regular" && e.has_script("Hans"))
@@ -73,7 +73,7 @@ fn stage_chinese_from(root: &Path, craft_fonts: Option<&Path>, dist: &Path) -> R
     std::fs::create_dir_all(dist).map_err(|e| format!("{}: {e}", dist.display()))?;
     let copy = |from: &str, to: &str| std::fs::copy(dir.join(from), dist.join(to)).map_err(|e| format!("copying {from}: {e}"));
     copy(face.file.as_str(), CHINESE_FILE)?;
-    copy(face.licence_file.as_str(), "filmcraft-cjk-sc.LICENSE.txt")?;
+    copy(face.licence_file.as_str(), "hopecut-pro-cjk-sc.LICENSE.txt")?;
     println!("web-fonts: published {CHINESE_FAMILY} as {}", dist.join(CHINESE_FILE).display());
     Ok(true)
 }
@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn copies_the_manifest_chinese_face_as_a_static_asset() {
-        let tmp = tempfile::Builder::new().prefix("xtask-filmcraft-web-chinese-").tempdir().unwrap();
+        let tmp = tempfile::Builder::new().prefix("xtask-hopecut-pro-web-chinese-").tempdir().unwrap();
         let dir = tmp.path().join("craft-fonts");
         std::fs::create_dir_all(dir.join("fonts/cjk-sc")).unwrap();
         std::fs::create_dir_all(dir.join("fonts/jp")).unwrap();
@@ -104,7 +104,7 @@ mod tests {
         let site = tmp.path().join("dist");
         assert!(stage_chinese_from(tmp.path(), Some(&dir), &site).unwrap());
         assert_eq!(std::fs::read(site.join(CHINESE_FILE)).unwrap(), b"chinese font");
-        assert_eq!(std::fs::read(site.join("filmcraft-cjk-sc.LICENSE.txt")).unwrap(), b"chinese licence");
+        assert_eq!(std::fs::read(site.join("hopecut-pro-cjk-sc.LICENSE.txt")).unwrap(), b"chinese licence");
         assert!(!site.join("fonts/ui").exists(), "the Chinese face is a static asset, not a served face");
         assert!(!site.join("BIZUDPGothic-Regular.ttf").exists(), "only the Chinese row is copied");
 
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn a_manifest_without_the_chinese_face_is_an_error() {
-        let tmp = tempfile::Builder::new().prefix("xtask-filmcraft-web-no-chinese-").tempdir().unwrap();
+        let tmp = tempfile::Builder::new().prefix("xtask-hopecut-pro-web-no-chinese-").tempdir().unwrap();
         let dir = tmp.path().join("craft-fonts");
         std::fs::create_dir_all(dir.join("fonts")).unwrap();
         std::fs::write(
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn publishes_indic_and_fallback_faces_only_under_fonts_ui() {
-        let tmp = tempfile::Builder::new().prefix("xtask-filmcraft-web-fonts-").tempdir().unwrap();
+        let tmp = tempfile::Builder::new().prefix("xtask-hopecut-pro-web-fonts-").tempdir().unwrap();
         let dir = tmp.path().join("craft-fonts");
         std::fs::create_dir_all(dir.join("fonts/deva")).unwrap();
         std::fs::create_dir_all(dir.join("fonts/gujr")).unwrap();

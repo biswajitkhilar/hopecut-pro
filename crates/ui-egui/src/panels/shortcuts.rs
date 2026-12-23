@@ -4,15 +4,15 @@
 //! (menus and the command list show the new keys); OK keeps and saves the edits, Cancel puts the keymap from before
 //! back.
 
-use craft::host::{PickRequest, Picked};
-use craft::keymap::{Platform, Trigger};
-use craft::menu::shortcuts::{CapNames, ConflictMode, DialogFit, Format, HostedShortcuts, KeyboardPlace, Layout, Options, Outcome};
-use craft::ui::dialog::DialogResult;
-use craft::ui::notices::{NoticeCenter, NoticeEnd, PostedNotice};
-use filmcraft_engine::shortcuts::DroppedKey;
+use webyt::host::{PickRequest, Picked};
+use webyt::keymap::{Platform, Trigger};
+use webyt::menu::shortcuts::{CapNames, ConflictMode, DialogFit, Format, HostedShortcuts, KeyboardPlace, Layout, Options, Outcome};
+use webyt::ui::dialog::DialogResult;
+use webyt::ui::notices::{NoticeCenter, NoticeEnd, PostedNotice};
+use hopecut_pro_engine::shortcuts::DroppedKey;
 use serde_json::Value;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::i18n::{I18N, lang};
 
 /// How the dialog looks: nearly the whole window, the drawn keyboard over the table, a taken shortcut moving at once, Show listing Application and each panel as production's
@@ -33,14 +33,14 @@ fn options() -> Options {
         o.conflicts = ConflictMode::Steal;
         // Production's preset row offered no summary.
         o.summary = false;
-        o.import_formats = vec![Format::new("hopecut-pro", "HopeCut Pro shortcuts", &["json"]), Format::new("premiere", "Premiere Pro shortcuts", &["kys"])];
+        o.import_formats = vec![Format::new("hopecut-pro", "HopeCUT Pro shortcuts", &["json"]), Format::new("premiere", "Premiere Pro shortcuts", &["kys"])];
         // An edit in the dialog follows the twin and copy rules of `shortcuts.set` and `shortcuts.clear`.
-        o.after_edit = Some(Box::new(filmcraft_engine::shortcuts::follow_twins_after_edit));
+        o.after_edit = Some(Box::new(hopecut_pro_engine::shortcuts::follow_twins_after_edit));
     })
 }
 
 /// Opens the dialog (Edit ▸ Keyboard Shortcuts…) over copies of the session's keymap and sets.
-pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context) -> Result<Value, String> {
+pub(crate) fn open(app: &mut HopeCutApp, ctx: &egui::Context) -> Result<Value, String> {
     let (keymap, profiles, builtins) = app.session.shortcuts.editing_copy();
     let dialog = HostedShortcuts::new(keymap).sets(profiles, builtins).options(options()).automation_key("shortcuts");
     super::dialogs::host(ctx).with(|host| {
@@ -50,7 +50,7 @@ pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context) -> Result<Value,
 }
 
 /// Every pass: puts the dialog's edits in force, runs its file steps, and keeps or drops its keymap when it closed.
-pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn poll(app: &mut HopeCutApp, ctx: &egui::Context) {
     tell_dropped(app, ctx);
     let host = super::dialogs::host(ctx);
     match host.with(|host| host.take::<HostedShortcuts>()) {
@@ -77,7 +77,7 @@ pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
                     request = request.filter(format.label, format.extensions);
                 }
                 let ctx = ctx.clone();
-                app.pick_ui(request, move |app: &mut FilmcraftApp, picked: Picked| import(app, &ctx, picked));
+                app.pick_ui(request, move |app: &mut HopeCutApp, picked: Picked| import(app, &ctx, picked));
             }
             Outcome::Export { name, json, .. } => {
                 let request = PickRequest::save("shortcuts")
@@ -86,7 +86,7 @@ pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
                     .suggested_extension("json")
                     .filter("JSON", &["json"]);
                 let ctx = ctx.clone();
-                app.pick_ui(request, move |_: &mut FilmcraftApp, picked: Picked| {
+                app.pick_ui(request, move |_: &mut HopeCutApp, picked: Picked| {
                     if let Picked::Saved { path, .. } = picked
                         && let Err(e) = std::fs::write(path, &json)
                     {
@@ -105,7 +105,7 @@ pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
 const NAMED_KEYS: usize = 5;
 
 /// What to say about the keys taken out of shortcut sets: a line for each, the first [`NAMED_KEYS`] of them.
-fn dropped_lines(app: &FilmcraftApp, dropped: &[DroppedKey]) -> Vec<String> {
+fn dropped_lines(app: &HopeCutApp, dropped: &[DroppedKey]) -> Vec<String> {
     let label = |id: &str| app.session.shortcuts.command(id).map_or_else(|| id.to_owned(), |c| I18N.t(lang(), &c.label).to_owned());
     let line = |key: &DroppedKey| {
         let keys = Trigger::parse(&key.keys).map_or_else(|_| key.keys.clone(), |t| t.display(Platform::current()));
@@ -123,7 +123,7 @@ fn dropped_lines(app: &FilmcraftApp, dropped: &[DroppedKey]) -> Vec<String> {
 /// posts nothing, so the next real pass posts it. The keys stay pending while the card is up: [`ends`] marks the ones
 /// the card names told once the user is done with it (keys added meanwhile get a card of their own), and a card the
 /// window's limit dropped is posted again.
-fn tell_dropped(app: &mut FilmcraftApp, ctx: &egui::Context) {
+fn tell_dropped(app: &mut HopeCutApp, ctx: &egui::Context) {
     if app.shortcuts_notice.is_some() || app.session.shortcuts.dropped().is_empty() || !crate::notices::has_room(ctx) {
         return;
     }
@@ -137,7 +137,7 @@ fn tell_dropped(app: &mut FilmcraftApp, ctx: &egui::Context) {
 /// Acts on the ends the one `NoticeCenter` reported this pass, for the card of [`tell_dropped`] only: a card the
 /// window's limit dropped is posted again once there is room, with the keys still pending; a close, an expiry, an
 /// action or Don't Show Again tells them. Runs in the frame, right after the window showed its cards.
-pub(crate) fn ends(app: &mut FilmcraftApp, ends: &[NoticeEnd]) {
+pub(crate) fn ends(app: &mut HopeCutApp, ends: &[NoticeEnd]) {
     let Some((id, told)) = app.shortcuts_notice else { return };
     for end in ends {
         match end {
@@ -167,7 +167,7 @@ fn show_error(ctx: &egui::Context, text: String) {
 
 /// Imports the picked file as a shortcut set into the open dialog; a cancelled or unavailable pick changes nothing. A
 /// file that is no shortcut set (a Premiere `.kys`, #2489) shows its message in the dialog and changes nothing.
-fn import(app: &mut FilmcraftApp, ctx: &egui::Context, picked: Picked) {
+fn import(app: &mut HopeCutApp, ctx: &egui::Context, picked: Picked) {
     let text = match picked {
         Picked::Paths(paths) => match paths.first() {
             Some(path) => std::fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).map_err(|e| e.to_string()),

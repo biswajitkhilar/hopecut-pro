@@ -21,9 +21,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use filmcraft_geom::{Affine, Vec2};
-use filmcraft_project::{ClipId, EffectInstance, Keyframe, Mask, MaskPath, Param, ParamValue, TrackItem, TrackKind};
-use filmcraft_time::{TICKS_PER_SECOND, Tick};
+use hopecut_pro_geom::{Affine, Vec2};
+use hopecut_pro_project::{ClipId, EffectInstance, Keyframe, Mask, MaskPath, Param, ParamValue, TrackItem, TrackKind};
+use hopecut_pro_time::{TICKS_PER_SECOND, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -32,7 +32,7 @@ use crate::{EngineError, Result, Session};
 
 pub const FILE_FORMAT: &str = "filmcraft.effect-presets";
 const LIBRARY_FILE: &str = "effect-presets.json";
-/// Premiere `.prfpset` (and FilmCraft `.json`) files dropped in this folder are detected and
+/// Premiere `.prfpset` (and HopeCUT Pro `.json`) files dropped in this folder are detected and
 /// loaded automatically on start-up (and by `presets.scan`).
 pub const LIBRARY_DIR: &str = "Effect Presets";
 const LIBRARY_INDEX: &str = "effect-preset-library.json";
@@ -122,7 +122,7 @@ pub struct ScanReport {
     pub imported: usize,
     /// Library presets removed because their file disappeared or changed.
     pub removed: usize,
-    /// Presets inside those files that FilmCraft cannot apply (third-party plugins).
+    /// Presets inside those files that HopeCUT Pro cannot apply (third-party plugins).
     pub skipped: usize,
     /// Presets that apply but dropped parameters the built-in effect does not expose.
     pub warnings: usize,
@@ -157,7 +157,7 @@ pub struct PresetLibrary {
 
 impl PresetLibrary {
     /// Persist user presets in `data_dir`, load them, and detect the preset library
-    /// (`<data dir>/Effect Presets`, scanned recursively for `.prfpset` and FilmCraft `.json`).
+    /// (`<data dir>/Effect Presets`, scanned recursively for `.prfpset` and HopeCUT Pro `.json`).
     pub fn set_dir(&mut self, data_dir: &Path) {
         self.dir = Some(data_dir.to_path_buf());
         let path = data_dir.join(LIBRARY_FILE);
@@ -230,7 +230,7 @@ impl PresetLibrary {
         let Some(d) = &self.dir else { return Ok(()) };
         let _ = std::fs::create_dir_all(d);
         let bytes = file_bytes(&self.user);
-        filmcraft_format::atomic_write(&d.join(LIBRARY_FILE), &bytes).map_err(|e| e.to_string())
+        hopecut_pro_format::atomic_write(&d.join(LIBRARY_FILE), &bytes).map_err(|e| e.to_string())
     }
 
     fn persist_index(&self) -> std::result::Result<(), String> {
@@ -238,7 +238,7 @@ impl PresetLibrary {
         let _ = std::fs::create_dir_all(d);
         let f = LibraryIndexFile { format: LIBRARY_INDEX_FORMAT.into(), version: 1, files: self.library.clone() };
         let bytes = serde_json::to_vec_pretty(&f).map_err(|e| e.to_string())?;
-        filmcraft_format::atomic_write(&d.join(LIBRARY_INDEX), &bytes).map_err(|e| e.to_string())
+        hopecut_pro_format::atomic_write(&d.join(LIBRARY_INDEX), &bytes).map_err(|e| e.to_string())
     }
 
     /// The preset library folder, creating it so users can drop files into it.
@@ -508,7 +508,7 @@ fn file_bytes(presets: &[EffectPreset]) -> Vec<u8> {
     serde_json::to_vec_pretty(&f).unwrap_or_default()
 }
 
-/// Whether `path` or `bytes` represents an effect preset file (Premiere `.prfpset` XML or FilmCraft JSON).
+/// Whether `path` or `bytes` represents an effect preset file (Premiere `.prfpset` XML or HopeCUT Pro JSON).
 pub fn is_preset_file(path: &Path, bytes: &[u8]) -> bool {
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("prfpset")) {
         return true;
@@ -531,7 +531,7 @@ pub fn is_preset_file(path: &Path, bytes: &[u8]) -> bool {
     false
 }
 
-/// Read a preset file, detecting Premiere `.prfpset` XML and FilmCraft JSON by content (the
+/// Read a preset file, detecting Premiere `.prfpset` XML and HopeCUT Pro JSON by content (the
 /// extension is not trusted). The XML path reports presets it had to skip and parameters the
 /// target effects do not have.
 pub fn parse_file_detailed(bytes: &[u8]) -> std::result::Result<crate::prfpset::PrfpsetImport, String> {
@@ -548,7 +548,7 @@ pub fn parse_file_detailed(bytes: &[u8]) -> std::result::Result<crate::prfpset::
         return crate::prfpset::parse_prfpset(text);
     }
     if !trimmed.starts_with('{') {
-        return Err("not an effect preset file (expected Premiere XML or FilmCraft JSON)".into());
+        return Err("not an effect preset file (expected Premiere XML or HopeCUT Pro JSON)".into());
     }
     let f: PresetFile = serde_json::from_str(text).map_err(|e| format!("not an effect preset file: {e}"))?;
     if f.format != FILE_FORMAT {
@@ -580,7 +580,7 @@ fn kf(t_secs: f64, v: ParamValue) -> Keyframe {
 /// A fresh instance of a built-in effect (a bare instance named `id` if the registry lacks it,
 /// which the preset tests rule out).
 pub(crate) fn effect_instance(id: &str) -> EffectInstance {
-    filmcraft_project::find_effect(id).map(|d| d.instance()).unwrap_or_else(|| EffectInstance {
+    hopecut_pro_project::find_effect(id).map(|d| d.instance()).unwrap_or_else(|| EffectInstance {
         effect: id.to_string(),
         enabled: true,
         params: Default::default(),
@@ -624,7 +624,7 @@ fn preset(name: &str, description: &str, keyframes: KeyframeMode, secs: f64, eff
     }
 }
 
-/// Presets that ship with FilmCraft (original work: parameter values chosen by us).
+/// Presets that ship with HopeCUT Pro (original work: parameter values chosen by us).
 pub fn builtin_presets() -> Vec<EffectPreset> {
     let f = ParamValue::Float;
     let mut blur_in = effect("gaussian_blur", &[]);
@@ -752,7 +752,7 @@ pub fn instantiate(p: &EffectPreset, target: &TrackItem, size: (u32, u32)) -> Ve
         // Point params scale only when they are positions (the def kind says so)
         let point_ids: Vec<String> = e
             .def()
-            .map(|d| d.params.iter().filter(|q| matches!(q.kind, filmcraft_project::ParamKind::Point)).map(|q| q.id.to_string()).collect())
+            .map(|d| d.params.iter().filter(|q| matches!(q.kind, hopecut_pro_project::ParamKind::Point)).map(|q| q.id.to_string()).collect())
             .unwrap_or_default();
         for (id, prm) in e.params.iter_mut() {
             for k in &mut prm.keyframes {
@@ -813,7 +813,7 @@ fn resolve_new_points(effects: &mut [EffectInstance], frame: (u32, u32), source:
             e.params.entry(p.id.to_string()).or_insert_with(|| Param::new(p.default.clone()));
         }
         let intrinsic = def.intrinsic;
-        filmcraft_project::resolve_frame_auto_points(e, if intrinsic { frame } else { source });
+        hopecut_pro_project::resolve_frame_auto_points(e, if intrinsic { frame } else { source });
     }
 }
 
@@ -912,7 +912,7 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
 
 /// Retrieve the source or sequence dimensions for a clip item.
 fn clip_size(s: &Session, it: &TrackItem) -> (u32, u32) {
-    filmcraft_render::source_size(&s.project, it.item).or_else(|| s.active_sequence().map(|q| (q.settings.width, q.settings.height))).unwrap_or(hd())
+    hopecut_pro_render::source_size(&s.project, it.item).or_else(|| s.active_sequence().map(|q| (q.settings.width, q.settings.height))).unwrap_or(hd())
 }
 
 /// Engine command handler to save an effect preset from selected clip.
@@ -930,7 +930,7 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
         None => (0..it.effects.len())
             .filter(|i| {
                 let e = &it.effects[*i];
-                e.def().is_some_and(|d| !d.intrinsic) && !filmcraft_project::graphic::is_layer(e) && !e.essential
+                e.def().is_some_and(|d| !d.intrinsic) && !hopecut_pro_project::graphic::is_layer(e) && !e.essential
             })
             .collect(),
     };
@@ -966,8 +966,8 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     if clips.is_empty() {
         return Err(bad("presets.apply", "select clips first"));
     }
-    let has_video = preset.effects.iter().any(|e| e.def().is_some_and(|d| d.kind != filmcraft_project::EffectKind::Audio));
-    let has_audio = preset.effects.iter().any(|e| e.def().is_some_and(|d| d.kind == filmcraft_project::EffectKind::Audio));
+    let has_video = preset.effects.iter().any(|e| e.def().is_some_and(|d| d.kind != hopecut_pro_project::EffectKind::Audio));
+    let has_audio = preset.effects.iter().any(|e| e.def().is_some_and(|d| d.kind == hopecut_pro_project::EffectKind::Audio));
     let sizes: Vec<(ClipId, (u32, u32))> = {
         let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
         clips.iter().filter_map(|c| seq.find_item(*c).map(|(_, it)| (*c, clip_size(s, it)))).collect()
@@ -985,7 +985,7 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
                 let size = sizes.iter().find(|(c, _)| *c == it.id).map(|x| x.1).unwrap_or(hd());
                 let mut fx: Vec<_> = instantiate(&preset, it, size)
                     .into_iter()
-                    .filter(|e| e.def().is_some_and(|d| (d.kind == filmcraft_project::EffectKind::Audio) == is_audio_track))
+                    .filter(|e| e.def().is_some_and(|d| (d.kind == hopecut_pro_project::EffectKind::Audio) == is_audio_track))
                     .collect();
                 resolve_new_points(&mut fx, frame, size);
                 if !fx.is_empty() {
@@ -1049,7 +1049,7 @@ fn apply_effect(s: &mut Session, p: &Value) -> Result<Value> {
     // exactly as `presets.apply` does, so they are neither stored nor counted as extras.
     let mut effects: Vec<_> = instantiate(&preset, &target, size)
         .into_iter()
-        .filter(|e| e.def().is_some_and(|d| (d.kind == filmcraft_project::EffectKind::Audio) == is_audio_track))
+        .filter(|e| e.def().is_some_and(|d| (d.kind == hopecut_pro_project::EffectKind::Audio) == is_audio_track))
         .collect();
     resolve_new_points(&mut effects, frame, size);
     let Some(pos) = effects.iter().position(|e| e.effect == effect) else {
@@ -1075,7 +1075,7 @@ fn apply_effect(s: &mut Session, p: &Value) -> Result<Value> {
         if layer.uid != 0 {
             used.insert(layer.uid);
         }
-        if let Some(filmcraft_project::graphic_design::PinTarget::Layer(uid)) = layer.pin.as_ref().map(|pin| &pin.to)
+        if let Some(hopecut_pro_project::graphic_design::PinTarget::Layer(uid)) = layer.pin.as_ref().map(|pin| &pin.to)
             && *uid != 0
         {
             used.insert(*uid);
@@ -1088,7 +1088,7 @@ fn apply_effect(s: &mut Session, p: &Value) -> Result<Value> {
     let mut extras = effects;
     let label = format!("Apply Preset {}", preset.name);
     s.edit_sequence(&label, |q, _, _| {
-        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let (_, it) = q.find_item_mut(clip).ok_or(hopecut_pro_edit::EditError::NoItem(clip))?;
         let Some(slot) = it.effects.get_mut(index) else { return Err(bad("presets.applyEffect", "the effect is gone")) };
         if slot.effect != effect {
             return Err(bad("presets.applyEffect", "the effect changed while applying the preset"));
@@ -1104,7 +1104,7 @@ fn apply_effect(s: &mut Session, p: &Value) -> Result<Value> {
         // no analysis: the flag is only meaningful together with a stored analysis.
         for e in &mut batch {
             if let Some(param) = e.params.get_mut("stabilize") {
-                param.value = filmcraft_project::ParamValue::Bool(false);
+                param.value = hopecut_pro_project::ParamValue::Bool(false);
                 param.keyframes.clear();
             }
         }
@@ -1114,7 +1114,7 @@ fn apply_effect(s: &mut Session, p: &Value) -> Result<Value> {
         let preset_uids: std::collections::BTreeSet<u64> =
             batch.iter().filter_map(|e| e.layer.as_ref().map(|layer| layer.uid)).filter(|uid| *uid != 0).collect();
         for e in &batch {
-            if let Some(filmcraft_project::graphic_design::PinTarget::Layer(uid)) = e.layer.as_ref().and_then(|layer| layer.pin.as_ref()).map(|pin| &pin.to)
+            if let Some(hopecut_pro_project::graphic_design::PinTarget::Layer(uid)) = e.layer.as_ref().and_then(|layer| layer.pin.as_ref()).map(|pin| &pin.to)
                 && *uid != 0
                 && !preset_uids.contains(uid)
             {
@@ -1137,7 +1137,7 @@ fn apply_effect(s: &mut Session, p: &Value) -> Result<Value> {
             // metadata is created for it, so pins and template controls keep their target.
             if let Some(keep) = keep_uid.filter(|keep| *keep != 0) {
                 if replacement.layer.is_none() {
-                    replacement.layer = Some(Box::new(filmcraft_project::graphic_design::LayerExtra::default()));
+                    replacement.layer = Some(Box::new(hopecut_pro_project::graphic_design::LayerExtra::default()));
                 }
                 if let Some(layer) = replacement.layer.as_mut() {
                     let old = layer.uid;
@@ -1173,10 +1173,10 @@ fn apply_effect(s: &mut Session, p: &Value) -> Result<Value> {
         }
         for e in &mut batch {
             if let Some(pin) = e.layer.as_mut().and_then(|layer| layer.pin.as_mut())
-                && let filmcraft_project::graphic_design::PinTarget::Layer(uid) = pin.to
+                && let hopecut_pro_project::graphic_design::PinTarget::Layer(uid) = pin.to
                 && let Some(&new) = remap.get(&uid)
             {
-                pin.to = filmcraft_project::graphic_design::PinTarget::Layer(new);
+                pin.to = hopecut_pro_project::graphic_design::PinTarget::Layer(new);
             }
         }
         let mut batch = batch.into_iter();

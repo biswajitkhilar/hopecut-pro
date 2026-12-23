@@ -6,17 +6,17 @@
 
 use std::sync::Arc;
 
-use craft_video::apv::{RawAccessUnit, raw_access_units};
-use filmcraft_color::{ColorInfo, Range, Transfer};
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_media::{FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
-use filmcraft_time::{FrameRate, Tick};
+use webyt_video::apv::{RawAccessUnit, raw_access_units};
+use hopecut_pro_color::{ColorInfo, Range, Transfer};
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_media::{FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
+use hopecut_pro_time::{FrameRate, Tick};
 
 use crate::CodecError;
 use crate::gop::{GopCache, VideoSamples};
 use crate::video::{ApvDecoder, VideoDecoder, primaries_from_code};
 
-pub use craft_video::apv::sniff_raw_bitstream as sniff;
+pub use webyt_video::apv::sniff_raw_bitstream as sniff;
 
 pub struct ApvSource {
     info: MediaInfo,
@@ -26,22 +26,22 @@ pub struct ApvSource {
     video: GopCache,
 }
 
-pub(crate) fn apv_pixfmt_label(chroma: craft_video::apv::ChromaFormat, bit_depth: u8) -> String {
+pub(crate) fn apv_pixfmt_label(chroma: webyt_video::apv::ChromaFormat, bit_depth: u8) -> String {
     let sub = match chroma {
-        craft_video::apv::ChromaFormat::Monochrome => "Monochrome",
-        craft_video::apv::ChromaFormat::Yuv422 => "YUV 4:2:2",
-        craft_video::apv::ChromaFormat::Yuv444 => "YUV 4:4:4",
-        craft_video::apv::ChromaFormat::Yuv4444 => "YUVA 4:4:4:4",
+        webyt_video::apv::ChromaFormat::Monochrome => "Monochrome",
+        webyt_video::apv::ChromaFormat::Yuv422 => "YUV 4:2:2",
+        webyt_video::apv::ChromaFormat::Yuv444 => "YUV 4:4:4",
+        webyt_video::apv::ChromaFormat::Yuv4444 => "YUVA 4:4:4:4",
     };
     format!("{sub} {bit_depth}-bit")
 }
 
 impl ApvSource {
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
-        Self::open_reader(name, Arc::new(filmcraft_media::reader::MemReader(bytes)))
+        Self::open_reader(name, Arc::new(hopecut_pro_media::reader::MemReader(bytes)))
     }
 
-    pub fn open_reader(name: &str, reader: filmcraft_media::SharedReader) -> crate::Result<Self> {
+    pub fn open_reader(name: &str, reader: hopecut_pro_media::SharedReader) -> crate::Result<Self> {
         let len = reader.len();
         let bytes = crate::Src(reader);
         let mut samples = Vec::new();
@@ -52,9 +52,9 @@ impl ApvSource {
         let Some(first) = samples.first() else {
             return Err(CodecError::Container("APV: no valid access units".into()));
         };
-        let first = filmcraft_media::reader::read_range(&*bytes.0, first.offset, first.size as usize).map_err(|e| CodecError::Container(e.to_string()))?;
-        let fh = craft_video::apv::probe(&first).map_err(|e| CodecError::Decode(e.to_string()))?;
-        let mut color = ColorInfo { matrix: filmcraft_frame::default_matrix(fh.width, fh.height), ..ColorInfo::REC709 };
+        let first = hopecut_pro_media::reader::read_range(&*bytes.0, first.offset, first.size as usize).map_err(|e| CodecError::Container(e.to_string()))?;
+        let fh = webyt_video::apv::probe(&first).map_err(|e| CodecError::Decode(e.to_string()))?;
+        let mut color = ColorInfo { matrix: hopecut_pro_frame::default_matrix(fh.width, fh.height), ..ColorInfo::REC709 };
         let mut explicit_color = None;
         let codes = fh.color_description_present.then_some(crate::stream_color::ColorCodes {
             primaries: fh.color.primaries,
@@ -83,7 +83,7 @@ impl ApvSource {
         let total_bits = samples.iter().map(|sample| u64::from(sample.size)).sum::<u64>().saturating_mul(8);
         let secs = duration.seconds();
         let bitrate = (secs > 0.0).then(|| (total_bits as f64 / secs) as u64);
-        let codec = match craft_video::apv::Profile::from_idc(fh.profile_idc) {
+        let codec = match webyt_video::apv::Profile::from_idc(fh.profile_idc) {
             Some(p) => p.name().into(),
             None => "APV".into(),
         };
@@ -99,7 +99,7 @@ impl ApvSource {
                 codec,
                 pixel_format: apv_pixfmt_label(fh.chroma, fh.bit_depth),
                 color,
-                has_alpha: fh.chroma == craft_video::apv::ChromaFormat::Yuv4444,
+                has_alpha: fh.chroma == webyt_video::apv::ChromaFormat::Yuv4444,
                 bitrate,
                 hdr: None,
                 color_assumed: Some(assumed),
@@ -133,7 +133,7 @@ impl VideoSamples for ApvVideo<'_> {
     }
     fn read(&self, i: usize) -> crate::Result<Vec<u8>> {
         let sample = self.0.samples.get(i).ok_or_else(|| CodecError::Container("sample index out of range".into()))?;
-        filmcraft_media::reader::read_range(&*self.0.bytes.0, sample.offset, sample.size as usize).map_err(|e| CodecError::Container(e.to_string()))
+        hopecut_pro_media::reader::read_range(&*self.0.bytes.0, sample.offset, sample.size as usize).map_err(|e| CodecError::Container(e.to_string()))
     }
     fn make_decoder(&self) -> crate::Result<Box<dyn VideoDecoder>> {
         Ok(Box::new(ApvDecoder))
@@ -162,7 +162,7 @@ pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, Media
     Some(ApvSource::open(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
 }
 
-pub fn reader_opener(name: &str, head: &[u8], reader: &filmcraft_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
+pub fn reader_opener(name: &str, head: &[u8], reader: &hopecut_pro_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
     if !sniff(head) {
         return None;
     }
@@ -175,8 +175,8 @@ mod tests {
 
     #[test]
     fn standalone_apv_keeps_complete_pictures_before_a_short_tail() {
-        use craft_video::apv::{ChromaFormat, Encoder, Frame, Profile};
-        use filmcraft_media::reader::{FileReader, open_reader};
+        use webyt_video::apv::{ChromaFormat, Encoder, Frame, Profile};
+        use hopecut_pro_media::reader::{FileReader, open_reader};
 
         // Original test frames with distinct luma, produced by the shared APV encoder.
         let (w, h) = (32, 16);

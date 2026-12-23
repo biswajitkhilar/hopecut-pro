@@ -1,4 +1,4 @@
-//! DPX (`.dpx`) stills: craft-dpx (SMPTE ST 268) reads the header and the code values; FilmCraft
+//! DPX (`.dpx`) stills: craft-dpx (SMPTE ST 268) reads the header and the code values; HopeCUT Pro
 //! turns them into RGBA8 for the still pipeline.
 //!
 //! The first image element is decoded: luma, RGB, RGBA, ABGR, or Y'CbCr (CbYCrY 4:2:2, CbYACrYA
@@ -14,8 +14,8 @@
 //! Not decoded (an "unsupported" error): run-length encoded elements, signed, 1-bit and
 //! floating-point components, transposed orientations. Cineon files are not routed here.
 
-use craft_dpx::{Error, Layout, Limits};
-use filmcraft_color::{Matrix, Range, normalize_c, normalize_y, ycbcr_to_rgb};
+use webyt_dpx::{Error, Layout, Limits};
+use hopecut_pro_color::{Matrix, Range, normalize_c, normalize_y, ycbcr_to_rgb};
 use image::metadata::Orientation;
 
 use crate::{MediaError, Result, still::Raster};
@@ -40,7 +40,7 @@ fn map_error(name: &str, e: Error) -> MediaError {
 
 /// Whether `bytes` starts with the DPX magic number in either byte order.
 pub fn sniff(bytes: &[u8]) -> bool {
-    craft_dpx::sniff(bytes) == Some(craft_dpx::Kind::Dpx)
+    webyt_dpx::sniff(bytes) == Some(webyt_dpx::Kind::Dpx)
 }
 
 /// What the stored components of a pixel are.
@@ -95,7 +95,7 @@ impl Components {
 /// probe reads the header and checks the frame fits within the same limits, without
 /// decoding a pixel.
 pub fn geometry(bytes: &[u8]) -> Option<(u32, u32, Orientation)> {
-    let info = craft_dpx::probe(bytes, &Limits::default()).ok()?;
+    let info = webyt_dpx::probe(bytes, &Limits::default()).ok()?;
     Some((info.width, info.height, Orientation::NoTransforms))
 }
 
@@ -104,7 +104,7 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
     if !sniff(bytes) {
         return Err(err(name, "not a DPX file"));
     }
-    let frame = craft_dpx::decode(bytes, &Limits::default()).map_err(|e| map_error(name, e))?;
+    let frame = webyt_dpx::decode(bytes, &Limits::default()).map_err(|e| map_error(name, e))?;
     let info = &frame.info;
     let (w, h) = (info.width as usize, info.height as usize);
     let (flip_x, flip_y) = info.flips().ok_or_else(|| unsupported(name, format!("orientation {}", info.orientation)))?;
@@ -114,7 +114,7 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
     let matrix = match info.colorimetric {
         Some(5 | 6) => Matrix::Bt709,
         Some(7..=10) => Matrix::Bt601,
-        _ => filmcraft_frame::default_matrix(info.width, info.height),
+        _ => hopecut_pro_frame::default_matrix(info.width, info.height),
     };
     let ycbcr = |n, sub, alpha| Components::YCbCr { n, sub, alpha, matrix, range };
     let components = match info.layout {

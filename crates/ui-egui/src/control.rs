@@ -2,7 +2,7 @@
 //! over the framework's control channel.
 //!
 //! A transport (TCP in the desktop app, a channel in tests) sends [`ControlRequest`]s; the logic
-//! pass takes them from the app's `craft::automation::ControlChannel`, runs [`handle`] on each and
+//! pass takes them from the app's `webyt::automation::ControlChannel`, runs [`handle`] on each and
 //! settles the [`Reply`] (`app/control.rs`): at once, once injected input has been processed, or
 //! once a screenshot completes.
 //!
@@ -16,7 +16,7 @@
 //!   the hold keys go to `control_holds::set`
 //! - `ui.panel.show {panel}` / `ui.panel.close {panel}`, `ui.docking`, `perf.stats`
 //! - `ui.click`, `ui.move`, `ui.wheel`, `ui.key`, `ui.release`, `ui.type`, `ui.ime`, `ui.drop`,
-//!   `ui.focus`, `ui.capsLock`: injected input (`craft::automation::synthetic`)
+//!   `ui.focus`, `ui.capsLock`: injected input (`webyt::automation::synthetic`)
 //! - `ui.drag {from:{id|x,y}, to:{id|x,y}, steps?, modifiers?}`: a press held through `steps`
 //!   moves and released at `to`
 //! - `ui.scroll {id | x,y, dx, dy, modifiers?}`: a wheel turn at a point
@@ -31,20 +31,20 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use craft::automation::Reply;
-use craft::automation::screenshot::ScreenshotParams;
-use craft::automation::synthetic::{Click, Move, Release};
-use craft::ui::runtime::windows::WindowHost;
+use webyt::automation::Reply;
+use webyt::automation::screenshot::ScreenshotParams;
+use webyt::automation::synthetic::{Click, Move, Release};
+use webyt::ui::runtime::windows::WindowHost;
 use egui::ViewportId;
 use serde_json::{Map, Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 use crate::state::{Mode, PlaybackRes, Tool};
 
 /// A control request; the type is the framework's, kept at this path for the transports and the
 /// test drivers that build requests.
-pub use craft::automation::ControlRequest;
+pub use webyt::automation::ControlRequest;
 
 /// Most pointer moves one `ui.drag` may ask for: each is a pass of its own.
 const MAX_DRAG_STEPS: u64 = 1_024;
@@ -119,12 +119,12 @@ fn modifier_fields(p: &Value) -> Map<String, Value> {
 /// The screen rect of the one node the window's access tree (of the last presented frame) reports
 /// with automation key `key`.
 fn keyed_rect(ctx: &egui::Context, key: &str) -> Result<egui::Rect, String> {
-    let tree = WindowHost::of(ctx).access_tree_view(ViewportId::ROOT).ok_or_else(|| craft::automation::access::NO_TREE.to_owned())?;
+    let tree = WindowHost::of(ctx).access_tree_view(ViewportId::ROOT).ok_or_else(|| webyt::automation::access::NO_TREE.to_owned())?;
     rect_in(&tree, key)
 }
 
 /// The rect of the one node of `tree` keyed `key`.
-fn rect_in(tree: &craft::ui::runtime::egui::access::AccessTree, key: &str) -> Result<egui::Rect, String> {
+fn rect_in(tree: &webyt::ui::runtime::egui::access::AccessTree, key: &str) -> Result<egui::Rect, String> {
     match tree.find_key(key).as_slice() {
         [one] => tree
             .bounds_of(*one)
@@ -137,9 +137,9 @@ fn rect_in(tree: &craft::ui::runtime::egui::access::AccessTree, key: &str) -> Re
 
 /// The window that shows the one node keyed `key`, and its rect in that window's coordinates: the main window's,
 /// else a floating panel's own OS window (as `ui.elements` reports it with `window`).
-fn keyed_place(app: &FilmcraftApp, ctx: &egui::Context, key: &str) -> Result<(ViewportId, egui::Rect), String> {
+fn keyed_place(app: &HopeCutApp, ctx: &egui::Context, key: &str) -> Result<(ViewportId, egui::Rect), String> {
     let host = WindowHost::of(ctx);
-    let main = host.access_tree_view(ViewportId::ROOT).ok_or_else(|| craft::automation::access::NO_TREE.to_owned())?;
+    let main = host.access_tree_view(ViewportId::ROOT).ok_or_else(|| webyt::automation::access::NO_TREE.to_owned())?;
     if !main.find_key(key).is_empty() {
         return rect_in(&main, key).map(|rect| (ViewportId::ROOT, rect));
     }
@@ -179,7 +179,7 @@ fn point(ctx: &egui::Context, p: &Value) -> Result<egui::Pos2, String> {
 /// by each step's increment from wherever the system pointer was put, and while it is locked
 /// the step is raw `MouseMoved` motion. The app advances the drag in its control step
 /// (`drain_control`) and holds later requests and the reply until it finishes.
-fn drag(app: &mut FilmcraftApp, ctx: &egui::Context, p: &Value) -> Result<(), String> {
+fn drag(app: &mut HopeCutApp, ctx: &egui::Context, p: &Value) -> Result<(), String> {
     if app.control_drag.is_some() {
         return Err("a ui.drag is already running".into());
     }
@@ -467,12 +467,12 @@ impl ControlDrag {
 
 /// The context-data id of the pointer commands [`DragObserver`] recorded.
 fn drag_commands_id() -> egui::Id {
-    egui::Id::unique("filmcraft.control_drag.commands")
+    egui::Id::unique("hopecut-pro.control_drag.commands")
 }
 
 /// The context-data id of the raw events a locked drag step delivers next frame.
 fn drag_raw_id() -> egui::Id {
-    egui::Id::unique("filmcraft.control_drag.raw")
+    egui::Id::unique("hopecut-pro.control_drag.raw")
 }
 
 /// Take the pointer commands recorded since the last take.
@@ -496,7 +496,7 @@ struct DragObserver;
 
 impl egui::Plugin for DragObserver {
     fn debug_name(&self) -> &'static str {
-        "filmcraft.control_drag"
+        "hopecut-pro.control_drag"
     }
 
     fn input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
@@ -559,7 +559,7 @@ fn scroll(ctx: &egui::Context, p: &Value) -> Result<(), String> {
         }
     }
     let host = WindowHost::of(ctx);
-    craft::automation::synthetic::input_method("ui.wheel", &Value::Object(fields), &host, ViewportId::ROOT, &no_document)
+    webyt::automation::synthetic::input_method("ui.wheel", &Value::Object(fields), &host, ViewportId::ROOT, &no_document)
         .unwrap_or_else(|| Err("no wheel input".into()))
 }
 
@@ -568,11 +568,11 @@ fn scroll(ctx: &egui::Context, p: &Value) -> Result<(), String> {
 /// node's id as `ui.focus`, `ui.click` and `ui.inspect` name it, decimal), the main window's
 /// first, then those of each floating window in its own OS window, which also carry `window`
 /// (`n` in `panel.float.<n>`) and a rect in that window's coordinates.
-fn elements(app: &FilmcraftApp, ctx: &egui::Context, prefix: &str) -> Result<Value, String> {
+fn elements(app: &HopeCutApp, ctx: &egui::Context, prefix: &str) -> Result<Value, String> {
     let host = WindowHost::of(ctx);
-    let main = host.access_tree_view(ViewportId::ROOT).ok_or_else(|| craft::automation::access::NO_TREE.to_owned())?;
+    let main = host.access_tree_view(ViewportId::ROOT).ok_or_else(|| webyt::automation::access::NO_TREE.to_owned())?;
     let mut rows = Vec::new();
-    let mut add = |tree: &craft::ui::runtime::egui::access::AccessTree, window: Option<usize>| {
+    let mut add = |tree: &webyt::ui::runtime::egui::access::AccessTree, window: Option<usize>| {
         // Reading order: the tree walked from its root, then any node no walk reaches.
         let mut ordered = Vec::new();
         let mut seen = std::collections::HashSet::new();
@@ -611,8 +611,8 @@ fn elements(app: &FilmcraftApp, ctx: &egui::Context, prefix: &str) -> Result<Val
 /// `ui.menu.list`: every item of the menu bar the window shows (with its keymap and command
 /// states, as `menu_model::sync` left it), depth first, with the titles of the menu and submenus
 /// above it as `path`, and the hint the item shows on hover as `tooltip` (a Help link's address).
-fn menu_list(app: &FilmcraftApp) -> Value {
-    let bar: &craft::menu::MenuBar = &app.menu_bar;
+fn menu_list(app: &HopeCutApp) -> Value {
+    let bar: &webyt::menu::MenuBar = &app.menu_bar;
     let mut rows = Vec::new();
     for menu in &bar.menus {
         menu_rows(&menu.children, &mut vec![menu.title.clone()], &mut rows);
@@ -620,10 +620,10 @@ fn menu_list(app: &FilmcraftApp) -> Value {
     Value::Array(rows)
 }
 
-fn menu_rows(nodes: &[craft::menu::Node], path: &mut Vec<String>, rows: &mut Vec<Value>) {
+fn menu_rows(nodes: &[webyt::menu::Node], path: &mut Vec<String>, rows: &mut Vec<Value>) {
     for node in nodes {
         match node {
-            craft::menu::Node::Item(item) => {
+            webyt::menu::Node::Item(item) => {
                 let mut row = json!({
                     "id": item.command.id,
                     "label": item.label,
@@ -648,7 +648,7 @@ fn menu_rows(nodes: &[craft::menu::Node], path: &mut Vec<String>, rows: &mut Vec
                 }
                 rows.push(row);
             }
-            craft::menu::Node::Submenu { label, children, .. } => {
+            webyt::menu::Node::Submenu { label, children, .. } => {
                 path.push(label.clone());
                 menu_rows(children, path, rows);
                 path.pop();
@@ -661,7 +661,7 @@ fn menu_rows(nodes: &[craft::menu::Node], path: &mut Vec<String>, rows: &mut Vec
 /// What a `ui.screenshot` captures, and in which window: `path` and `region` as the framework reads them (of the
 /// main window), or the region of the panel (`panel`) or keyed element (`id`) the request names, in the window that
 /// shows it.
-fn screenshot_params(app: &FilmcraftApp, ctx: &egui::Context, p: &Value) -> Result<(ScreenshotParams, ViewportId), String> {
+fn screenshot_params(app: &HopeCutApp, ctx: &egui::Context, p: &Value) -> Result<(ScreenshotParams, ViewportId), String> {
     let named = match (p.get("panel").and_then(Value::as_str), p.get("id").and_then(Value::as_str)) {
         (Some(_), Some(_)) => return Err("`panel` and `id` exclude each other".into()),
         (Some(panel), None) => {
@@ -693,7 +693,7 @@ fn screenshot_params(app: &FilmcraftApp, ctx: &egui::Context, p: &Value) -> Resu
 /// The `ui.set` keys this setter writes; the hold keys (`projectName`, `prefsSetError`,
 /// `aboutCredits`, `audio`, `recoveryCandidates`, the meter, voice-over, playback and updater
 /// stand-ins) are `control_holds::set`'s.
-fn handle_ui_set(app: &mut FilmcraftApp, ctx: &egui::Context, p: &Value) -> Result<(), String> {
+fn handle_ui_set(app: &mut HopeCutApp, ctx: &egui::Context, p: &Value) -> Result<(), String> {
     if let Some((key, instead)) = RETIRED_SET_KEYS.iter().find(|(key, _)| p.get(key).is_some()) {
         return Err(format!("`{key}` is no longer a `ui.set` key: {instead}"));
     }
@@ -816,7 +816,7 @@ fn handle_ui_set(app: &mut FilmcraftApp, ctx: &egui::Context, p: &Value) -> Resu
 /// The window chrome and notices a capture shows: the header, status and menu bars, the status
 /// line, the graphics-mode notice and the failed-link notice. These are the app's own state, not
 /// holds: what is set is what the window shows until something else changes it.
-fn set_chrome(app: &mut FilmcraftApp, ctx: &egui::Context, p: &Value) -> Result<(), String> {
+fn set_chrome(app: &mut HopeCutApp, ctx: &egui::Context, p: &Value) -> Result<(), String> {
     for (key, flag) in [("showHeader", &mut app.ui.show_header), ("showStatusBar", &mut app.ui.show_status_bar), ("showMenuBar", &mut app.ui.show_menu_bar)] {
         if let Some(v) = p.get(key) {
             *flag = v.as_bool().ok_or_else(|| format!("`{key}` must be a boolean"))?;
@@ -848,13 +848,13 @@ fn set_chrome(app: &mut FilmcraftApp, ctx: &egui::Context, p: &Value) -> Result<
 
 /// The `timeline` part of a `ui.set` payload: zoom and scroll, fit, track heights, clip names, the
 /// waveforms and the thumbnail mode.
-fn set_timeline(app: &mut FilmcraftApp, p: &Value) -> Result<(), String> {
+fn set_timeline(app: &mut HopeCutApp, p: &Value) -> Result<(), String> {
     let Some(tl) = p.get("timeline") else { return Ok(()) };
     if let Some(v) = tl.get("pps").and_then(Value::as_f64) {
-        app.ui.timeline.time.points_per_second = v.clamp(craft::timeline::TimeView::MIN_ZOOM, craft::timeline::TimeView::MAX_ZOOM);
+        app.ui.timeline.time.points_per_second = v.clamp(webyt::timeline::TimeView::MIN_ZOOM, webyt::timeline::TimeView::MAX_ZOOM);
     }
     if let Some(v) = tl.get("scroll").and_then(Value::as_f64) {
-        app.ui.timeline.time.start = filmcraft_time::Tick::from_seconds_f64(v);
+        app.ui.timeline.time.start = hopecut_pro_time::Tick::from_seconds_f64(v);
     }
     if tl.get("fit").and_then(Value::as_bool) == Some(true) {
         app.ui.timeline.fit_requested = true;
@@ -877,7 +877,7 @@ fn set_timeline(app: &mut FilmcraftApp, p: &Value) -> Result<(), String> {
     // Show Video Thumbnails: "off" or a mode. The names are the control protocol's; the saved
     // names are the framework enum's own, and its `Off` is `show_thumbnails` here.
     if let Some(m) = tl.get("thumbnails").and_then(Value::as_str) {
-        use craft::timeline::ui::ThumbnailMode;
+        use webyt::timeline::ui::ThumbnailMode;
         let mode = match m.to_ascii_lowercase().as_str() {
             "off" => None,
             "head" => Some(ThumbnailMode::Head),
@@ -895,7 +895,7 @@ fn set_timeline(app: &mut FilmcraftApp, p: &Value) -> Result<(), String> {
 
 /// The `program` / `source` parts of a `ui.set` payload: serde fields of `MonitorView`,
 /// merged into the current state.
-fn set_monitor_views(app: &mut FilmcraftApp, p: &Value) -> Result<(), String> {
+fn set_monitor_views(app: &mut HopeCutApp, p: &Value) -> Result<(), String> {
     for k in ["program", "source"] {
         let Some(patch) = p.get(k).and_then(Value::as_object) else { continue };
         let mv = if k == "program" { &mut app.ui.program } else { &mut app.ui.source };
@@ -912,7 +912,7 @@ fn set_monitor_views(app: &mut FilmcraftApp, p: &Value) -> Result<(), String> {
 
 /// The `mediaBrowser` part of a `ui.set` payload: the Media Browser's view state
 /// (`panels::media_browser`), merged.
-fn set_panel_views(app: &mut FilmcraftApp, p: &Value) -> Result<(), String> {
+fn set_panel_views(app: &mut HopeCutApp, p: &Value) -> Result<(), String> {
     let Some(patch) = p.get("mediaBrowser") else { return Ok(()) };
     let mut cur = serde_json::to_value(&app.ui.media_browser).unwrap_or_default();
     merge(&mut cur, patch);
@@ -953,19 +953,19 @@ fn framework_method(ctx: &egui::Context, method: &str, p: &Value) -> Option<Repl
     let host = WindowHost::of(ctx);
     let chord = if method == "ui.key" { chord_request(p) } else { None };
     let p = chord.as_ref().unwrap_or(p);
-    if let Some(queued) = craft::automation::synthetic::input_method(method, p, &host, ViewportId::ROOT, &no_document) {
+    if let Some(queued) = webyt::automation::synthetic::input_method(method, p, &host, ViewportId::ROOT, &no_document) {
         return Some(match queued {
             Ok(()) => Reply::AfterInput,
             Err(e) => err(e),
         });
     }
-    if method == craft::automation::protocol::ACCESS_TREE_METHOD {
+    if method == webyt::automation::protocol::ACCESS_TREE_METHOD {
         return Some(Reply::access_tree());
     }
-    if let Some(result) = craft::automation::access::access_method(method, p, &host, ViewportId::ROOT) {
+    if let Some(result) = webyt::automation::access::access_method(method, p, &host, ViewportId::ROOT) {
         return Some(Reply::from_result(result));
     }
-    if let Some(result) = crate::panels::dialogs::host(ctx).with(|dialogs| craft::automation::dialogs::dialog_method(dialogs, ctx, method, p)) {
+    if let Some(result) = crate::panels::dialogs::host(ctx).with(|dialogs| webyt::automation::dialogs::dialog_method(dialogs, ctx, method, p)) {
         return Some(Reply::from_result(result));
     }
     window_method(&host, method, p).map(Reply::from_result)
@@ -974,7 +974,7 @@ fn framework_method(ctx: &egui::Context, method: &str, p: &Value) -> Option<Repl
 /// `ui.window`: the main window's OS window (desktop only).
 #[cfg(not(target_arch = "wasm32"))]
 fn window_method(host: &WindowHost, method: &str, p: &Value) -> Option<Result<Value, String>> {
-    craft::automation::window::window_method(host, ViewportId::ROOT, method, p)
+    webyt::automation::window::window_method(host, ViewportId::ROOT, method, p)
 }
 
 /// A page has no OS window of its own to move or size.
@@ -985,7 +985,7 @@ fn window_method(_host: &WindowHost, _method: &str, _p: &Value) -> Option<Result
 
 /// Execute one control request: the app's own methods, then the framework's (`framework_method`).
 /// Injected input replies once the window has processed it; a screenshot replies once captured.
-pub fn handle(app: &mut FilmcraftApp, ctx: &egui::Context, req: &ControlRequest) -> Reply {
+pub fn handle(app: &mut HopeCutApp, ctx: &egui::Context, req: &ControlRequest) -> Reply {
     let p = &req.params;
     let s = |k: &str| p.get(k).and_then(Value::as_str);
     match req.method.as_str() {
@@ -1010,7 +1010,7 @@ pub fn handle(app: &mut FilmcraftApp, ctx: &egui::Context, req: &ControlRequest)
             let Some(panel) = s("panel").and_then(PanelKind::from_name) else { return err("unknown `panel`") };
             if req.method == "ui.panel.show" {
                 app.show_panel(panel);
-            } else if let Err(error) = app.apply_dock(craft::behavior::dock::Action::close(panel)) {
+            } else if let Err(error) = app.apply_dock(webyt::behavior::dock::Action::close(panel)) {
                 return err(error);
             }
             ok(Value::Null)
@@ -1046,7 +1046,7 @@ pub fn handle(app: &mut FilmcraftApp, ctx: &egui::Context, req: &ControlRequest)
             Ok((params, viewport)) => Reply::screenshot(NEXT_SCREENSHOT.fetch_add(1, Ordering::Relaxed), params, viewport),
             Err(e) => err(e),
         },
-        "ui.pick" => match craft::host::Host::try_of_ctx(ctx).and_then(|host| craft::automation::files::pick_method(host.files(), &req.method, p)) {
+        "ui.pick" => match webyt::host::Host::try_of_ctx(ctx).and_then(|host| webyt::automation::files::pick_method(host.files(), &req.method, p)) {
             Some(result) => Reply::from_result(result),
             None => err("ui.pick: no file service is installed"),
         },
@@ -1060,7 +1060,7 @@ pub fn handle(app: &mut FilmcraftApp, ctx: &egui::Context, req: &ControlRequest)
             ok(Value::Null)
         }
         // `ui.resize` holds its reply until the window has the size, so the app's control step answers it
-        // (`FilmcraftApp::start_resize`) and it never reaches this table.
+        // (`HopeCutApp::start_resize`) and it never reaches this table.
         "app.quit" => {
             // scripted quits don't wait on the save prompt; unsaved changes stay in the recovery journal
             app.quit_confirmed = true;
@@ -1108,10 +1108,10 @@ fn keyboard_focus(ctx: &egui::Context) -> Value {
 
 /// Read-only JSON snapshot of the app: window, focus, input mode, UI state, playback and the
 /// open dialogs.
-pub fn inspect(app: &FilmcraftApp, ctx: &egui::Context) -> Value {
+pub fn inspect(app: &HopeCutApp, ctx: &egui::Context) -> Value {
     let size = ctx.content_rect().size();
     // `host` gives the `WindowDialogs` handle; its `with` lends the `DialogHost` that `inspect` reads.
-    let dialogs = crate::panels::dialogs::host(ctx).with(|host| craft::automation::dialogs::inspect(host));
+    let dialogs = crate::panels::dialogs::host(ctx).with(|host| webyt::automation::dialogs::inspect(host));
     // Agents in the open window: where the link stands (`port`, `launchFlags`, `error`), the suite's
     // `AI-MCP` flag and whether agents may use the window now (the launcher's switch with the flag,
     // Settings ▸ AI Integrations without it).
@@ -1166,7 +1166,7 @@ mod listener_tests {
     #[test]
     fn inspect_reports_the_control_listener() {
         let ctx = egui::Context::default();
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         assert_eq!(inspect(&app, &ctx)["control"], Value::Null);
         app.control_status = Some(ControlStatus { port: 9886, error: None });
         assert_eq!(inspect(&app, &ctx)["control"], json!({"port": 9886, "listening": true, "error": null}));

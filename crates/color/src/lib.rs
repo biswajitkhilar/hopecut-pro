@@ -1,4 +1,4 @@
-//! Colour science for FilmCraft: YUV matrices, transfer functions, camera log curves, gamuts,
+//! Colour science for HopeCUT Pro: YUV matrices, transfer functions, camera log curves, gamuts,
 //! colour-managed input/output transforms (tone and gamut mapping), colour metadata and LUTs.
 //! See the crate README for the formulas and their sources.
 //!
@@ -22,7 +22,7 @@ pub use lut::{Lut, Lut1d, Lut3d, LutFormat};
 pub use spaces::{ColorPipeline, ColorSpace, Curve, Gamut, HlgSdr, WorkingSpace};
 pub use transform::{DecodeTable, GpuCurve, GpuInputParams, GpuToneMap, InputTransform, OutputTransform, REFERENCE_WHITE_NITS, ToneMap};
 
-pub use craft_color::{ColorInfo, Matrix, Primaries, Range, Transfer};
+pub use webyt_color::{ColorInfo, Matrix, Primaries, Range, Transfer};
 
 /// HDR static metadata of a stream: SMPTE ST 2086 mastering display luminance and the CTA-861.3
 /// content light levels (MaxCLL / MaxFALL), in cd/m². Read from `mdcv` / `clli` (MP4 / MOV) and
@@ -51,7 +51,7 @@ impl HdrMetadata {
     }
 }
 
-/// Fields supplied by defaults or approximations. For matrix code 10, FilmCraft
+/// Fields supplied by defaults or approximations. For matrix code 10, HopeCUT Pro
 /// uses BT.2020 non-constant luminance as an approximation. Missing fields, which
 /// neither a tag nor the base layer a Dolby Vision record names supplies, use
 /// the frame-size matrix and BT.709 transfer and primaries. The bitstreams

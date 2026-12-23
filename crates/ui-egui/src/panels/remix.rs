@@ -1,20 +1,20 @@
 //! Remix properties for the selected clip.
 
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::value_drag::SliderScale;
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::env::UnitKind;
+use webyt::ui::value_drag::SliderScale;
 use serde_json::{Value, json};
 
 use super::command_forms::{self, Accepted, FormOwner};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 struct Owner {
     clip: u64,
 }
 
 impl FormOwner for Owner {
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let p = json!({
             "clip": self.clip,
@@ -31,7 +31,7 @@ impl FormOwner for Owner {
 }
 
 /// Open the properties of the selected remixed clip.
-pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context) -> Result<Value, String> {
+pub fn open(app: &mut HopeCutApp, ctx: &egui::Context) -> Result<Value, String> {
     let v = app.session.execute("clip.remix.properties", json!({})).map_err(|e| e.to_string())?;
     let duration = v["targetSeconds"].as_f64().unwrap_or_else(|| v["seconds"].as_f64().unwrap_or(0.0));
     let segments = v["segments"].as_f64().unwrap_or(50.0);

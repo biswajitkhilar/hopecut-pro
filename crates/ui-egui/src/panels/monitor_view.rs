@@ -19,13 +19,13 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::env::Label;
-use filmcraft_time::Tick;
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::env::Label;
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 use crate::frames::Rgba;
 use crate::panels::command_forms::{self, Accepted, FormOwner};
@@ -45,14 +45,14 @@ pub(crate) const RES_NAMES: [(&str, PlaybackRes); 6] = [
 ];
 
 /// CPU Preview modes by their stable automation keys (`view.cpuPreview.<key>`).
-pub(crate) const CPU_PREVIEW_NAMES: [(&str, craft_preview_policy::Mode); 3] = [
-    ("adaptive", craft_preview_policy::Mode::Adaptive),
-    ("performance", craft_preview_policy::Mode::Performance),
-    ("accuracy", craft_preview_policy::Mode::Accuracy),
+pub(crate) const CPU_PREVIEW_NAMES: [(&str, webyt_preview_policy::Mode); 3] = [
+    ("adaptive", webyt_preview_policy::Mode::Adaptive),
+    ("performance", webyt_preview_policy::Mode::Performance),
+    ("accuracy", webyt_preview_policy::Mode::Accuracy),
 ];
 
 /// The CPU Preview mode a name picks: its automation key, its label or its variant name, in any case.
-pub(crate) fn cpu_preview_named(name: &str) -> Option<craft_preview_policy::Mode> {
+pub(crate) fn cpu_preview_named(name: &str) -> Option<webyt_preview_policy::Mode> {
     CPU_PREVIEW_NAMES
         .iter()
         .find(|(key, mode)| key.eq_ignore_ascii_case(name) || mode.label().eq_ignore_ascii_case(name) || format!("{mode:?}").eq_ignore_ascii_case(name))
@@ -85,16 +85,16 @@ pub(crate) const CENTER_GRID_NAMES: [(&str, CenterGridPattern); 4] = [
 pub fn prefix(w: Which) -> &'static str {
     if w == Which::Program { "program" } else { "source" }
 }
-pub fn view(app: &FilmcraftApp, w: Which) -> &MonitorView {
+pub fn view(app: &HopeCutApp, w: Which) -> &MonitorView {
     if w == Which::Program { &app.ui.program } else { &app.ui.source }
 }
 
-pub fn view_mut(app: &mut FilmcraftApp, w: Which) -> &mut MonitorView {
+pub fn view_mut(app: &mut HopeCutApp, w: Which) -> &mut MonitorView {
     if w == Which::Program { &mut app.ui.program } else { &mut app.ui.source }
 }
 
 /// Whether this view sends its picture to the GPU compositor, even if the plan later renders on the CPU.
-pub(crate) fn uses_gpu_compositor(app: &FilmcraftApp, which: Which, view: &MonitorView) -> bool {
+pub(crate) fn uses_gpu_compositor(app: &HopeCutApp, which: Which, view: &MonitorView) -> bool {
     which == Which::Program
         && app.gpu.is_some()
         && !view.display_mode().is_some_and(DisplayMode::is_channel)
@@ -113,24 +113,24 @@ pub(crate) fn resolution_choice_label(requested: PlaybackRes, use_gpu: bool) -> 
 }
 
 /// Convert the monitor's guides to canvas guides in their existing order.
-pub(crate) fn canvas_guides(guides: &[Guide]) -> Vec<craft::ui::canvas::Guide> {
+pub(crate) fn canvas_guides(guides: &[Guide]) -> Vec<webyt::ui::canvas::Guide> {
     guides
         .iter()
         .enumerate()
         .map(|(index, guide)| {
-            let along = if guide.vertical { craft::behavior::Axis::Y } else { craft::behavior::Axis::X };
-            craft::ui::canvas::Guide::new(craft::ui::canvas::GuideKey::new(index as u64), along, guide.position)
+            let along = if guide.vertical { webyt::behavior::Axis::Y } else { webyt::behavior::Axis::X };
+            webyt::ui::canvas::Guide::new(webyt::ui::canvas::GuideKey::new(index as u64), along, guide.position)
         })
         .collect()
 }
 
 /// Convert canvas guides back to the monitor's saved representation.
-pub(crate) fn app_guides(guides: &[craft::ui::canvas::Guide]) -> Vec<Guide> {
-    guides.iter().map(|guide| Guide { vertical: guide.along == craft::behavior::Axis::Y, position: guide.position }).collect()
+pub(crate) fn app_guides(guides: &[webyt::ui::canvas::Guide]) -> Vec<Guide> {
+    guides.iter().map(|guide| Guide { vertical: guide.along == webyt::behavior::Axis::Y, position: guide.position }).collect()
 }
 
 /// The monitor a `view.*` command acts on: `params.monitor`, else the focused monitor.
-pub(crate) fn which_of(app: &FilmcraftApp, params: &Value) -> Which {
+pub(crate) fn which_of(app: &HopeCutApp, params: &Value) -> Which {
     match params.get("monitor").and_then(Value::as_str) {
         Some("source") => Which::Source,
         Some("program") => Which::Program,
@@ -144,7 +144,7 @@ fn toggled(cur: bool, params: &Value) -> bool {
 }
 
 /// Frame size of a monitor's picture (sequence or source item), if it shows video.
-pub(crate) fn frame_size(app: &FilmcraftApp, w: Which) -> Option<(u32, u32)> {
+pub(crate) fn frame_size(app: &HopeCutApp, w: Which) -> Option<(u32, u32)> {
     match w {
         Which::Program => app.session.active_sequence().map(|q| (q.settings.width, q.settings.height)),
         // a subclip shows the picture of the media its chain of subclips ends in
@@ -155,16 +155,16 @@ pub(crate) fn frame_size(app: &FilmcraftApp, w: Which) -> Option<(u32, u32)> {
 /// Width over height of one pixel of a monitor's picture: the active sequence's pixel aspect
 /// ratio (Program) or the Source item's (Interpret Footage first). Monitors show the picture at
 /// its display aspect, so a 1440 x 1080 frame with 4:3 pixels is drawn 16:9.
-pub fn pixel_aspect(app: &FilmcraftApp, w: Which) -> f64 {
+pub fn pixel_aspect(app: &HopeCutApp, w: Which) -> f64 {
     let par = match w {
         Which::Program => app.session.active_sequence().map(|q| q.settings.par),
         Which::Source => app.session.state.source_item.and_then(|i| app.session.project.source_par(i)),
     };
-    par.map_or(1.0, filmcraft_project::par_ratio)
+    par.map_or(1.0, hopecut_pro_project::par_ratio)
 }
 
 /// Handle a `view.*` command (None for other ids).
-pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
     let rest = id.strip_prefix("view.")?;
     let w = which_of(app, params);
     let pfx = prefix(w);
@@ -318,7 +318,7 @@ pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, param
     Some(r)
 }
 
-fn set_display(app: &mut FilmcraftApp, w: Which, d: &str) -> Result<Value, String> {
+fn set_display(app: &mut HopeCutApp, w: Which, d: &str) -> Result<Value, String> {
     if d == "multicam" {
         app.ui.program.multicam = true;
         return Ok(json!({"monitor": "program", "display": "multicam"}));
@@ -342,7 +342,7 @@ fn set_display(app: &mut FilmcraftApp, w: Which, d: &str) -> Result<Value, Strin
     Ok(json!({"monitor": prefix(w), "display": d}))
 }
 
-fn save_template(app: &mut FilmcraftApp, w: Which, name: &str) -> Result<Value, String> {
+fn save_template(app: &mut HopeCutApp, w: Which, name: &str) -> Result<Value, String> {
     let name = name.trim();
     if name.is_empty() {
         return Err("the template needs a name".into());
@@ -350,16 +350,16 @@ fn save_template(app: &mut FilmcraftApp, w: Which, name: &str) -> Result<Value, 
     let guides = view(app, w).guides.clone();
     let mut next = app.session.prefs.clone();
     next.guides.templates.retain(|t| t.name != name);
-    next.guides.templates.push(filmcraft_engine::autosave::GuideTemplate { name: name.to_string(), guides });
+    next.guides.templates.push(hopecut_pro_engine::autosave::GuideTemplate { name: name.to_string(), guides });
     app.session.set_prefs(next).map_err(|e| format!("saving preferences: {e}"))?;
     Ok(json!({"saved": name}))
 }
 
-fn open_new_guide(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which) {
-    use craft::ui::patterns::form_dialogs::{GuideColoring, GuideUnits, HostedNewGuideDialog, NewGuideDialog, NewGuideValues};
+fn open_new_guide(app: &mut HopeCutApp, ctx: &egui::Context, which: Which) {
+    use webyt::ui::patterns::form_dialogs::{GuideColoring, GuideUnits, HostedNewGuideDialog, NewGuideDialog, NewGuideValues};
     let (width, height) = frame_size(app, which).unwrap_or((1920, 1080));
-    let units = GuideUnits::new(craft::ui::runtime::env::UnitKind::Pixels, f64::from(width), f64::from(height), 72.0);
-    let values = NewGuideValues::new(craft::behavior::Axis::Y, f64::from(width) / 2.0, Default::default());
+    let units = GuideUnits::new(webyt::ui::runtime::env::UnitKind::Pixels, f64::from(width), f64::from(height), 72.0);
+    let values = NewGuideValues::new(webyt::behavior::Axis::Y, f64::from(width) / 2.0, Default::default());
     let dialog = HostedNewGuideDialog::new(values, move |v| {
         NewGuideDialog::new(units, v).title(tl!("Add Guide")).coloring(GuideColoring::Preference).automation_key("guides.add")
     });
@@ -370,7 +370,7 @@ fn open_new_guide(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which) {
 struct SaveGuidesOwner(Which);
 
 impl super::command_forms::FormOwner for SaveGuidesOwner {
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &craft::ui::patterns::form_dialogs::ParamResult) -> super::command_forms::Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &webyt::ui::patterns::form_dialogs::ParamResult) -> super::command_forms::Accepted {
         match save_template(app, self.0, result.fields.text("name").unwrap_or("")) {
             Ok(_) => super::command_forms::Accepted::Close,
             Err(error) => super::command_forms::Accepted::Refused(error),
@@ -378,9 +378,9 @@ impl super::command_forms::FormOwner for SaveGuidesOwner {
     }
 }
 
-fn open_save_guide(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which) -> Result<Value, String> {
-    use craft::ui::contract::Bind;
-    use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
+fn open_save_guide(app: &mut HopeCutApp, ctx: &egui::Context, which: Which) -> Result<Value, String> {
+    use webyt::ui::contract::Bind;
+    use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
     let fields = DialogFields::from_pairs([("name", tl!("Guides").to_string())]);
     let form = HostedParamDialog::new(ctx, "guides.save", fields, |fields| {
         ParamDialog::new("guides.save", tl!("Save Guides as Template"), vec![Param::new("name", tl!("Name"), ParamKind::text(""))]).values(Bind::bound(fields))
@@ -388,7 +388,7 @@ fn open_save_guide(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which) ->
     super::command_forms::open(app, ctx, form, Box::new(SaveGuidesOwner(which)))
 }
 
-fn guide_entries(app: &FilmcraftApp) -> Vec<craft::ui::patterns::form_dialogs::ListManagerEntry> {
+fn guide_entries(app: &HopeCutApp) -> Vec<webyt::ui::patterns::form_dialogs::ListManagerEntry> {
     app.session
         .prefs
         .guides
@@ -396,12 +396,12 @@ fn guide_entries(app: &FilmcraftApp) -> Vec<craft::ui::patterns::form_dialogs::L
         .iter()
         // Keyed by name, which the template commands act on and the list keeps unique: a row names its template
         // even after another command changed the list under the open dialog.
-        .map(|template| craft::ui::patterns::form_dialogs::ListManagerEntry::new(template.name.clone(), template.name.clone()))
+        .map(|template| webyt::ui::patterns::form_dialogs::ListManagerEntry::new(template.name.clone(), template.name.clone()))
         .collect()
 }
 
-fn open_manage_guides(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which) {
-    use craft::ui::patterns::form_dialogs::{HostedListManager, ListManagerAction, ListManagerLayout, ListManagerWords};
+fn open_manage_guides(app: &mut HopeCutApp, ctx: &egui::Context, which: Which) {
+    use webyt::ui::patterns::form_dialogs::{HostedListManager, ListManagerAction, ListManagerLayout, ListManagerWords};
     let words = ListManagerWords::default();
     let mut apply = ListManagerAction::run(&words).keeps_open();
     apply.id = "apply".into();
@@ -418,9 +418,9 @@ fn open_manage_guides(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which)
 }
 
 /// Route answers from the monitor's hosted guide dialogs.
-pub(crate) fn poll_guides(app: &mut FilmcraftApp, ctx: &egui::Context) {
-    use craft::ui::dialog::dialog_id;
-    use craft::ui::patterns::form_dialogs::{HostedListManager, HostedNewGuideDialog};
+pub(crate) fn poll_guides(app: &mut HopeCutApp, ctx: &egui::Context) {
+    use webyt::ui::dialog::dialog_id;
+    use webyt::ui::patterns::form_dialogs::{HostedListManager, HostedNewGuideDialog};
     let Some(which) = app.ui.guide_dialog else { return };
     let host = super::dialogs::host(ctx);
     let new_id = dialog_id("guides.newGuide");
@@ -429,7 +429,7 @@ pub(crate) fn poll_guides(app: &mut FilmcraftApp, ctx: &egui::Context) {
     let choice = host.with(|h| h.get_mut_by_id::<HostedListManager>(manage_id).and_then(HostedListManager::take_choice));
     let _ = host.with(|h| h.take_by_id::<HostedListManager>(manage_id));
     if let Some(guide) = guide.and_then(|r| r.ok()) {
-        let orientation = if guide.along == craft::behavior::Axis::Y { "vertical" } else { "horizontal" };
+        let orientation = if guide.along == webyt::behavior::Axis::Y { "vertical" } else { "horizontal" };
         if let Some(Err(error)) = route(app, ctx, "view.addGuide", &json!({"monitor": prefix(which), "orientation": orientation, "position": guide.position})) {
             app.ui.status = error;
         }
@@ -467,7 +467,7 @@ pub(crate) fn poll_guides(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// Menu checkmark state of a `view.*` command (None = not a toggle / radio item).
-pub fn checked(app: &FilmcraftApp, id: &str) -> Option<bool> {
+pub fn checked(app: &HopeCutApp, id: &str) -> Option<bool> {
     let rest = id.strip_prefix("view.")?;
     let w = which_of(app, &Value::Null);
     let v = view(app, w);
@@ -514,7 +514,7 @@ pub fn checked(app: &FilmcraftApp, id: &str) -> Option<bool> {
 }
 
 /// Menu enablement of a `view.*` command.
-pub fn enabled(app: &FilmcraftApp, id: &str) -> bool {
+pub fn enabled(app: &HopeCutApp, id: &str) -> bool {
     let v = view(app, which_of(app, &Value::Null));
     match id {
         "view.lockGuides" | "view.clearGuides" | "view.guideTemplates.save" => !v.guides.is_empty(),
@@ -612,7 +612,7 @@ impl Displays {
 }
 
 /// Opens the form that asks which of `displays` Full Screen on Monitor uses for the Source (else the Program) Monitor.
-pub(crate) fn choose_display(app: &mut FilmcraftApp, ctx: &egui::Context, source: bool, displays: Vec<MonitorChoice>) -> Result<Value, String> {
+pub(crate) fn choose_display(app: &mut HopeCutApp, ctx: &egui::Context, source: bool, displays: Vec<MonitorChoice>) -> Result<Value, String> {
     let primary = displays.iter().position(|display| display.primary).unwrap_or(0);
     let mut fields = DialogFields::new();
     fields.set("display", primary.to_string());
@@ -638,7 +638,7 @@ struct ChooseDisplay {
 }
 
 impl FormOwner for ChooseDisplay {
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         use crate::panels::keyboard::{ChooseError, choose_monitor_fullscreen};
         let mut displays = self.displays.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(display) = result.fields.text("display").and_then(|option| displays.chosen(option)).cloned() else {

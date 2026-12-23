@@ -1,7 +1,7 @@
 //! Project-wide transcript search through the real UI controls and source navigation (Text ▸
 //! Search).
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also write `transcript-project-search*.png`.
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also write `transcript-project-search*.png`.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, save_snapshot, with_snapshots};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -20,7 +20,7 @@ impl Driver {
 
     /// The demo project with the Text panel's Search tab shown, no sequence open, and `words` as the
     /// transcript of the first audio clip's source, which it returns.
-    fn search_tab(words: Vec<serde_json::Value>) -> (Self, filmcraft_project::ItemId) {
+    fn search_tab(words: Vec<serde_json::Value>) -> (Self, hopecut_pro_project::ItemId) {
         let mut d = Self::demo();
         let item = d.app().session.active_sequence().unwrap().audio_tracks[0].items[0].item;
         if !words.is_empty() {
@@ -64,8 +64,8 @@ fn search_unused_sources_and_open_a_hit_without_editing_the_document() {
     assert!(d.harness.query_by_label("Search all source transcripts").is_some(), "the query field is named");
     assert!(d.announced("1 result ·"), "the result count is in a live region, in the singular for one");
     // the row gives the matched words' Out as well as their In (1 s to 2 s)
-    let rate = filmcraft_engine::clip_ops::source_view(&d.app().session, item).unwrap().rate;
-    let tc = |t| filmcraft_time::format_time(filmcraft_time::Tick(t), rate, false, filmcraft_time::TimeDisplay::Timecode, 48_000);
+    let rate = hopecut_pro_engine::clip_ops::source_view(&d.app().session, item).unwrap().rate;
+    let tc = |t| hopecut_pro_time::format_time(hopecut_pro_time::Tick(t), rate, false, hopecut_pro_time::TimeDisplay::Timecode, 48_000);
     let (inn, out) = (tc(254016000000), tc(508032000000));
     let shows = |d: &Driver, text: &str| d.harness.query_all(By::new().label_contains(text)).next().is_some();
     assert!(shows(&d, &inn), "the result shows where the matched words start");
@@ -73,8 +73,8 @@ fn search_unused_sources_and_open_a_hit_without_editing_the_document() {
     let project = d.app().session.project.clone();
     d.ok("ui.click", json!({"id":"text.search.result.0"}));
     assert_eq!(d.app().session.state.source_item, Some(item));
-    let rate = filmcraft_engine::clip_ops::source_view(&d.app().session, item).unwrap().rate;
-    assert_eq!(d.app().session.state.source_playhead, rate.snap(filmcraft_time::Tick(254016000000)));
+    let rate = hopecut_pro_engine::clip_ops::source_view(&d.app().session, item).unwrap().rate;
+    assert_eq!(d.app().session.state.source_playhead, rate.snap(hopecut_pro_time::Tick(254016000000)));
     assert!(std::sync::Arc::ptr_eq(&project, &d.app().session.project), "opening a result leaves the project as it was");
     d.snapshot("project-search-source");
 }
@@ -115,8 +115,8 @@ fn every_result_is_reached_by_keyboard_past_the_first_screenful() {
     // Enter opens the result the keyboard is on
     press(&mut d, egui::Key::Enter);
     assert_eq!(d.app().session.state.source_item, Some(item), "Enter opens the focused result");
-    let rate = filmcraft_engine::clip_ops::source_view(&d.app().session, item).unwrap().rate;
-    assert_eq!(d.app().session.state.source_playhead, rate.snap(filmcraft_time::Tick(tenth * 39)), "at the last result's words");
+    let rate = hopecut_pro_engine::clip_ops::source_view(&d.app().session, item).unwrap().rate;
+    assert_eq!(d.app().session.state.source_playhead, rate.snap(hopecut_pro_time::Tick(tenth * 39)), "at the last result's words");
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn query_limits_are_told_in_the_panels_words_and_a_long_query_is_kept_within_byt
     // 600 characters of two bytes each: the field keeps the query within the engine's byte limit
     d.ok("ui.type", json!({"text":"é".repeat(600)}));
     d.frames(3);
-    assert!(d.app().ui.project_transcript_query.len() <= filmcraft_engine::transcript_search::MAX_QUERY_BYTES);
+    assert!(d.app().ui.project_transcript_query.len() <= hopecut_pro_engine::transcript_search::MAX_QUERY_BYTES);
     // a long query in any script is searched, not refused
     d.wait_until("the long query's result", |d| d.announced("results ·"));
     d.ok("ui.set", json!({"projectTranscriptQuery": vec!["word"; 33].join(" ")}));

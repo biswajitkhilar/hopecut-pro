@@ -21,9 +21,9 @@ use std::path::{Component, Path, PathBuf};
 
 use std::collections::BTreeMap;
 
-use filmcraft_project::{MediaRef, Project, SavedMediaPaths};
+use hopecut_pro_project::{MediaRef, Project, SavedMediaPaths};
 
-pub use craft_docpath::Refused;
+pub use webyt_docpath::Refused;
 
 /// Why a stored path is not followed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,10 +73,10 @@ impl FindMedia {
 /// where it was opened from.
 pub fn resolve(stored: &str, document: Option<&Path>) -> Result<String, NotFollowed> {
     let document = document.filter(|d| !d.as_os_str().is_empty()).map(|d| std::path::absolute(d).unwrap_or_else(|_| d.to_path_buf()));
-    let path: PathBuf = match craft_docpath::resolve_absolute(stored, document.as_deref()) {
+    let path: PathBuf = match webyt_docpath::resolve_absolute(stored, document.as_deref()) {
         Ok(path) => path,
         // Without a document, a relative path resolves but stays relative.
-        Err(Refused::Invalid) if document.is_none() && craft_docpath::resolve(stored, None).is_ok_and(|p| !foreign_root(&p)) => {
+        Err(Refused::Invalid) if document.is_none() && webyt_docpath::resolve(stored, None).is_ok_and(|p| !foreign_root(&p)) => {
             return Err(NotFollowed::NoDocumentFolder);
         }
         Err(r) => return Err(NotFollowed::Refused(r)),
@@ -85,7 +85,7 @@ pub fn resolve(stored: &str, document: Option<&Path>) -> Result<String, NotFollo
 }
 
 /// `file`, a path the media pool opens, in the spelling a record of a read keeps
-/// ([`filmcraft_project::FileRecord::file`]): the path to the file it reaches now, symbolic links
+/// ([`hopecut_pro_project::FileRecord::file`]): the path to the file it reaches now, symbolic links
 /// resolved (`std::fs::canonicalize`), so `link/..` names the file the open reaches, not the one a
 /// fold of its text gives. A path that reaches no file now, and one on a host without that
 /// spelling (the web host's virtual paths), is kept as given.
@@ -109,13 +109,13 @@ fn ordinary_spelling(path: String) -> String {
     } else {
         return path;
     };
-    match craft_docpath::classify(&ordinary) {
-        craft_docpath::PathKind::Local | craft_docpath::PathKind::Network => ordinary,
+    match webyt_docpath::classify(&ordinary) {
+        webyt_docpath::PathKind::Local | webyt_docpath::PathKind::Network => ordinary,
         _ => path,
     }
 }
 
-/// Whether an unresolved `craft_docpath::resolve` result starts with a drive (`C:`) or a share
+/// Whether an unresolved `webyt_docpath::resolve` result starts with a drive (`C:`) or a share
 /// root (`\\`) outside Windows. Such a path names no file here, and no document folder makes it one.
 fn foreign_root(path: &Path) -> bool {
     if cfg!(windows) {
@@ -307,7 +307,7 @@ fn same_root_comp(a: &Component, b: &Component) -> bool {
 mod tests {
     use super::*;
 
-    /// A canonical Windows path comes back in the spelling the rest of FilmCraft uses, unless that
+    /// A canonical Windows path comes back in the spelling the rest of HopeCUT Pro uses, unless that
     /// spelling would name a device or another file.
     #[test]
     fn a_verbatim_path_is_read_in_its_ordinary_spelling() {
@@ -427,13 +427,13 @@ mod tests {
         let mut p = Project::new("t");
         let id = p.add_item(
             "a",
-            filmcraft_project::Label::Blue,
-            filmcraft_project::ItemKind::Media(Box::new(filmcraft_project::MediaClip {
+            hopecut_pro_project::Label::Blue,
+            hopecut_pro_project::ItemKind::Media(Box::new(hopecut_pro_project::MediaClip {
                 media: MediaRef::File { path: "media/a.mp4".into() },
-                info: filmcraft_media::MediaInfo {
+                info: hopecut_pro_media::MediaInfo {
                     name: "a.mp4".into(),
-                    kind: filmcraft_media::MediaKind::Movie,
-                    duration: filmcraft_time::Tick(1),
+                    kind: hopecut_pro_media::MediaKind::Movie,
+                    duration: hopecut_pro_time::Tick(1),
                     video: None,
                     audio_streams: vec![],
                     container: String::new(),
@@ -477,10 +477,10 @@ mod tests {
         let dir = std::env::temp_dir().join("films");
         let doc = dir.join("cut.fcproj");
         let mut p = Project::new("t");
-        let info = filmcraft_media::MediaInfo {
+        let info = hopecut_pro_media::MediaInfo {
             name: "a.mp4".into(),
-            kind: filmcraft_media::MediaKind::Movie,
-            duration: filmcraft_time::Tick(1),
+            kind: hopecut_pro_media::MediaKind::Movie,
+            duration: hopecut_pro_time::Tick(1),
             video: None,
             audio_streams: vec![],
             container: String::new(),
@@ -490,8 +490,8 @@ mod tests {
         };
         let id = p.add_item(
             "a",
-            filmcraft_project::Label::Blue,
-            filmcraft_project::ItemKind::Media(Box::new(filmcraft_project::MediaClip {
+            hopecut_pro_project::Label::Blue,
+            hopecut_pro_project::ItemKind::Media(Box::new(hopecut_pro_project::MediaClip {
                 media: MediaRef::File { path: dir.join("a.mp4").to_string_lossy().into_owned() },
                 info,
                 interpret: Default::default(),

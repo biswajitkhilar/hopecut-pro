@@ -1,5 +1,5 @@
 [package]
-name = "filmcraft-color"
+name = "hopecut-pro-color"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,9 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-craft-color = { workspace = true }
+webyt-color = { workspace = true }
 # The HLG system gamma and the BT.2100 HLG OOTF, which takes HLG to SDR.
-craft-color-transform = { workspace = true }
+webyt-color-transform = { workspace = true }
 serde = { workspace = true }
 
 [dev-dependencies]

@@ -1,4 +1,4 @@
-# Contributing to FilmCraft
+# Contributing to HopeCUT Pro
 
 Thanks for helping. Before you start:
 

@@ -1,12 +1,12 @@
 //! Keyboard shortcuts as data: the active key bindings, the saved sets and the `shortcuts.*`
 //! commands (Edit ▸ Keyboard Shortcuts…, and the same operations for agents over MCP).
 //!
-//! The model is `craft::keymap`: a [`Keymap`] over the command catalog, the user's changes as
+//! The model is `webyt::keymap`: a [`Keymap`] over the command catalog, the user's changes as
 //! [`Overrides`], the saved sets as [`Profiles`] (one file, `Keyboard Shortcuts/profiles.json`), and
 //! undo and redo as steps that keep the overrides with the set they belong to. A binding is a trigger in a scope: application-wide or for
 //! one panel (panel shortcuts apply while that panel has focus and override application ones).
 //!
-//! Built-in sets: **FilmCraft Default** (each command's default plus the Premiere-default audit,
+//! Built-in sets: **HopeCUT Pro Default** (each command's default plus the Premiere-default audit,
 //! see [`Shortcuts::audit`]), **Premiere Pro Compatible**, **Final Cut Pro Compatible**,
 //! **Avid Media Composer Compatible** and the A/B/T edit preset ([`crate::shortcut_presets`]); each is the overrides that
 //! apply its table to the defaults.
@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::keymap::{
+use webyt::keymap::{
     Active, Binding, Chord, CommandDef, CommandRef, ConflictKind, Keymap, Lookup, Overrides, Platform, Policy, Profiles, Scope, Scopes, Trigger,
 };
 use serde::{Deserialize, Serialize};
@@ -65,7 +65,7 @@ pub fn panel_label(name: &str) -> &str {
     }
 }
 
-pub const DEFAULT_PRESET: &str = "FilmCraft Default";
+pub const DEFAULT_PRESET: &str = "HopeCUT Pro Default";
 pub const PREMIERE_PRESET: &str = "Premiere Pro Compatible";
 pub const FCP_PRESET: &str = "Final Cut Pro Compatible";
 pub const AVID_PRESET: &str = "Avid Media Composer Compatible";
@@ -73,7 +73,7 @@ pub const RESOLVE_PRESET: &str = "Edit (A B T, F9 F10)";
 pub const BUILTIN_PRESETS: [&str; 5] = [DEFAULT_PRESET, PREMIERE_PRESET, FCP_PRESET, AVID_PRESET, RESOLVE_PRESET];
 
 /// The `format` tag of the per-set files earlier versions wrote.
-const FILE_FORMAT: &str = "filmcraft-keyboard-shortcuts";
+const FILE_FORMAT: &str = "hopecut-pro-keyboard-shortcuts";
 const DIR_NAME: &str = "Keyboard Shortcuts";
 const PROFILES_FILE: &str = "profiles.json";
 /// The earlier versions' active-set file, read when migrating.
@@ -362,7 +362,7 @@ fn builtin_sets(catalog: &[CommandDef], platform: Platform) -> Vec<(&'static str
 struct PresetFile {
     format: String,
     name: String,
-    /// The OS the key names were written for; None = canonical (FilmCraft) notation.
+    /// The OS the key names were written for; None = canonical (HopeCUT Pro) notation.
     #[serde(default)]
     platform: Option<String>,
     /// `active.json` only: the active set differs from the preset it started from.
@@ -426,11 +426,11 @@ fn read_text(path: &Path) -> std::result::Result<String, String> {
 fn read_legacy(path: &Path) -> std::result::Result<PresetFile, String> {
     let text = read_text(path)?;
     let f = serde_json::from_str::<PresetFile>(&text).map_err(|e| e.to_string())?;
-    if f.format == FILE_FORMAT { Ok(f) } else { Err("not a FilmCraft keyboard shortcuts file".into()) }
+    if f.format == FILE_FORMAT { Ok(f) } else { Err("not a HopeCUT Pro keyboard shortcuts file".into()) }
 }
 
 /// The custom set an imported file becomes: the set's own name, else "Imported"; never a built-in
-/// set's, which would hide it from the list (an exported "FilmCraft Default" imported again, #2489):
+/// set's, which would hide it from the list (an exported "HopeCUT Pro Default" imported again, #2489):
 /// that one gets " (Imported)".
 fn import_name(name: &str) -> String {
     let name = name.trim();
@@ -442,7 +442,7 @@ fn write_text(path: &Path, text: &str) -> std::result::Result<(), String> {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
-    filmcraft_format::atomic_write(path, text.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))
+    hopecut_pro_format::atomic_write(path, text.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The active key bindings, the saved sets and their editing history.
@@ -549,7 +549,7 @@ impl Shortcuts {
 
     /// The keymap, the profiles and the built-in sets, for the shortcuts dialog to edit; it calls
     /// [`Self::notify_changed`] when it changes them.
-    pub fn edit(&mut self) -> (&mut Keymap, &mut Profiles, &craft::keymap::Builtins<'static>) {
+    pub fn edit(&mut self) -> (&mut Keymap, &mut Profiles, &webyt::keymap::Builtins<'static>) {
         let keymap = match &mut self.before_preview {
             Some(committed) => committed,
             None => &mut self.keymap,
@@ -758,7 +758,7 @@ impl Shortcuts {
         dropped
     }
 
-    /// The Mac Control keys of the built-in sets: FilmCraft's defaults on macOS and the other sets' tables.
+    /// The Mac Control keys of the built-in sets: HopeCUT Pro's defaults on macOS and the other sets' tables.
     fn mac_control_keys(&self) -> Vec<(CommandRef, Binding)> {
         let mut keys: Vec<(CommandRef, Binding)> =
             self.catalog_for(Platform::Mac).into_iter().flat_map(|d| d.defaults.into_iter().map(move |b| (d.command.clone(), b))).collect();
@@ -890,7 +890,7 @@ impl Shortcuts {
         }
     }
 
-    /// Default bindings of every known command, plus FilmCraft's panel shortcuts: (command, keys, panel).
+    /// Default bindings of every known command, plus HopeCUT Pro's panel shortcuts: (command, keys, panel).
     fn base_defaults(&self) -> Vec<(String, String, Option<String>)> {
         let mut out = Vec::new();
         for c in self.commands() {
@@ -898,7 +898,7 @@ impl Shortcuts {
                 out.push((c.id.clone(), k.clone(), p.clone()));
             }
         }
-        for (c, k, p) in presets::FILMCRAFT_PANEL.iter().chain(presets::PREMIERE_PANEL) {
+        for (c, k, p) in presets::HOPECUT_PRO_PANEL.iter().chain(presets::PREMIERE_PANEL) {
             if self.known(c) {
                 out.push((c.to_string(), k.to_string(), panel_opt(p).map(str::to_string)));
             }
@@ -906,7 +906,7 @@ impl Shortcuts {
         out
     }
 
-    /// Premiere-default entries FilmCraft Default adopts on this platform: commands with no shortcut
+    /// Premiere-default entries HopeCUT Pro Default adopts on this platform: commands with no shortcut
     /// of their own whose Premiere key is free in that context.
     pub fn audit(&self) -> Vec<(String, String, Option<String>)> {
         self.audit_for(&self.base_defaults(), self.keymap.platform())
@@ -933,7 +933,7 @@ impl Shortcuts {
         added
     }
 
-    /// The catalog on `platform`: every command with its defaults (its own, FilmCraft's panel keys
+    /// The catalog on `platform`: every command with its defaults (its own, HopeCUT Pro's panel keys
     /// and the audit's).
     fn catalog_for(&self, platform: Platform) -> Vec<CommandDef> {
         let base = self.base_defaults();
@@ -1212,7 +1212,7 @@ impl Shortcuts {
         let family = family(command);
         let home = Scope::app();
         let ctx = scope.clone().unwrap_or_else(Scope::app);
-        let taken = self.edit_keys(|k| -> std::result::Result<Vec<craft::keymap::Holder>, String> {
+        let taken = self.edit_keys(|k| -> std::result::Result<Vec<webyt::keymap::Holder>, String> {
             let before: Vec<Binding> = family.iter().flat_map(|c| k.bindings(c)).collect();
             let assigned = k.assign(&cmd, bound.clone(), policy).map_err(|e| format!("{e:?}"))?;
             if !add {
@@ -1574,7 +1574,7 @@ pub fn commands() -> Vec<CommandSpec> {
 
 #[cfg(test)]
 mod naming_tests {
-    use craft::keymap::{CommandRef, Keymap, Platform, Scope};
+    use webyt::keymap::{CommandRef, Keymap, Platform, Scope};
 
     use super::{CommandInfo, LegacyBinding, PresetFile, Shortcuts, check_panel, scopes};
 

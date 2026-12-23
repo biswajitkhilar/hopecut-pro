@@ -19,8 +19,8 @@ fn linked_cut() -> (Session, [(ClipId, ClipId); 2]) {
 
 #[test]
 fn shortened_fades_leave_the_neighbour_or_gap_visible_and_undo_together() {
-    use filmcraft_project::{Transition, TransitionId};
-    use filmcraft_render::{RenderOptions, plan};
+    use hopecut_pro_project::{Transition, TransitionId};
+    use hopecut_pro_render::{RenderOptions, plan};
 
     for ripple in [true, false] {
         let mut s = Session::default();
@@ -33,12 +33,12 @@ fn shortened_fades_leave_the_neighbour_or_gap_visible_and_undo_together() {
         let track = &s.active_sequence().unwrap().video_tracks[0];
         let (track, red, green) = (track.id, track.items[0].id, track.items[1].id);
         s.edit_sequence("Add fade", |seq, ctx, _| {
-            filmcraft_edit::add_transition(
+            hopecut_pro_edit::add_transition(
                 seq,
                 track,
                 Transition {
                     id: TransitionId(0),
-                    effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+                    effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
                     start: Tick::ZERO,
                     duration: rate.tick_of(6),
                     from: None,
@@ -544,12 +544,12 @@ fn trim_delta_stops_at_the_end_of_the_media() {
     let mut s = demo();
     let last = *v1(&s).last().unwrap();
     let clip = ClipId(last.0);
-    let far = Tick(3600 * filmcraft_time::TICKS_PER_SECOND);
-    let shown = commands::trim_delta(&s, clip, filmcraft_edit::Edge::Out, filmcraft_edit::TrimMode::Regular, far).unwrap();
+    let far = Tick(3600 * hopecut_pro_time::TICKS_PER_SECOND);
+    let shown = commands::trim_delta(&s, clip, hopecut_pro_edit::Edge::Out, hopecut_pro_edit::TrimMode::Regular, far).unwrap();
     assert!(Tick::ZERO < shown && shown < far, "clamped to the media left after the clip: {shown:?}");
     let r = s.execute("timeline.trim", json!({"clip": last.0, "edge": "out", "mode": "regular", "delta": far.0})).unwrap();
     assert_eq!(r["delta"], json!(shown.0), "the preview and the trim agree");
     let small = s.sequence_rate().frame_duration();
-    let back = commands::trim_delta(&s, clip, filmcraft_edit::Edge::Out, filmcraft_edit::TrimMode::Regular, -small).unwrap();
+    let back = commands::trim_delta(&s, clip, hopecut_pro_edit::Edge::Out, hopecut_pro_edit::TrimMode::Regular, -small).unwrap();
     assert_eq!(back, -small, "a trim within the media is not clamped");
 }

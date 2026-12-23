@@ -1,22 +1,22 @@
 //! The Timeline's empty state: shown while no sequence is open. It offers the demo project and
 //! takes project items and files to make the first sequence.
 
-use craft::theme::Variant;
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Props as _, Show as _};
-use craft::ui::display::{Shade, Text};
-use craft::ui::runtime::drag::{DropZone, OsFiles, zone_target};
+use webyt::theme::Variant;
+use webyt::ui::buttons::Button;
+use webyt::ui::contract::{Props as _, Show as _};
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::runtime::drag::{DropZone, OsFiles, zone_target};
 use egui::Ui;
 use serde_json::json;
 
 use super::drops::{self, EmptyDrop};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::drag::DragPayload;
 
 /// Shows the empty-state body and registers its drop zones, one per payload type.
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut Ui) {
+pub(crate) fn show(app: &mut HopeCutApp, ui: &mut Ui) {
     let room = ui.available_rect_before_wrap();
-    let has_sequence = app.session.project.items.values().any(|i| matches!(i.kind, filmcraft_project::ItemKind::Sequence(_)));
+    let has_sequence = app.session.project.items.values().any(|i| matches!(i.kind, hopecut_pro_project::ItemKind::Sequence(_)));
     let mut open_demo = false;
     {
         let demo = Button::new(tl!("Open Demo Project")).variant(Variant::PRIMARY).automation_key("timeline.openDemo");

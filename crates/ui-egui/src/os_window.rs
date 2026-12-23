@@ -1,4 +1,4 @@
-//! The app id every HopeCut Pro OS window carries — the main window, and any extra window built
+//! The app id every HopeCUT Pro OS window carries — the main window, and any extra window built
 //! with [`builder`] — plus the immutable launch identity the desktop selects before any UI
 //! service exists. Without an app id Wayland compositors' window rules and docks have nothing to
 //! match, and a Nightly window would be indistinguishable from stable.
@@ -53,8 +53,8 @@ pub fn app_id() -> &'static str {
 
 pub const fn name_for(identity: LaunchIdentity) -> &'static str {
     match identity {
-        LaunchIdentity::Stable => "HopeCut Pro",
-        LaunchIdentity::NightlyV1 => "HopeCut Pro Nightly",
+        LaunchIdentity::Stable => "HopeCUT Pro",
+        LaunchIdentity::NightlyV1 => "HopeCUT Pro Nightly",
     }
 }
 
@@ -62,8 +62,7 @@ pub fn name() -> &'static str {
     name_for(identity())
 }
 
-/// The version the UI shows (About): "26.1.0.0" is the HopeCut Pro display version;
-/// the compiled semver is 26.1.0 (4-part versions are not valid semver).
+/// Four-part Windows display version for About and the desktop CLI.
 pub const HOPECUT_DISPLAY_VERSION: &str = "0.21.4.0";
 
 /// The version the UI shows (About): the exact compiled identity, announced by the desktop app.

@@ -2,13 +2,13 @@
 
 A lined script shows which takes cover each line of dialogue or action. Use it to find an actor’s reading, compare it with another take, or see where a character is offscreen.
 
-Open **Window → Lined Script**. The built-in **Help** tab is a practice script with FilmCraft’s sample footage. The opening exchange has two takes to compare. Each step has its own setup. Desert Dunes shows partial coverage. Its first candle covers USER’s question, and the second includes HELP’s reply. Misty Forest continues to the last line, with marks for both speakers in the final exchange. Neon Loop shows three resets from one source, each cued to a different point in the clip. Double-click a mark beside the opening dialogue, then press **Space** in Source to play. Try the same line on the other candle to compare takes. You can edit Help and add marks while you practice. Those edits reset when you leave the tab or reopen the project.
+Open **Window → Lined Script**. The built-in **Help** tab is a practice script with HopeCUT Pro’s sample footage. The opening exchange has two takes to compare. Each step has its own setup. Desert Dunes shows partial coverage. Its first candle covers USER’s question, and the second includes HELP’s reply. Misty Forest continues to the last line, with marks for both speakers in the final exchange. Neon Loop shows three resets from one source, each cued to a different point in the clip. Double-click a mark beside the opening dialogue, then press **Space** in Source to play. Try the same line on the other candle to compare takes. You can edit Help and add marks while you practice. Those edits reset when you leave the tab or reopen the project.
 
 ## Open and organize scripts
 
 - Choose **Import** to open a UTF-8 plain-text screenplay. Each hard line break becomes a script row. Five empty rows above the text leave room for setup thumbnails. Long rows wrap when the panel narrows and keep their marks.
 - Choose **Blank** to type or paste a script. Edit mode turns on and the caret starts on row 5, below four empty rows. With Edit on, press **F2** on a focused row to edit its text.
-- Double-click a script in **Project** to open its tab. Drag tabs to reorder them. With a tab focused, use Left or Right to switch tabs and Shift+Left or Shift+Right to move the tab. Escape cancels a drag. FilmCraft remembers the tabs, their order and the active script when you save the project.
+- Double-click a script in **Project** to open its tab. Drag tabs to reorder them. With a tab focused, use Left or Right to switch tabs and Shift+Left or Shift+Right to move the tab. Escape cancels a drag. HopeCUT Pro remembers the tabs, their order and the active script when you save the project.
 - Click the **×** beside the active tab’s name to close it. You can reopen the script from Project. Help returns when the last script closes, or you can choose **? → Show Help script** at any time.
 
 ## Add takes and read their numbers
@@ -64,4 +64,4 @@ Shortening a candle hides annotations outside its coverage. Extend it again to r
 
 To delete a whole script, select it in **Project** and press Delete or choose **Clear** from its context menu. Use **Edit → Undo** to recover it while the deletion is in the project history. The built-in Help tab can be closed and reopened from **?**.
 
-If a candle’s source goes offline or is deleted, drop the replacement clip on its candle or thumbnail, or choose **Rebind to Selected Project Clip**. FilmCraft uses source identity or a footage fingerprint to reconnect matching candles across scripts. Review the replacement if it changes the footage or excludes existing marks.
+If a candle’s source goes offline or is deleted, drop the replacement clip on its candle or thumbnail, or choose **Rebind to Selected Project Clip**. HopeCUT Pro uses source identity or a footage fingerprint to reconnect matching candles across scripts. Review the replacement if it changes the footage or excludes existing marks.

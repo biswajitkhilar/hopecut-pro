@@ -1,6 +1,6 @@
 //! Native AVIF stills. A numbered sequence consists of independent still files.
 
-use craft_image_codecs::{DecodeOptions, Format, Limits, decode_as_with, ftyp_brands};
+use webyt_image_codecs::{DecodeOptions, Format, Limits, decode_as_with, ftyp_brands};
 use image::metadata::Orientation;
 
 use super::{MAX_PIXELS, Raster};
@@ -23,7 +23,7 @@ pub(super) fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
     let image = decode_as_with(Format::Avif, bytes, &options).map_err(error)?;
     // The decoder already applied the container crop and orientation. Convert to the
     // same straight sRGB representation for stills and every frame of a sequence.
-    let rgba = image.to_display_rgba8(craft_cms::builtin::srgb(), craft_cms::TransformOptions::default(), &limits).map_err(error)?;
+    let rgba = image.to_display_rgba8(webyt_cms::builtin::srgb(), webyt_cms::TransformOptions::default(), &limits).map_err(error)?;
     Ok(Raster {
         width: image.width(),
         height: image.height(),

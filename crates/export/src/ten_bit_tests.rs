@@ -3,13 +3,13 @@
 
 use super::*;
 use crate::pipeline::{Pipeline, srgb_floats};
-use filmcraft_color::ColorInfo;
-use filmcraft_frame::{AudioBuffer, Chroma, PixelData, VideoFrame};
-use filmcraft_media::generators::GeneratorSource;
-use filmcraft_media::{FrameRequest, Generator, MediaError, MediaInfo, MediaSource};
-use filmcraft_project::{ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
-use filmcraft_render::{Image, SourceMap};
-use filmcraft_time::TICKS_PER_SECOND;
+use hopecut_pro_color::ColorInfo;
+use hopecut_pro_frame::{AudioBuffer, Chroma, PixelData, VideoFrame};
+use hopecut_pro_media::generators::GeneratorSource;
+use hopecut_pro_media::{FrameRequest, Generator, MediaError, MediaInfo, MediaSource};
+use hopecut_pro_project::{ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
+use hopecut_pro_render::{Image, SourceMap};
+use hopecut_pro_time::TICKS_PER_SECOND;
 
 const W: u32 = 1024;
 const H: u32 = 128;
@@ -21,20 +21,20 @@ impl MediaSource for Ramp {
     fn info(&self) -> &MediaInfo {
         &self.0
     }
-    fn video_frame(&self, _: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, _: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
         let row = (0..W).map(|x| (64 + 876 * x / (W - 1)) as u16);
         let y: Vec<u16> = (0..H).flat_map(|_| row.clone()).collect();
         let c = Arc::new(vec![512u16; (W / 2 * H) as usize]);
         let data = PixelData::Yuv16 { planes: [Arc::new(y), c.clone(), c], chroma: Chroma::C422, bits: 10, alpha: None };
         Ok(Arc::new(VideoFrame { width: W, height: H, data, color: ColorInfo::REC709, par: (1, 1), pts: Tick::ZERO }))
     }
-    fn audio(&self, _: i64, _: usize, _: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio(&self, _: i64, _: usize, _: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         Err(MediaError::NoStream("audio"))
     }
 }
 
 /// One clip over a whole sequence: a source made from the info of a generator of the same size.
-fn project_of(color: [f32; 4], source: impl Fn(&GeneratorSource) -> filmcraft_media::SharedSource) -> (Arc<Project>, ItemId, SourceMap) {
+fn project_of(color: [f32; 4], source: impl Fn(&GeneratorSource) -> hopecut_pro_media::SharedSource) -> (Arc<Project>, ItemId, SourceMap) {
     let r = FrameRate::FPS_24;
     let g = GeneratorSource::new(Generator::ColorMatte { color }, W, H, r, Tick(TICKS_PER_SECOND));
     let info = g.info().clone();
@@ -74,7 +74,7 @@ fn settings(format: Format, name: &str) -> ExportSettings {
 /// Distinct luma codes, in 10 bits, on the middle row of the exported file's first frame.
 fn luma_levels(s: &ExportSettings) -> usize {
     let bytes: Arc<[u8]> = std::fs::read(&s.path).unwrap().into();
-    let src = filmcraft_codecs::open_bytes(&s.path, bytes).unwrap();
+    let src = hopecut_pro_codecs::open_bytes(&s.path, bytes).unwrap();
     let f = src.video_frame(FrameRequest::full(Tick::ZERO)).unwrap();
     let (w, row) = (f.width as usize, f.height as usize / 2);
     let mut codes: Vec<u32> = match &f.data {
@@ -167,7 +167,7 @@ fn float_frames_are_the_rgba8_picture_with_more_precision() {
 /// [`Pipeline::frame`] returns, whichever buffers a frame keeps.
 #[test]
 fn frame_bytes_is_what_a_frame_holds() {
-    use filmcraft_color::{ColorPipeline, WorkingSpace};
+    use hopecut_pro_color::{ColorPipeline, WorkingSpace};
     let (sdr, seq, m) = ramp();
     let mut hdr = (*sdr).clone();
     hdr.sequence_mut(seq).unwrap().settings.color = ColorPipeline { working: WorkingSpace::Rec2100Pq, ..ColorPipeline::REC709 };
@@ -228,12 +228,12 @@ fn float_frames_stay_in_range_on_values_out_of_range() {
         f32::NAN,
     ]);
     let opaque = srgb_floats(&img, false);
-    let white = filmcraft_color::linear_to_srgb(1.0);
+    let white = hopecut_pro_color::linear_to_srgb(1.0);
     assert_eq!(&opaque[..6], &[white, 0.0, 0.0, white, 0.0, 0.0]);
     assert!(opaque.iter().all(|v| (0.0..=1.0).contains(v)), "{opaque:?}");
     let straight = srgb_floats(&img, true);
     assert_eq!(&straight[6..9], &[0.0; 3], "alpha 0 has no colour");
-    assert_eq!(&straight[9..12], &[filmcraft_color::linear_to_srgb(1.0), filmcraft_color::linear_to_srgb(0.5), 0.0], "half alpha divides");
+    assert_eq!(&straight[9..12], &[hopecut_pro_color::linear_to_srgb(1.0), hopecut_pro_color::linear_to_srgb(0.5), 0.0], "half alpha divides");
     assert!(straight.iter().all(|v| (0.0..=1.0).contains(v)), "{straight:?}");
     assert!(srgb_floats(&Image::new(0, 0), false).is_empty());
 }

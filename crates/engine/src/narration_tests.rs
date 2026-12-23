@@ -2,13 +2,13 @@
 //! their clip length when edited, and are one exact undo step.
 
 use super::*;
-use filmcraft_project::{ClipId, ItemId};
+use hopecut_pro_project::{ClipId, ItemId};
 use serde_json::json;
 
-const RATE: i64 = filmcraft_tts::SAMPLE_RATE as i64;
+const RATE: i64 = hopecut_pro_tts::SAMPLE_RATE as i64;
 
 fn tmp(name: &str) -> String {
-    let d = std::env::temp_dir().join(format!("filmcraft-tts-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("hopecut-pro-tts-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     d.to_string_lossy().into_owned()
 }
@@ -37,11 +37,11 @@ fn wav_samples(path: &str) -> Vec<f32> {
     panic!("no data chunk in {path}");
 }
 
-fn clip(s: &Session, id: u64) -> filmcraft_project::TrackItem {
+fn clip(s: &Session, id: u64) -> hopecut_pro_project::TrackItem {
     s.active_sequence().unwrap().find_item(ClipId(id)).unwrap().1.clone()
 }
 
-fn all_clips(s: &Session) -> Vec<filmcraft_project::TrackItem> {
+fn all_clips(s: &Session) -> Vec<hopecut_pro_project::TrackItem> {
     s.active_sequence().unwrap().all_tracks().flat_map(|t| t.items.clone()).collect()
 }
 
@@ -65,7 +65,7 @@ fn create_places_the_narration_at_the_playhead_as_one_undo_step() {
     assert!(t0 > Tick::ZERO);
     let before = all_clips(&s);
     let undo0 = s.history.undo.len();
-    let r = s.execute("tts.create", json!({"text": "Welcome to FilmCraft.", "voice": "basic-male", "pitch": "low", "pace": 1.2, "dir": dir})).unwrap();
+    let r = s.execute("tts.create", json!({"text": "Welcome to HopeCUT Pro.", "voice": "basic-male", "pitch": "low", "pace": 1.2, "dir": dir})).unwrap();
     let c = clip(&s, r["clip"].as_u64().unwrap());
     assert_eq!(c.start, t0);
     // the clip is exactly as long as the speech (sample-exact) and plays it from the start
@@ -74,7 +74,7 @@ fn create_places_the_narration_at_the_playhead_as_one_undo_step() {
     assert_eq!(c.source_in, Tick::ZERO);
     assert_eq!(r["speechDuration"], c.duration.0);
     let n = s.project.narrations.get(&ItemId(r["item"].as_u64().unwrap())).unwrap();
-    assert_eq!((n.text.as_str(), n.voice.as_str(), n.pitch, n.pace), ("Welcome to FilmCraft.", "basic-male", VocalPitch::Low, 1.2));
+    assert_eq!((n.text.as_str(), n.voice.as_str(), n.pitch, n.pace), ("Welcome to HopeCUT Pro.", "basic-male", VocalPitch::Low, 1.2));
     assert_eq!(n.speech_duration, c.duration);
     assert_eq!(s.state.selection, vec![c.id]);
     // nothing that was there before moved or changed
@@ -95,8 +95,8 @@ fn create_places_the_narration_at_the_playhead_as_one_undo_step() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-use filmcraft_project::VocalPitch;
-use filmcraft_time::Tick;
+use hopecut_pro_project::VocalPitch;
+use hopecut_pro_time::Tick;
 
 #[test]
 fn create_never_overwrites_and_adds_a_track_when_every_track_is_busy() {
@@ -180,8 +180,8 @@ fn editing_next_to_a_refused_stored_path_uses_the_generated_media_folder() {
     let c0 = clip(&s, r["clip"].as_u64().unwrap());
     let url = "jar:narration.wav".to_string();
     s.edit("relink", |pr, _| {
-        if let Some(filmcraft_project::ItemKind::Media(m)) = pr.item_mut(c0.item).map(|it| &mut it.kind) {
-            m.media = filmcraft_project::MediaRef::File { path: url.clone() };
+        if let Some(hopecut_pro_project::ItemKind::Media(m)) = pr.item_mut(c0.item).map(|it| &mut it.kind) {
+            m.media = hopecut_pro_project::MediaRef::File { path: url.clone() };
         }
         Ok(())
     })
@@ -353,13 +353,13 @@ fn narrations_survive_save_and_reload() {
     let mut s = demo();
     let dir = tmp("save");
     let r = s.execute("tts.create", json!({"text": "Saved [pause 500ms] and loaded.", "pitch": "extraLow", "time": 0, "dir": dir})).unwrap();
-    let bytes = filmcraft_format::encode(&s.project, false);
-    let loaded = filmcraft_format::decode(&bytes).unwrap();
+    let bytes = hopecut_pro_format::encode(&s.project, false);
+    let loaded = hopecut_pro_format::decode(&bytes).unwrap();
     assert_eq!(loaded.project.narrations, s.project.narrations);
     let n = loaded.project.narrations.get(&ItemId(r["item"].as_u64().unwrap())).unwrap();
     assert_eq!((n.text.as_str(), n.pitch), ("Saved [pause 500ms] and loaded.", VocalPitch::ExtraLow));
     // a project without narrations writes no `narrations` key (older files are unchanged)
-    let plain = String::from_utf8(filmcraft_format::encode(&demo().project, false)).unwrap();
+    let plain = String::from_utf8(hopecut_pro_format::encode(&demo().project, false)).unwrap();
     assert!(!plain.contains("narrations"));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -378,7 +378,7 @@ fn the_narration_is_heard_in_the_mix() {
     }
     let provider = s.media.provider(s.project.clone(), s.services.clone());
     let sr = s.active_sequence().unwrap().settings.sample_rate as usize;
-    let mix = filmcraft_render::audio::mix_sequence(&s.project, s.active_sequence().unwrap(), 0, sr, &provider).channels;
+    let mix = hopecut_pro_render::audio::mix_sequence(&s.project, s.active_sequence().unwrap(), 0, sr, &provider).channels;
     let rms = (mix[0].iter().map(|x| f64::from(x * x)).sum::<f64>() / sr as f64).sqrt();
     assert!(rms > 0.01, "narration audible, rms {rms}");
     let _ = std::fs::remove_dir_all(&dir);
@@ -434,13 +434,13 @@ fn natural_voices_are_listed_and_explain_what_is_missing() {
 }
 
 /// Starts `tts.downloadVoices` and cancels it before the 336 MB model lands. Run with
-/// `FILMCRAFT_DATA_DIR` set to a throwaway directory so a cancelled fetch cannot write into a
+/// `HOPECUT_PRO_DATA_DIR` set to a throwaway directory so a cancelled fetch cannot write into a
 /// real user models folder.
 #[cfg(feature = "neural-voices")]
 #[test]
-#[ignore = "starts a real download; run with FILMCRAFT_DATA_DIR in a throwaway directory"]
+#[ignore = "starts a real download; run with HOPECUT_PRO_DATA_DIR in a throwaway directory"]
 fn download_voices_is_accepted_when_the_build_includes_natural_voices() {
-    let data = std::env::var_os("FILMCRAFT_DATA_DIR").expect("set FILMCRAFT_DATA_DIR to a throwaway directory");
+    let data = std::env::var_os("HOPECUT_PRO_DATA_DIR").expect("set HOPECUT_PRO_DATA_DIR to a throwaway directory");
     let _ = std::fs::create_dir_all(&data);
     let mut s = demo();
     assert!(crate::narration::natural_voices_available());

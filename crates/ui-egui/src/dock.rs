@@ -5,9 +5,9 @@
 use egui::{Rect, pos2, vec2};
 use serde::{Deserialize, Serialize};
 
-use craft::behavior::dock::SplitSize;
-use craft::behavior::dock::{Action, Floating, NamedWorkspace, Node, WorkspaceDeletes, WorkspaceEdits, WorkspaceOrder, WorkspaceSet};
-use craft::behavior::flow::Axis;
+use webyt::behavior::dock::SplitSize;
+use webyt::behavior::dock::{Action, Floating, NamedWorkspace, Node, WorkspaceDeletes, WorkspaceEdits, WorkspaceOrder, WorkspaceSet};
+use webyt::behavior::flow::Axis;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PanelKind {
@@ -152,9 +152,9 @@ impl PanelKind {
 }
 
 /// A HopeCUT Pro panel arrangement: craft-ui's frame tree and floating windows.
-pub type Layout = craft::behavior::dock::Layout<PanelKind>;
+pub type Layout = webyt::behavior::dock::Layout<PanelKind>;
 /// What a saved workspace stores: its layout, closed panels and lock.
-pub type Workspace = craft::behavior::dock::Workspace<PanelKind>;
+pub type Workspace = webyt::behavior::dock::Workspace<PanelKind>;
 
 /// The rect saved as `[x, y, width, height]`.
 pub fn rect_of([x, y, width, height]: [f32; 4]) -> Rect {
@@ -178,7 +178,7 @@ fn vsplit(size: SplitSize, a: Node<PanelKind>, b: Node<PanelKind>) -> Node<Panel
 
 /// Display label for a panel or shortcut context.
 pub fn display_name(name: &str) -> &str {
-    filmcraft_engine::shortcuts::panel_label(name)
+    hopecut_pro_engine::shortcuts::panel_label(name)
 }
 
 pub const WORKSPACES: [&str; 11] =
@@ -938,7 +938,7 @@ pub trait LayoutExt {
 
 impl LayoutExt for Layout {
     fn is_visible(&self, panel: PanelKind) -> bool {
-        self.panel_state(&panel) == craft::behavior::dock::PanelState::Front
+        self.panel_state(&panel) == webyt::behavior::dock::PanelState::Front
     }
 
     fn is_docked(&self, panel: PanelKind) -> bool {

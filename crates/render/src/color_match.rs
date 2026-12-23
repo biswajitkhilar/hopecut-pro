@@ -16,9 +16,9 @@
 //!    ([`crate::effects::apply`]), so the result is an ordinary, editable grade. A small penalty
 //!    on the parameters keeps the grade minimal when the statistics are already close.
 
-use filmcraft_geom::Vec2;
-use filmcraft_project::{EffectInstance, ParamValue};
-use filmcraft_time::Tick;
+use hopecut_pro_geom::Vec2;
+use hopecut_pro_project::{EffectInstance, ParamValue};
+use hopecut_pro_time::Tick;
 
 use crate::Image;
 use crate::effects::{FxCtx, apply};
@@ -166,7 +166,7 @@ pub struct Match {
 fn set_params(base: &EffectInstance, x: &[f32; 10]) -> EffectInstance {
     let mut e = base.clone();
     let mut put = |id: &str, v: ParamValue| {
-        let prm = e.params.entry(id.to_string()).or_insert_with(|| filmcraft_project::Param::new(v.clone()));
+        let prm = e.params.entry(id.to_string()).or_insert_with(|| hopecut_pro_project::Param::new(v.clone()));
         prm.value = v;
     };
     put("wheel_shadows", ParamValue::Vec2(Vec2::new(x[0] as f64, x[1] as f64)));
@@ -194,7 +194,7 @@ fn graded_stats(img: &Image, base: &EffectInstance, t: Tick, x: &[f32; 10], skin
         project: None,
         env: None,
         frame_rate: 24.0,
-        working: filmcraft_color::WorkingSpace::Rec709,
+        working: hopecut_pro_color::WorkingSpace::Rec709,
     };
     apply(&mut g, &set_params(base, x), &cx);
     stats(&g, skin_protect)
@@ -330,7 +330,7 @@ fn solve_linear(mut a: [[f64; 10]; 10], mut b: [f64; 10]) -> Option<[f64; 10]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filmcraft_project::find_effect;
+    use hopecut_pro_project::find_effect;
 
     /// A synthetic frame: a lightness ramp with colour patches and a skin-tone block.
     fn frame(skin: bool) -> Image {
@@ -367,7 +367,7 @@ mod tests {
             project: None,
             env: None,
             frame_rate: 24.0,
-            working: filmcraft_color::WorkingSpace::Rec709,
+            working: hopecut_pro_color::WorkingSpace::Rec709,
         };
         apply(&mut g, &set_params(base, &x), &cx);
         g
@@ -471,7 +471,7 @@ mod tests {
     #[test]
     fn matching_uses_the_curve_keyframed_at_the_frame_time() {
         let lumetri = find_effect("lumetri").unwrap();
-        let later = Tick(4 * filmcraft_time::TICKS_PER_SECOND);
+        let later = Tick(4 * hopecut_pro_time::TICKS_PER_SECOND);
         let (first, second) = (vec![[0.0, 0.0], [0.5, 0.85], [1.0, 1.0]], vec![[0.0, 0.0], [0.5, 0.15], [1.0, 1.0]]);
         let with_curve = |curve: &[[f32; 2]]| {
             let mut e = lumetri.instance();

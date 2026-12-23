@@ -1,10 +1,10 @@
 //! `scopes.read`: Video Scopes as numbers (M8.9), so agents can check colour without looking.
 //! It renders the active sequence at the playhead (or `time`), computes the scopes with
-//! `filmcraft-scopes` and returns levels in percent (per channel and per column range), histogram
+//! `hopecut-pro-scopes` and returns levels in percent (per channel and per column range), histogram
 //! bins, and the densest vectorscope spots with their angle and saturation.
 
-use filmcraft_scopes::{self as scopes, ColorSpace, ParadeType, Params, ScopeKind, Signal, WaveformType, summary};
-use filmcraft_time::Tick;
+use hopecut_pro_scopes::{self as scopes, ColorSpace, ParadeType, Params, ScopeKind, Signal, WaveformType, summary};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, bad, bool_p, has_seq, str_p, time_p, u64_p};
@@ -21,20 +21,20 @@ pub fn scope_signal(s: &Session, t: Tick, scale: f32, hdr: bool) -> Option<Signa
 /// [`scope_signal`] of sequence `seq` with its own source provider, for a caller that renders
 /// away from the session (the UI's scope worker thread).
 pub fn scope_signal_of(
-    project: &filmcraft_project::Project,
-    seq: filmcraft_project::ItemId,
-    provider: &dyn filmcraft_render::SourceProvider,
+    project: &hopecut_pro_project::Project,
+    seq: hopecut_pro_project::ItemId,
+    provider: &dyn hopecut_pro_render::SourceProvider,
     t: Tick,
     scale: f32,
     hdr: bool,
 ) -> Signal {
     if hdr {
-        let opts = filmcraft_render::RenderOptions { scale, working_output: true, ..Default::default() };
-        let img = filmcraft_render::render_sequence(project, seq, t, opts, provider);
+        let opts = hopecut_pro_render::RenderOptions { scale, working_output: true, ..Default::default() };
+        let img = hopecut_pro_render::render_sequence(project, seq, t, opts, provider);
         return Signal::from_rgba_f32_with(img.w, img.h, &img.px, scopes::MAX_W, scopes::MAX_H, scopes::linear_to_pq);
     }
-    let opts = filmcraft_render::RenderOptions { scale, captions: true, ..Default::default() };
-    let img = filmcraft_render::render_sequence(project, seq, t, opts, provider);
+    let opts = hopecut_pro_render::RenderOptions { scale, captions: true, ..Default::default() };
+    let img = hopecut_pro_render::render_sequence(project, seq, t, opts, provider);
     Signal::from_rgba8(img.w, img.h, &img.over_black_rgba8())
 }
 

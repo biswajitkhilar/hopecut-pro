@@ -1,4 +1,4 @@
-//! Mask coverage (CPU reference; `filmcraft_gpu::GpuMask` runs the same math in WGSL).
+//! Mask coverage (CPU reference; `hopecut_pro_gpu::GpuMask` runs the same math in WGSL).
 //!
 //! Each [`Mask`] is flattened to a polygon in working-image pixels (chord error ≤ 0.05 px). For
 //! a pixel centre `p` the signed distance `sd` to the polygon (positive inside, nonzero winding)
@@ -20,8 +20,8 @@
 //! premultiplied working image: a masked effect is `lerp(original, effected, coverage)` per
 //! channel, an opacity mask scales the layer's premultiplied pixels.
 
-use filmcraft_project::{EffectInstance, Mask, MaskMode};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{EffectInstance, Mask, MaskMode};
+use hopecut_pro_time::Tick;
 use rayon::prelude::*;
 
 use crate::image::Image;
@@ -201,7 +201,7 @@ pub fn apply_effect(img: &mut Image, e: &EffectInstance, cx: &crate::effects::Fx
 }
 
 /// Apply the masks of an item's Opacity effect to its layer (before Motion), if any.
-pub fn apply_opacity_masks(img: &mut Image, item: &filmcraft_project::TrackItem, t: Tick, px_scale: f32) {
+pub fn apply_opacity_masks(img: &mut Image, item: &hopecut_pro_project::TrackItem, t: Tick, px_scale: f32) {
     let Some(op) = item.effect("opacity").filter(|e| e.enabled && !e.masks.is_empty()) else { return };
     if let Some(cov) = effect_coverage(&op.masks, t, px_scale, img.w, img.h) {
         scale_by(img, &cov);
@@ -212,7 +212,7 @@ pub fn apply_opacity_masks(img: &mut Image, item: &filmcraft_project::TrackItem,
 /// tracked mask (mirror of [`apply_opacity_masks`]). The effect itself has no pixel
 /// operation — the mask is the effect — so the matte is applied here, next to the opacity
 /// masks, wherever a layer is built.
-pub fn apply_matte_masks(img: &mut Image, item: &filmcraft_project::TrackItem, t: Tick, px_scale: f32) {
+pub fn apply_matte_masks(img: &mut Image, item: &hopecut_pro_project::TrackItem, t: Tick, px_scale: f32) {
     let Some(roto) = item.effect("roto_brush").filter(|e| e.enabled && !e.masks.is_empty()) else { return };
     if let Some(cov) = effect_coverage(&roto.masks, t, px_scale, img.w, img.h) {
         scale_by(img, &cov);
@@ -251,12 +251,12 @@ pub fn coverage_at(masks: &[FlatMask], x: f32, y: f32) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filmcraft_geom::Vec2;
-    use filmcraft_project::MaskPath;
+    use hopecut_pro_geom::Vec2;
+    use hopecut_pro_project::MaskPath;
 
     fn mask(path: MaskPath, feather: f64) -> Mask {
         let mut m = Mask::new("m", path);
-        m.feather.value = filmcraft_project::ParamValue::Float(feather);
+        m.feather.value = hopecut_pro_project::ParamValue::Float(feather);
         m
     }
 
@@ -274,9 +274,9 @@ mod tests {
     #[test]
     fn roto_brush_matte_cuts_the_clip_to_the_mask() {
         // The tracked mask is the effect: pixels inside keep the picture, outside are cut out.
-        let mut e = filmcraft_project::find_effect("roto_brush").expect("roto_brush def").instance();
+        let mut e = hopecut_pro_project::find_effect("roto_brush").expect("roto_brush def").instance();
         e.masks.push(mask(MaskPath::rect(2.0, 2.0, 6.5, 6.0), 0.0));
-        let item: filmcraft_project::TrackItem = serde_json::from_value(serde_json::json!({
+        let item: hopecut_pro_project::TrackItem = serde_json::from_value(serde_json::json!({
             "id": 1, "item": 2, "name": "m", "label": "Violet", "start": 0,
             "duration": 1, "source_in": 0, "speed": 1.0, "enabled": true,
             "effects": [serde_json::to_value(&e).unwrap()],
@@ -315,12 +315,12 @@ mod tests {
     #[test]
     fn expansion_inverted_opacity_modes() {
         let mut m = mask(MaskPath::rect(10.0, 10.0, 20.0, 20.0), 0.0);
-        m.expansion.value = filmcraft_project::ParamValue::Float(5.0);
+        m.expansion.value = hopecut_pro_project::ParamValue::Float(5.0);
         let c = effect_coverage(std::slice::from_ref(&m), Tick(0), 1.0, 30, 30).unwrap();
         assert_eq!(c[15 * 30 + 6], 1.0, "expanded by 5");
         assert_eq!(c[15 * 30 + 4], 0.0);
         m.inverted = true;
-        m.opacity.value = filmcraft_project::ParamValue::Float(50.0);
+        m.opacity.value = hopecut_pro_project::ParamValue::Float(50.0);
         let c = effect_coverage(&[m.clone()], Tick(0), 1.0, 30, 30).unwrap();
         assert_eq!(c[15 * 30 + 15], 0.0);
         assert_eq!(c[2], 0.5);
@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn row_algorithm_matches_brute_force() {
         let mut a = mask(MaskPath::ellipse(Vec2::new(30.0, 25.0), Vec2::new(20.0, 12.0)), 6.0);
-        a.expansion.value = filmcraft_project::ParamValue::Float(-2.0);
+        a.expansion.value = hopecut_pro_project::ParamValue::Float(-2.0);
         let mut b = mask(MaskPath::polygon(&[Vec2::new(5.0, 5.0), Vec2::new(50.0, 10.0), Vec2::new(20.0, 45.0)]), 0.0);
         b.mode = MaskMode::Difference;
         b.inverted = true;
@@ -355,7 +355,7 @@ mod tests {
     /// An effect's mask outline is placed by the uncapped ratio, not the capped effect-size scale.
     #[test]
     fn effect_masks_use_the_uncapped_scale() {
-        let mut e = filmcraft_project::find_effect("invert").unwrap().instance();
+        let mut e = hopecut_pro_project::find_effect("invert").unwrap().instance();
         e.masks.push(mask(MaskPath::rect(0.0, 0.0, 4.0, 8.0), 0.0));
         let cx = crate::effects::FxCtx {
             t: Tick(0),
@@ -367,7 +367,7 @@ mod tests {
             project: None,
             env: None,
             frame_rate: 24.0,
-            working: filmcraft_color::WorkingSpace::Rec709,
+            working: hopecut_pro_color::WorkingSpace::Rec709,
         };
         let mut img = Image::filled(8, 8, [1.0, 1.0, 1.0, 1.0]);
         apply_effect(&mut img, &e, &cx);

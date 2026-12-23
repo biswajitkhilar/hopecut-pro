@@ -3,33 +3,33 @@
 
 use std::num::NonZeroU8;
 
-use craft::behavior::{IconId, Mixed};
-use craft::timeline::ui::ScriptView;
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::buttons::{Button, IconButton, SwitchMeaning, ToggleButton};
-use craft::ui::choice::{Checkbox, Swatch};
-use craft::ui::contract::{Bind, Entry, Props as _, Scroll, Show as _, ShowContainer as _};
-use craft::ui::display::Text;
-use craft::ui::form::Field;
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::menu::Menu;
-use craft::ui::pickers::Select;
-use craft::ui::popover::Popover;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::style::TypeRole;
-use craft::ui::text::{NumberField, TextField};
-use craft::ui::value_drag::Slider;
+use webyt::behavior::{IconId, Mixed};
+use webyt::timeline::ui::ScriptView;
+use webyt::ui::bars::{Bar, BarKind};
+use webyt::ui::buttons::{Button, IconButton, SwitchMeaning, ToggleButton};
+use webyt::ui::choice::{Checkbox, Swatch};
+use webyt::ui::contract::{Bind, Entry, Props as _, Scroll, Show as _, ShowContainer as _};
+use webyt::ui::display::Text;
+use webyt::ui::form::Field;
+use webyt::ui::layout_components::{Row, Stack};
+use webyt::ui::menu::Menu;
+use webyt::ui::pickers::Select;
+use webyt::ui::popover::Popover;
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::runtime::env::UnitKind;
+use webyt::ui::style::TypeRole;
+use webyt::ui::text::{NumberField, TextField};
+use webyt::ui::value_drag::Slider;
 
 use super::{
-    Action, Arc, CANDLE_DISTANCE, FilmcraftApp, ItemId, MAX_CANDLE_W, MAX_ROW_SPACING, MAX_THUMB_W, MIN_CANDLE_W, MIN_THUMB_W, ScriptColor, ScriptDocument,
+    Action, Arc, CANDLE_DISTANCE, HopeCutApp, ItemId, MAX_CANDLE_W, MAX_ROW_SPACING, MAX_THUMB_W, MIN_CANDLE_W, MIN_THUMB_W, ScriptColor, ScriptDocument,
     ScriptLine, ScriptUi, candle_color_params, candle_distance, candle_width, current_line, guide, json, row_spacing, script_color, search_matches,
     select_line, select_source_match, selected_take_lines, source_matches, take_by_id, thumbnail_width,
 };
 
 /// The toolbar: a first row of the document and candle controls with the help button at its end, and a second row of
 /// the search group; a pick in the document chooser opens that script in this pass.
-pub(super) fn toolbar(app: &mut FilmcraftApp, ui: &mut egui::Ui, scripts: &[(ItemId, String)], doc: Option<&Arc<ScriptDocument>>, actions: &mut Vec<Action>) {
+pub(super) fn toolbar(app: &mut HopeCutApp, ui: &mut egui::Ui, scripts: &[(ItemId, String)], doc: Option<&Arc<ScriptDocument>>, actions: &mut Vec<Action>) {
     // The bar wraps instead of scrolling, so its first row continues on a new line in a narrow panel, as production's.
     Bar::new(tl!("Script toolbar"), BarKind::Tool).rows(NonZeroU8::MIN.saturating_add(1)).wrap().automation_key("script.toolbar").show(ui, |ui, _| {
         Row::new().fill_width().show(ui, |ui, _| {
@@ -41,7 +41,7 @@ pub(super) fn toolbar(app: &mut FilmcraftApp, ui: &mut egui::Ui, scripts: &[(Ite
 }
 
 /// The first row's controls, in production's order.
-fn controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, scripts: &[(ItemId, String)], doc: Option<&Arc<ScriptDocument>>, actions: &mut Vec<Action>) {
+fn controls(app: &mut HopeCutApp, ui: &mut egui::Ui, scripts: &[(ItemId, String)], doc: Option<&Arc<ScriptDocument>>, actions: &mut Vec<Action>) {
     let entries: Vec<Entry<u64>> = scripts.iter().map(|(id, name)| Entry::new(id.0, name.clone()).key(id.0.to_string())).collect();
     let current = app.ui.script.item.unwrap_or(u64::MAX);
     if let Some(&item) = Select::new(tl!("Choose a script"), Bind::given(current), &entries)
@@ -115,7 +115,7 @@ fn controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, scripts: &[(ItemId, Strin
 /// Play take and Record script marks: each starts the selected take's pass in Source, switches a running pass to it, or
 /// stops it, and shows on while the selected take's pass is of its kind. A pass on another candle keeps running until
 /// one of these starts the selected take.
-fn take_passes(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: &ScriptDocument) {
+fn take_passes(app: &mut HopeCutApp, ui: &mut egui::Ui, doc: &ScriptDocument) {
     let take = take_by_id(doc, app.ui.script.selected_take);
     let enabled = take.is_some_and(|take| !super::recovery::needs_rebind(app, take));
     let hint = if take.is_some() { tl!("Reconnect the candle’s source first.") } else { tl!("Select a candle first.") };
@@ -169,7 +169,7 @@ fn edit_label(state: &mut ScriptUi, line: &ScriptLine, scene: bool) {
 
 /// The settings gear and the popover it opens: text and thumbnail size, the pre-roll, the two margins, row colours and
 /// numbers, the page controls and the page numbers in the margin.
-fn settings(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+fn settings(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let gear = IconButton::new(IconSpec::svg(IconId::new("settings")))
         .label(tl!("Script settings"))
         .tooltip(tl!("Script settings"))
@@ -306,7 +306,7 @@ fn settings(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 }
 
 /// The candle colour: a click paints the selected candle rows; a right click opens the palette of every colour.
-fn candle_color(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: Option<&Arc<ScriptDocument>>, actions: &mut Vec<Action>) {
+fn candle_color(app: &mut HopeCutApp, ui: &mut egui::Ui, doc: Option<&Arc<ScriptDocument>>, actions: &mut Vec<Action>) {
     let paint = app.ui.script.paint_color;
     let swatch = Swatch::optional(crate::i18n::t(paint.name()), Mixed::Same(script_color(app, paint)))
         .tooltip(tl!("Set selected candle rows to the current color; right-click for palette"))
@@ -347,7 +347,7 @@ fn candle_color(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: Option<&Arc<Scri
 
 /// A jump select over the rows labelled with a scene (or a page), every such row in row order even where labels
 /// repeat, since they are distinct places; it shows the label at or above the current row, and a pick selects that row.
-fn jump(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: &ScriptDocument, key: &str, caption: &str, scene: bool) {
+fn jump(app: &mut HopeCutApp, ui: &mut egui::Ui, doc: &ScriptDocument, key: &str, caption: &str, scene: bool) {
     let label = |line: &ScriptLine| row_label(line, scene).is_some();
     let entries: Vec<Entry<u64>> = doc
         .lines
@@ -381,7 +381,7 @@ fn row_label(line: &ScriptLine, scene: bool) -> Option<&str> {
 
 /// The help button at the first row's end and its popover, which its button opens and closes: Show Help script, which
 /// shows Help's practice script and closes the popover, over the guide.
-fn help(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+fn help(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let button = Button::new("?").tooltip(tl!("Script help")).automation_key("script.help").show(ui);
     if button.clicked() {
         app.ui.script.help_open = !app.ui.script.help_open;
@@ -405,7 +405,7 @@ fn help(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 }
 
 /// The second row: Find in Script with its steps and count, the linked-take chooser and the current line.
-fn search_row(app: &mut FilmcraftApp, ui: &mut egui::Ui, doc: Option<&Arc<ScriptDocument>>) {
+fn search_row(app: &mut HopeCutApp, ui: &mut egui::Ui, doc: Option<&Arc<ScriptDocument>>) {
     Text::new(tl!("Find in Script")).show(ui);
     let query = app.ui.script.search.clone();
     let field = TextField::search(tl!("Find in Script"), Bind::bound(&mut app.ui.script.search))

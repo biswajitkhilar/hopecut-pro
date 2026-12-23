@@ -5,9 +5,9 @@
 
 use std::collections::BTreeSet;
 
-use craft_video::av1::decode::SequenceHeader;
-use filmcraft_bitstream::BitReader;
-use filmcraft_codecs::{CodecError, DecodedFrame, Result};
+use webyt_video::av1::decode::SequenceHeader;
+use hopecut_pro_bitstream::BitReader;
+use hopecut_pro_codecs::{CodecError, DecodedFrame, Result};
 
 use super::Accel;
 use super::ffi::{self, VADecPictureParameterBufferAV1, VASliceParameterBufferAV1, VASurfaceID};
@@ -1648,7 +1648,7 @@ mod tests {
 
     /// `sequence_header_obu` with `film_grain_params_present` set to `grain`.
     fn sequence_header_obu_with_grain(w: u32, h: u32, grain: bool) -> Vec<u8> {
-        let mut b = filmcraft_bitstream::BitWriter::new();
+        let mut b = hopecut_pro_bitstream::BitWriter::new();
         b.write_bits(0, 3); // seq_profile
         b.write_bit(false); // still_picture
         b.write_bit(false); // reduced_still_picture_header
@@ -1718,7 +1718,7 @@ mod tests {
     /// tile data. A shown key frame infers showable (false), error resilience and a full refresh,
     /// so those bits are coded only for the hidden form (refreshing slots 0 and 1).
     fn key_frame_payload(show_frame: bool, showable: bool) -> Vec<u8> {
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(false); // show_existing_frame
         w.write_bits(u32::from(KEY_FRAME), 2);
         w.write_bit(show_frame); // show_frame
@@ -1809,7 +1809,7 @@ mod tests {
 
     /// The rest of a minimal key frame header after the size: render size, tile info,
     /// quantization, segmentation and the trailing flags.
-    fn key_tail(w: &mut filmcraft_bitstream::BitWriter, reduced_tx_set: bool) {
+    fn key_tail(w: &mut hopecut_pro_bitstream::BitWriter, reduced_tx_set: bool) {
         w.write_bit(false); // render_size
         w.write_bit(true); // uniform_tile_spacing_flag
         w.write_bit(false); // no extra tile columns
@@ -1825,7 +1825,7 @@ mod tests {
     fn av1_frame_size_override_is_read_from_the_frame_header() {
         // A 320x184 session whose key frame codes 160x92: the frame's own header wins.
         let seq = SequenceHeader { max_frame_width: 320, max_frame_height: 184, frame_width_bits: 9, frame_height_bits: 9, ..Default::default() };
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(false); // show_existing_frame
         w.write_bits(u32::from(KEY_FRAME), 2);
         w.write_bit(true); // show_frame
@@ -1842,7 +1842,7 @@ mod tests {
     #[test]
     fn av1_reduced_tx_set_reaches_the_driver_fields() {
         let seq = SequenceHeader { max_frame_width: 320, max_frame_height: 184, ..Default::default() };
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(false); // show_existing_frame
         w.write_bits(u32::from(KEY_FRAME), 2);
         w.write_bit(true); // show_frame
@@ -1861,7 +1861,7 @@ mod tests {
         // found_ref = 1 copies the reference's size (and render size); no render_size bits are
         // coded, so the very next bit is allow_high_precision_mv.
         let seq = SequenceHeader { max_frame_width: 320, max_frame_height: 184, ..Default::default() };
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(false); // show_existing_frame
         w.write_bits(1, 2); // frame_type = INTER
         w.write_bit(true); // show_frame
@@ -1902,7 +1902,7 @@ mod tests {
 
     #[test]
     fn av1_segmentation_reads_all_eight_features_and_no_probabilities() {
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(true); // segmentation_enabled
         for s in 0..MAX_SEGMENTS {
             for j in 0..SEG_LVL_MAX {
@@ -1940,7 +1940,7 @@ mod tests {
     fn av1_cdef_packs_the_coded_two_bit_secondary_strength() {
         let mut seq = SequenceHeader { enable_cdef: true, ..Default::default() };
         seq.color.num_planes = 3;
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bits(0, 2); // cdef_damping_minus_3
         w.write_bits(0, 2); // cdef_bits: one strength
         w.write_bits(14, 4); // y primary strength
@@ -1980,7 +1980,7 @@ mod tests {
             ..Default::default()
         };
         let signalled = [0u32, 1, 2, 3, 4, 5, 6, 7];
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(false); // show_existing_frame
         w.write_bits(1, 2); // frame_type = INTER
         w.write_bit(true); // show_frame
@@ -2029,7 +2029,7 @@ mod tests {
         // frame_refs_short_signaling = 0: seven ref_frame_idx (3 bits each) precede
         // frame_size_with_refs's seven found_ref flags. Reading fewer would shift the size.
         let seq = SequenceHeader { max_frame_width: 320, max_frame_height: 184, frame_width_bits: 9, frame_height_bits: 9, ..Default::default() };
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(false); // show_existing_frame
         w.write_bits(1, 2); // frame_type = INTER
         w.write_bit(true); // show_frame
@@ -2077,7 +2077,7 @@ mod tests {
     /// primary_ref_frame NONE), predicted from the slots `refs` names and refreshing slot 0, with
     /// one tile of dummy data.
     fn inter_frame_sample(refs: [u32; REFS_PER_FRAME]) -> Vec<u8> {
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(false); // show_existing_frame
         w.write_bits(1, 2); // frame_type = INTER
         w.write_bit(true); // show_frame
@@ -2155,7 +2155,7 @@ mod tests {
     #[test]
     fn tile_info_reads_cols_and_rows_from_superblock_counts() {
         let seq = SequenceHeader::default();
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(true); // uniform spacing
         w.write_bit(true); // one more tile column (log2 = 1)
         w.write_bit(false); // no more tile columns
@@ -2306,7 +2306,7 @@ mod tests {
     fn av1_tile_group_reads_tg_start_and_end_with_tile_log2_bits() {
         // 5 tile columns (log2 3) and 3 rows (log2 2): 15 tiles, so tg_start / tg_end are
         // TileColsLog2 + TileRowsLog2 = 5 bits each, not ceil(log2(15)) = 4.
-        let mut w = filmcraft_bitstream::BitWriter::new();
+        let mut w = hopecut_pro_bitstream::BitWriter::new();
         w.write_bit(true); // tile_start_and_end_present_flag
         w.write_bits(1, 5); // tg_start
         w.write_bits(2, 5); // tg_end

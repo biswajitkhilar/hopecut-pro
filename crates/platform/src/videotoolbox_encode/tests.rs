@@ -1,6 +1,6 @@
-use filmcraft_export::{EncodedPacket, rgba_to_yuv420_8};
-use filmcraft_frame::PixelData;
-use filmcraft_isobmff::SampleEntry;
+use hopecut_pro_export::{EncodedPacket, rgba_to_yuv420_8};
+use hopecut_pro_frame::PixelData;
+use hopecut_pro_isobmff::SampleEntry;
 
 use crate::hardware_encode::config_for;
 
@@ -19,9 +19,9 @@ fn mean_abs_diff(a: &[u8], b: &[u8]) -> f64 {
 /// Decode `packets` (decoding order, no reordering) with our software decoder: every picture's
 /// Y, Cb and Cr planes in presentation order.
 fn decode_planes(entry: &SampleEntry, packets: &[EncodedPacket]) -> Vec<[Vec<u8>; 3]> {
-    let mut dec = filmcraft_codecs::software_video_decoder(entry).expect("software decoder");
+    let mut dec = hopecut_pro_codecs::software_video_decoder(entry).expect("software decoder");
     let mut out = Vec::new();
-    let take = |frames: Vec<filmcraft_codecs::DecodedFrame>, out: &mut Vec<(i64, [Vec<u8>; 3])>| {
+    let take = |frames: Vec<hopecut_pro_codecs::DecodedFrame>, out: &mut Vec<(i64, [Vec<u8>; 3])>| {
         for f in frames {
             let PixelData::Yuv8 { planes, .. } = &f.frame.data else { panic!("expected 8-bit planes") };
             out.push((f.pts, [planes[0].to_vec(), planes[1].to_vec(), planes[2].to_vec()]));
@@ -38,7 +38,7 @@ fn decode_planes(entry: &SampleEntry, packets: &[EncodedPacket]) -> Vec<[Vec<u8>
 /// The sample entry of a session's stream (known once its first frame came out).
 fn entry_of(vt: &VtEncoder) -> SampleEntry {
     let p = vt.parameter_sets().expect("parameter sets after the first frame");
-    SampleEntry::avc(filmcraft_isobmff::AvcConfig::new(p.sps, p.pps, 4), W as u16, H as u16)
+    SampleEntry::avc(hopecut_pro_isobmff::AvcConfig::new(p.sps, p.pps, 4), W as u16, H as u16)
 }
 
 /// Quantize non-linear RGB with an independently evaluated Y'CbCr model.

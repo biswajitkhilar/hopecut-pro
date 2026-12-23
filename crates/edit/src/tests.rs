@@ -1,6 +1,6 @@
 use super::*;
-use filmcraft_project::{Caption, CaptionFormat, CaptionTrack, Label, Project, SequenceSettings, TrackKind};
-use filmcraft_time::FrameRate;
+use hopecut_pro_project::{Caption, CaptionFormat, CaptionTrack, Label, Project, SequenceSettings, TrackKind};
+use hopecut_pro_time::FrameRate;
 use proptest::prelude::*;
 
 const R: FrameRate = FrameRate::FPS_24;
@@ -696,7 +696,7 @@ fn ripple_trim_group_takes_a_split_edit_along() {
     }
     fx.seq.track_mut(a1).unwrap().transitions = vec![Transition {
         id: TransitionId(1),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(4),
         duration: f(4),
         from: Some(stays),
@@ -756,7 +756,7 @@ fn transitions_stay_on_their_cuts() {
     let c = fx.put(v1, 20, 10, 10);
     let cross = |id, start, from, to| Transition {
         id: TransitionId(id),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(start),
         duration: f(4),
         from,
@@ -801,7 +801,7 @@ fn fades_follow_a_regular_trim() {
     let a = fx.put(v1, 10, 20, 10);
     let fade = |id, start, from, to| Transition {
         id: TransitionId(id),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(start),
         duration: f(6),
         from,
@@ -830,7 +830,7 @@ fn fades_follow_a_non_ripple_speed_change() {
     let a = fx.put(v1, 0, 100, 0);
     fx.seq.track_mut(v1).unwrap().transitions = vec![Transition {
         id: TransitionId(1),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(90),
         duration: f(10),
         from: Some(a),
@@ -872,7 +872,7 @@ fn shortening_edits_fit_fades_on_each_affected_track() {
             let mut items = Vec::new();
             for &track in tracks {
                 let clips = [fx.put(track, 0, 10, 10), fx.put(track, 10, 8, 10), fx.put(track, 18, 8, 10)];
-                let effect = filmcraft_project::find_effect(if track == fx.a(0) { "constant_power" } else { "cross_dissolve" }).unwrap();
+                let effect = hopecut_pro_project::find_effect(if track == fx.a(0) { "constant_power" } else { "cross_dissolve" }).unwrap();
                 for (clip, start) in [(clips[1], 10), (clips[2], 18)] {
                     for (start, from, to) in [(start, None, Some(clip)), (start + 2, Some(clip), None)] {
                         fx.next += 1;
@@ -944,12 +944,12 @@ fn a_transition_stays_within_its_clips_after_a_regular_trim_or_speed_change() {
         let b = fx.put(v1, 10, 10, 10);
         fx.seq.track_mut(v1).unwrap().transitions = vec![Transition {
             id: TransitionId(1),
-            effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+            effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
             start: f(8),
             duration: f(4),
             from: Some(a),
             to: Some(b),
-            align: filmcraft_project::TransitionAlign::EndAtCut,
+            align: hopecut_pro_project::TransitionAlign::EndAtCut,
             reverse: false,
         }];
         let mut n = fx.next;
@@ -964,7 +964,7 @@ fn a_transition_stays_within_its_clips_after_a_regular_trim_or_speed_change() {
         }
         let tr = &fx.seq.track(v1).unwrap().transitions[0];
         assert_eq!((tr.start, tr.duration), (f(expected), f(4)), "{case}");
-        assert_eq!(tr.align, filmcraft_project::TransitionAlign::CenterAtCut, "{case}");
+        assert_eq!(tr.align, hopecut_pro_project::TransitionAlign::CenterAtCut, "{case}");
         fx.seq.check().unwrap();
     }
 }
@@ -979,12 +979,12 @@ fn a_regular_trim_shortens_a_transition_longer_than_its_clips() {
     let b = fx.put(v1, 2, 10, 10);
     fx.seq.track_mut(v1).unwrap().transitions = vec![Transition {
         id: TransitionId(1),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(0),
         duration: f(4),
         from: Some(a),
         to: Some(b),
-        align: filmcraft_project::TransitionAlign::StartAtCut,
+        align: hopecut_pro_project::TransitionAlign::StartAtCut,
         reverse: false,
     }];
     let mut n = fx.next;
@@ -992,7 +992,7 @@ fn a_regular_trim_shortens_a_transition_longer_than_its_clips() {
     assert_eq!(fx.spans(v1), vec![(0, 2), (2, 1)]);
     let tr = &fx.seq.track(v1).unwrap().transitions[0];
     assert_eq!((tr.start, tr.duration), (f(0), f(3)), "the transition covers both clips and no more");
-    assert_eq!(tr.align, filmcraft_project::TransitionAlign::CenterAtCut);
+    assert_eq!(tr.align, hopecut_pro_project::TransitionAlign::CenterAtCut);
     fx.seq.check().unwrap();
 }
 
@@ -1006,7 +1006,7 @@ fn orphan_transitions_are_ones_whose_clips_are_gone_or_apart() {
     let c = fx.put(v1, 25, 10, 0);
     let tr = |id, from, to| Transition {
         id: TransitionId(id),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(8),
         duration: f(4),
         from,
@@ -1036,7 +1036,7 @@ fn transitions_travel_with_moved_clips() {
     let c = fx.put(v1, 20, 10, 10);
     let tr = |id, start, from, to| Transition {
         id: TransitionId(id),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(start),
         duration: f(4),
         from,
@@ -1073,7 +1073,7 @@ fn rate_stretch_and_speed() {
 
 #[test]
 fn speed_change_with_ripple_moves_sync_locked_captions() {
-    use filmcraft_project::{Caption, CaptionFormat, CaptionTrack};
+    use hopecut_pro_project::{Caption, CaptionFormat, CaptionTrack};
     for speed in [2.0, 0.5] {
         let mut fx = Fx::new();
         let v1 = fx.v(0);
@@ -1096,7 +1096,7 @@ fn speed_change_with_ripple_retimes_the_captions_over_the_clip() {
     // a 10-frame clip with two-frame captions at 0, 3, 6 and 8, and one at 12 after the clip:
     // the speed change plays the same material faster or slower, so the captions over the clip
     // are retimed with it (none is deleted) and the later one moves with the later clips
-    use filmcraft_project::{Caption, CaptionFormat, CaptionTrack};
+    use hopecut_pro_project::{Caption, CaptionFormat, CaptionTrack};
     let half = |n: i64| Tick(f(n).0 / 2);
     for (speed, expected) in [
         (2.0, vec![(f(0), half(2)), (half(3), half(2)), (f(3), half(2)), (f(4), half(2)), (f(7), f(2))]),
@@ -1131,7 +1131,7 @@ fn linked_speed_change_retimes_each_caption_with_its_own_clip() {
     // a split edit: picture [0,10), its sound [0,14), later clips after both, and a caption at
     // [12,14) over the sound only. At 2x the sound plays in [0,7) and at 0.5x in [0,28), so the
     // caption is retimed to [6,7) or [24,28) with it, whichever member of the group comes first.
-    use filmcraft_project::{Caption, CaptionFormat, CaptionTrack};
+    use hopecut_pro_project::{Caption, CaptionFormat, CaptionTrack};
     for (speed, order, expected) in [(2.0, false, (f(6), f(1))), (2.0, true, (f(6), f(1))), (0.5, false, (f(24), f(4))), (0.5, true, (f(24), f(4)))] {
         let mut fx = Fx::new();
         let (v1, a1) = (fx.v(0), fx.a(0));
@@ -1217,20 +1217,20 @@ fn clamped_rate_stretch_keeps_multicam_fade_continuity() {
     let track = fx.seq.track_mut(audio).unwrap();
     let first_item = track.item_mut(first).unwrap();
     first_item.link = Some(first.0);
-    first_item.multicam = Some(filmcraft_project::MulticamSel { enabled: true, angle: 0 });
+    first_item.multicam = Some(hopecut_pro_project::MulticamSel { enabled: true, angle: 0 });
     first_item.duration += Tick(1);
     first_item.speed = 0.7;
     let (cut, source_cut) = (first_item.end(), first_item.source_out());
     assert_ne!(source_cut.0 as f64 / first_item.duration.0 as f64, first_item.speed, "the rounded source span must distinguish a rewrite");
     let second_item = track.item_mut(second).unwrap();
-    second_item.multicam = Some(filmcraft_project::MulticamSel { enabled: true, angle: 1 });
+    second_item.multicam = Some(hopecut_pro_project::MulticamSel { enabled: true, angle: 1 });
     second_item.start = cut;
     second_item.source_in = source_cut;
     second_item.speed = 0.7;
     let span = TimeRange::from_bounds(Tick::ZERO, second_item.end());
     track.transitions.push(Transition {
         id: TransitionId(1),
-        effect: filmcraft_project::find_effect("constant_power").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("constant_power").unwrap().instance(),
         start: Tick::ZERO,
         duration: f(18),
         from: None,
@@ -1555,7 +1555,7 @@ fn roll_keeps_the_transition_on_its_clips() {
     let b = fx.put(v1, 10, 10, 10);
     fx.seq.track_mut(v1).unwrap().transitions = vec![Transition {
         id: TransitionId(1),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(8),
         duration: f(4),
         from: Some(a),
@@ -1590,7 +1590,7 @@ fn edits_that_move_a_cut_keep_its_transition_on_its_clips() {
         fx.put(v1, 20, 10, 10);
         fx.seq.track_mut(v1).unwrap().transitions = vec![Transition {
             id: TransitionId(1),
-            effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+            effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
             start: f(6),
             duration: f(4),
             from: Some(a),
@@ -1624,7 +1624,7 @@ fn a_ripple_trim_of_the_second_clips_end_keeps_the_transition_within_it() {
     let b = fx.put(v1, 10, 10, 10);
     fx.seq.track_mut(v1).unwrap().transitions = vec![Transition {
         id: TransitionId(1),
-        effect: filmcraft_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: hopecut_pro_project::find_effect("cross_dissolve").unwrap().instance(),
         start: f(8),
         duration: f(4),
         from: Some(a),
@@ -1767,7 +1767,7 @@ fn moving_an_edge_keeps_the_media_under_the_timeline() {
 
 #[test]
 fn trim_caption_shorter_than_min_duration_does_not_cross_bounds() {
-    use filmcraft_project::{Caption, CaptionFormat, CaptionTrack};
+    use hopecut_pro_project::{Caption, CaptionFormat, CaptionTrack};
     for edge in [Edge::In, Edge::Out] {
         let mut fx = Fx::new();
         let tid = TrackId(900);

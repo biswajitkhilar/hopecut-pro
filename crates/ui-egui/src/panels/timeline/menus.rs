@@ -1,16 +1,16 @@
-use craft::keymap::CommandRef;
-use craft::menu::{Item, Node};
-use craft::timeline::ui::{ContextTarget, LineOwner, TimelineEdit, TimelineToolbar};
-use craft::timeline::{ClipEdge, TrimKind};
-use craft::ui::contract::overlay::Anchor;
-use craft::ui::contract::{Bind, ShowContainer as _};
-use craft::ui::menu::Menu;
+use webyt::keymap::CommandRef;
+use webyt::menu::{Item, Node};
+use webyt::timeline::ui::{ContextTarget, LineOwner, TimelineEdit, TimelineToolbar};
+use webyt::timeline::{ClipEdge, TrimKind};
+use webyt::ui::contract::overlay::Anchor;
+use webyt::ui::contract::{Bind, ShowContainer as _};
+use webyt::ui::menu::Menu;
 
-use super::FilmcraftApp;
+use super::HopeCutApp;
 use super::model::{KEYFRAMES, track_label};
 use crate::i18n::{I18N, lang};
-use filmcraft_project::{ClipId, MarkerId, Sequence, TrackId, TrackItem, TransitionId};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{ClipId, MarkerId, Sequence, TrackId, TrackItem, TransitionId};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
 /// The Timeline's open context menu: one target per request, so no state of an earlier menu survives.
@@ -59,7 +59,7 @@ pub enum MenuTarget {
 }
 
 /// Takes a `ContextMenu`, `RulerMenu` or `MarkerMenu` edit, or the `keyframes` track action, as the menu to draw.
-pub fn request(app: &mut FilmcraftApp, edit: &TimelineEdit) {
+pub fn request(app: &mut HopeCutApp, edit: &TimelineEdit) {
     let (target, anchor, pointer) = match edit {
         TimelineEdit::ContextMenu { track, target, anchor, pointer, .. } => {
             let track = track.map(|t| TrackId(t.0));
@@ -86,15 +86,15 @@ pub fn request(app: &mut FilmcraftApp, edit: &TimelineEdit) {
 
 /// The menu a secondary click on `target` opens, after the selection steps the click implies; `None` when the click
 /// opens nothing here.
-fn context_target(app: &mut FilmcraftApp, track: Option<TrackId>, target: Option<&ContextTarget>) -> Option<MenuTarget> {
+fn context_target(app: &mut HopeCutApp, track: Option<TrackId>, target: Option<&ContextTarget>) -> Option<MenuTarget> {
     let Some(target) = target else { return Some(MenuTarget::Track(track)) };
     match target {
         ContextTarget::Clip(clip) => Some(clip_target(app, ClipId(clip.0))),
         ContextTarget::Edge { clip, edge, kind, .. } => {
             let clip = ClipId(clip.0);
             let edge = match edge {
-                ClipEdge::In => filmcraft_edit::Edge::In,
-                ClipEdge::Out => filmcraft_edit::Edge::Out,
+                ClipEdge::In => hopecut_pro_edit::Edge::In,
+                ClipEdge::Out => hopecut_pro_edit::Edge::Out,
             };
             let Some(point) = edit_point_at(app, clip, edge) else { return Some(clip_target(app, clip)) };
             let on_it = app.session.state.edit_points.iter().any(|ep| (ep.out && Some(ep.clip) == point.left) || (!ep.out && Some(ep.clip) == point.right));
@@ -105,7 +105,7 @@ fn context_target(app: &mut FilmcraftApp, track: Option<TrackId>, target: Option
                     // The lane resolves Trim, Ripple or Roll for an edge.
                     _ => "trim",
                 };
-                let edge = if edge == filmcraft_edit::Edge::In { "in" } else { "out" };
+                let edge = if edge == hopecut_pro_edit::Edge::In { "in" } else { "out" };
                 if let Err(e) = app.session.execute("trim.selectEditPoint", json!({"clip": clip.0, "edge": edge, "kind": kind})) {
                     app.ui.status = e.to_string();
                 }
@@ -129,7 +129,7 @@ fn context_target(app: &mut FilmcraftApp, track: Option<TrackId>, target: Option
 }
 
 /// A right click on a clip's body selects an unselected clip first, then opens the clip menu.
-fn clip_target(app: &mut FilmcraftApp, clip: ClipId) -> MenuTarget {
+fn clip_target(app: &mut HopeCutApp, clip: ClipId) -> MenuTarget {
     if !app.session.state.selection.contains(&clip)
         && let Err(e) = app.session.execute("timeline.select", json!({"clips": [clip.0]}))
     {
@@ -139,7 +139,7 @@ fn clip_target(app: &mut FilmcraftApp, clip: ClipId) -> MenuTarget {
 }
 
 /// The cut at `clip`'s `edge`.
-fn edit_point_at(app: &FilmcraftApp, clip: ClipId, edge: filmcraft_edit::Edge) -> Option<EditPointTarget> {
+fn edit_point_at(app: &HopeCutApp, clip: ClipId, edge: hopecut_pro_edit::Edge) -> Option<EditPointTarget> {
     let seq = app.session.active_sequence()?;
     let (track, _) = seq.find_item(clip)?;
     EditPointTarget::at(seq, track, clip, edge)
@@ -156,7 +156,7 @@ pub fn time_field(ui: &egui::Ui, panel: egui::Rect, toolbar: &TimelineToolbar) -
 }
 
 /// Draws the requested menu on the Timeline's response.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, response: &egui::Response) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, response: &egui::Response) {
     let Some(target) = app.tl.menus.target.clone() else { return };
     let anchor = app.tl.menus.anchor.clone();
     let mut open = app.tl.menus.open;
@@ -179,7 +179,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, response: &egui::Response
     // only while a request's target is open, so the opener's own secondary clicks never open a stale target.
     Menu::context(tl!("Timeline"), response).anchor(anchor).open(Bind::bound(&mut open)).show(ui, |ui, _| match keyframes {
         Some(track) => crate::panels::timeline_automation::header_menu(app, ui, track, rect),
-        None => craft::menu::context::rows(ui, &nodes),
+        None => webyt::menu::context::rows(ui, &nodes),
     });
     app.tl.menus.open = open;
     if !open {
@@ -187,7 +187,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, response: &egui::Response
     }
 }
 
-fn nodes_for(app: &FilmcraftApp, target: &MenuTarget) -> Vec<Node> {
+fn nodes_for(app: &HopeCutApp, target: &MenuTarget) -> Vec<Node> {
     match target {
         MenuTarget::Clip(clip) => clip_nodes(app, *clip),
         MenuTarget::EditPoint(point) => edit_point_nodes(app, *point),
@@ -202,7 +202,7 @@ fn nodes_for(app: &FilmcraftApp, target: &MenuTarget) -> Vec<Node> {
 
 /// The menu of a right-clicked line key: Delete, keyed `<line>.kf.<n>.delete` after the key's part. The engine names
 /// a clip's key by its media time, a track's by its time on the line.
-fn key_nodes(app: &FilmcraftApp, owner: LineOwner, at: Tick) -> Vec<Node> {
+fn key_nodes(app: &HopeCutApp, owner: LineOwner, at: Tick) -> Vec<Node> {
     let (line, command, params) = match owner {
         LineOwner::Clip(clip) => {
             let clip = ClipId(clip.0);
@@ -283,13 +283,13 @@ pub(crate) const CLIP_MENU: &[&[(&str, &str)]] = &[
 
 /// The clip menu for the right-clicked `clip`, or for the time area away from the clips: every row of [`CLIP_MENU`]
 /// acts on the selection.
-fn clip_nodes(app: &FilmcraftApp, clip: Option<ClipId>) -> Vec<Node> {
+fn clip_nodes(app: &HopeCutApp, clip: Option<ClipId>) -> Vec<Node> {
     let selection = &app.session.state.selection;
     let picked: Vec<&TrackItem> =
         app.session.active_sequence().map(|seq| selection.iter().filter_map(|c| seq.find_item(*c).map(|(_, it)| it)).collect()).unwrap_or_default();
     let all_enabled = !picked.is_empty() && picked.iter().all(|it| it.enabled);
     // Unlink when any selected clip is linked, as the command and the Clip menu say (#1103)
-    let linked = filmcraft_engine::commands::link_unlinks(&app.session, selection);
+    let linked = hopecut_pro_engine::commands::link_unlinks(&app.session, selection);
     let any = !selection.is_empty();
     let groups = CLIP_MENU
         .iter()
@@ -325,10 +325,10 @@ fn clip_nodes(app: &FilmcraftApp, clip: Option<ClipId>) -> Vec<Node> {
 }
 
 /// The Label submenu: the user's label names and colours, then the custom colours.
-fn label_node(app: &FilmcraftApp, label: &str, enabled: bool) -> Node {
+fn label_node(app: &HopeCutApp, label: &str, enabled: bool) -> Node {
     let prefs = &app.session.prefs.labels;
     let sel = &app.session.state.selection;
-    let mut children: Vec<Node> = filmcraft_project::Label::ALL
+    let mut children: Vec<Node> = hopecut_pro_project::Label::ALL
         .into_iter()
         .map(|l| {
             Node::from(
@@ -344,7 +344,7 @@ fn label_node(app: &FilmcraftApp, label: &str, enabled: bool) -> Node {
 }
 
 /// The Multi-Camera submenu: Enable, Flatten, and the cameras of the first selected nested sequence.
-fn multicam_nodes(app: &FilmcraftApp, label: &str, picked: &[&TrackItem]) -> Node {
+fn multicam_nodes(app: &HopeCutApp, label: &str, picked: &[&TrackItem]) -> Node {
     let nests: Vec<&TrackItem> = picked.iter().copied().filter(|it| app.session.project.sequence(it.item).is_some()).collect();
     let enabled = !nests.is_empty() && nests.iter().all(|it| it.multicam.is_some_and(|m| m.enabled));
     let cameras: Vec<(usize, String)> = nests
@@ -381,39 +381,39 @@ pub struct EditPointTarget {
 }
 
 impl EditPointTarget {
-    pub(super) fn at(seq: &Sequence, track: TrackId, clip: ClipId, edge: filmcraft_edit::Edge) -> Option<Self> {
+    pub(super) fn at(seq: &Sequence, track: TrackId, clip: ClipId, edge: hopecut_pro_edit::Edge) -> Option<Self> {
         let tr = seq.track(track)?;
         let it = tr.item(clip)?;
         Some(match edge {
-            filmcraft_edit::Edge::Out => Self { left: Some(clip), right: tr.items.iter().find(|x| x.start == it.end()).map(|x| x.id) },
-            filmcraft_edit::Edge::In => Self { left: tr.items.iter().find(|x| x.end() == it.start).map(|x| x.id), right: Some(clip) },
+            hopecut_pro_edit::Edge::Out => Self { left: Some(clip), right: tr.items.iter().find(|x| x.start == it.end()).map(|x| x.id) },
+            hopecut_pro_edit::Edge::In => Self { left: tr.items.iter().find(|x| x.end() == it.start).map(|x| x.id), right: Some(clip) },
         })
     }
 }
 
 /// The edit point menu's trim types: label, id (`timeline.editPointMenu.<id>`), trim kind, and
 /// which side of the cut it selects (the incoming clip's In or the outgoing clip's Out).
-pub(crate) const EDIT_POINT_TYPES: &[(&str, &str, &str, filmcraft_edit::Edge)] = &[
-    ("Ripple Trim In", "rippleIn", "ripple", filmcraft_edit::Edge::In),
-    ("Ripple Trim Out", "rippleOut", "ripple", filmcraft_edit::Edge::Out),
-    ("Roll Edit", "roll", "roll", filmcraft_edit::Edge::Out),
-    ("Trim In", "trimIn", "trim", filmcraft_edit::Edge::In),
-    ("Trim Out", "trimOut", "trim", filmcraft_edit::Edge::Out),
+pub(crate) const EDIT_POINT_TYPES: &[(&str, &str, &str, hopecut_pro_edit::Edge)] = &[
+    ("Ripple Trim In", "rippleIn", "ripple", hopecut_pro_edit::Edge::In),
+    ("Ripple Trim Out", "rippleOut", "ripple", hopecut_pro_edit::Edge::Out),
+    ("Roll Edit", "roll", "roll", hopecut_pro_edit::Edge::Out),
+    ("Trim In", "trimIn", "trim", hopecut_pro_edit::Edge::In),
+    ("Trim Out", "trimOut", "trim", hopecut_pro_edit::Edge::Out),
 ];
 
 /// The edit point context menu (#219).
-fn edit_point_nodes(app: &FilmcraftApp, target: EditPointTarget) -> Vec<Node> {
+fn edit_point_nodes(app: &HopeCutApp, target: EditPointTarget) -> Vec<Node> {
     let selected = app.session.state.edit_points.first().copied();
     let types = EDIT_POINT_TYPES
         .iter()
         .map(|&(label, id, kind, edge)| {
             let clip = match edge {
-                filmcraft_edit::Edge::In => target.right,
-                filmcraft_edit::Edge::Out => target.left,
+                hopecut_pro_edit::Edge::In => target.right,
+                hopecut_pro_edit::Edge::Out => target.left,
             };
             // a roll needs a clip on both sides of the cut
             let clip = clip.filter(|_| kind != "roll" || (target.left.is_some() && target.right.is_some()));
-            let out = edge == filmcraft_edit::Edge::Out;
+            let out = edge == hopecut_pro_edit::Edge::Out;
             let current = selected.is_some_and(|ep| Some(ep.clip) == clip && ep.out == out && serde_json::to_value(ep.kind).ok() == Some(json!(kind)));
             let params = clip.map_or_else(|| json!({}), |c| json!({"clip": c.0, "edge": if out { "out" } else { "in" }, "kind": kind}));
             Node::from(
@@ -428,7 +428,7 @@ fn edit_point_nodes(app: &FilmcraftApp, target: EditPointTarget) -> Vec<Node> {
     let through = app
         .session
         .active_sequence()
-        .is_some_and(|seq| filmcraft_edit::through::through_edits(seq).iter().any(|e| Some(e.left) == target.left && Some(e.right) == target.right));
+        .is_some_and(|seq| hopecut_pro_edit::through::through_edits(seq).iter().any(|e| Some(e.left) == target.left && Some(e.right) == target.right));
     let cut = match (target.left, target.right) {
         (Some(left), Some(right)) => json!({"cut": [left.0, right.0]}),
         _ => json!({}),
@@ -450,7 +450,7 @@ const RULER_MENU: &[&[(&str, &str)]] = &[
     &[("Add Marker", "markers.add")],
 ];
 
-fn ruler_nodes(app: &FilmcraftApp) -> Vec<Node> {
+fn ruler_nodes(app: &HopeCutApp) -> Vec<Node> {
     let groups = RULER_MENU
         .iter()
         .map(|group| {
@@ -462,7 +462,7 @@ fn ruler_nodes(app: &FilmcraftApp) -> Vec<Node> {
 
 /// The menu of a right-clicked Timeline marker (automation ids `timeline.markerMenu.<command>`);
 /// the marker is under the playhead, where Clear Selected Marker looks for it (#695).
-fn marker_nodes(app: &FilmcraftApp, marker: MarkerId) -> Vec<Node> {
+fn marker_nodes(app: &HopeCutApp, marker: MarkerId) -> Vec<Node> {
     let marker = app.session.active_sequence().and_then(|q| q.markers.iter().find(|m| m.id == marker));
     let owned = match (marker, crate::panels::marker_properties::Owner::current(app, false)) {
         (Some(marker), Some(owner)) => crate::panels::marker_menu::owned_nodes(app, marker, owner, "timeline.markerMenu"),
@@ -483,7 +483,7 @@ fn marker_nodes(app: &FilmcraftApp, marker: MarkerId) -> Vec<Node> {
 /// The menu of a right-clicked track header: add or delete tracks here, or through the dialogs of
 /// Sequence ▸ Add Tracks… / Delete Tracks… (#1117). With no track (the header column's room) only the dialogs.
 /// Automation ids `timeline.track.<V1|A1…>.menu.<item>`, or `timeline.tracks.menu.<item>` with no track.
-fn track_menu(app: &FilmcraftApp, track: Option<TrackId>) -> Vec<Node> {
+fn track_menu(app: &HopeCutApp, track: Option<TrackId>) -> Vec<Node> {
     if let Some(nodes) = track.and_then(|id| caption_track_menu(app, id)) {
         return nodes;
     }
@@ -520,7 +520,7 @@ fn track_menu(app: &FilmcraftApp, track: Option<TrackId>) -> Vec<Node> {
 
 /// The menu of a caption track's header: delete this track, or every empty caption track (greyed out while none is
 /// empty). `None` when `track` is no caption track.
-fn caption_track_menu(app: &FilmcraftApp, track: TrackId) -> Option<Vec<Node>> {
+fn caption_track_menu(app: &HopeCutApp, track: TrackId) -> Option<Vec<Node>> {
     let seq = app.session.active_sequence()?;
     let at = seq.caption_tracks.iter().position(|t| t.id == track)?;
     let label = format!("C{}", at + 1);
@@ -540,8 +540,8 @@ fn caption_track_menu(app: &FilmcraftApp, track: TrackId) -> Option<Vec<Node>> {
 
 /// The menu of a right-clicked gap: Ripple Delete closes it, greyed out with the reason as its tooltip when the gap
 /// can't close (a sync-locked track has a clip in the way, #2960).
-fn gap_nodes(app: &FilmcraftApp) -> Vec<Node> {
-    let why = filmcraft_engine::find_command("edit.rippleDelete").map_or(Ok(()), |c| (c.enabled)(&app.session)).err();
+fn gap_nodes(app: &HopeCutApp) -> Vec<Node> {
+    let why = hopecut_pro_engine::find_command("edit.rippleDelete").map_or(Ok(()), |c| (c.enabled)(&app.session)).err();
     let item = plain("edit.rippleDelete", "Ripple Delete", "timeline.gapMenu.edit.rippleDelete".into())
         .enabled(app.session.state.gap_selection.is_some() && why.is_none());
     vec![Node::from(match why {

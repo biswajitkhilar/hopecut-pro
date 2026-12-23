@@ -8,8 +8,8 @@
 //! outward (up for video, down for audio), and a track is added when every track is busy there.
 //! With `insert` they are inserted on the targeted tracks instead, as Paste Insert does.
 
-use filmcraft_project::{BinId, ClipId, ItemId, TrackId, TrackKind};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{BinId, ClipId, ItemId, TrackId, TrackKind};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, u64_p};
@@ -43,7 +43,7 @@ fn paste_media(s: &mut Session, p: &Value) -> Result<Value> {
     let mut skipped = Vec::new();
     paths.retain(|path| {
         if crate::project_import::is_project_file(path) {
-            skipped.push(format!("{path}: use File > Import to import a FilmCraft project"));
+            skipped.push(format!("{path}: use File > Import to import a HopeCUT Pro project"));
             false
         } else {
             true

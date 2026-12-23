@@ -9,17 +9,17 @@
 //! (`timeline.track.A1.keyframes.<lane>`, `….clip`), `timeline.track.A1.lane` (the line) and
 //! `timeline.track.A1.lane.kf.<n>` (the keys).
 
-use craft::timeline::ValueKey;
-use craft::ui::contract::{Props as _, Show as _};
-use craft::ui::menu::MenuItem;
+use webyt::timeline::ValueKey;
+use webyt::ui::contract::{Props as _, Show as _};
+use webyt::ui::menu::MenuItem;
 use egui::{Rect, Ui};
-use filmcraft_project::mixer::{FADER_MIN_DB, LANE_MUTE, LANE_PAN, LANE_VOLUME, lane_info, parse_fx_lane, send_lane};
-use filmcraft_project::{ParamKind, Track, TrackId};
-use filmcraft_time::Tick;
+use hopecut_pro_project::mixer::{FADER_MIN_DB, LANE_MUTE, LANE_PAN, LANE_VOLUME, lane_info, parse_fx_lane, send_lane};
+use hopecut_pro_project::{ParamKind, Track, TrackId};
+use hopecut_pro_time::Tick;
 
 use super::mixer::{FADER_RANGE, FADER_SCALE};
 use super::timeline::lines::{LineData, sampled};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::i18n::{I18N, lang};
 
 /// The lanes an audio track can show: (key, label).
@@ -36,7 +36,7 @@ pub fn lane_options(tr: &Track) -> Vec<(String, String)> {
     for (slot, e) in tr.effects.iter().enumerate() {
         let Some(def) = e.def() else { continue };
         for p in def.params.iter().filter(|p| matches!(p.kind, ParamKind::Float { .. }) && p.animatable) {
-            v.push((filmcraft_project::mixer::fx_lane(slot, p.id), format!("{}: {}", I18N.t(lang(), def.name), I18N.t(lang(), p.label))));
+            v.push((hopecut_pro_project::mixer::fx_lane(slot, p.id), format!("{}: {}", I18N.t(lang(), def.name), I18N.t(lang(), p.label))));
         }
     }
     v
@@ -118,7 +118,7 @@ pub(super) fn track_line(tr: &Track, lane: &str, label: &str, end: Tick) -> Opti
 /// The rows of the `keyframes` track action's menu of `track`: Clip Keyframes, then one row per lane of the track.
 /// `menus::show` calls it inside the menu it opens for a `MenuTarget::Keyframes` request, which `anchor` (the header
 /// button's rect) hangs from; a pick closes that menu.
-pub(crate) fn header_menu(app: &mut FilmcraftApp, ui: &mut Ui, track: TrackId, _anchor: Rect) {
+pub(crate) fn header_menu(app: &mut HopeCutApp, ui: &mut Ui, track: TrackId, _anchor: Rect) {
     let Some((label, lanes)) = app.session.active_sequence().and_then(|seq| {
         let tr = seq.audio_tracks.iter().find(|t| t.id == track)?;
         Some((super::timeline::model::track_label(seq, track)?, lane_options(tr)))
@@ -136,7 +136,7 @@ pub(crate) fn header_menu(app: &mut FilmcraftApp, ui: &mut Ui, track: TrackId, _
     }
     MenuItem::heading(I18N.t(lang(), "Track Keyframes").to_owned()).show(ui);
     for (key, name) in &lanes {
-        let row = MenuItem::new(craft::keymap::mnemonic::literal(name))
+        let row = MenuItem::new(webyt::keymap::mnemonic::literal(name))
             .radio_mark(showing.as_deref() == Some(key.as_str()))
             .automation_key(format!("timeline.track.{label}.keyframes.{key}"))
             .show(ui);

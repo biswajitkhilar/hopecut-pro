@@ -3,8 +3,8 @@
 //! historical cut. [`FolderSnapshot`] is an editor's open folder. The `project_folder` example is
 //! a developer CLI over this module. See docs/project-files.md.
 use crate::{Loaded, MAX_PROJECT_BYTES, atomic_write_new};
-use craft_fcproj_format::records::ProjectRecords;
-use filmcraft_media::reader::read_regular_file_bounded;
+use webyt_fcproj_format::records::ProjectRecords;
+use hopecut_pro_media::reader::read_regular_file_bounded;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};

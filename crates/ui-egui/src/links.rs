@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::dialog::Prompt;
-use craft::ui::layout_components::Row;
-use craft::ui::runtime::commands::{ClipItem, ClipboardHandle};
-use craft::ui::runtime::open::{OpenRequest, request_open, run as run_open};
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::text::SelectableText;
+use webyt::ui::buttons::Button;
+use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::dialog::Prompt;
+use webyt::ui::layout_components::Row;
+use webyt::ui::runtime::commands::{ClipItem, ClipboardHandle};
+use webyt::ui::runtime::open::{OpenRequest, request_open, run as run_open};
+use webyt::ui::sections::{DialogRole, FooterButton};
+use webyt::ui::text::SelectableText;
 
 /// HopeCUT Pro's GitHub repository and release feed.
 pub const GITHUB: &str = "https://github.com/biswajitkhilar/hopecut-pro";
@@ -58,7 +58,7 @@ pub fn menu_hint(command: &str) -> Option<String> {
 /// frame, which this asks for at once; a browser that can't be opened then shows the address until it is closed
 /// ([`show_failed`]), so the click is never silently lost. `_app` takes no part: the failure
 /// reaches it through the drain.
-pub fn open(_app: &mut crate::FilmcraftApp, ctx: &egui::Context, url: &str) {
+pub fn open(_app: &mut crate::HopeCutApp, ctx: &egui::Context, url: &str) {
     request_open(ctx, OpenRequest::url(url, true));
     ctx.request_repaint();
 }
@@ -68,7 +68,7 @@ pub fn open(_app: &mut crate::FilmcraftApp, ctx: &egui::Context, url: &str) {
 /// routes the failures (URL failures to the failed-link dialog, file and reveal failures to the
 /// status). The lists belong to the frame that took them, so a second pass of a frame runs nothing
 /// twice.
-pub(crate) fn drain_open_requests(app: &mut crate::FilmcraftApp, ctx: &egui::Context, opened: Vec<OpenRequest>, failures: Vec<(OpenRequest, String)>) {
+pub(crate) fn drain_open_requests(app: &mut crate::HopeCutApp, ctx: &egui::Context, opened: Vec<OpenRequest>, failures: Vec<(OpenRequest, String)>) {
     for request in opened {
         if let Err(error) = run_open(ctx, &request) {
             route_failures(app, vec![(request, error)]);
@@ -80,7 +80,7 @@ pub(crate) fn drain_open_requests(app: &mut crate::FilmcraftApp, ctx: &egui::Con
 
 /// Hands each failed request to the user: a URL to the failed-link dialog with the reason, a file
 /// or a folder to reveal to the status line.
-fn route_failures(app: &mut crate::FilmcraftApp, failures: Vec<(OpenRequest, String)>) {
+fn route_failures(app: &mut crate::HopeCutApp, failures: Vec<(OpenRequest, String)>) {
     for (request, error) in failures {
         match request {
             OpenRequest::Url { url, .. } => {
@@ -108,7 +108,7 @@ fn route_failures(app: &mut crate::FilmcraftApp, failures: Vec<(OpenRequest, Str
 /// from, with Copy. It stays until Close or Escape, so the address is still there
 /// after switching to another window. Automation keys: `failedLink`, `failedLink.url`,
 /// `failedLink.copy`, `failedLink.close`.
-pub fn show_failed(app: &mut crate::FilmcraftApp, ui: &mut egui::Ui) {
+pub fn show_failed(app: &mut crate::HopeCutApp, ui: &mut egui::Ui) {
     let Some(link) = app.ui.failed_link.clone() else { return };
     let url = link.url.as_str();
     let mut still_open = true;
@@ -134,7 +134,7 @@ pub fn show_failed(app: &mut crate::FilmcraftApp, ui: &mut egui::Ui) {
         })
         .answers([FooterButton::new(tl!("Close"), DialogRole::Cancel).key("close")]);
     // Production's was one of its small dialogs, not a message box: the bold title centred on its title bar.
-    let shown = craft::ui::runtime::env::with_env(ui, crate::panels::dialogs::small_window, |ui| prompt.show(ui));
+    let shown = webyt::ui::runtime::env::with_env(ui, crate::panels::dialogs::small_window, |ui| prompt.show(ui));
     // Close, Escape and the close action all answer or close; any other frame keeps the dialog.
     if shown.picked.is_some() || shown.closed.is_some() || !still_open {
         app.ui.failed_link = None;
@@ -153,22 +153,22 @@ mod tests {
         assert_eq!(url_for("help.nope"), None);
     }
 
-    type Dialog<'a> = egui_kittest::Harness<'a, crate::FilmcraftApp>;
+    type Dialog<'a> = egui_kittest::Harness<'a, crate::HopeCutApp>;
 
     #[derive(Clone, Default)]
-    struct SharedClipboard(Arc<std::sync::Mutex<craft::platform::clipboard::MemoryClipboard>>);
+    struct SharedClipboard(Arc<std::sync::Mutex<webyt::platform::clipboard::MemoryClipboard>>);
 
-    impl craft::platform::clipboard::ClipboardBackend for SharedClipboard {
-        fn write(&mut self, flavors: &[craft::platform::clipboard::Flavor]) -> Result<usize, craft::platform::clipboard::ClipboardError> {
+    impl webyt::platform::clipboard::ClipboardBackend for SharedClipboard {
+        fn write(&mut self, flavors: &[webyt::platform::clipboard::Flavor]) -> Result<usize, webyt::platform::clipboard::ClipboardError> {
             self.0.lock().unwrap().write(flavors)
         }
-        fn read(&mut self, mimes: &[&str], limit: u64) -> Result<Option<craft::platform::clipboard::Flavor>, craft::platform::clipboard::ClipboardError> {
+        fn read(&mut self, mimes: &[&str], limit: u64) -> Result<Option<webyt::platform::clipboard::Flavor>, webyt::platform::clipboard::ClipboardError> {
             self.0.lock().unwrap().read(mimes, limit)
         }
-        fn read_image(&mut self, limit: u64) -> Result<Option<craft::platform::clipboard::ClipboardImage>, craft::platform::clipboard::ClipboardError> {
+        fn read_image(&mut self, limit: u64) -> Result<Option<webyt::platform::clipboard::ClipboardImage>, webyt::platform::clipboard::ClipboardError> {
             self.0.lock().unwrap().read_image(limit)
         }
-        fn read_files(&mut self, limit: usize) -> Result<Option<Vec<std::path::PathBuf>>, craft::platform::clipboard::ClipboardError> {
+        fn read_files(&mut self, limit: usize) -> Result<Option<Vec<std::path::PathBuf>>, webyt::platform::clipboard::ClipboardError> {
             self.0.lock().unwrap().read_files(limit)
         }
         fn has(&mut self, mimes: &[&str]) -> bool {
@@ -179,12 +179,12 @@ mod tests {
     /// A harness that draws only the failed-link dialog, on a context with the runtime and its
     /// in-memory clipboard (`HostServices::headless`).
     fn dialog<'a>(clipboard: SharedClipboard) -> Dialog<'a> {
-        let app = crate::FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let app = crate::HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         let mut harness =
-            egui_kittest::Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_ui_state(|ui, app: &mut crate::FilmcraftApp| show_failed(app, ui), app);
+            egui_kittest::Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_ui_state(|ui, app: &mut crate::HopeCutApp| show_failed(app, ui), app);
         let mut services = crate::framework::HostServices::headless();
-        services.clipboard = craft::platform::clipboard::Clipboard::new(clipboard);
-        crate::framework::install_headless_with(&harness.ctx, Arc::new(craft::window::system::NoWindows), services);
+        services.clipboard = webyt::platform::clipboard::Clipboard::new(clipboard);
+        crate::framework::install_headless_with(&harness.ctx, Arc::new(webyt::window::system::NoWindows), services);
         harness.ctx.global_style_mut(|style| style.animation_time = 0.0);
         passes(&mut harness, 1);
         harness
@@ -222,7 +222,7 @@ mod tests {
 
         node(&harness, "failedLink.copy").expect("Copy button").click();
         passes(&mut harness, 3);
-        let copied = craft::platform::clipboard::Clipboard::new(clipboard).read_text().ok().flatten();
+        let copied = webyt::platform::clipboard::Clipboard::new(clipboard).read_text().ok().flatten();
         assert_eq!(copied.as_deref(), Some(GITHUB));
 
         // Other frames (another window in front) don't close it; Close does.
@@ -246,7 +246,7 @@ mod tests {
     /// can't be opened or shown goes to the status line; never both.
     #[test]
     fn an_open_failure_reaches_the_failed_link_or_the_status() {
-        let mut app = crate::FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let mut app = crate::HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         let status = app.ui.status.clone();
         route_failures(&mut app, vec![(OpenRequest::url(ISSUES, true), "no browser".to_string())]);
         assert_eq!(app.ui.failed_link, Some(FailedLink { url: ISSUES.into(), error: "no browser".into() }));
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn help_menu_items_say_where_they_go() {
-        use craft::menu::{MenuRole, Node};
+        use webyt::menu::{MenuRole, Node};
         /// The (command id, tooltip) of every item under `nodes`, submenus included.
         fn items(nodes: &[Node], out: &mut Vec<(String, Option<String>)>) {
             for node in nodes {
@@ -274,7 +274,7 @@ mod tests {
                 }
             }
         }
-        let bar = crate::menu_model::build(&crate::FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default()));
+        let bar = crate::menu_model::build(&crate::HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default()));
         let help = bar.menus.iter().find(|menu| menu.role == MenuRole::Help).expect("a Help menu");
         let mut rows = Vec::new();
         items(&help.children, &mut rows);

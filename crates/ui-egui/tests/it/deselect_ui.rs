@@ -3,7 +3,7 @@
 //! masks).
 
 use crate::support::{Drive, Launch, driver};
-use filmcraft_ui_egui::state::GfxEdit;
+use hopecut_pro_ui_egui::state::GfxEdit;
 use serde_json::json;
 
 driver!(Driver);
@@ -29,7 +29,7 @@ fn clicking_another_panel_ends_text_editing() {
     d.ok("ui.panel.show", json!({"panel": "Properties"}));
     let edit = |d: &mut Driver| {
         d.app().ui.gfx_edit = Some(GfxEdit { clip, layer: 0, caret: 0, anchor: 0, ..Default::default() });
-        d.app().ui.focused = filmcraft_ui_egui::dock::PanelKind::Program;
+        d.app().ui.focused = hopecut_pro_ui_egui::dock::PanelKind::Program;
         d.frames(3);
     };
     edit(&mut d);
@@ -69,7 +69,7 @@ fn empty_monitor_space_deselects_layers_and_masks() {
     d.exec("effects.apply", json!({"clips": [clip], "effect": "gaussian_blur"}));
     let fx = {
         let s = &d.harness.state().session;
-        let it = s.active_sequence().unwrap().find_item(filmcraft_project::ClipId(clip)).unwrap().1;
+        let it = s.active_sequence().unwrap().find_item(hopecut_pro_project::ClipId(clip)).unwrap().1;
         it.effects.iter().position(|e| e.effect == "gaussian_blur").unwrap()
     };
     d.exec("masks.add", json!({"clip": clip, "effect": fx, "shape": "ellipse"}));

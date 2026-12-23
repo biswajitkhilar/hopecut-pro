@@ -3,10 +3,10 @@
 //! and nesting scopes them to their own sequence.
 
 use super::*;
-use filmcraft_media::generators::GeneratorSource;
-use filmcraft_media::{DemoScene, Generator, MediaSource};
-use filmcraft_project::{ClipId, Label, Mask, MaskPath, MediaClip, MediaRef, SequenceSettings, TrackKind, find_effect};
-use filmcraft_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
+use hopecut_pro_media::generators::GeneratorSource;
+use hopecut_pro_media::{DemoScene, Generator, MediaSource};
+use hopecut_pro_project::{ClipId, Label, Mask, MaskPath, MediaClip, MediaRef, SequenceSettings, TrackKind, find_effect};
+use hopecut_pro_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
 
 const R: FrameRate = FrameRate::FPS_24;
 
@@ -118,7 +118,7 @@ fn opacity_and_blend_mode_mix_over_the_original() {
     let op = clip(&mut s, adj).effect_mut("opacity").unwrap();
     op.params.get_mut("opacity").unwrap().value = ParamValue::Float(100.0);
     op.params.get_mut("blend").unwrap().value =
-        ParamValue::Choice(filmcraft_project::effect::BLEND_MODES.iter().position(|b| *b == "Multiply").unwrap() as u32);
+        ParamValue::Choice(hopecut_pro_project::effect::BLEND_MODES.iter().position(|b| *b == "Multiply").unwrap() as u32);
     let c = render(&s).get(100, 100);
     assert!(near(c, [0.0, 0.0, 0.0], 1e-3), "{c:?}");
 }
@@ -211,7 +211,7 @@ fn nested_adjustment_layers_stay_in_their_sequence() {
 fn transform_shutter_on_an_adjustment_layer_spans_one_sequence_frame() {
     // A 60 fps sequence: at 360° the shutter is one 60 fps frame, so the frames just outside
     // the move stay sharp (they were blurred with a 24 fps shutter, #1088).
-    use filmcraft_project::{Interpolation, Keyframe};
+    use hopecut_pro_project::{Interpolation, Keyframe};
     let r60 = FrameRate::FPS_60;
     let mut s = scene(2);
     s.p.sequence_mut(s.seq).unwrap().settings.frame_rate = r60;
@@ -221,7 +221,7 @@ fn transform_shutter_on_an_adjustment_layer_spans_one_sequence_frame() {
     let adj = adjustment(&mut s.p, s.seq, 1);
     fx(&mut s, adj, "transform");
     let key = |sec: f64, x: f64| {
-        let mut k = Keyframe::new(Tick::from_seconds_f64(sec), ParamValue::Vec2(filmcraft_geom::Vec2::new(x, 90.0)));
+        let mut k = Keyframe::new(Tick::from_seconds_f64(sec), ParamValue::Vec2(hopecut_pro_geom::Vec2::new(x, 90.0)));
         k.interp = Interpolation::Linear;
         k
     };
@@ -242,8 +242,8 @@ fn transform_shutter_on_an_adjustment_layer_spans_one_sequence_frame() {
 }
 
 fn dissolve(s: &mut Scene, track: usize, from: Option<ClipId>, to: Option<ClipId>, start: i64) {
-    let tr = filmcraft_project::Transition {
-        id: filmcraft_project::TransitionId(900 + start as u64),
+    let tr = hopecut_pro_project::Transition {
+        id: hopecut_pro_project::TransitionId(900 + start as u64),
         effect: find_effect("cross_dissolve").unwrap().instance(),
         start: R.tick_of(start),
         duration: R.tick_of(12),
@@ -296,7 +296,7 @@ fn a_dissolve_on_an_adjustment_layer_keeps_its_opacity_and_blend_mode() {
     let op = clip(&mut s, adj).effect_mut("opacity").unwrap();
     op.params.get_mut("opacity").unwrap().value = ParamValue::Float(100.0);
     op.params.get_mut("blend").unwrap().value =
-        ParamValue::Choice(filmcraft_project::effect::BLEND_MODES.iter().position(|b| *b == "Multiply").unwrap() as u32);
+        ParamValue::Choice(hopecut_pro_project::effect::BLEND_MODES.iter().position(|b| *b == "Multiply").unwrap() as u32);
     assert!(near(at(&s, 6), [0.5, 0.0, 0.0], 1e-3), "{:?}", at(&s, 6));
     assert!(near(at(&s, 24), [0.0, 0.0, 0.0], 1e-3), "{:?}", at(&s, 24));
 }
@@ -474,7 +474,7 @@ fn an_adjustment_layer_the_gpu_cant_run_plans_the_frame_on_the_cpu() {
         fx(&mut s, adj, "invert");
         (s, adj)
     };
-    let multiply = filmcraft_project::effect::BLEND_MODES.iter().position(|b| *b == "Multiply").unwrap() as u32;
+    let multiply = hopecut_pro_project::effect::BLEND_MODES.iter().position(|b| *b == "Multiply").unwrap() as u32;
     let cases: Vec<(&str, Box<dyn Fn(&mut Scene, ClipId)>)> = vec![
         ("an effect without a GPU implementation", Box::new(|s, a| fx(s, a, "emboss"))),
         (
@@ -560,8 +560,8 @@ fn a_push_under_an_adjustment_layer_plans_the_push_then_the_adjustment() {
     fx(&mut s, adj, "gaussian_blur");
     set(&mut s, adj, "gaussian_blur", "blurriness", ParamValue::Float(6.0));
     for reverse in [false, true] {
-        s.p.sequence_mut(s.seq).unwrap().video_tracks[0].transitions = vec![filmcraft_project::Transition {
-            id: filmcraft_project::TransitionId(1),
+        s.p.sequence_mut(s.seq).unwrap().video_tracks[0].transitions = vec![hopecut_pro_project::Transition {
+            id: hopecut_pro_project::TransitionId(1),
             effect: find_effect("push").unwrap().instance(),
             start: R.tick_of(18),
             duration: R.tick_of(12),

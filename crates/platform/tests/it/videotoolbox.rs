@@ -12,14 +12,14 @@ use crate::common;
 use std::time::Duration;
 
 use common::*;
-use filmcraft_codecs::VideoDecoder;
-use filmcraft_codecs::hw::{FrameStreamInfo, NalStreamInfo, StreamInfo};
-use filmcraft_platform::HybridDecoder;
-use filmcraft_platform::videotoolbox::VtDecoder;
+use hopecut_pro_codecs::VideoDecoder;
+use hopecut_pro_codecs::hw::{FrameStreamInfo, NalStreamInfo, StreamInfo};
+use hopecut_pro_platform::HybridDecoder;
+use hopecut_pro_platform::videotoolbox::VtDecoder;
 
 /// The hardware decoder for a stream, or `None` (skip) when this machine has none for it.
 fn hardware(s: &Stream) -> Option<Box<dyn VideoDecoder>> {
-    match filmcraft_platform::videotoolbox_factory(&s.entry) {
+    match hopecut_pro_platform::videotoolbox_factory(&s.entry) {
         Some(Ok(d)) => {
             assert!(d.name().starts_with("VideoToolbox"), "{}", d.name());
             Some(d)
@@ -33,12 +33,12 @@ fn hardware(s: &Stream) -> Option<Box<dyn VideoDecoder>> {
 }
 
 fn software(s: &Stream) -> Box<dyn VideoDecoder> {
-    filmcraft_codecs::software_video_decoder(&s.entry).unwrap()
+    hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap()
 }
 
 /// The stream info the decoder factories would make for `entry`: NAL codecs first, then the
 /// frame codecs (`vp09` / `av01`).
-fn stream_info(entry: &filmcraft_isobmff::SampleEntry) -> StreamInfo {
+fn stream_info(entry: &hopecut_pro_isobmff::SampleEntry) -> StreamInfo {
     if let Some(info) = NalStreamInfo::from_entry(entry).transpose().expect("a NAL sample entry parses") {
         return StreamInfo::Nal(info);
     }
@@ -51,7 +51,7 @@ fn stream_info(entry: &filmcraft_isobmff::SampleEntry) -> StreamInfo {
 
 #[test]
 fn bit_exact_with_the_software_decoders() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     for (name, _) in FIXTURES {
         let Some(path) = named(&ff, name) else { continue };
         let s = read_stream(&path);
@@ -92,7 +92,7 @@ fn bit_exact_with_the_software_decoders() {
 /// their shown pictures in presentation order, so the reorder buffer adds no depth of its own.
 #[test]
 fn a_keyframe_seek_returns_its_picture_without_later_samples() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     for name in ["av1_main.mp4", "vp9_profile0.mp4"] {
         let Some(path) = named(&ff, name) else { continue };
         let s = read_stream(&path);
@@ -145,7 +145,7 @@ fn av1_obus(data: &[u8]) -> Vec<(u8, &[u8])> {
 /// follows the one in #2608 by monomadic.)
 #[test]
 fn av1_key_frame_without_a_sequence_header_decodes_from_av1c() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let Some(path) = named(&ff, "av1_main.mp4") else { return };
     let s = read_stream(&path);
     if hardware(&s).is_none() {
@@ -154,7 +154,7 @@ fn av1_key_frame_without_a_sequence_header_decodes_from_av1c() {
     // The stream's own header: an encoder's `av1C` may hold a provisional one (SVT-AV1's does).
     let header = av1_obus(&s.samples[0].0).into_iter().find(|o| o.0 == 1).expect("the first sample has a sequence header").1.to_vec();
     let mut entry = s.entry.clone();
-    let filmcraft_isobmff::CodecConfig::Av1(c) = &mut entry.codec else { panic!("an av1C entry") };
+    let hopecut_pro_isobmff::CodecConfig::Av1(c) = &mut entry.codec else { panic!("an av1C entry") };
     c.config_obus = header;
     let stripped: Vec<(Vec<u8>, i64)> =
         s.samples.iter().map(|(smp, pts)| (av1_obus(smp).into_iter().filter(|o| o.0 != 1).flat_map(|o| o.1.iter().copied()).collect(), *pts)).collect();
@@ -170,7 +170,7 @@ fn av1_key_frame_without_a_sequence_header_decodes_from_av1c() {
 
 #[test]
 fn mid_stream_failure_continues_in_software() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     for (name, _) in FIXTURES {
         let Some(path) = named(&ff, name) else { continue };
         let s = read_stream(&path);
@@ -186,10 +186,10 @@ fn mid_stream_failure_continues_in_software() {
             let mut vt = VtDecoder::new(info.clone()).unwrap();
             vt.fail_after(fail_at as u64);
             let mut d = HybridDecoder::new(Box::new(vt), s.entry.clone(), info.clone()).defer_vp9_baseline();
-            let before = filmcraft_codecs::hw::hw_stats().fallbacks;
+            let before = hopecut_pro_codecs::hw::hw_stats().fallbacks;
             let out = decode_all(&mut d, &s.samples);
             assert!(!d.is_hardware(), "{name}: switched to software");
-            assert!(filmcraft_codecs::hw::hw_stats().fallbacks > before, "{name}: fallback counted");
+            assert!(hopecut_pro_codecs::hw::hw_stats().fallbacks > before, "{name}: fallback counted");
             assert_same(&format!("{name} failing at sample {fail_at}"), &out, &reference);
             // the instance stays in software across seeks
             d.reset();
@@ -204,7 +204,7 @@ fn mid_stream_failure_continues_in_software() {
 /// (other tests of this binary), the event is counted as omitted.
 #[test]
 fn a_declined_stream_is_reported_with_its_reason() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     // a picture size no other fixture of this binary has
     let (w, h) = (336, 192);
     let src = format!("testsrc2=s={w}x{h}:r=24:d=1");
@@ -212,14 +212,14 @@ fn a_declined_stream_is_reported_with_its_reason() {
     let Some(path) = fixture(&ff, "vt_h264_interlaced.mp4", &args) else { return };
     let s = read_stream(&path);
     let reported = || {
-        let d = filmcraft_codecs::hw::hw_declines();
+        let d = hopecut_pro_codecs::hw::hw_declines();
         let mine = d.causes.iter().filter(|c| !c.mid_stream && c.backend == "VideoToolbox" && c.codec == s.entry.codec.name() && (c.width, c.height) == (w, h));
         (mine.map(|c| (c.count, c.reason.clone())).collect::<Vec<_>>(), d.omitted)
     };
     let (listed, omitted) = reported();
-    let declined = filmcraft_codecs::hw::hw_stats().declined;
-    assert!(filmcraft_platform::videotoolbox_factory(&s.entry).is_none(), "left to the software decoder");
-    assert!(filmcraft_codecs::hw::hw_stats().declined > declined, "counted as before");
+    let declined = hopecut_pro_codecs::hw::hw_stats().declined;
+    assert!(hopecut_pro_platform::videotoolbox_factory(&s.entry).is_none(), "left to the software decoder");
+    assert!(hopecut_pro_codecs::hw::hw_stats().declined > declined, "counted as before");
     let (listed_after, omitted_after) = reported();
     let count = |l: &[(u64, String)]| l.iter().map(|c| c.0).sum::<u64>();
     assert!(count(&listed_after) > count(&listed) || omitted_after > omitted, "reported with its reason, or as omitted: {listed_after:?}");
@@ -241,7 +241,7 @@ fn bounded(what: &str, limit: Duration, f: impl FnOnce() + Send + 'static) {
 
 #[test]
 fn damaged_samples_and_parameter_sets_never_crash_or_hang() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     for (name, _) in FIXTURES {
         let Some(path) = named(&ff, name) else { continue };
         let s = read_stream(&path);
@@ -254,7 +254,7 @@ fn damaged_samples_and_parameter_sets_never_crash_or_hang() {
             let entry = s.entry.clone();
             bounded(&format!("{name} seed {seed}"), Duration::from_secs(60), move || {
                 let mut seed = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
-                let mut d = filmcraft_platform::videotoolbox_factory(&entry).unwrap().unwrap();
+                let mut d = hopecut_pro_platform::videotoolbox_factory(&entry).unwrap().unwrap();
                 for (i, (smp, pts)) in samples.iter().enumerate().take(40) {
                     let mut m = smp.clone();
                     match xorshift(&mut seed) % 4 {
@@ -280,13 +280,13 @@ fn damaged_samples_and_parameter_sets_never_crash_or_hang() {
         }
         // damaged parameter sets: the factory declines or the decoder errors / falls back
         let (rec, hevc) = match &s.entry.codec {
-            filmcraft_isobmff::CodecConfig::Avc(a) => (a.to_bytes(), false),
-            filmcraft_isobmff::CodecConfig::Hevc(c) => (c.to_bytes(), true),
+            hopecut_pro_isobmff::CodecConfig::Avc(a) => (a.to_bytes(), false),
+            hopecut_pro_isobmff::CodecConfig::Hevc(c) => (c.to_bytes(), true),
             // AV1's configuration OBUs are not an `avcC`: corrupt them in a copy of the entry.
-            filmcraft_isobmff::CodecConfig::Av1(c) => (c.config_obus.clone(), false),
+            hopecut_pro_isobmff::CodecConfig::Av1(c) => (c.config_obus.clone(), false),
             _ => continue,
         };
-        let av1 = matches!(s.entry.codec, filmcraft_isobmff::CodecConfig::Av1(_));
+        let av1 = matches!(s.entry.codec, hopecut_pro_isobmff::CodecConfig::Av1(_));
         let entry = s.entry.clone();
         let mut seed = 0x1234_5678u64;
         for round in 0..24 {
@@ -306,18 +306,18 @@ fn damaged_samples_and_parameter_sets_never_crash_or_hang() {
             bounded(&format!("{name} record round {round}"), Duration::from_secs(60), move || {
                 let info = if av1 {
                     let mut entry = entry;
-                    let filmcraft_isobmff::CodecConfig::Av1(c) = &mut entry.codec else { return };
+                    let hopecut_pro_isobmff::CodecConfig::Av1(c) = &mut entry.codec else { return };
                     c.config_obus = r.clone();
-                    match filmcraft_codecs::hw::FrameStreamInfo::from_entry(&entry) {
-                        Some(Ok(i)) => filmcraft_codecs::hw::StreamInfo::Frame(i),
+                    match hopecut_pro_codecs::hw::FrameStreamInfo::from_entry(&entry) {
+                        Some(Ok(i)) => hopecut_pro_codecs::hw::StreamInfo::Frame(i),
                         _ => return,
                     }
                 } else if hevc {
                     let Ok(i) = NalStreamInfo::from_hvcc(&r) else { return };
-                    filmcraft_codecs::hw::StreamInfo::Nal(i)
+                    hopecut_pro_codecs::hw::StreamInfo::Nal(i)
                 } else {
                     let Ok(i) = NalStreamInfo::from_avcc(&r) else { return };
-                    filmcraft_codecs::hw::StreamInfo::Nal(i)
+                    hopecut_pro_codecs::hw::StreamInfo::Nal(i)
                 };
                 let Ok(mut vt) = VtDecoder::new(info) else { return };
                 for (smp, pts) in &samples {
@@ -335,7 +335,7 @@ fn damaged_samples_and_parameter_sets_never_crash_or_hang() {
 /// match ffmpeg's decode exactly; when it does not, the factory declines.
 #[test]
 fn hevc_422_10bit_matches_ffmpeg_when_the_hardware_takes_it() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let args = [
         "-f",
         "lavfi",
@@ -363,8 +363,8 @@ fn hevc_422_10bit_matches_ffmpeg_when_the_hardware_takes_it() {
     assert_eq!(out.len(), o.stdout.len() / fsize, "frame count");
     for (i, f) in out.iter().enumerate() {
         let raw: Vec<u16> = o.stdout[i * fsize..(i + 1) * fsize].as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
-        let filmcraft_frame::PixelData::Yuv16 { planes, chroma, bits, .. } = &f.frame.data else { panic!("16-bit planes") };
-        assert_eq!((*chroma, *bits), (filmcraft_frame::Chroma::C422, 10));
+        let hopecut_pro_frame::PixelData::Yuv16 { planes, chroma, bits, .. } = &f.frame.data else { panic!("16-bit planes") };
+        assert_eq!((*chroma, *bits), (hopecut_pro_frame::Chroma::C422, 10));
         let (y, c) = (w * h, (w / 2) * h);
         assert!(planes[0][..] == raw[..y] && planes[1][..] == raw[y..y + c] && planes[2][..] == raw[y + c..], "frame {i} differs from ffmpeg");
     }

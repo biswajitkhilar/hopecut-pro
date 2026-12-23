@@ -1,6 +1,6 @@
 {
   "schema": "craft-nightly-release-policy/v3",
-  "repository": "storytold/filmcraft",
+  "repository": "biswajitkhilar/hopecut-pro",
   "repository_id": 1398091865,
   "producer_workflow_id": 430201213,
   "producer_workflow_path": ".github/workflows/nightly.yml",
@@ -19,8 +19,8 @@
   "max_age_seconds": 86400,
   "candidate_policy": {
     "schema": "craft-nightly-candidate-policy/v3",
-    "epoch": "filmcraft-nightly-20261124-sonar-clean",
-    "repository": "storytold/filmcraft",
+    "epoch": "hopecut-pro-nightly-20261124-sonar-clean",
+    "repository": "biswajitkhilar/hopecut-pro",
     "branch": "main",
     "required_workflows": [
       {
@@ -36,11 +36,11 @@
       }
     ],
     "sonar": {
-      "organization": "storytold",
-      "project": "storytold_filmcraft",
+      "organization": "biswajitkhilar",
+      "project": "biswajitkhilar_hopecut-pro",
       "app_id": 12526,
       "check_name": "SonarCloud Code Analysis",
-      "details_url": "https://sonarcloud.io/dashboard?id=storytold_filmcraft&branch=main",
+      "details_url": "https://sonarcloud.io/dashboard?id=biswajitkhilar_hopecut-pro&branch=main",
       "issue_types": [
         "VULNERABILITY"
       ],

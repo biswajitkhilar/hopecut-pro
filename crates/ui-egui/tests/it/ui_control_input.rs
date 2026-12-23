@@ -9,11 +9,11 @@ use std::sync::{
 use crate::support::demo_session;
 use egui::{Modifiers, Pos2, pos2, vec2};
 use egui_kittest::Harness;
-use filmcraft_ui_egui::{FilmcraftApp, control::ControlRequest};
+use hopecut_pro_ui_egui::{HopeCutApp, control::ControlRequest};
 use serde_json::{Value, json};
 
 struct Driver {
-    h: Harness<'static, FilmcraftApp>,
+    h: Harness<'static, HopeCutApp>,
     tx: Sender<ControlRequest>,
 }
 
@@ -21,11 +21,11 @@ impl Driver {
     fn new(isolated: bool) -> Self {
         let session = demo_session();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default());
+        let app = HopeCutApp::new(session, &egui::Context::default());
         let app = if isolated { app.with_control_input_only(rx) } else { app.with_control(rx) };
         let mut driver = Self {
             h: crate::support::harness().with_size(vec2(1400.0, 900.0)).build_eframe(move |cc| {
-                filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+                hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
                 app
             }),
             tx,
@@ -142,7 +142,7 @@ fn drag_steps_above_limit_are_rejected() {
             assert!(!d.h.ctx.input(|input| input.pointer.any_pressed() || input.pointer.any_down()), "a refused drag queues no press (steps {steps})");
             assert_eq!(d.h.ctx.input(|input| input.modifiers), Modifiers::NONE, "a refused drag holds no modifier (steps {steps})");
         }
-        assert!(craft::ui::runtime::windows::WindowHost::of(&d.h.ctx).injected_idle(), "nothing of the refused drag is queued (steps {steps})");
+        assert!(webyt::ui::runtime::windows::WindowHost::of(&d.h.ctx).injected_idle(), "nothing of the refused drag is queued (steps {steps})");
     }
 }
 

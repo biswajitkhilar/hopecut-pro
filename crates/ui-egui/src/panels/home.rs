@@ -8,29 +8,29 @@
 mod demo_poster;
 mod recent;
 
-use craft::behavior::{IconId, keyed};
-use craft::theme::variant::Tone;
-use craft::theme::{ControlSize, Variant};
-use craft::ui::buttons::{Button, IconButton};
-use craft::ui::contract::{
+use webyt::behavior::{IconId, keyed};
+use webyt::theme::variant::Tone;
+use webyt::theme::{ControlSize, Variant};
+use webyt::ui::buttons::{Button, IconButton};
+use webyt::ui::contract::{
     ActivateOn, Bind, CollectionEvent, Entry as MenuEntry, Gap, Pad, PadEdges, Politeness, Props as _, RowAlign, Show as _, ShowCollection as _,
     ShowContainer as _, announce, lead_position,
 };
-use craft::ui::display::{Picture, Shade, Text};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{ThumbAspect, ThumbSize};
-use craft::ui::menu::Menu;
-use craft::ui::primitives::textures::{ThumbnailOptions, Thumbnails};
-use craft::ui::primitives::{CheckerArea, IconSpec, paint_icon, paint_surround};
-use craft::ui::runtime::env::Env;
-use craft::ui::runtime::focus::{self, FocusTarget};
-use craft::ui::runtime::open::{OpenRequest, request_open};
-use craft::ui::shell::{RecentRows, RecentSort, RecentView, StartLayout, StartPlace, StartScreen};
-use craft::ui::style::{DataColor, Ink, SurroundLook, TypeRole, UiTokens};
-use craft::ui::tile_grid::{BadgeKind, BadgeSlot, CardText, GridZoom, Tile, TileBadge, TileGrid};
+use webyt::ui::display::{Picture, Shade, Text};
+use webyt::ui::layout_components::{Row, Stack};
+use webyt::ui::list::{ThumbAspect, ThumbSize};
+use webyt::ui::menu::Menu;
+use webyt::ui::primitives::textures::{ThumbnailOptions, Thumbnails};
+use webyt::ui::primitives::{CheckerArea, IconSpec, paint_icon, paint_surround};
+use webyt::ui::runtime::env::Env;
+use webyt::ui::runtime::focus::{self, FocusTarget};
+use webyt::ui::runtime::open::{OpenRequest, request_open};
+use webyt::ui::shell::{RecentRows, RecentSort, RecentView, StartLayout, StartPlace, StartScreen};
+use webyt::ui::style::{DataColor, Ink, SurroundLook, TypeRole, UiTokens};
+use webyt::ui::tile_grid::{BadgeKind, BadgeSlot, CardText, GridZoom, Tile, TileBadge, TileGrid};
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use recent::RecentAction;
 
 /// A source card's picture is this many glyphs (the large thumbnail step) wide: production's cards were about 260
@@ -84,12 +84,12 @@ const DEMO: &str = "file.openDemoProject";
 const OPEN: &str = "file.open";
 
 /// The Open Project… card's wait: the `document_epoch` at the card's click, and the pass Home last showed it.
-const OPEN_WAIT: &str = "filmcraft.home.openProject";
+const OPEN_WAIT: &str = "hopecut-pro.home.openProject";
 
 /// After Open Project…, the editor shows the project the dialog opened. Kept from the card's click (holding the
 /// `document_epoch` then) until a project opens or Home stops showing. The pick's answer alone doesn't end it: in the
 /// browser the picked file is read after the dialog closes, and only then opens.
-fn follow_open(app: &mut FilmcraftApp, ctx: &egui::Context) {
+fn follow_open(app: &mut HopeCutApp, ctx: &egui::Context) {
     let id = egui::Id::unique(OPEN_WAIT);
     let Some((epoch, seen)) = ctx.data(|d| d.get_temp::<(u64, u64)>(id)) else { return };
     let pass = ctx.cumulative_pass_nr();
@@ -107,7 +107,7 @@ fn follow_open(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// Opens the Open dialog for the Open Project… card; [`follow_open`] shows the project it opens.
-fn open_project(app: &mut FilmcraftApp, ctx: &egui::Context) {
+fn open_project(app: &mut HopeCutApp, ctx: &egui::Context) {
     let epoch = app.session.document_epoch;
     match crate::menus::invoke(app, ctx, OPEN, json!({})) {
         Ok(_) => {
@@ -120,7 +120,7 @@ fn open_project(app: &mut FilmcraftApp, ctx: &egui::Context) {
 
 /// Closes the open project as File ▸ Close Project does: the same command, so unsaved changes ask first, and Home
 /// shows no project once it closes.
-fn close(app: &mut FilmcraftApp, ctx: &egui::Context) {
+fn close(app: &mut HopeCutApp, ctx: &egui::Context) {
     if let Err(e) = crate::menus::invoke(app, ctx, "file.closeProject", json!({})) {
         app.status(e);
     }
@@ -132,7 +132,7 @@ const HIDE_DEMO: &str = "home.hideDemoProject";
 
 /// The egui id a corner box stands under, by its automation key.
 fn corner_id(key: &str) -> egui::Id {
-    egui::Id::unique(("filmcraft.home.corner", key))
+    egui::Id::unique(("hopecut-pro.home.corner", key))
 }
 
 /// Whether the corner boxes `keys` of the card or row `item` show: while the pointer is over it, or it or one of the
@@ -218,7 +218,7 @@ fn corner_box(ui: &mut egui::Ui, corner: Corner, icon: &'static str, (label, too
     // Read before taking the context's data lock: `has_focus` reads the context too.
     let (focused, button_id) = (button.response.has_focus(), button.response.id);
     ctx.data_mut(|d| d.insert_temp(id, button_id));
-    let sx = craft::ui::style::StyleCx::of_env(&ctx, &env);
+    let sx = webyt::ui::style::StyleCx::of_env(&ctx, &env);
     let tokens = sx.tokens;
     let color = |rgba| sx.color(rgba).egui();
     let (panel, text) = (color(tokens.color.surface.panel), color(tokens.color.text.normal));
@@ -251,11 +251,11 @@ fn corner_box(ui: &mut egui::Ui, corner: Corner, icon: &'static str, (label, too
         let primary = egui::PointerButton::Primary;
         i.pointer.button_double_clicked(primary) || i.pointer.button_triple_clicked(primary)
     });
-    craft::ui::contract::clicked(&button) && !again
+    webyt::ui::contract::clicked(&button) && !again
 }
 
 /// Shows the Home page: the starting points, the recent projects and the community links.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     follow_open(app, &ctx);
     // The open project's card: the demo's, or its file's row in Recent Projects (the list holds the paths as
@@ -271,14 +271,14 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     if !app.session.prefs.general.hide_demo_project {
         cards.push((DEMO, tl!("Demo project"), "sequence"));
     }
-    let thumbnails = Thumbnails::<demo_poster::DemoPoster>::in_context(&ctx, "filmcraft.home.demoPoster", ThumbnailOptions::new());
+    let thumbnails = Thumbnails::<demo_poster::DemoPoster>::in_context(&ctx, "hopecut-pro.home.demoPoster", ThumbnailOptions::new());
     let poster = demo_poster::PosterSource;
     let mut card_action = None;
     let mut recent_action = None;
     let mut link_action = None;
     // The community links stand in a footer under the page, centred and quieter than the cards: the page scrolls above
     // them, they never cover it, and they come last in Tab order.
-    let wide_id = egui::Id::unique("filmcraft.home.footerWidth");
+    let wide_id = egui::Id::unique("hopecut-pro.home.footerWidth");
     // The footer stands on the page's own surround, which the start page paints only behind itself.
     let env = Env::of(ui);
     let look = SurroundLook::of(&env.tokens).shown(env.canvas_pattern);

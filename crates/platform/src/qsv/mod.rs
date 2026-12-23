@@ -128,13 +128,13 @@ fn probe_codec_session(codec: Codec, profile: Profile, ten_bit: bool) -> bool {
         codec,
         profile,
         size: (640, 360),
-        rate: filmcraft_time::FrameRate::FPS_24,
+        rate: hopecut_pro_time::FrameRate::FPS_24,
         bitrate_kbps: 2000,
         max_bitrate_kbps: 3000,
         cbr: false,
         keyint: 60,
         ten_bit,
-        signal: if ten_bit { filmcraft_export::ColorSignal::PQ } else { filmcraft_export::ColorSignal::default() },
+        signal: if ten_bit { hopecut_pro_export::ColorSignal::PQ } else { hopecut_pro_export::ColorSignal::default() },
         level: None,
     };
     match QsvSession::new(cfg) {

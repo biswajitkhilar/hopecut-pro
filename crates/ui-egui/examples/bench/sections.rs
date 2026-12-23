@@ -3,10 +3,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use filmcraft_engine::Session;
-use filmcraft_project::{ItemId, Project, SequenceSettings, TrackKind};
-use filmcraft_time::{FrameRate, Tick, TimeRange};
-use filmcraft_ui_egui::frames::{FrameServer, process_cpu_time};
+use hopecut_pro_engine::Session;
+use hopecut_pro_project::{ItemId, Project, SequenceSettings, TrackKind};
+use hopecut_pro_time::{FrameRate, Tick, TimeRange};
+use hopecut_pro_ui_egui::frames::{FrameServer, process_cpu_time};
 use serde_json::{Value, json};
 
 use crate::Opts;
@@ -14,38 +14,38 @@ use crate::fixtures::fixture;
 use crate::playback::{self, Bench, Display, load_avg, ms, pct};
 
 /// The GPU export frame renderer factory the bench registers for the export section (the app and
-/// CLI register the same thing at startup): filmcraft-gpu's off-screen compositor behind
-/// filmcraft-export's frame-renderer hook.
-fn gpu_export_frame_renderer_factory() -> Option<Box<dyn filmcraft_export::FrameRenderer>> {
-    struct R(filmcraft_gpu::ExportRenderer);
-    impl filmcraft_export::FrameRenderer for R {
+/// CLI register the same thing at startup): hopecut-pro-gpu's off-screen compositor behind
+/// hopecut-pro-export's frame-renderer hook.
+fn gpu_export_frame_renderer_factory() -> Option<Box<dyn hopecut_pro_export::FrameRenderer>> {
+    struct R(hopecut_pro_gpu::ExportRenderer);
+    impl hopecut_pro_export::FrameRenderer for R {
         fn render(
             &mut self,
-            project: &filmcraft_project::Project,
+            project: &hopecut_pro_project::Project,
             seq: ItemId,
             t: Tick,
-            opts: filmcraft_render::RenderOptions,
-            sources: &dyn filmcraft_render::SourceProvider,
-        ) -> Option<filmcraft_render::Image> {
+            opts: hopecut_pro_render::RenderOptions,
+            sources: &dyn hopecut_pro_render::SourceProvider,
+        ) -> Option<hopecut_pro_render::Image> {
             self.0.render(project, seq, t, opts, sources)
         }
 
-        fn caps(&self) -> filmcraft_render::plan::DeviceCaps {
+        fn caps(&self) -> hopecut_pro_render::plan::DeviceCaps {
             self.0.caps()
         }
 
         fn render_rgba8(
             &mut self,
-            project: &filmcraft_project::Project,
+            project: &hopecut_pro_project::Project,
             seq: ItemId,
             t: Tick,
-            opts: filmcraft_render::RenderOptions,
-            sources: &dyn filmcraft_render::SourceProvider,
+            opts: hopecut_pro_render::RenderOptions,
+            sources: &dyn hopecut_pro_render::SourceProvider,
         ) -> Option<(usize, usize, Vec<u8>)> {
             self.0.render_rgba8(project, seq, t, opts, sources)
         }
     }
-    filmcraft_gpu::ExportRenderer::new().map(|r| Box::new(R(r)) as Box<dyn filmcraft_export::FrameRenderer>)
+    hopecut_pro_gpu::ExportRenderer::new().map(|r| Box::new(R(r)) as Box<dyn hopecut_pro_export::FrameRenderer>)
 }
 
 fn median(v: &[f64]) -> f64 {
@@ -88,9 +88,9 @@ pub fn decode(o: &Opts) -> Vec<Value> {
         let mut first = Vec::new();
         let mut frames = 0;
         let mut rate = FrameRate::FPS_23_976;
-        let hw0 = filmcraft_codecs::hw::hw_stats();
+        let hw0 = hopecut_pro_codecs::hw::hw_stats();
         for _ in 0..o.repeat {
-            let src = match filmcraft_codecs::open_bytes(name, bytes.clone()) {
+            let src = match hopecut_pro_codecs::open_bytes(name, bytes.clone()) {
                 Ok(s) => s,
                 Err(e) => {
                     eprintln!("decode {name}: {e}");
@@ -103,7 +103,7 @@ pub fn decode(o: &Opts) -> Vec<Value> {
             frames = n;
             let (t0, c0) = (Instant::now(), cpu_now());
             for f in 0..n {
-                if let Err(e) = src.video_frame(filmcraft_media::FrameRequest::full(rate.tick_of(f))) {
+                if let Err(e) = src.video_frame(hopecut_pro_media::FrameRequest::full(rate.tick_of(f))) {
                     eprintln!("decode {name} frame {f}: {e}");
                     break;
                 }
@@ -119,7 +119,7 @@ pub fn decode(o: &Opts) -> Vec<Value> {
             continue;
         }
         let best = fps.iter().cloned().fold(0.0, f64::max);
-        let hw = filmcraft_codecs::hw::hw_stats();
+        let hw = hopecut_pro_codecs::hw::hw_stats();
         let row = json!({
             "fixture": name, "codec": codec, "size": size, "frames": frames,
             "fps": best, "fps_min": fps.iter().cloned().fold(f64::MAX, f64::min), "fps_runs": fps,
@@ -160,15 +160,15 @@ pub fn seek(o: &Opts) -> Vec<Value> {
             rng ^= rng >> 7;
             rng ^= rng << 17;
             for (m, (_, margin)) in modes.iter().enumerate() {
-                let src = filmcraft_codecs::open_bytes(name, bytes.clone()).expect("open");
+                let src = hopecut_pro_codecs::open_bytes(name, bytes.clone()).expect("open");
                 let rate = src.info().frame_rate();
                 let n = rate.frame_at(src.info().duration).max(1);
                 let t = rate.tick_of((rng % n as u64) as i64);
-                let (g0, t0, c0) = (filmcraft_codecs::gop_stats(), Instant::now(), cpu_now());
-                filmcraft_media::cancel::with_catch_up(*margin, || src.video_frame(filmcraft_media::FrameRequest::full(t))).expect("frame");
+                let (g0, t0, c0) = (hopecut_pro_codecs::gop_stats(), Instant::now(), cpu_now());
+                hopecut_pro_media::cancel::with_catch_up(*margin, || src.video_frame(hopecut_pro_media::FrameRequest::full(t))).expect("frame");
                 wall[m].push(ms(t0.elapsed()));
                 cpu[m].push(ms(cpu_now() - c0));
-                let g = filmcraft_codecs::gop_stats() - g0;
+                let g = hopecut_pro_codecs::gop_stats() - g0;
                 dec[m] += g.decoded;
                 skip[m] += g.skipped;
             }
@@ -232,7 +232,7 @@ pub fn playback(o: &Opts) -> Vec<Value> {
             bench.draft = draft;
             let mut display = Display::new(o.gpu);
             let path = if display.gpu_available() { "gpu" } else { "cpu" };
-            let hw0 = filmcraft_codecs::hw::hw_stats();
+            let hw0 = hopecut_pro_codecs::hw::hw_stats();
             let r = bench.play(&s, seq, &mut display, scale, Tick::ZERO, &format!("{scenario} {res} #{}", rep + 1));
             let mut v = playback::to_json(&r, scenario, res, path);
             let frames = (r.shown + r.dropped).max(1) as f64;
@@ -243,7 +243,7 @@ pub fn playback(o: &Opts) -> Vec<Value> {
             v["skipped"] = json!(r.gop.skipped);
             v["draft_frames"] = json!(r.gop.draft);
             // OS hardware decoder activity during the run (zero with --hw off)
-            let hw = filmcraft_codecs::hw::hw_stats();
+            let hw = hopecut_pro_codecs::hw::hw_stats();
             v["hw_frames"] = json!(hw.frames - hw0.frames);
             v["hw_sessions"] = json!(hw.sessions - hw0.sessions);
             v["hw_fallbacks"] = json!(hw.fallbacks - hw0.fallbacks);
@@ -298,7 +298,7 @@ pub fn big_sequence(s: &mut Session, item: ItemId, name: &str, seed: u64) -> (It
 }
 
 fn timeline_sequence(s: &mut Session, item: ItemId, name: &str, seed: u64, everyday: bool) -> (ItemId, usize) {
-    let dense = name == "Timeline" && std::env::var("FILMCRAFT_BENCH_DENSE").as_deref() == Ok("1");
+    let dense = name == "Timeline" && std::env::var("HOPECUT_PRO_BENCH_DENSE").as_deref() == Ok("1");
     let (video, audio, per_track, source_size) = if dense {
         (12, 8, 500, (640, 360))
     } else if everyday {
@@ -330,12 +330,12 @@ fn timeline_sequence(s: &mut Session, item: ItemId, name: &str, seed: u64, every
                     p.make_track_item(item, kind, rate.tick_of(at), TimeRange::new(rate.tick_of(src_in), rate.tick_of(len)), rate).expect("track item");
                 // "auto" (NaN) Motion points resolve against the frame, as the edit commands do
                 for e in &mut it.effects {
-                    filmcraft_project::resolve_auto_points(e, (1920, 1080), source_size);
+                    hopecut_pro_project::resolve_auto_points(e, (1920, 1080), source_size);
                 }
                 if dense && kind == TrackKind::Audio {
                     let level = it.effect_mut("volume").unwrap().param_mut("level").unwrap();
                     for (dt, db) in [(0, -9.0), (len / 2, 0.0), (len - 1, -3.0)] {
-                        level.put_keyframe(rate.tick_of(src_in + dt), filmcraft_project::ParamValue::Float(db));
+                        level.put_keyframe(rate.tick_of(src_in + dt), hopecut_pro_project::ParamValue::Float(db));
                     }
                 }
                 items.push(it);
@@ -360,8 +360,8 @@ fn timeline_sequence(s: &mut Session, item: ItemId, name: &str, seed: u64, every
 // ------------------------------------------------------------------------------------ timeline UI
 
 struct Ui {
-    harness: egui_kittest::Harness<'static, filmcraft_ui_egui::FilmcraftApp>,
-    tx: std::sync::mpsc::Sender<filmcraft_ui_egui::control::ControlRequest>,
+    harness: egui_kittest::Harness<'static, hopecut_pro_ui_egui::HopeCutApp>,
+    tx: std::sync::mpsc::Sender<hopecut_pro_ui_egui::control::ControlRequest>,
 }
 
 impl Ui {
@@ -373,7 +373,7 @@ impl Ui {
     /// Approximate a 60 Hz native event loop while the pointer is stationary.
     /// Include asynchronous wakeups, but do not force a frame on every tick.
     fn idle(&mut self) -> Value {
-        use filmcraft_ui_egui::frames::process_cpu_time;
+        use hopecut_pro_ui_egui::frames::process_cpu_time;
         let (tx, rx) = std::sync::mpsc::channel();
         self.harness.ctx.set_request_repaint_callback(move |info| {
             if info.viewport_id == egui::ViewportId::ROOT {
@@ -418,7 +418,7 @@ impl Ui {
     }
 
     fn call(&mut self, method: &str, params: Value) -> Value {
-        let (req, reply) = filmcraft_ui_egui::control::ControlRequest::new(method, params.clone());
+        let (req, reply) = hopecut_pro_ui_egui::control::ControlRequest::new(method, params.clone());
         self.tx.send(req).expect("control");
         for _ in 0..600 {
             self.frame();
@@ -433,10 +433,10 @@ impl Ui {
 /// Timeline UI frame time with a 1000-clip / 20-track sequence: the real app under
 /// `egui_kittest` (no window), per frame: app update (layout + painting), tessellation, and the
 /// wgpu render of the frame when a GPU adapter exists.
-/// Set FILMCRAFT_BENCH_EVERYDAY=1 for a 200-clip, 8-track 1080p edit.
+/// Set HOPECUT_PRO_BENCH_EVERYDAY=1 for a 200-clip, 8-track 1080p edit.
 pub fn timeline(o: &Opts) -> Vec<Value> {
-    let dense = std::env::var("FILMCRAFT_BENCH_DENSE").as_deref() == Ok("1");
-    let everyday = !dense && std::env::var("FILMCRAFT_BENCH_EVERYDAY").as_deref() == Ok("1");
+    let dense = std::env::var("HOPECUT_PRO_BENCH_DENSE").as_deref() == Ok("1");
+    let everyday = !dense && std::env::var("HOPECUT_PRO_BENCH_EVERYDAY").as_deref() == Ok("1");
     let Some(path) = fixture(if everyday { "a1080.mp4" } else { "clip360.mp4" }) else {
         eprintln!("timeline: skipped (fixture unavailable)");
         return Vec::new();
@@ -449,7 +449,7 @@ pub fn timeline(o: &Opts) -> Vec<Value> {
         let item = playback::import(&mut s, &path);
         let (_, clips) = timeline_sequence(&mut s, item, "Timeline", 7, everyday);
         // Export the identical generated project for native desktop checks.
-        if let Ok(path) = std::env::var("FILMCRAFT_BENCH_SAVE_PROJECT") {
+        if let Ok(path) = std::env::var("HOPECUT_PRO_BENCH_SAVE_PROJECT") {
             assert!(!std::path::Path::new(&path).exists(), "choose a new benchmark output path");
             s.execute("file.saveAs", json!({"path": path})).expect("save generated timeline");
             return rows;
@@ -460,9 +460,9 @@ pub fn timeline(o: &Opts) -> Vec<Value> {
             b = b.wgpu();
         }
         let harness = b.build_eframe(move |cc| {
-            filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
-            let mut app = filmcraft_ui_egui::FilmcraftApp::new(s, &cc.egui_ctx).with_control(rx);
-            if std::env::var_os("FILMCRAFT_BENCH_NO_TILES").is_some() {
+            hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
+            let mut app = hopecut_pro_ui_egui::HopeCutApp::new(s, &cc.egui_ctx).with_control(rx);
+            if std::env::var_os("HOPECUT_PRO_BENCH_NO_TILES").is_some() {
                 app.ui.timeline.show_thumbnails = false;
             }
             app
@@ -498,7 +498,7 @@ pub fn timeline(o: &Opts) -> Vec<Value> {
                 ui.frame();
                 std::thread::sleep(Duration::from_millis(5));
             }
-            if std::env::var_os("FILMCRAFT_BENCH_WARM").is_some() && view.starts_with("fit:") {
+            if std::env::var_os("HOPECUT_PRO_BENCH_WARM").is_some() && view.starts_with("fit:") {
                 for _ in 0..8 {
                     let sample = ui.idle();
                     eprintln!("warming {sample}");
@@ -521,7 +521,7 @@ pub fn timeline(o: &Opts) -> Vec<Value> {
                 if view == "clip drag" && drag.is_none() {
                     let [x, y, w, h] = [0, 1, 2, 3].map(|i| element["rect"][i].as_f64().unwrap() as f32);
                     if w > 80.0 && h > 18.0 && x > 5.0 && x + w < 1800.0 && y > 100.0 && y + h < 1050.0 {
-                        drag = Some((filmcraft_project::ClipId(id), egui::pos2(x + 0.4 * w, y + h * 0.4)));
+                        drag = Some((hopecut_pro_project::ClipId(id), egui::pos2(x + 0.4 * w, y + h * 0.4)));
                     }
                 }
             }
@@ -544,7 +544,7 @@ pub fn timeline(o: &Opts) -> Vec<Value> {
                 let reply = if scrolling || view == "live zoom" {
                     scroll += 0.2;
                     let update = if scrolling { json!({"timeline":{"scroll":scroll}}) } else { json!({"timeline":{"pps":15.0+4.0*i as f64}}) };
-                    let (request, reply) = filmcraft_ui_egui::control::ControlRequest::new("ui.set", update);
+                    let (request, reply) = hopecut_pro_ui_egui::control::ControlRequest::new("ui.set", update);
                     ui.tx.send(request).expect("control");
                     Some(reply)
                 } else {
@@ -593,7 +593,7 @@ pub fn timeline(o: &Opts) -> Vec<Value> {
                 eprintln!("dragged clip {}, selected={}", id.0, ui.harness.state().session.state.selection.contains(&id));
             }
             eprintln!("timeline {view}: update p50 {:.2} ms, p95 {:.2} ms", pct(&upd, 0.5), pct(&upd, 0.95));
-            let idle = if std::env::var_os("FILMCRAFT_BENCH_IDLE").is_some() && view.starts_with("fit:") && !gpu { Some(ui.idle()) } else { None };
+            let idle = if std::env::var_os("HOPECUT_PRO_BENCH_IDLE").is_some() && view.starts_with("fit:") && !gpu { Some(ui.idle()) } else { None };
             rows.push(json!({
                 "tiles":ui.harness.state().ui.timeline.show_thumbnails, "idle":idle, "input_hooks_per_step":1,
                 "registered_clip_nodes": visible, "volume_keys":if dense {12000} else {0}, "view": view, "clips": clips, "frames": frames, "gpu": gpu,
@@ -617,7 +617,7 @@ pub fn export(o: &Opts) -> Vec<Value> {
         return Vec::new();
     };
     let secs = if o.quick { 3.0 } else { 8.0 };
-    let dir = tempfile::Builder::new().prefix("filmcraft-bench-export-").tempdir().expect("tmp dir");
+    let dir = tempfile::Builder::new().prefix("hopecut-pro-bench-export-").tempdir().expect("tmp dir");
     let mut rows = Vec::new();
     // Scenes: (id, format, label, extension, effects-heavy). `--only` matches the id exactly here,
     // so `--only h264` runs the plain scene and `--only h264_fx` only the layered one.
@@ -631,12 +631,12 @@ pub fn export(o: &Opts) -> Vec<Value> {
         let mut cpu = Vec::new();
         let mut bytes = 0u64;
         let mut frames = 0i64;
-        let hw0 = filmcraft_engine::export::hw_encode_stats();
-        let gpu0 = filmcraft_engine::export::gpu_render_stats();
+        let hw0 = hopecut_pro_engine::export::hw_encode_stats();
+        let gpu0 = hopecut_pro_engine::export::gpu_render_stats();
         // The engine's headless session does not register the app's GPU export renderer; the bench
         // does it here so `--gpu-rendering auto` measures the GPU path (and the row reports the
         // frames it actually rendered on the GPU).
-        filmcraft_engine::export::register_frame_renderer(gpu_export_frame_renderer_factory);
+        hopecut_pro_engine::export::register_frame_renderer(gpu_export_frame_renderer_factory);
         for _ in 0..o.repeat {
             let mut s = Session::default();
             let a = playback::import(&mut s, &path);
@@ -660,9 +660,9 @@ pub fn export(o: &Opts) -> Vec<Value> {
             .expect("audio");
             frames = s.project.sequence(seq).map(|q| q.settings.frame_rate.frame_at(q.duration())).unwrap_or(0);
             let out = dir.path().join(format!("out.{ext}"));
-            filmcraft_export::reset_export_lock_wait();
-            filmcraft_gpu::export_renderer::timing::reset();
-            let stages0 = filmcraft_export::stage_times();
+            hopecut_pro_export::reset_export_lock_wait();
+            hopecut_pro_gpu::export_renderer::timing::reset();
+            let stages0 = hopecut_pro_export::stage_times();
             let (t0, c0) = (Instant::now(), cpu_now());
             // `--hw auto`: the hardware encoder too (NVENC H.264 on Windows); `--hw off`: ours
             let hardware = if o.hw == "off" { "off" } else { "auto" };
@@ -678,14 +678,14 @@ pub fn export(o: &Opts) -> Vec<Value> {
             }
             // where this export's wall time went (render overlaps encode + audio + mux; `wait` is the
             // encoding side waiting for the render)
-            let stages: Vec<String> = filmcraft_export::stage_times()
+            let stages: Vec<String> = hopecut_pro_export::stage_times()
                 .iter()
                 .zip(&stages0)
                 .map(|((s, after), (_, before))| format!("{} {:.0}", s.name(), after.saturating_sub(*before) as f64 / 1e6))
                 .collect();
             eprintln!("  [stages for {id}, ms] {}", stages.join(", "));
-            let lock_wait = filmcraft_export::export_lock_wait();
-            let gpu_timings = filmcraft_gpu::export_renderer::timing::get();
+            let lock_wait = hopecut_pro_export::export_lock_wait();
+            let gpu_timings = hopecut_pro_gpu::export_renderer::timing::get();
             if gpu_timings.frames > 0 {
                 let f = gpu_timings.frames as f64;
                 eprintln!(
@@ -714,10 +714,10 @@ pub fn export(o: &Opts) -> Vec<Value> {
             "realtime": frames as f64 / best / FrameRate::FPS_23_976.as_f64(), "cpu_ms_per_frame": median(&cpu),
             "mbytes": bytes as f64 / 1e6, "runs_s": runs, "load": load_avg(),
             // pictures encoded by a hardware encoder during this row (zero with --hw off or where there is none)
-            "hw_frames": filmcraft_engine::export::hw_encode_stats().frames.saturating_sub(hw0.frames),
+            "hw_frames": hopecut_pro_engine::export::hw_encode_stats().frames.saturating_sub(hw0.frames),
             // frames composited by the GPU export renderer (zero with --gpu-rendering off or where there is no adapter)
-            "gpu_frames": filmcraft_engine::export::gpu_render_stats().frames.saturating_sub(gpu0.frames),
-            "gpu_fallbacks": filmcraft_engine::export::gpu_render_stats().fallbacks.saturating_sub(gpu0.fallbacks),
+            "gpu_frames": hopecut_pro_engine::export::gpu_render_stats().frames.saturating_sub(gpu0.frames),
+            "gpu_fallbacks": hopecut_pro_engine::export::gpu_render_stats().fallbacks.saturating_sub(gpu0.fallbacks),
         }));
     }
     rows
@@ -737,7 +737,7 @@ pub fn project(o: &Opts) -> Vec<Value> {
     for k in 0..5 {
         clips += big_sequence(&mut s, item, &format!("Sequence {}", k + 1), 11 + k as u64).1;
     }
-    let dir = tempfile::Builder::new().prefix("filmcraft-bench-project-").tempdir().expect("tmp dir");
+    let dir = tempfile::Builder::new().prefix("hopecut-pro-bench-project-").tempdir().expect("tmp dir");
     let file = dir.path().join("big.fcproj");
     let n = o.repeat.max(3);
     let (mut save, mut open) = (Vec::new(), Vec::new());

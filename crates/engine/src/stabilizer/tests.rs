@@ -1,9 +1,9 @@
 //! The Warp Stabilizer state invariant: `stabilize` is on only while an analysis runs for the
 //! effect or while it holds an analysis the renderer can use.
 
-use filmcraft_project::effect::StabilizerAnalysis;
-use filmcraft_project::{ClipId, EffectInstance, ParamValue};
-use filmcraft_time::Tick;
+use hopecut_pro_project::effect::StabilizerAnalysis;
+use hopecut_pro_project::{ClipId, EffectInstance, ParamValue};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 use std::sync::atomic::Ordering;
 
@@ -44,15 +44,15 @@ fn fake_analysis(s: &Session, clip: ClipId) -> StabilizerAnalysis {
     let it = item(s, clip);
     let fps = s.active_sequence().unwrap().settings.frame_rate.as_f64();
     let frames = (it.duration.seconds() * fps).round() as usize;
-    let steps = filmcraft_project::effect::pack_steps(&vec![[0.0; 4]; frames - 1]);
+    let steps = hopecut_pro_project::effect::pack_steps(&vec![[0.0; 4]; frames - 1]);
     StabilizerAnalysis {
-        clip: filmcraft_render::vfx::clip_key(&it),
+        clip: hopecut_pro_render::vfx::clip_key(&it),
         fps,
         width: 64,
         height: 36,
         method: TrackMethod::PositionScaleRotation,
         detailed: false,
-        identity: filmcraft_project::effect::steps_identity(&steps),
+        identity: hopecut_pro_project::effect::steps_identity(&steps),
         steps,
     }
 }
@@ -60,7 +60,7 @@ fn fake_analysis(s: &Session, clip: ClipId) -> StabilizerAnalysis {
 fn flag_by_hand(s: &mut Session, clip: ClipId, idx: usize) {
     set_flag(s, clip, idx, true).unwrap();
 }
-fn failed() -> Option<std::result::Result<filmcraft_export::Report, String>> {
+fn failed() -> Option<std::result::Result<hopecut_pro_export::Report, String>> {
     Some(Err("could not analyse".into()))
 }
 
@@ -147,7 +147,7 @@ fn a_refused_press_leaves_no_flag_and_no_undo_entry() {
     // no picture: the clip's media is gone
     let sid = s.state.active_sequence.unwrap();
     let media = item(&s, clip).item;
-    Arc::make_mut(&mut s.project).sequence_mut(sid).unwrap().find_item_mut(clip).unwrap().1.item = filmcraft_project::ItemId(media.0 + 9_999);
+    Arc::make_mut(&mut s.project).sequence_mut(sid).unwrap().find_item_mut(clip).unwrap().1.item = hopecut_pro_project::ItemId(media.0 + 9_999);
     let undo_after_setup = s.history.undo.len();
     assert_eq!(undo, undo_after_setup);
     assert!(s.execute("effects.stabilize", json!({"clip": clip.0, "effect": idx, "wait": true})).is_err());

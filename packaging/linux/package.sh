@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build and package FilmCraft for Linux (<arch> is x86_64 or aarch64, or riscv64 when cross-compiling):
+# Build and package HopeCUT Pro for Linux (<arch> is x86_64 or aarch64, or riscv64 when cross-compiling):
 #
-#   $DIST/filmcraft-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's
-#   $DIST/filmcraft-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
-#   $DIST/filmcraft-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
-#   $DIST/filmcraft-<version>-linux-<arch>.rpm       Fedora, openSUSE, RHEL, ...
-#   $DIST/filmcraft-<version>-linux-<arch>.tar.gz    plain FHS-style tree (bin/, share/)
+#   $DIST/hopecut-pro-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's
+#   $DIST/hopecut-pro-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
+#   $DIST/hopecut-pro-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
+#   $DIST/hopecut-pro-<version>-linux-<arch>.rpm       Fedora, openSUSE, RHEL, ...
+#   $DIST/hopecut-pro-<version>-linux-<arch>.tar.gz    plain FHS-style tree (bin/, share/)
 #
 # Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar"] [--arch-tar-dir DIRECTORY]
 #
@@ -21,7 +21,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 HERE="$ROOT/packaging/linux"
-APP_ID=ai.storyteller.filmcraft
+APP_ID=com.hopecut.pro
 
 SKIP_BUILD=0
 FORMATS="appimage deb rpm tar"
@@ -47,44 +47,44 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-export FILMCRAFT_MAINTAINER="${FILMCRAFT_MAINTAINER:-FilmCraft maintainers <filmcraft@storyteller.ai>}"
+export HOPECUT_PRO_MAINTAINER="${HOPECUT_PRO_MAINTAINER:-WebYT <biswajitkhilar@users.noreply.github.com>}"
 IS_NIGHTLY=0
-if [[ "${FILMCRAFT_BUILD_CHANNEL:-}" == nightly-v1 || "$VERSION" == *-nightly* ]]; then
+if [[ "${HOPECUT_PRO_BUILD_CHANNEL:-}" == nightly-v1 || "$VERSION" == *-nightly* ]]; then
   IS_NIGHTLY=1
   # The binary compiles the exact prepared identity (build.rs refuses anything else), so a
   # Nightly package never invents a version: two different nights must never share one.
   if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+\.[0-9]+\.g[0-9a-f]{12}$ ]]; then
     echo "error: a Nightly package requires the prepared version identity" >&2
-    echo "       (X.Y.Z-nightly.YYYYMMDD.RUN.ATTEMPT.gSHA12; set FILMCRAFT_VERSION and FILMCRAFT_BUILD_CHANNEL=nightly-v1)" >&2
+    echo "       (X.Y.Z-nightly.YYYYMMDD.RUN.ATTEMPT.gSHA12; set HOPECUT_PRO_VERSION and HOPECUT_PRO_BUILD_CHANNEL=nightly-v1)" >&2
     exit 2
   fi
-  export FILMCRAFT_BUILD_CHANNEL=nightly-v1
-  export FILMCRAFT_VERSION="$VERSION"
+  export HOPECUT_PRO_BUILD_CHANNEL=nightly-v1
+  export HOPECUT_PRO_VERSION="$VERSION"
 fi
 # The Nightly channel's own icon; stable keeps the hicolor tree.
-NIGHTLY_ICON="$ROOT/assets/app-icon/filmcraft-nightly.png"
+NIGHTLY_ICON="$ROOT/assets/app-icon/hopecut-pro-nightly.png"
 if [[ "$IS_NIGHTLY" = 1 && ! -f "$NIGHTLY_ICON" ]]; then
   echo "error: the Nightly icon $NIGHTLY_ICON is missing" >&2
   exit 2
 fi
-BASENAME="filmcraft-$VERSION-linux-$ARCH"
+BASENAME="hopecut-pro-$VERSION-linux-$ARCH"
 
 if [[ -n "$ARCH_TAR_DIR" && "$IS_NIGHTLY" != 1 ]]; then
   echo "error: --arch-tar-dir is only for Nightly builds" >&2
   exit 2
 fi
 
-echo "==> FilmCraft $VERSION for Linux $ARCH ($FORMATS, channel=${FILMCRAFT_BUILD_CHANNEL:-stable})"
+echo "==> HopeCUT Pro $VERSION for Linux $ARCH ($FORMATS, channel=${HOPECUT_PRO_BUILD_CHANNEL:-stable})"
 
 if [[ "$SKIP_BUILD" = 0 ]]; then
   if [[ -n "${CROSS_TARGET:-}" ]]; then
     # The riscv64 cross job is not assumed to build candle/Kokoro. Official native packages
     # include natural voices (downloaded on first use); the UI hides the download when this
     # feature is off (#2318, #3773).
-    (cd "$ROOT" && cargo build --release --locked -p filmcraft -p filmcraft-cli --target "$CROSS_TARGET")
+    (cd "$ROOT" && cargo build --release --locked -p hopecut-pro -p hopecut-pro-cli --target "$CROSS_TARGET")
   else
     # Official packages include Kokoro natural voices (downloaded on first use). #2318 #3773
-    (cd "$ROOT" && cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices)
+    (cd "$ROOT" && cargo build --release --locked -p hopecut-pro -p hopecut-pro-cli --features hopecut-pro/neural-voices)
   fi
 fi
 BIN="$CARGO_TARGET_DIR/${CROSS_TARGET:+$CROSS_TARGET/}release"
@@ -93,23 +93,23 @@ STAGE="$WORK/root"
 rm -rf "$WORK"
 
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
-install -Dm755 "$BIN/filmcraft" "$STAGE/usr/bin/filmcraft"
-install -Dm755 "$BIN/filmcraft-cli" "$STAGE/usr/bin/filmcraft-cli"
-"${CROSS_COMPILE:-}strip" "$STAGE/usr/bin/filmcraft" "$STAGE/usr/bin/filmcraft-cli" 2>/dev/null || true
+install -Dm755 "$BIN/hopecut-pro" "$STAGE/usr/bin/hopecut-pro"
+install -Dm755 "$BIN/hopecut-pro-cli" "$STAGE/usr/bin/hopecut-pro-cli"
+"${CROSS_COMPILE:-}strip" "$STAGE/usr/bin/hopecut-pro" "$STAGE/usr/bin/hopecut-pro-cli" 2>/dev/null || true
 install -Dm644 "$HERE/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
 if [[ "$IS_NIGHTLY" = 1 ]]; then
-  sed -e 's|^StartupWMClass=.*|StartupWMClass=ai.storyteller.filmcraft.nightly-v1|' \
+  sed -e 's|^StartupWMClass=.*|StartupWMClass=com.webyt.hopecutpro.nightly-v1|' \
       "$STAGE/usr/share/applications/$APP_ID.desktop" >"$STAGE/usr/share/applications/$APP_ID.desktop.tmp"
   mv "$STAGE/usr/share/applications/$APP_ID.desktop.tmp" "$STAGE/usr/share/applications/$APP_ID.desktop"
 fi
 install -Dm644 "$HERE/$APP_ID.mime.xml" "$STAGE/usr/share/mime/packages/$APP_ID.xml"
 mkdir -p "$STAGE/usr/share/metainfo"
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$FILMCRAFT_BUILD_DATE/g" \
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$HOPECUT_PRO_BUILD_DATE/g" \
   "$HERE/$APP_ID.metainfo.xml.in" >"$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
 mkdir -p "$STAGE/usr/share/icons"
 cp -R "$ROOT/assets/app-icon/hicolor" "$STAGE/usr/share/icons/"
-mkdir -p "$STAGE/usr/share/doc/filmcraft"
-copy_docs "$STAGE/usr/share/doc/filmcraft"
+mkdir -p "$STAGE/usr/share/doc/hopecut-pro"
+copy_docs "$STAGE/usr/share/doc/hopecut-pro"
 
 if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate "$STAGE/usr/share/applications/$APP_ID.desktop"
@@ -126,9 +126,9 @@ if has tar; then
   cp -R "$STAGE/usr" "$WORK/tar/$BASENAME"
   if [[ "$IS_NIGHTLY" = 1 ]]; then
     # A Nightly binary only starts with its private profile, so an unpacked tarball gets the same
-    # launcher the other Nightly formats install: `filmcraft` starts `filmcraft-bin`.
-    mv "$WORK/tar/$BASENAME/bin/filmcraft" "$WORK/tar/$BASENAME/bin/filmcraft-bin"
-    install -Dm755 "$HERE/nightly-package-launch.sh" "$WORK/tar/$BASENAME/bin/filmcraft"
+    # launcher the other Nightly formats install: `hopecut-pro` starts `hopecut-pro-bin`.
+    mv "$WORK/tar/$BASENAME/bin/hopecut-pro" "$WORK/tar/$BASENAME/bin/hopecut-pro-bin"
+    install -Dm755 "$HERE/nightly-package-launch.sh" "$WORK/tar/$BASENAME/bin/hopecut-pro"
   fi
   install -m755 "$HERE/install.sh" "$WORK/tar/$BASENAME/install.sh"
   tar -C "$WORK/tar" -czf "$DIST/$BASENAME.tar.gz" "$BASENAME"
@@ -152,26 +152,26 @@ if has deb || has rpm; then
   export VERSION
   export NFPM_ARCH="$DEB_ARCH"
   NFPM_STAGE="$STAGE"
-  export NFPM_NAME="filmcraft"
-  export NFPM_BIN="filmcraft"
-  export NFPM_CLI="filmcraft-cli"
+  export NFPM_NAME="hopecut-pro"
+  export NFPM_BIN="hopecut-pro"
+  export NFPM_CLI="hopecut-pro-cli"
   if [[ "$IS_NIGHTLY" = 1 ]]; then
-    NIGHTLY_DESK_ID="$APP_ID.nightly-v1"
-    export NFPM_NAME="filmcraft-nightly"
-    export NFPM_BIN="filmcraft-nightly"
-    export NFPM_CLI="filmcraft-nightly-cli"
+    NIGHTLY_DESK_ID="com.webyt.hopecutpro.nightly-v1"
+    export NFPM_NAME="hopecut-pro-nightly"
+    export NFPM_BIN="hopecut-pro-nightly"
+    export NFPM_CLI="hopecut-pro-nightly-cli"
     NFPM_STAGE="$WORK/nfpm-root"
     rm -rf "$NFPM_STAGE"
     cp -R "$STAGE" "$NFPM_STAGE"
-    # The GUI lives off PATH, outside the desktop entry and the icon lookup: /usr/bin/filmcraft-nightly
+    # The GUI lives off PATH, outside the desktop entry and the icon lookup: /usr/bin/hopecut-pro-nightly
     # is the launcher that starts it with the Launcher's private profile, as on every other format.
-    install -Dm755 "$NFPM_STAGE/usr/bin/filmcraft" "$NFPM_STAGE/usr/lib/filmcraft-nightly/filmcraft"
+    install -Dm755 "$NFPM_STAGE/usr/bin/hopecut-pro" "$NFPM_STAGE/usr/lib/hopecut-pro-nightly/hopecut-pro"
     cat >"$NFPM_STAGE/usr/bin/$NFPM_BIN" <<'WRAPPER'
 #!/bin/sh
-# FilmCraft Nightly: the GUI runs with the Launcher's private profile, which holds every per-user
+# HopeCUT Pro Nightly: the GUI runs with the Launcher's private profile, which holds every per-user
 # file (preferences, recovery autosaves, media cache, presets, logs, downloaded models).
 set -eu
-bin=/usr/lib/filmcraft-nightly/filmcraft
+bin=/usr/lib/hopecut-pro-nightly/hopecut-pro
 # The Launcher's protocol, a bare version query and the usage screen pass through untouched.
 case "${1-}" in
   --launch-profile | --profile-root | --version | -V | --help | -h) exec "$bin" "$@" ;;
@@ -186,25 +186,25 @@ data="${XDG_DATA_HOME:-${HOME:-}/.local/share}"
 case "$data" in
   /*) if [ -n "${XDG_DATA_HOME:-}${HOME:-}" ] && mkdir -p -- "$data" 2>/dev/null && real="$(CDPATH='' cd -P -- "$data" 2>/dev/null && pwd -P)"; then data="$real"; fi ;;
 esac
-profile="$data/filmcraft-nightly/profile"
+profile="$data/hopecut-pro-nightly/profile"
 exec "$bin" --launch-profile nightly-v1 --profile-root "$profile" -- "$@"
 WRAPPER
     chmod 755 "$NFPM_STAGE/usr/bin/$NFPM_BIN"
-    rm -f "$NFPM_STAGE/usr/bin/filmcraft"
-    mv "$NFPM_STAGE/usr/bin/filmcraft-cli" "$NFPM_STAGE/usr/bin/$NFPM_CLI"
-    mv "$NFPM_STAGE/usr/share/doc/filmcraft" "$NFPM_STAGE/usr/share/doc/$NFPM_NAME"
-    sed -e "s#^Exec=filmcraft\([[:space:]]\|$\)#Exec=$NFPM_BIN\1#" \
-        -e "s|^TryExec=filmcraft$|TryExec=$NFPM_BIN|" \
+    rm -f "$NFPM_STAGE/usr/bin/hopecut-pro"
+    mv "$NFPM_STAGE/usr/bin/hopecut-pro-cli" "$NFPM_STAGE/usr/bin/$NFPM_CLI"
+    mv "$NFPM_STAGE/usr/share/doc/hopecut-pro" "$NFPM_STAGE/usr/share/doc/$NFPM_NAME"
+    sed -e "s#^Exec=hopecut-pro\([[:space:]]\|$\)#Exec=$NFPM_BIN\1#" \
+        -e "s|^TryExec=hopecut-pro$|TryExec=$NFPM_BIN|" \
         -e "s|^Icon=$APP_ID$|Icon=$NIGHTLY_DESK_ID|" \
-        -e "s|^Name=FilmCraft$|Name=FilmCraft Nightly|" \
+        -e "s|^Name=HopeCUT Pro$|Name=HopeCUT Pro Nightly|" \
         -e '/^MimeType=/d' \
         "$NFPM_STAGE/usr/share/applications/$APP_ID.desktop" >"$NFPM_STAGE/usr/share/applications/$NIGHTLY_DESK_ID.desktop"
     rm -f "$NFPM_STAGE/usr/share/applications/$APP_ID.desktop"
     sed -e "s|<id>$APP_ID</id>|<id>$NIGHTLY_DESK_ID</id>|g" \
-        -e "s|<name>FilmCraft</name>|<name>FilmCraft Nightly</name>|g" \
+        -e "s|<name>HopeCUT Pro</name>|<name>HopeCUT Pro Nightly</name>|g" \
         -e "s|<launchable type=\"desktop-id\">$APP_ID.desktop</launchable>|<launchable type=\"desktop-id\">$NIGHTLY_DESK_ID.desktop</launchable>|g" \
         -e "s|<icon type=\"stock\">$APP_ID</icon>|<icon type=\"stock\">$NIGHTLY_DESK_ID</icon>|g" \
-        -e "s|<binary>filmcraft</binary>|<binary>$NFPM_BIN</binary>|g" \
+        -e "s|<binary>hopecut-pro</binary>|<binary>$NFPM_BIN</binary>|g" \
         -e '/<mediatype>/d' \
         "$NFPM_STAGE/usr/share/metainfo/$APP_ID.metainfo.xml" >"$NFPM_STAGE/usr/share/metainfo/$NIGHTLY_DESK_ID.metainfo.xml"
     rm -f "$NFPM_STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"
@@ -241,10 +241,10 @@ if has appimage; then
       ;;
     *) APPIMAGETOOL_SHA256='' RUNTIME_SHA256='' ;;
   esac
-  APPDIR="$WORK/FilmCraft.AppDir"
+  APPDIR="$WORK/HopeCUT Pro.AppDir"
   cp -R "$STAGE" "$APPDIR"
   if [[ "$IS_NIGHTLY" = 1 ]]; then
-    APPIMAGE_ID="$APP_ID.nightly-v1"
+    APPIMAGE_ID="com.webyt.hopecutpro.nightly-v1"
     # AppRun is a script here, not a symlink: it registers the Nightly's .desktop entry and icons
     # in $XDG_DATA_HOME before launching, so Wayland compositors resolve the window's app_id to our
     # icon (logic in packaging/linux/apprun-test.sh). Stable keeps its plain symlink below and, as
@@ -264,14 +264,14 @@ if has appimage; then
     mv "$APPDIR/AppRun.tmp" "$APPDIR/AppRun"
     chmod 755 "$APPDIR/AppRun"
     sed -e "s|^Icon=$APP_ID$|Icon=$APPIMAGE_ID|" \
-        -e "s|^Name=FilmCraft$|Name=FilmCraft Nightly|" \
+        -e "s|^Name=HopeCUT Pro$|Name=HopeCUT Pro Nightly|" \
         -e '/^MimeType=/d' \
         "$APPDIR/usr/share/applications/$APP_ID.desktop" >"$APPDIR/usr/share/applications/$APPIMAGE_ID.desktop"
     rm -f "$APPDIR/usr/share/applications/$APP_ID.desktop"
     cp "$APPDIR/usr/share/applications/$APPIMAGE_ID.desktop" "$APPDIR/$APPIMAGE_ID.desktop"
     # The Nightly claims no associations, so its metainfo must not advertise any either.
     sed -e "s|<id>$APP_ID</id>|<id>$APPIMAGE_ID</id>|g" \
-        -e "s|<name>FilmCraft</name>|<name>FilmCraft Nightly</name>|g" \
+        -e "s|<name>HopeCUT Pro</name>|<name>HopeCUT Pro Nightly</name>|g" \
         -e "s|<launchable type=\"desktop-id\">$APP_ID.desktop</launchable>|<launchable type=\"desktop-id\">$APPIMAGE_ID.desktop</launchable>|g" \
         -e "s|<icon type=\"stock\">$APP_ID</icon>|<icon type=\"stock\">$APPIMAGE_ID</icon>|g" \
         -e '/<mediatype>/d' \
@@ -282,7 +282,7 @@ if has appimage; then
     cp "$NIGHTLY_ICON" "$APPDIR/$APPIMAGE_ID.png"
     ln -s "$APPIMAGE_ID.png" "$APPDIR/.DirIcon"
   else
-    ln -s usr/bin/filmcraft "$APPDIR/AppRun"
+    ln -s usr/bin/hopecut-pro "$APPDIR/AppRun"
     cp "$HERE/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
     cp "$ROOT/assets/app-icon/hicolor/256x256/apps/$APP_ID.png" "$APPDIR/$APP_ID.png"
     ln -s "$APP_ID.png" "$APPDIR/.DirIcon"
@@ -331,15 +331,15 @@ if has appimage; then
   # fetch only the blocks that changed in a newer release, through the .zsync published next to
   # each AppImage on GitHub Releases. `latest` is the newest published release that is not a
   # pre-release. A fork's builds point at its own releases through GITHUB_REPOSITORY.
-  REPO="${GITHUB_REPOSITORY:-storytold/filmcraft}"
+  REPO="${GITHUB_REPOSITORY:-biswajitkhilar/hopecut-pro}"
   UPDATE_ARGS=()
   if [[ "$IS_NIGHTLY" = 0 ]]; then
-    UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|filmcraft-*-linux-$ARCH.AppImage.zsync"
+    UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|hopecut-pro-*-linux-$ARCH.AppImage.zsync"
     UPDATE_ARGS=(-u "$UPDATE_INFO")
   else
     # Nightly releases are GitHub pre-releases (`latest` only selects stable releases), so point
     # zsync update metadata at pre-release tags matching `-nightly` rather than stable `latest`.
-    UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest-pre|filmcraft-*-nightly*-linux-$ARCH.AppImage.zsync"
+    UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest-pre|hopecut-pro-*-nightly*-linux-$ARCH.AppImage.zsync"
     UPDATE_ARGS=(-u "$UPDATE_INFO")
   fi
   # Extract-and-run: works without FUSE (containers, CI). The output embeds the static runtime,
@@ -355,9 +355,9 @@ if has appimage; then
 fi
 
 if [[ -z "${CROSS_TARGET:-}" ]]; then
-  "$STAGE/usr/bin/filmcraft-cli" --version
+  "$STAGE/usr/bin/hopecut-pro-cli" --version
 elif [[ -n "${EMULATOR:-}" ]]; then
-  "$EMULATOR" "$STAGE/usr/bin/filmcraft-cli" --version
+  "$EMULATOR" "$STAGE/usr/bin/hopecut-pro-cli" --version
 fi
 echo "==> done"
 ls -lh "$DIST"

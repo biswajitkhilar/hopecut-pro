@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use crate::Session;
-use filmcraft_project::ClipId;
-use filmcraft_time::{TICKS_PER_SECOND, Tick};
+use hopecut_pro_project::ClipId;
+use hopecut_pro_time::{TICKS_PER_SECOND, Tick};
 
 fn demo() -> Session {
     let mut s = Session::default();
@@ -59,8 +59,8 @@ fn captions_import_edit_export_and_burn_in() {
         let path = dir.join(format!("out.{ext}")).to_string_lossy().to_string();
         let r = s.execute("captions.export", json!({"path": path})).unwrap();
         assert_eq!(r["captions"], 3, "{ext}: {r}");
-        let back = filmcraft_captions::parse(&std::fs::read(&path).unwrap(), filmcraft_captions::Format::from_name(ext).unwrap()).unwrap();
-        let texts: Vec<String> = back.cues.iter().map(|c| filmcraft_project::plain_text(&c.text)).collect();
+        let back = hopecut_pro_captions::parse(&std::fs::read(&path).unwrap(), hopecut_pro_captions::Format::from_name(ext).unwrap()).unwrap();
+        let texts: Vec<String> = back.cues.iter().map(|c| hopecut_pro_project::plain_text(&c.text)).collect();
         assert_eq!(texts.len(), 3, "{ext}");
         assert_eq!(texts[0], "Hi!", "{ext}");
     }
@@ -76,15 +76,15 @@ fn captions_import_edit_export_and_burn_in() {
     let top_diff = with.px[..half].iter().zip(&without.px[..half]).filter(|(a, b)| (*a - *b).abs() > 0.05).count();
     assert_eq!(top_diff, 0, "bottom-anchored captions stay in the lower half");
     s.execute("captions.showAll", json!({})).unwrap();
-    let plan = filmcraft_render::plan::plan_frame(
+    let plan = hopecut_pro_render::plan::plan_frame(
         &s.project,
         s.state.active_sequence.unwrap(),
         s.playhead(),
-        filmcraft_render::RenderOptions { scale: 0.25, captions: true, ..Default::default() },
-        filmcraft_render::plan::DeviceCaps::ALL,
+        hopecut_pro_render::RenderOptions { scale: 0.25, captions: true, ..Default::default() },
+        hopecut_pro_render::plan::DeviceCaps::ALL,
         &s.media.provider(s.project.clone(), s.services.clone()),
     );
-    let cpu = filmcraft_render::plan::execute_cpu(&plan);
+    let cpu = hopecut_pro_render::plan::execute_cpu(&plan);
     let pd = cpu.px.iter().zip(&with.px).filter(|(a, b)| (*a - *b).abs() > 0.02).count();
     assert!(pd < cpu.px.len() / 200, "the GPU plan matches the CPU render ({pd})");
 
@@ -190,7 +190,7 @@ fn scc_and_mcc_export_count_from_the_sequence_start_timecode() {
     let dir = std::env::temp_dir().join(format!("fc-cap-tc-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (mut s, start) = timecoded_sequence(29.97, 107_892, 2.0); // 01:00:00;00
-    let rate = filmcraft_captions::scc::RATE;
+    let rate = hopecut_pro_captions::scc::RATE;
     let expected = rate.tick_of(107_892 + rate.frame_at(rate.snap_nearest(start)));
     for ext in ["scc", "mcc"] {
         let path = dir.join(format!("master.{ext}"));
@@ -199,7 +199,7 @@ fn scc_and_mcc_export_count_from_the_sequence_start_timecode() {
         let first = first_time_code(&bytes);
         assert!(first.starts_with("01:00:0"), "{ext}: the first time code is {first}");
         assert!(first.contains(';'), "{ext}: a 29.97 drop-frame sequence writes drop-frame time codes: {first}");
-        let back = filmcraft_captions::parse(&bytes, filmcraft_captions::Format::from_name(ext).unwrap()).unwrap();
+        let back = hopecut_pro_captions::parse(&bytes, hopecut_pro_captions::Format::from_name(ext).unwrap()).unwrap();
         assert_eq!(back.cues[0].start, expected, "{ext}: the caption keeps its place after the start time code");
     }
     // A ranged export's sidecar counts from the time code of its first frame, as an MXF export does.
@@ -210,7 +210,7 @@ fn scc_and_mcc_export_count_from_the_sequence_start_timecode() {
         params.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
         s.execute("file.exportMedia", params).unwrap();
         let bytes = std::fs::read(dir.join(format!("range-{ext}.{ext}"))).unwrap();
-        let back = filmcraft_captions::parse(&bytes, filmcraft_captions::Format::from_name(ext).unwrap()).unwrap();
+        let back = hopecut_pro_captions::parse(&bytes, hopecut_pro_captions::Format::from_name(ext).unwrap()).unwrap();
         assert_eq!(back.cues[0].start, expected, "{ext} sidecar: the caption keeps its time code");
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -240,7 +240,7 @@ fn scc_and_mcc_import_count_from_the_sequence_start_timecode() {
     let r = s.execute("file.import", json!({"paths": [zero.to_string_lossy()]})).unwrap();
     let warnings = r["documents"][0]["warnings"].to_string();
     assert!(warnings.contains("start before the sequence's start timecode 01;00;00;00"), "{r}");
-    let kept = filmcraft_captions::scc::RATE.tick_of(60); // 00:00:02;00, where the file shows it
+    let kept = hopecut_pro_captions::scc::RATE.tick_of(60); // 00:00:02;00, where the file shows it
     assert_eq!(s.active_sequence().unwrap().caption_tracks[0].captions[0].start, kept);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -252,9 +252,9 @@ fn scc_and_mcc_import_count_from_the_sequence_start_timecode() {
 fn scc_and_mcc_keep_the_start_label_on_other_rates() {
     let dir = std::env::temp_dir().join(format!("fc-cap-tc-25-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let scc = filmcraft_captions::scc::RATE;
+    let scc = hopecut_pro_captions::scc::RATE;
     let first = |path: &std::path::Path, ext: &str| {
-        let doc = filmcraft_captions::parse(&std::fs::read(path).unwrap(), filmcraft_captions::Format::from_name(ext).unwrap()).unwrap();
+        let doc = hopecut_pro_captions::parse(&std::fs::read(path).unwrap(), hopecut_pro_captions::Format::from_name(ext).unwrap()).unwrap();
         doc.cues[0].start
     };
     let (mut s, _) = timecoded_sequence(25.0, 90_000, 2.0); // 01:00:00:00
@@ -262,7 +262,7 @@ fn scc_and_mcc_keep_the_start_label_on_other_rates() {
         for df in [true, false] {
             let path = dir.join(format!("master-{df}.{ext}"));
             s.execute("captions.export", json!({"path": path.to_string_lossy(), "dropFrame": df})).unwrap();
-            let label = filmcraft_time::format_timecode_frames(scc.frame_at(first(&path, ext)), scc, df);
+            let label = hopecut_pro_time::format_timecode_frames(scc.frame_at(first(&path, ext)), scc, df);
             assert_eq!(label, if df { "01;00;02;00" } else { "01:00:02:00" }, "{ext}, drop-frame {df}");
         }
     }
@@ -365,7 +365,7 @@ fn timeline_move_with_captions_that_cannot_follow_changes_nothing() {
 }
 
 /// One caption at 5 s, and the second clip of V1 (its id and start).
-fn caption_and_second_clip(s: &mut Session) -> (u64, filmcraft_project::ClipId, Tick) {
+fn caption_and_second_clip(s: &mut Session) -> (u64, hopecut_pro_project::ClipId, Tick) {
     s.execute("playhead.set", json!({"seconds": 5.0})).unwrap();
     s.execute("captions.add", json!({"text": "one", "durationSeconds": 1.0})).unwrap();
     let q = s.active_sequence().unwrap();
@@ -556,8 +556,8 @@ fn mcc_packets(path: &std::path::Path) -> usize {
 }
 
 /// The frames an export of `range` writes at MCC's 29.97 fps.
-fn mcc_frames(range: filmcraft_time::TimeRange) -> usize {
-    let (f0, f1) = filmcraft_export::frame_span(filmcraft_captions::mcc::RATE, range);
+fn mcc_frames(range: hopecut_pro_time::TimeRange) -> usize {
+    let (f0, f1) = hopecut_pro_export::frame_span(hopecut_pro_captions::mcc::RATE, range);
     usize::try_from(f1 - f0).unwrap()
 }
 
@@ -574,7 +574,7 @@ fn caption_export_writes_an_mcc_packet_on_every_frame_on_request() {
     s.execute("captions.add", json!({"text": "First", "seconds": 1.0, "durationSeconds": 1.0})).unwrap();
     s.execute("captions.add", json!({"text": "Last", "seconds": 3.0, "durationSeconds": 1.0})).unwrap();
     let seq = s.state.active_sequence.unwrap();
-    let range = filmcraft_export::export_range(&s.project, seq, &filmcraft_export::ExportSettings::default()).unwrap();
+    let range = hopecut_pro_export::export_range(&s.project, seq, &hopecut_pro_export::ExportSettings::default()).unwrap();
     let frames = mcc_frames(range);
     s.execute("captions.export", json!({"path": path.to_string_lossy()})).unwrap();
     let sparse = mcc_packets(&path);
@@ -582,7 +582,7 @@ fn caption_export_writes_an_mcc_packet_on_every_frame_on_request() {
     let r = s.execute("captions.export", json!({"path": path.to_string_lossy(), "everyFrame": true})).unwrap();
     assert_eq!(mcc_packets(&path), frames, "one packet per exported frame");
     assert_eq!(r["bytes"].as_u64(), Some(std::fs::metadata(&path).unwrap().len()), "{r}");
-    let back = filmcraft_captions::parse(&std::fs::read(&path).unwrap(), filmcraft_captions::Format::Mcc).unwrap();
+    let back = hopecut_pro_captions::parse(&std::fs::read(&path).unwrap(), hopecut_pro_captions::Format::Mcc).unwrap();
     assert_eq!(back.cues.len(), 2, "the captions still read back");
     // only for MCC
     let srt = dir.join("cc.srt").to_string_lossy().to_string();
@@ -602,7 +602,7 @@ fn caption_export_every_frame_of_an_empty_sequence_writes_one_frame() {
     s.execute("captions.newTrack", json!({})).unwrap();
     s.execute("captions.export", json!({"path": path.to_string_lossy(), "everyFrame": true})).unwrap();
     let seq = s.state.active_sequence.unwrap();
-    let range = filmcraft_export::export_range(&s.project, seq, &filmcraft_export::ExportSettings::default()).unwrap();
+    let range = hopecut_pro_export::export_range(&s.project, seq, &hopecut_pro_export::ExportSettings::default()).unwrap();
     assert_eq!(mcc_frames(range), 1, "{range:?}");
     assert_eq!(mcc_packets(&path), 1, "one packet for the one frame an export renders");
 }
@@ -646,7 +646,7 @@ fn mcc_sidecar_has_a_packet_on_every_exported_frame_on_request() {
     let mut s = demo();
     s.execute("sequence.settings", json!({"fps": 29.97})).unwrap();
     s.execute("captions.add", json!({"text": "First", "seconds": 1.0, "durationSeconds": 1.0})).unwrap();
-    let range = filmcraft_time::TimeRange::new(Tick(TICKS_PER_SECOND / 2), Tick(3 * TICKS_PER_SECOND));
+    let range = hopecut_pro_time::TimeRange::new(Tick(TICKS_PER_SECOND / 2), Tick(3 * TICKS_PER_SECOND));
     let export = |s: &mut Session, name: &str, extra: serde_json::Value| {
         let out = dir.join(format!("{name}.wav")).to_string_lossy().to_string();
         let mut p = json!({"format": "wav", "path": out, "wait": true, "range": "custom", "startTime": range.start.0, "endTime": range.end().0});
@@ -670,14 +670,14 @@ fn mcc_sidecar_has_a_packet_on_every_exported_frame_on_request() {
 
 /// The frame each MCC packet is labelled with (`HH:MM:SS;FF`, counted at MCC's 29.97 fps, drop-frame).
 fn mcc_label_frames(bytes: &[u8]) -> Vec<i64> {
-    let rate = filmcraft_captions::mcc::RATE;
+    let rate = hopecut_pro_captions::mcc::RATE;
     let labels = String::from_utf8_lossy(bytes).lines().filter_map(|l| l.split_once('\t').map(|(tc, _)| tc.to_string())).collect::<Vec<_>>();
     labels
         .iter()
         .map(|tc| {
             let f: Vec<i64> = tc.split([':', ';']).map(|n| n.parse().unwrap()).collect();
-            let label = Tick(TICKS_PER_SECOND * (f[0] * 3600 + f[1] * 60 + f[2])) + filmcraft_time::FrameRate::new(30, 1).tick_of(f[3]);
-            filmcraft_captions::label_frame(label, rate, true)
+            let label = Tick(TICKS_PER_SECOND * (f[0] * 3600 + f[1] * 60 + f[2])) + hopecut_pro_time::FrameRate::new(30, 1).tick_of(f[3]);
+            hopecut_pro_captions::label_frame(label, rate, true)
         })
         .collect()
 }
@@ -689,7 +689,7 @@ fn mcc_label_frames(bytes: &[u8]) -> Vec<i64> {
 fn every_frame_mcc_sidecar_of_a_range_pads_the_exported_frames_with_master_time_codes() {
     let dir = tempfile::tempdir().unwrap();
     let (mut s, _) = timecoded_sequence(29.97, 107_892, 12.0); // 01:00:00;00, a caption at 12 s
-    let rate = filmcraft_captions::mcc::RATE;
+    let rate = hopecut_pro_captions::mcc::RATE;
     let (in_frame, out_frame) = (300, 600); // 01:00:10;00 up to 01:00:20;00
     let export = |s: &mut Session, name: &str, every_frame: bool| {
         let out = dir.path().join(format!("{name}.wav")).to_string_lossy().to_string();
@@ -708,7 +708,7 @@ fn every_frame_mcc_sidecar_of_a_range_pads_the_exported_frames_with_master_time_
     assert!(frames[exported.len()..].iter().all(|f| *f >= 107_892 + out_frame), "only end-of-caption packets after the last frame");
     // the caption keeps the time codes the sparse sidecar gives it
     let read = |b: &[u8]| {
-        filmcraft_captions::parse(b, filmcraft_captions::Format::Mcc).unwrap().cues.iter().map(|c| (c.start, c.end, c.text.clone())).collect::<Vec<_>>()
+        hopecut_pro_captions::parse(b, hopecut_pro_captions::Format::Mcc).unwrap().cues.iter().map(|c| (c.start, c.end, c.text.clone())).collect::<Vec<_>>()
     };
     let caption = read(&sparse);
     assert_eq!(caption.len(), 1, "{caption:?}");
@@ -721,7 +721,7 @@ fn every_frame_mcc_sidecar_of_a_range_pads_the_exported_frames_with_master_time_
 #[test]
 fn every_frame_mcc_sidecar_is_written_with_no_caption_track_or_an_empty_one() {
     let dir = tempfile::tempdir().unwrap();
-    let rate = filmcraft_captions::mcc::RATE;
+    let rate = hopecut_pro_captions::mcc::RATE;
     let (in_frame, out_frame) = (300, 600); // 01:00:10;00 up to 01:00:20;00
     let export = |empty_track: bool| {
         let mut s = Session::default();
@@ -748,7 +748,7 @@ fn every_frame_mcc_sidecar_is_written_with_no_caption_track_or_an_empty_one() {
     let exported: Vec<i64> = (107_892 + in_frame..107_892 + out_frame).collect();
     for (name, bytes) in [("no track", &none), ("an empty track", &empty)] {
         assert_eq!(mcc_label_frames(bytes), exported, "{name}: one packet per exported frame, master time codes");
-        assert!(filmcraft_captions::parse(bytes, filmcraft_captions::Format::Mcc).unwrap().cues.is_empty(), "{name}: no captions");
+        assert!(hopecut_pro_captions::parse(bytes, hopecut_pro_captions::Format::Mcc).unwrap().cues.is_empty(), "{name}: no captions");
     }
     assert_eq!(mcc_label_frames(&none), mcc_label_frames(&empty), "an empty track makes no difference");
 }
@@ -760,7 +760,7 @@ fn every_frame_mcc_sidecar_is_written_with_no_caption_track_or_an_empty_one() {
 fn every_frame_mcc_sidecar_shows_a_caption_at_the_in_point_from_its_start() {
     let dir = tempfile::tempdir().unwrap();
     let (mut s, _) = timecoded_sequence(29.97, 107_892, 25.0); // 01:00:00;00, a caption after the range
-    let rate = filmcraft_captions::mcc::RATE;
+    let rate = hopecut_pro_captions::mcc::RATE;
     let (in_frame, out_frame) = (300, 600); // 01:00:10;00 up to 01:00:20;00
     s.execute("playhead.set", json!({"frame": in_frame})).unwrap();
     s.execute("captions.add", json!({"text": "A caption at the In point, long enough to load", "durationSeconds": 3.0})).unwrap();
@@ -774,7 +774,7 @@ fn every_frame_mcc_sidecar_shows_a_caption_at_the_in_point_from_its_start() {
     let sparse = export(&mut s, "sparse", false);
     let padded = export(&mut s, "padded", true);
     let shown = |b: &[u8]| {
-        let cues = filmcraft_captions::parse(b, filmcraft_captions::Format::Mcc).unwrap().cues;
+        let cues = hopecut_pro_captions::parse(b, hopecut_pro_captions::Format::Mcc).unwrap().cues;
         assert_eq!(cues.len(), 1, "{cues:?}");
         rate.frame_at(cues[0].start)
     };

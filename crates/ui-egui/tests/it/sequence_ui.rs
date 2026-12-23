@@ -1,8 +1,8 @@
 //! Headless UI tests of the Sequence / Markers menu additions: the Add Tracks and Delete Tracks dialogs, the
 //! through-edit marks and duplicate frame markers on the timeline, the Markers panel colour filter and the Shift+; gap key.
-//! The real `FilmcraftApp` under `egui_kittest`, driven over the control channel by automation id.
+//! The real `HopeCutApp` under `egui_kittest`, driven over the control channel by automation id.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
 //! `sequence-settings-*.png` there; without it no GPU is needed.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, snapshot_dir, with_snapshots};
@@ -10,20 +10,20 @@ use serde_json::{Value, json};
 
 driver!(Driver);
 
-fn marker_draft(d: &Driver) -> craft::timeline::ui::MarkerDraft {
+fn marker_draft(d: &Driver) -> webyt::timeline::ui::MarkerDraft {
     let id = d.harness.state().ui.marker_properties.as_ref().unwrap().dialog;
-    craft::ui::shell::WindowDialogs::of(&d.harness.ctx, &craft::ui::runtime::env::WindowKey::main())
-        .with(|host| host.get_by_id::<craft::timeline::ui::MarkerDialog>(id).unwrap().draft_value().clone())
+    webyt::ui::shell::WindowDialogs::of(&d.harness.ctx, &webyt::ui::runtime::env::WindowKey::main())
+        .with(|host| host.get_by_id::<webyt::timeline::ui::MarkerDialog>(id).unwrap().draft_value().clone())
 }
 
 /// The colour the open Add Custom Color dialog holds (production read its `color_editor`).
-fn color_dialog_value(d: &Driver) -> filmcraft_project::HexColor {
-    craft::ui::shell::WindowDialogs::of(&d.harness.ctx, &craft::ui::runtime::env::WindowKey::main())
-        .with(|host| host.get::<filmcraft_ui_egui::panels::custom_colors::AddCustomColorDialog>().expect("the Add Custom Color dialog is open").value())
+fn color_dialog_value(d: &Driver) -> hopecut_pro_project::HexColor {
+    webyt::ui::shell::WindowDialogs::of(&d.harness.ctx, &webyt::ui::runtime::env::WindowKey::main())
+        .with(|host| host.get::<hopecut_pro_ui_egui::panels::custom_colors::AddCustomColorDialog>().expect("the Add Custom Color dialog is open").value())
 }
 
 fn dialog_open(d: &Driver, key: &str) -> bool {
-    craft::ui::shell::WindowDialogs::of(&d.harness.ctx, &craft::ui::runtime::env::WindowKey::main())
+    webyt::ui::shell::WindowDialogs::of(&d.harness.ctx, &webyt::ui::runtime::env::WindowKey::main())
         .with(|host| host.open_dialogs().iter().any(|dialog| dialog.key.as_deref() == Some(key)))
 }
 
@@ -49,10 +49,10 @@ fn marker_navigation_saves_one_edit_skips_noops_and_orders_coincident_markers() 
     let second = d.exec("markers.add", json!({"frame":30}))["marker"].as_u64().unwrap();
     let before = d.app().session.project.to_json();
     let history = d.app().session.history.undo.len();
-    let owner = filmcraft_ui_egui::panels::marker_properties::Owner::current(d.app(), false).unwrap();
+    let owner = hopecut_pro_ui_egui::panels::marker_properties::Owner::current(d.app(), false).unwrap();
     let marker = owner.details(d.app()).unwrap().3.into_iter().find(|m| m.id.0 == first).unwrap();
     let ctx = d.harness.ctx.clone();
-    filmcraft_ui_egui::panels::marker_properties::open_owned(d.app(), &ctx, &marker, owner);
+    hopecut_pro_ui_egui::panels::marker_properties::open_owned(d.app(), &ctx, &marker, owner);
     d.frames(3);
     let previous = keyed(&mut d, "markerProperties.previous");
     assert_eq!(previous["enabled"], false);
@@ -66,8 +66,8 @@ fn marker_navigation_saves_one_edit_skips_noops_and_orders_coincident_markers() 
     assert_eq!(d.app().ui.marker_properties.as_ref().unwrap().marker, second);
     let marker = d.app().session.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == first).unwrap().clone();
     assert_eq!((&*marker.name, &*marker.author, &*marker.comment), ("Reviewed", "BENJI", "Keep this note"));
-    assert_eq!(marker.color, filmcraft_project::Label::Mango);
-    assert_eq!(marker.kind, filmcraft_project::MarkerKind::Chapter);
+    assert_eq!(marker.color, hopecut_pro_project::Label::Mango);
+    assert_eq!(marker.kind, hopecut_pro_project::MarkerKind::Chapter);
     assert_eq!(d.app().session.history.undo.len(), history + 1);
     let saved = d.app().session.project.to_json();
     d.click("markerProperties.previous");
@@ -137,14 +137,14 @@ fn marker_navigation_keeps_the_original_source_owner_after_source_switch() {
     d.exec("markers.clearAll", json!({"target":"source"}));
     let first = d.exec("markers.add", json!({"target":"source","time":0}))["marker"].as_u64().unwrap();
     let second = d.exec("markers.add", json!({"target":"source","time":254016000000_i64}))["marker"].as_u64().unwrap();
-    let owner = filmcraft_ui_egui::panels::marker_properties::Owner::Source(5);
+    let owner = hopecut_pro_ui_egui::panels::marker_properties::Owner::Source(5);
     let (_, source_rate, _, markers) = owner.details(d.app()).unwrap();
     let marker = markers.into_iter().find(|m| m.id.0 == first).unwrap();
     let ctx = d.harness.ctx.clone();
-    filmcraft_ui_egui::panels::marker_properties::open_owned(d.app(), &ctx, &marker, owner);
+    hopecut_pro_ui_egui::panels::marker_properties::open_owned(d.app(), &ctx, &marker, owner);
     d.frames(3);
     d.exec("source.open", json!({"item":6}));
-    let unrelated = d.app().session.project.item(filmcraft_project::ItemId(6)).unwrap().clone();
+    let unrelated = d.app().session.project.item(hopecut_pro_project::ItemId(6)).unwrap().clone();
     d.set_text("markerProperties.name", "Original source edit");
     d.set_text("markerProperties.time", "1+01");
     d.click("markerProperties.next");
@@ -154,8 +154,8 @@ fn marker_navigation_keeps_the_original_source_owner_after_source_switch() {
     let saved = owner.details(d.app()).unwrap().3.into_iter().find(|m| m.id.0 == first).unwrap();
     assert_eq!(saved.name, "Original source edit");
     assert_eq!(saved.start, source_rate.tick_of(17));
-    assert_eq!(d.app().session.project.item(filmcraft_project::ItemId(6)).unwrap(), &unrelated);
-    assert_eq!(d.app().session.state.source_item, Some(filmcraft_project::ItemId(6)));
+    assert_eq!(d.app().session.project.item(hopecut_pro_project::ItemId(6)).unwrap(), &unrelated);
+    assert_eq!(d.app().session.state.source_item, Some(hopecut_pro_project::ItemId(6)));
     d.click("markerProperties.cancel");
 }
 
@@ -197,7 +197,7 @@ fn marker_editor_start_and_duration_follow_the_sequence_display_format() {
             d.click("markerProperties.apply");
             assert!(d.app().ui.marker_properties.is_none(), "turning Range off saves a point marker");
             let marker = &d.app().session.active_sequence().unwrap().markers[0];
-            assert_eq!((marker.start, marker.duration), (rate.tick_of(52), filmcraft_time::Tick::ZERO));
+            assert_eq!((marker.start, marker.duration), (rate.tick_of(52), hopecut_pro_time::Tick::ZERO));
             assert_eq!(d.app().session.history.undo.len(), history + 2);
             d.exec("edit.undo", json!({}));
             assert_eq!(d.app().session.project, saved);
@@ -215,7 +215,7 @@ fn marker_navigation_keeps_the_original_sequence_after_sequence_switch() {
     d.exec("markers.clearAll", json!({}));
     let first = d.exec("markers.add", json!({"frame":30}))["marker"].as_u64().unwrap();
     let second = d.exec("markers.add", json!({"frame":90}))["marker"].as_u64().unwrap();
-    let owner = filmcraft_ui_egui::panels::marker_properties::Owner::current(d.app(), false).unwrap();
+    let owner = hopecut_pro_ui_egui::panels::marker_properties::Owner::current(d.app(), false).unwrap();
     d.double_click(&format!("timeline.marker.{first}"));
     d.exec("file.newSequence", json!({"name":"Unrelated sequence"}));
     let active = d.app().session.state.active_sequence;
@@ -276,7 +276,7 @@ fn review_marker_double_click_over_work_area_preserves_project_and_history() {
     assert_eq!(d.app().session.project.to_json(), before);
 }
 
-fn click_open_link(d: &mut Driver) -> Vec<craft::ui::runtime::open::OpenRequest> {
+fn click_open_link(d: &mut Driver) -> Vec<webyt::ui::runtime::open::OpenRequest> {
     let rect = d.element("markerProperties.openLink").unwrap();
     let pos = egui::pos2(rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0);
     d.harness.input_mut().events.push(egui::Event::PointerMoved(pos));
@@ -285,7 +285,7 @@ fn click_open_link(d: &mut Driver) -> Vec<craft::ui::runtime::open::OpenRequest>
         d.harness.input_mut().events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
         d.frames(1);
     }
-    craft::ui::runtime::frame::take_output(&d.harness.ctx).opened
+    webyt::ui::runtime::frame::take_output(&d.harness.ctx).opened
 }
 
 #[test]
@@ -302,9 +302,9 @@ fn web_link_editor_keeps_notes_and_opens_only_after_an_explicit_click() {
     d.set_text("markerProperties.comment", "Awaiting producer approval");
     d.snapshot("web-link-marker-editor", "markerProperties.");
     assert_eq!(d.app().session.project.to_json(), before);
-    assert!(craft::ui::runtime::frame::take_output(&d.harness.ctx).opened.is_empty());
+    assert!(webyt::ui::runtime::frame::take_output(&d.harness.ctx).opened.is_empty());
     let requests = click_open_link(&mut d);
-    assert_eq!(requests, vec![craft::ui::runtime::open::OpenRequest::url("https://example.com/review?take=2#notes", true)]);
+    assert_eq!(requests, vec![webyt::ui::runtime::open::OpenRequest::url("https://example.com/review?take=2#notes", true)]);
     assert_eq!(d.app().session.project.to_json(), before);
     assert_eq!(d.app().session.history.undo.len(), history);
     d.click("markerProperties.kind.comment");
@@ -326,7 +326,7 @@ fn web_link_editor_keeps_notes_and_opens_only_after_an_explicit_click() {
     d.exec("edit.redo", json!({}));
     d.exec("playhead.set", json!({"frame":30}));
     d.frames(3);
-    assert!(craft::ui::runtime::frame::take_output(&d.harness.ctx).opened.is_empty(), "editing, reopening, Undo/Redo and seeking must never launch a browser");
+    assert!(webyt::ui::runtime::frame::take_output(&d.harness.ctx).opened.is_empty(), "editing, reopening, Undo/Redo and seeking must never launch a browser");
     d.double_click(&format!("timeline.marker.{marker}"));
     assert_eq!(marker_draft(&d).url, saved.url);
     d.click("markerProperties.kind.comment");
@@ -351,7 +351,7 @@ fn web_link_rejects_unsafe_addresses_and_preserves_draft_on_browser_failure() {
     }
     d.set_text("markerProperties.url", "https://example.com/review");
     let requests = click_open_link(&mut d);
-    assert_eq!(requests, vec![craft::ui::runtime::open::OpenRequest::url("https://example.com/review", true)]);
+    assert_eq!(requests, vec![webyt::ui::runtime::open::OpenRequest::url("https://example.com/review", true)]);
     assert_eq!(marker_draft(&d).url, "https://example.com/review");
     assert_eq!(d.app().session.project.to_json(), before);
 }
@@ -413,7 +413,7 @@ fn custom_marker_properties_preserve_presets_and_commit_once() {
     let history = d.app().session.history.undo.len();
     d.right_marker(id, false);
     d.click("timeline.markerMenu.label");
-    assert_eq!(d.ids("timeline.markerMenu.color.").len(), filmcraft_project::Label::ALL.len());
+    assert_eq!(d.ids("timeline.markerMenu.color.").len(), hopecut_pro_project::Label::ALL.len());
     d.click("timeline.markerMenu.customColor");
     assert!(!d.ids("markerColor.hex").is_empty());
     d.click("markerColor.hex");
@@ -430,9 +430,9 @@ fn custom_marker_properties_preserve_presets_and_commit_once() {
     assert_eq!(d.app().session.project.to_json(), before, "color preview is only a draft");
     d.snapshot("marker-color-picker", "markerColor.");
     d.click("markerColor.add");
-    assert_eq!(d.app().session.project.custom_colors, vec![filmcraft_project::HexColor([255, 128, 192])]);
+    assert_eq!(d.app().session.project.custom_colors, vec![hopecut_pro_project::HexColor([255, 128, 192])]);
     assert!(d.ids("markerColor.hex").is_empty(), "the picker is not embedded in the marker window");
-    assert_eq!(d.ids("markerProperties.preset.").len(), filmcraft_project::Label::ALL.len());
+    assert_eq!(d.ids("markerProperties.preset.").len(), hopecut_pro_project::Label::ALL.len());
     let with_palette = d.app().session.project.to_json();
     d.click("markerProperties.author");
     d.ok("ui.type", json!({"text":"BENJI"}));
@@ -453,7 +453,7 @@ fn custom_marker_properties_preserve_presets_and_commit_once() {
     let second = d.exec("markers.add", json!({"frame":90,"name":"Another"}))["marker"].as_u64().unwrap();
     d.right_marker(second, false);
     d.click("timeline.markerMenu.label");
-    assert_eq!(d.ids("timeline.markerMenu.color.").len(), filmcraft_project::Label::ALL.len());
+    assert_eq!(d.ids("timeline.markerMenu.color.").len(), hopecut_pro_project::Label::ALL.len());
     assert!(!d.ids("timeline.markerMenu.custom.#FF80C0").is_empty());
     d.snapshot("marker-custom-menu", "timeline.markerMenu.");
     d.click("timeline.markerMenu.custom.#FF80C0");
@@ -478,7 +478,7 @@ fn custom_marker_cancel_and_desaturation_do_not_edit_the_project() {
     let original = marker_draft(&d).custom;
     d.set_text("markerColor.hex", "FF8080");
     d.frames(2);
-    assert_eq!(color_dialog_value(&d), filmcraft_project::HexColor([255, 128, 128]));
+    assert_eq!(color_dialog_value(&d), hopecut_pro_project::HexColor([255, 128, 128]));
     assert_eq!(marker_draft(&d).custom, original);
     assert_eq!(d.app().session.project.to_json(), before);
     d.click("markerColor.cancel");
@@ -506,7 +506,7 @@ fn custom_clip_picker_reuses_the_project_palette_and_is_undoable() {
     assert_eq!(d.app().session.project.to_json(), before);
     d.snapshot("clip-color-picker", "labelColor.");
     d.click("labelColor.apply");
-    let expected = filmcraft_project::HexColor::parse("#12ABCD");
+    let expected = hopecut_pro_project::HexColor::parse("#12ABCD");
     assert_eq!(d.app().session.active_sequence().unwrap().find_item(clip).unwrap().1.custom_label_color, expected);
     assert_eq!(d.app().session.project.custom_colors, vec![expected.unwrap()]);
     d.exec("edit.undo", json!({}));
@@ -605,7 +605,7 @@ fn marker_editor_time_range_delete_and_source_owner() {
     assert_eq!(marker_draft_text(&mut d, "duration"), "00:00:01:00", "rechecking restores the draft value");
     d.click("markerProperties.range");
     d.click("markerProperties.apply");
-    assert_eq!(d.app().session.active_sequence().unwrap().markers[0].duration, filmcraft_time::Tick::ZERO);
+    assert_eq!(d.app().session.active_sequence().unwrap().markers[0].duration, hopecut_pro_time::Tick::ZERO);
     let second = d.exec("markers.add", json!({"frame":60}))["marker"].as_u64().unwrap();
     d.right_marker(second, false);
     d.click("timeline.markerMenu.properties");
@@ -617,11 +617,11 @@ fn marker_editor_time_range_delete_and_source_owner() {
     d.ok("ui.click", json!({"id":format!("source.marker.{source}"),"button":"right"}));
     d.frames(3);
     d.click("monitor.markerMenu.properties");
-    assert_eq!(d.app().ui.marker_properties.as_ref().unwrap().owner, filmcraft_ui_egui::panels::marker_properties::Owner::Source(5));
+    assert_eq!(d.app().ui.marker_properties.as_ref().unwrap().owner, hopecut_pro_ui_egui::panels::marker_properties::Owner::Source(5));
     d.exec("source.open", json!({"item":6}));
     d.set_text("markerProperties.author", "BENJI");
     d.click("markerProperties.apply");
-    let view = filmcraft_engine::clip_ops::source_view(&d.app().session, filmcraft_project::ItemId(5)).unwrap();
+    let view = hopecut_pro_engine::clip_ops::source_view(&d.app().session, hopecut_pro_project::ItemId(5)).unwrap();
     assert_eq!(view.markers[0].author, "BENJI");
 }
 
@@ -658,7 +658,7 @@ fn marker_panel_search_selection_filters_and_palette_manager() {
     d.click("markers.bulkColor");
     d.click("markers.bulkColor.Blue");
     assert_eq!(d.app().session.history.undo.len(), history + 1);
-    assert!(d.app().session.active_sequence().unwrap().markers.iter().all(|m| m.color == filmcraft_project::Label::Blue && m.custom_color.is_none()));
+    assert!(d.app().session.active_sequence().unwrap().markers.iter().all(|m| m.color == hopecut_pro_project::Label::Blue && m.custom_color.is_none()));
     d.exec("edit.undo", json!({}));
     d.frames(2);
     d.click("markers.filter.#123456");
@@ -678,7 +678,7 @@ fn marker_panel_search_selection_filters_and_palette_manager() {
     d.set_text("paletteColor.hex", "12ABCD");
     d.snapshot("palette-color-editor", "palette");
     d.click("palette.save");
-    let color = filmcraft_project::HexColor::parse("12ABCD").unwrap();
+    let color = hopecut_pro_project::HexColor::parse("12ABCD").unwrap();
     assert_eq!(d.app().session.project.custom_color_names[&color], "Review");
     d.snapshot("project-palette-manager", "palette.");
     d.click("palette.edit.#12ABCD");
@@ -690,12 +690,12 @@ fn marker_panel_search_selection_filters_and_palette_manager() {
     assert!(d.app().session.project.custom_color_names.values().all(|name| name != "Approved"));
     d.set_text("paletteColor.hex", "123456");
     d.click("palette.save");
-    assert_eq!(d.app().session.project.custom_color_names[&filmcraft_project::HexColor::parse("123456").unwrap()], "Approved");
+    assert_eq!(d.app().session.project.custom_color_names[&hopecut_pro_project::HexColor::parse("123456").unwrap()], "Approved");
     // a new name alone is saved: Save is on without a colour change
     d.click("palette.edit.#123456");
     d.set_text("palette.name", "Final");
     d.click("palette.save");
-    assert_eq!(d.app().session.project.custom_color_names[&filmcraft_project::HexColor::parse("123456").unwrap()], "Final");
+    assert_eq!(d.app().session.project.custom_color_names[&hopecut_pro_project::HexColor::parse("123456").unwrap()], "Final");
     d.click("palette.remove.#123456");
     assert!(d.app().session.project.custom_colors.is_empty());
     d.click("palette.close");
@@ -710,15 +710,15 @@ fn marker_panel_search_selection_filters_and_palette_manager() {
 
 #[derive(Debug)]
 struct NativeProbeSession {
-    state: std::rc::Rc<std::cell::Cell<craft::window::color_panel::SystemPanelState>>,
+    state: std::rc::Rc<std::cell::Cell<webyt::window::color_panel::SystemPanelState>>,
     drops: std::rc::Rc<std::cell::Cell<usize>>,
 }
-impl craft::color_ui::PanelSession for NativeProbeSession {
-    fn poll(&self) -> Result<craft::window::color_panel::SystemPanelState, String> {
+impl webyt::color_ui::PanelSession for NativeProbeSession {
+    fn poll(&self) -> Result<webyt::window::color_panel::SystemPanelState, String> {
         Ok(self.state.get())
     }
     fn set(&self, color: [u8; 3]) -> Result<(), String> {
-        self.state.set(craft::window::color_panel::SystemPanelState { color: Some(color), open: true });
+        self.state.set(webyt::window::color_panel::SystemPanelState { color: Some(color), open: true });
         Ok(())
     }
 }
@@ -728,13 +728,13 @@ impl Drop for NativeProbeSession {
     }
 }
 struct NativeProbe {
-    state: std::rc::Rc<std::cell::Cell<craft::window::color_panel::SystemPanelState>>,
+    state: std::rc::Rc<std::cell::Cell<webyt::window::color_panel::SystemPanelState>>,
     drops: std::rc::Rc<std::cell::Cell<usize>>,
     opens: std::rc::Rc<std::cell::Cell<usize>>,
 }
 impl NativeProbe {
     fn install(d: &mut Driver) -> Self {
-        use craft::window::color_panel::SystemPanelState;
+        use webyt::window::color_panel::SystemPanelState;
         use std::{
             cell::{Cell, RefCell},
             rc::Rc,
@@ -742,15 +742,15 @@ impl NativeProbe {
         let probe =
             Self { state: Rc::new(Cell::new(SystemPanelState { color: None, open: false })), drops: Rc::new(Cell::new(0)), opens: Rc::new(Cell::new(0)) };
         let (state, drops, opens) = (probe.state.clone(), probe.drops.clone(), probe.opens.clone());
-        d.harness.state_mut().color_panel = filmcraft_ui_egui::widgets::color_picker::ColorPanelSource::Scripted(Rc::new(RefCell::new(move |color| {
+        d.harness.state_mut().color_panel = hopecut_pro_ui_egui::widgets::color_picker::ColorPanelSource::Scripted(Rc::new(RefCell::new(move |color| {
             opens.set(opens.get() + 1);
             state.set(SystemPanelState { color: Some(color), open: true });
-            Ok(Box::new(NativeProbeSession { state: state.clone(), drops: drops.clone() }) as Box<dyn craft::color_ui::PanelSession>)
+            Ok(Box::new(NativeProbeSession { state: state.clone(), drops: drops.clone() }) as Box<dyn webyt::color_ui::PanelSession>)
         })));
         probe
     }
     fn choose(&self, color: [u8; 3]) {
-        self.state.set(craft::window::color_panel::SystemPanelState { color: Some(color), open: true });
+        self.state.set(webyt::window::color_panel::SystemPanelState { color: Some(color), open: true });
     }
 }
 
@@ -760,7 +760,7 @@ fn adding_a_marker_keeps_creation_immediate_without_opening_editors() {
     let probe = NativeProbe::install(&mut d);
     d.exec("markers.clearAll", json!({}));
     d.ok("ui.set", json!({"focused":"Timeline"}));
-    let _ = craft::ui::runtime::frame::take_output(&d.harness.ctx);
+    let _ = webyt::ui::runtime::frame::take_output(&d.harness.ctx);
     d.ok("ui.key", json!({"key":"M"}));
     d.frames(3);
     assert_eq!(d.app().session.active_sequence().unwrap().markers.len(), 1);
@@ -768,7 +768,7 @@ fn adding_a_marker_keeps_creation_immediate_without_opening_editors() {
     assert!(!dialog_open(&d, "labelColor"));
     assert!(!dialog_open(&d, "markerColor"), "creation must not open the marker colour editor");
     assert_eq!(probe.opens.get(), 0, "creation must not open the native picker");
-    assert!(craft::ui::runtime::frame::take_output(&d.harness.ctx).opened.is_empty(), "creation must not request an external opener");
+    assert!(webyt::ui::runtime::frame::take_output(&d.harness.ctx).opened.is_empty(), "creation must not request an external opener");
     let marker = d.app().session.active_sequence().unwrap().markers[0].id.0;
     d.right_marker(marker, false);
     d.click("timeline.markerMenu.properties");
@@ -789,7 +789,7 @@ fn shared_picker_preserves_exact_hex_and_incomplete_input_until_confirmation() {
     let original_color = marker_draft(&d).custom;
     d.click("markerProperties.addColor");
     d.frames(12);
-    assert_eq!(element_value(&mut d, "markerColor.hex"), "#010203", "FilmCraft writes the # in the field (HexPrefix::Hash)");
+    assert_eq!(element_value(&mut d, "markerColor.hex"), "#010203", "HopeCUT Pro writes the # in the field (HexPrefix::Hash)");
     d.set_text("markerColor.hex", "01");
     d.frames(12);
     assert_eq!(element_value(&mut d, "markerColor.hex"), "01");
@@ -797,7 +797,7 @@ fn shared_picker_preserves_exact_hex_and_incomplete_input_until_confirmation() {
     assert_eq!(d.app().session.project.to_json(), before);
     d.set_text("markerColor.hex", "12ABCD");
     d.frames(12);
-    assert_eq!(color_dialog_value(&d), filmcraft_project::HexColor([18, 171, 205]));
+    assert_eq!(color_dialog_value(&d), hopecut_pro_project::HexColor([18, 171, 205]));
     assert_eq!(marker_draft(&d).custom, original_color, "the marker takes the colour only on Add");
     d.click("markerColor.cancel");
     d.click("markerProperties.cancel");
@@ -848,7 +848,7 @@ fn native_marker_color_preview_cancel_and_undo_preserve_project_ownership() {
     d.click("markerColor.add");
     assert_eq!(probe.drops.get(), 3);
     d.click("markerProperties.apply");
-    assert_eq!(d.app().session.active_sequence().unwrap().markers[0].custom_color, Some(filmcraft_project::HexColor([18, 171, 205])));
+    assert_eq!(d.app().session.active_sequence().unwrap().markers[0].custom_color, Some(hopecut_pro_project::HexColor([18, 171, 205])));
     assert_eq!(d.app().session.history.undo.len(), history + 2, "one palette add and one marker apply");
     d.exec("edit.undo", json!({}));
     d.exec("edit.undo", json!({}));
@@ -894,7 +894,7 @@ fn native_clip_and_palette_colors_keep_confirmation_and_close_the_panel() {
     assert_eq!(d.app().session.project.to_json(), before);
     d.click("labelColor.apply");
     assert_eq!(probe.drops.get(), 1);
-    assert_eq!(d.app().session.active_sequence().unwrap().find_item(clip).unwrap().1.custom_label_color, Some(filmcraft_project::HexColor([18, 171, 205])));
+    assert_eq!(d.app().session.active_sequence().unwrap().find_item(clip).unwrap().1.custom_label_color, Some(hopecut_pro_project::HexColor([18, 171, 205])));
     d.exec("edit.undo", json!({}));
     assert_eq!(d.app().session.project.to_json(), before);
     d.ok("ui.panel.show", json!({"panel":"Markers"}));
@@ -914,7 +914,7 @@ fn native_clip_and_palette_colors_keep_confirmation_and_close_the_panel() {
     d.set_text("palette.name", "Review");
     d.click("palette.save");
     assert_eq!(probe.drops.get(), 3);
-    assert_eq!(d.app().session.project.custom_color_names[&filmcraft_project::HexColor([17, 34, 51])], "Review");
+    assert_eq!(d.app().session.project.custom_color_names[&hopecut_pro_project::HexColor([17, 34, 51])], "Review");
     d.exec("edit.undo", json!({}));
     assert_eq!(d.app().session.project.to_json(), before);
 }
@@ -974,7 +974,7 @@ impl Driver {
         element_value(self, id)
     }
 
-    /// With `FILMCRAFT_UI_SNAPSHOT_DIR` set, render the window offscreen and write `<name>.png`,
+    /// With `HOPECUT_PRO_UI_SNAPSHOT_DIR` set, render the window offscreen and write `<name>.png`,
     /// cropped to the elements whose ids start with `prefix`.
     fn snapshot(&mut self, name: &str, prefix: &str) {
         let Some(dir) = snapshot_dir() else { return };
@@ -1053,7 +1053,7 @@ fn add_tracks_dialog_places_and_types_the_new_tracks() {
     let q = d.app().session.active_sequence().unwrap().clone();
     assert!(q.video_tracks[1].items.is_empty() && q.video_tracks[2].items.is_empty(), "the new tracks are after Video 1");
     assert_eq!(q.video_tracks[3].items[0].id, on_v2, "what was on Video 2 moved up to Video 4");
-    use filmcraft_engine::project::AudioChannels;
+    use hopecut_pro_engine::project::AudioChannels;
     assert_eq!((q.audio_tracks[0].channels, q.audio_tracks[0].items.len()), (AudioChannels::Mono, 0));
     assert_eq!(q.submix_tracks[0].channels, AudioChannels::Surround51);
 
@@ -1165,7 +1165,7 @@ fn a_clicked_timeline_marker_can_be_cleared() {
     d.exec("playhead.set", json!({"frame": 0}));
     // zoomed out so that a few px beside a marker is another frame
     let v = &mut d.app().ui.timeline.time;
-    (v.points_per_second, v.start) = (60.0, filmcraft_time::Tick::ZERO);
+    (v.points_per_second, v.start) = (60.0, hopecut_pro_time::Tick::ZERO);
     d.frames(4);
     let markers = |d: &mut Driver| d.app().session.active_sequence().unwrap().markers.iter().map(|m| m.id.0).collect::<Vec<_>>();
     d.ok("ui.click", json!({"id": format!("timeline.marker.{first}"), "fx": 0.95}));
@@ -1345,7 +1345,7 @@ fn sequence_settings_dialog_applies_in_one_undo_step() {
         let q = d.app().session.active_sequence().unwrap();
         let m = q.video_tracks.iter().flat_map(|t| &t.items).find_map(|i| i.effect("motion")).unwrap().clone();
         match (&m.param("position").unwrap().value, &m.param("scale").unwrap().value) {
-            (filmcraft_engine::project::ParamValue::Vec2(p), filmcraft_engine::project::ParamValue::Float(s)) => (p.x, p.y, *s),
+            (hopecut_pro_engine::project::ParamValue::Vec2(p), hopecut_pro_engine::project::ParamValue::Float(s)) => (p.x, p.y, *s),
             _ => panic!("Motion has a point and a number"),
         }
     };
@@ -1363,10 +1363,10 @@ fn sequence_settings_dialog_applies_in_one_undo_step() {
     d.frames(3);
     assert!(d.ids("sequenceSettings.").is_empty(), "dialog closed");
     let st = d.app().session.active_sequence().unwrap().settings.clone();
-    assert_eq!((st.width, st.height, st.frame_rate), (1280, 720, filmcraft_engine::time::FrameRate::FPS_29_97));
+    assert_eq!((st.width, st.height, st.frame_rate), (1280, 720, hopecut_pro_engine::time::FrameRate::FPS_29_97));
     assert!(st.max_render_quality);
     assert!(st.drop_frame, "the drop-frame choice the 29.97 timebase made stays with the film display");
-    assert_eq!(st.display, filmcraft_engine::time::TimeDisplay::Feet35);
+    assert_eq!(st.display, hopecut_pro_engine::time::TimeDisplay::Feet35);
     let (x1, y1, s1) = motion(&mut d);
     let k = 2.0 / 3.0;
     assert!((x1 - x0 * k).abs() < 1e-9 && (y1 - y0 * k).abs() < 1e-9 && (s1 - s0 * k).abs() < 1e-9, "{x0},{y0},{s0} -> {x1},{y1},{s1}");
@@ -1380,7 +1380,7 @@ fn sequence_settings_dialog_applies_in_one_undo_step() {
     d.ok("ui.dialog.confirm", json!({"dialog":"top"}));
     d.frames(3);
     let st = d.app().session.active_sequence().unwrap().settings.clone();
-    assert_eq!((st.display, st.drop_frame), (filmcraft_engine::time::TimeDisplay::Feet16, false));
+    assert_eq!((st.display, st.drop_frame), (hopecut_pro_engine::time::TimeDisplay::Feet16, false));
 }
 
 /// On a drop-frame sequence, Non Drop-Frame Timecode chosen before Frames is kept with Frames; Frames chosen straight
@@ -1400,7 +1400,7 @@ fn sequence_settings_keep_a_timecode_choice_made_before_frames() {
         d.ok("ui.dialog.confirm", json!({"dialog": "top"}));
         d.frames(3);
         let st = d.app().session.active_sequence().unwrap().settings.clone();
-        assert_eq!(st.display, filmcraft_engine::time::TimeDisplay::Frames, "{choices:?}");
+        assert_eq!(st.display, hopecut_pro_engine::time::TimeDisplay::Frames, "{choices:?}");
         assert_eq!(st.drop_frame, drop_frame, "{choices:?}");
     }
 }
@@ -1520,7 +1520,7 @@ fn new_sequence_opens_its_dialog() {
     let id = d.app().session.state.active_sequence.unwrap();
     assert_eq!(d.app().session.project.item(id).unwrap().name, "Shorts", "the new sequence is the open one");
     let q = d.app().session.active_sequence().unwrap().clone();
-    assert_eq!((q.settings.width, q.settings.height, q.settings.frame_rate), (1080, 1920, filmcraft_engine::time::FrameRate::FPS_30));
+    assert_eq!((q.settings.width, q.settings.height, q.settings.frame_rate), (1080, 1920, hopecut_pro_engine::time::FrameRate::FPS_30));
     assert_eq!((q.video_tracks.len(), q.audio_tracks.len()), (2, 4));
     assert!(q.settings.max_render_quality);
     d.exec("edit.undo", json!({}));
@@ -1543,7 +1543,7 @@ fn new_sequence_opens_its_dialog() {
 }
 
 /// Video Previews' Configure… follows the preview file format and Reset the preview height, on their rows, and both
-/// refuse while FilmCraft has no preview codec options or separate preview size: disabled, as their rows are.
+/// refuse while HopeCUT Pro has no preview codec options or separate preview size: disabled, as their rows are.
 #[test]
 fn sequence_settings_preview_buttons_sit_on_their_rows_and_refuse() {
     let mut d = Driver::demo();
@@ -1580,11 +1580,11 @@ fn timeline_marker_label_edits_only_the_clicked_marker_and_is_undoable() {
     d.right_marker(target, false);
     assert!(d.ids("timeline.markerMenu.").contains(&"timeline.markerMenu.label".into()), "a marker needs its own Label menu");
     d.click("timeline.markerMenu.label");
-    assert_eq!(d.ids("timeline.markerMenu.color.").len(), filmcraft_project::Label::ALL.len());
+    assert_eq!(d.ids("timeline.markerMenu.color.").len(), hopecut_pro_project::Label::ALL.len());
     d.snapshot("marker-colour-menu", "timeline.markerMenu.");
     d.click("timeline.markerMenu.color.Blue");
     let mut expected = before.clone();
-    expected.markers.iter_mut().find(|m| m.id.0 == target).unwrap().color = filmcraft_project::Label::Blue;
+    expected.markers.iter_mut().find(|m| m.id.0 == target).unwrap().color = hopecut_pro_project::Label::Blue;
     let actual = d.app().session.active_sequence().unwrap().clone();
     assert_eq!(serde_json::to_value(&actual).unwrap(), serde_json::to_value(&expected).unwrap(), "only the chosen marker changes, not a selected clip");
     assert_eq!(d.app().session.history.undo.len(), undo + 1);
@@ -1621,7 +1621,7 @@ fn range_marker_end_flags_keep_their_owner_in_timeline_and_monitors() {
     assert!(!d.ids(&format!("program.markerEnd.{range}")).is_empty());
     d.snapshot("range-marker-program-clipped", "program.scrubBar");
     d.exec("source.open", json!({"item":5}));
-    let source = d.exec("markers.add", json!({"target":"source","time":filmcraft_time::TICKS_PER_SECOND,"durationFrames":48,"name":"Source range"}))["marker"]
+    let source = d.exec("markers.add", json!({"target":"source","time":hopecut_pro_time::TICKS_PER_SECOND,"durationFrames":48,"name":"Source range"}))["marker"]
         .as_u64()
         .unwrap();
     d.frames(3);
@@ -1631,7 +1631,7 @@ fn range_marker_end_flags_keep_their_owner_in_timeline_and_monitors() {
     d.click("monitor.markerMenu.properties");
     let draft = d.app().ui.marker_properties.as_ref().unwrap();
     assert_eq!(draft.marker, source);
-    assert_eq!(draft.owner, filmcraft_ui_egui::panels::marker_properties::Owner::Source(5));
+    assert_eq!(draft.owner, hopecut_pro_ui_egui::panels::marker_properties::Owner::Source(5));
 }
 
 #[test]
@@ -1651,9 +1651,9 @@ fn a_range_marker_band_opens_its_menu_and_keeps_the_marker_identity() {
     d.click("timeline.markerMenu.label");
     d.click("timeline.markerMenu.color.Yellow");
     let mut expected = before;
-    expected.markers.iter_mut().find(|m| m.id.0 == target).unwrap().color = filmcraft_project::Label::Yellow;
+    expected.markers.iter_mut().find(|m| m.id.0 == target).unwrap().color = hopecut_pro_project::Label::Yellow;
     let actual = d.app().session.active_sequence().unwrap();
-    assert_eq!(actual.markers.iter().find(|m| m.id.0 == other).unwrap().color, filmcraft_project::Label::Rose);
+    assert_eq!(actual.markers.iter().find(|m| m.id.0 == other).unwrap().color, hopecut_pro_project::Label::Rose);
     assert_eq!(
         serde_json::to_value(actual).unwrap(),
         serde_json::to_value(&expected).unwrap(),
@@ -1675,11 +1675,11 @@ fn markers_panel_label_refreshes_the_colour_filter_in_both_themes() {
         d.ok("ui.click", json!({"id":format!("markers.row.{target}"),"button":"right"}));
         d.frames(3);
         d.click("markers.menu.label");
-        assert_eq!(d.ids("markers.menu.color.").len(), filmcraft_project::Label::ALL.len());
+        assert_eq!(d.ids("markers.menu.color.").len(), hopecut_pro_project::Label::ALL.len());
         d.snapshot(&format!("marker-panel-label-{theme}"), "markers.menu.");
         let undo = d.app().session.history.undo.len();
         d.click("markers.menu.color.Blue");
-        assert_eq!(d.app().session.active_sequence().unwrap().markers[0].color, filmcraft_project::Label::Blue);
+        assert_eq!(d.app().session.active_sequence().unwrap().markers[0].color, hopecut_pro_project::Label::Blue);
         assert_eq!(d.app().session.history.undo.len(), undo + 1);
         assert!(d.ids("markers.row.").is_empty(), "the newly blue marker follows the existing filter");
         d.exec("edit.undo", json!({}));
@@ -1715,7 +1715,7 @@ fn timeline_clip_label_is_disabled_without_a_selected_clip() {
     assert_eq!(enabled(&mut d), json!(true));
     d.click("timeline.clipMenu.edit.label");
     d.click("timeline.clipMenu.label.Blue");
-    assert_eq!(d.app().session.active_sequence().unwrap().find_item(clip).unwrap().1.label, filmcraft_project::Label::Blue);
+    assert_eq!(d.app().session.active_sequence().unwrap().find_item(clip).unwrap().1.label, hopecut_pro_project::Label::Blue);
     assert!(d.app().session.active_sequence().unwrap().markers.is_empty());
 }
 
@@ -1732,12 +1732,12 @@ fn new_sequence_stays_open_on_invalid_frame_size() {
     d.frames(2);
     d.click("sequenceSettings.ok");
     d.frames(2);
-    let host = craft::ui::shell::WindowDialogs::of(&d.harness.ctx, &craft::ui::runtime::env::WindowKey::main());
+    let host = webyt::ui::shell::WindowDialogs::of(&d.harness.ctx, &webyt::ui::runtime::env::WindowKey::main());
     assert!(host.with(|host| {
         host.open_dialogs()
             .into_iter()
             .find(|dialog| dialog.key.as_deref() == Some("sequenceSettings"))
-            .is_some_and(|dialog| matches!(host.held_state(dialog.id), Some(craft::ui::dialog::HeldOk::Refused(_))))
+            .is_some_and(|dialog| matches!(host.held_state(dialog.id), Some(webyt::ui::dialog::HeldOk::Refused(_))))
     }));
     assert_eq!(d.app().session.project.sequences().count(), n0, "nothing is made");
     assert!(!d.ids("sequenceSettings.").is_empty(), "dialog stays open: {}", d.app().ui.status);

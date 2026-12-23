@@ -5,10 +5,10 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, builder, demo_session, driver, save_snapshot, start, with_snapshots};
-use craft::host::{Files, Picked, ScriptedFiles};
-use filmcraft_engine::{FsServices, Services, Session};
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::state::Mode;
+use webyt::host::{Files, Picked, ScriptedFiles};
+use hopecut_pro_engine::{FsServices, Services, Session};
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::state::Mode;
 use serde_json::{Value, json};
 
 driver! {
@@ -33,11 +33,11 @@ impl Driver {
         let files = Arc::new(ScriptedFiles::held());
         let installed = files.clone();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         let harness = with_snapshots(builder()).build_eframe(move |cc| {
-            let mut services = filmcraft_ui_egui::framework::HostServices::headless();
+            let mut services = hopecut_pro_ui_egui::framework::HostServices::headless();
             services.files = installed;
-            filmcraft_ui_egui::framework::install_headless_with(&cc.egui_ctx, Arc::new(craft::window::system::NoWindows), services);
+            hopecut_pro_ui_egui::framework::install_headless_with(&cc.egui_ctx, Arc::new(webyt::window::system::NoWindows), services);
             app
         });
         start(Self { harness, tx, files, dir: tempfile::tempdir().unwrap() })
@@ -114,7 +114,7 @@ impl Driver {
 fn has_the_change(file: &Path) -> bool {
     let mut session = Session::default();
     session.execute("file.open", json!({"path": file})).unwrap();
-    session.project.root.children.iter().any(|node| matches!(node, filmcraft_engine::project::BinEntry::Bin(bin) if bin.name == "Added"))
+    session.project.root.children.iter().any(|node| matches!(node, hopecut_pro_engine::project::BinEntry::Bin(bin) if bin.name == "Added"))
 }
 
 fn names_in(folder: &Path) -> Vec<String> {
@@ -417,7 +417,7 @@ fn the_folder_is_remembered_after_a_restart() {
     assert_eq!(d.project().0, Some(dir.path().join("Kept.fcproj")));
     drop(d);
     let mut reopened = session();
-    reopened.prefs = filmcraft_engine::autosave::Preferences::load(&prefs);
+    reopened.prefs = hopecut_pro_engine::autosave::Preferences::load(&prefs);
     let mut d = Driver::with(reopened);
     d.open_window();
     assert_eq!(Path::new(&d.field("location")), dir.path());

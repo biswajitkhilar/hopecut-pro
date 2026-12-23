@@ -1,14 +1,14 @@
 //! Project notes, edited as undoable typing gestures.
 
-use craft::behavior::EditEvent;
-use craft::ui::contract::{Bind, Props as _, Show as _, Sizing};
-use craft::ui::text::TextField;
+use webyt::behavior::EditEvent;
+use webyt::ui::contract::{Bind, Props as _, Show as _, Sizing};
+use webyt::ui::text::TextField;
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Shows the project notes editor.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     // The field sits inside the theme's panel padding, as production inset its notes well from the panel's edge.
     let rect = ui.max_rect();
     let ui = &mut super::padded_body(ui, rect);

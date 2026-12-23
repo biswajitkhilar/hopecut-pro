@@ -17,7 +17,7 @@
 use std::time::{Duration, Instant};
 
 #[cfg(any(target_os = "windows", all(target_os = "linux", target_pointer_width = "64")))]
-use filmcraft_platform::nvenc::{Config, Nvenc, Profile};
+use hopecut_pro_platform::nvenc::{Config, Nvenc, Profile};
 
 #[cfg(any(target_os = "windows", all(target_os = "linux", target_pointer_width = "64")))]
 fn hevc_config() -> Config {
@@ -43,7 +43,7 @@ fn hevc_config() -> Config {
 
 #[cfg(any(target_os = "windows", all(target_os = "linux", target_pointer_width = "64")))]
 fn main() {
-    if !filmcraft_platform::nvenc::available() {
+    if !hopecut_pro_platform::nvenc::available() {
         println!("no NVIDIA driver here: NVENC's probe cannot fail this way, so there is nothing to show");
         return;
     }
@@ -70,7 +70,7 @@ fn main() {
 
     // While they are held, NVENC's HEVC probe cannot get a session: the answer is "no".
     let t = Instant::now();
-    let while_held = filmcraft_platform::nvenc::hevc_available();
+    let while_held = hopecut_pro_platform::nvenc::hevc_available();
     println!("NVENC's HEVC probe while the encoder is fully taken: {while_held} (took {:?})", t.elapsed());
     assert!(!while_held, "the probe cannot get a session while the GPU's encoder is taken");
 
@@ -84,7 +84,7 @@ fn main() {
     while waited < Duration::from_secs(120) {
         std::thread::sleep(Duration::from_secs(5));
         waited += Duration::from_secs(5);
-        again = filmcraft_platform::nvenc::hevc_available();
+        again = hopecut_pro_platform::nvenc::hevc_available();
         if again {
             break;
         }

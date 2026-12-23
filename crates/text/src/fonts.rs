@@ -34,7 +34,7 @@ pub struct CraftFont {
     pub bytes: &'static [u8],
 }
 
-pub use craft_fonts_build::ServedFace;
+pub use webyt_fonts_build::ServedFace;
 
 include!(concat!(env!("OUT_DIR"), "/craft_fonts.rs"));
 
@@ -754,7 +754,7 @@ mod tests {
     fn a_fetched_font_must_parse_and_cover_its_sample() {
         assert!(!font_bytes_cover(b"not a font", "中文"));
         assert!(!font_bytes_cover(INTER_REGULAR, "中文"));
-        assert!(font_bytes_cover(INTER_REGULAR, "FilmCraft"));
+        assert!(font_bytes_cover(INTER_REGULAR, "HopeCUT Pro"));
     }
 
     #[test]
@@ -861,7 +861,7 @@ mod tests {
     #[test]
     fn adobe_fonts_folders_are_scanned() {
         // #1878: macOS keeps activated fonts as hidden `.r/.<id>.otf`, Windows as `r/<id>` without an extension
-        let root = std::env::temp_dir().join(format!("filmcraft-livetype-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("hopecut-pro-livetype-{}", std::process::id()));
         for d in [".r", "r"] {
             std::fs::create_dir_all(root.join(d)).expect("temp dir");
         }
@@ -886,7 +886,7 @@ mod tests {
 
     #[test]
     fn covers_text_does_not_keep_file_bytes() {
-        let path = std::env::temp_dir().join(format!("filmcraft-covers-text-{}.ttf", std::process::id()));
+        let path = std::env::temp_dir().join(format!("hopecut-pro-covers-text-{}.ttf", std::process::id()));
         std::fs::write(&path, INTER_REGULAR).expect("write temp font");
         let info = FaceInfo {
             family: "Inter".into(),

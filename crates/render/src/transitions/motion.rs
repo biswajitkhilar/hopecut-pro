@@ -244,7 +244,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 vec![Layer::new(Card::flat().rot_z(hub, a), t.a), Layer::new(Card::flat().rot_z(hub, a - gap * sign), t.b)]
             })
         }
-        "roll_3d" if filmcraft_project::vtransition::repeated_roll(t.e) => rolling(t),
+        "roll_3d" if hopecut_pro_project::vtransition::repeated_roll(t.e) => rolling(t),
         "roll_3d" => {
             // a cube: A on the front face, B on the face that turns to the front
             let side = if horiz { w } else { h };

@@ -6,23 +6,23 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use craft::behavior::{ColumnKey, IconId};
-use craft::browse::ui::bin::{BinEntry as ModelEntry, BinItem, BinModel, BinView, sorted_entries};
-use craft::keymap::CommandRef;
-use craft::menu::{Item, Node};
-use craft::theme::{
+use webyt::behavior::{ColumnKey, IconId};
+use webyt::browse::ui::bin::{BinEntry as ModelEntry, BinItem, BinModel, BinView, sorted_entries};
+use webyt::keymap::CommandRef;
+use webyt::menu::{Item, Node};
+use webyt::theme::{
     color::Srgba,
     variant::{Emphasis, Tone},
 };
-use craft::ui::display::BadgeShape;
-use craft::ui::primitives::textures::{Revision, ThumbRender, ThumbRequest, ThumbSource};
-use craft::ui::tile_grid::{BadgeKind, BadgeSlot, TileBadge, TileStatus};
-use filmcraft_engine::project_panel as pp;
-use filmcraft_project::{BinEntry, BinId, ItemId, ItemKind, SearchBin, marked_end};
-use filmcraft_time::Tick;
+use webyt::ui::display::BadgeShape;
+use webyt::ui::primitives::textures::{Revision, ThumbRender, ThumbRequest, ThumbSource};
+use webyt::ui::tile_grid::{BadgeKind, BadgeSlot, TileBadge, TileStatus};
+use hopecut_pro_engine::project_panel as pp;
+use hopecut_pro_project::{BinEntry, BinId, ItemId, ItemKind, SearchBin, marked_end};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Target};
 use crate::i18n::{I18N, lang};
 use crate::panels::project::{Panel, ProjectKey, parent_bin, quantize};
@@ -30,7 +30,7 @@ use crate::panels::project::{Panel, ProjectKey, parent_bin, quantize};
 /// The project as one bin panel reads it: `top` is the bin the panel opened on (the project's root
 /// for the Project panel), so the panel's breadcrumb and Up stop there.
 pub(crate) struct FilmBins<'a> {
-    pub app: &'a FilmcraftApp,
+    pub app: &'a HopeCutApp,
     pub top: BinId,
     /// The search bins listed at the top of the Project panel's List view.
     pub search_bins: bool,
@@ -42,7 +42,7 @@ pub(crate) struct FilmBins<'a> {
 }
 
 impl<'a> FilmBins<'a> {
-    pub(crate) fn new(app: &'a FilmcraftApp, top: BinId, search_bins: bool, durations: bool) -> Self {
+    pub(crate) fn new(app: &'a HopeCutApp, top: BinId, search_bins: bool, durations: bool) -> Self {
         Self { app, top, search_bins, durations, search_results: RefCell::default() }
     }
 
@@ -216,7 +216,7 @@ impl BinModel<ProjectKey> for FilmBins<'_> {
 }
 
 /// Whether the panel lists `id` (the engine's rule: no internal items).
-fn listed(app: &FilmcraftApp, id: ItemId) -> bool {
+fn listed(app: &HopeCutApp, id: ItemId) -> bool {
     app.session.project.item(id).is_some_and(|item| pp::listed(&app.session.project, item))
 }
 
@@ -229,8 +229,8 @@ fn duration_text(duration: Tick) -> String {
 pub fn item_icon(k: &ItemKind) -> IconId {
     IconId::new(match k {
         ItemKind::Media(m) => match m.info.kind {
-            filmcraft_media::MediaKind::AudioOnly => "audio",
-            filmcraft_media::MediaKind::Still | filmcraft_media::MediaKind::ImageSequence => "image",
+            hopecut_pro_media::MediaKind::AudioOnly => "audio",
+            hopecut_pro_media::MediaKind::Still | hopecut_pro_media::MediaKind::ImageSequence => "image",
             _ => "film",
         },
         ItemKind::Sequence(_) => "sequence",
@@ -260,7 +260,7 @@ pub struct Badge {
 /// of subclips ends in, and the offline state recorded for that media item): offline, with the
 /// word the badge shows and, for an Unreadable file, the error the media pool recorded; then
 /// whether a proxy is attached, whether it is stale and whether proxies are on.
-pub fn media_badge(app: &FilmcraftApp, it: &filmcraft_project::ProjectItem) -> Badge {
+pub fn media_badge(app: &HopeCutApp, it: &hopecut_pro_project::ProjectItem) -> Badge {
     let mut b = Badge { offline: false, unreadable: false, offline_text: None, offline_reason: None, proxy: false, proxy_on: false, proxy_stale: false };
     let Some((id, m, _)) = app.session.project.resolve_media(it.id) else { return b };
     if m.offline {
@@ -269,7 +269,7 @@ pub fn media_badge(app: &FilmcraftApp, it: &filmcraft_project::ProjectItem) -> B
         (b.offline, b.offline_text) = (true, Some(tl!("Media missing")));
     } else if let Some(st) = app.session.media.offline_status(id) {
         b.offline = true;
-        if st.reason == filmcraft_render::offline::OfflineReason::Unreadable {
+        if st.reason == hopecut_pro_render::offline::OfflineReason::Unreadable {
             b.unreadable = true;
             b.offline_text = Some(tl!("Unreadable"));
             b.offline_reason = Some(st.error).filter(|e| !e.is_empty());
@@ -283,8 +283,8 @@ pub fn media_badge(app: &FilmcraftApp, it: &filmcraft_project::ProjectItem) -> B
     b
 }
 
-fn matches_filter(app: &FilmcraftApp, id: ItemId, filter: &str) -> bool {
-    app.session.project.item(id).is_some_and(|i| pp::listed(&app.session.project, i) && craft::browse::ui::bin::name_matches(&i.name, filter))
+fn matches_filter(app: &HopeCutApp, id: ItemId, filter: &str) -> bool {
+    app.session.project.item(id).is_some_and(|i| pp::listed(&app.session.project, i) && webyt::browse::ui::bin::name_matches(&i.name, filter))
 }
 
 /// Items of a panel in display order (Select All while a search filters, keyboard stepping): the List view's rows
@@ -292,7 +292,7 @@ fn matches_filter(app: &FilmcraftApp, id: ItemId, filter: &str) -> bool {
 /// `MediaBin` draws them (the List view's matches under their bins with every bin open, the Icon and Freeform views'
 /// flat). The List and Icon views order them as `MediaBin` draws them ([`sorted_entries`], numeric columns by
 /// [`FilmBins`]' sort value), by the panel's own sort (a bin panel keeps its own), so a step lands on the row drawn next.
-pub(crate) fn items_in_view(app: &FilmcraftApp, panel: Panel) -> Vec<ItemId> {
+pub(crate) fn items_in_view(app: &HopeCutApp, panel: Panel) -> Vec<ItemId> {
     let p = &app.session.project;
     let shown = crate::panels::project::shown_bin_of(app, panel);
     let Some(bin) = p.root.find_bin(shown) else { return Vec::new() };
@@ -301,7 +301,7 @@ pub(crate) fn items_in_view(app: &FilmcraftApp, panel: Panel) -> Vec<ItemId> {
     let searching = !filter.is_empty();
     let settings = crate::panels::project::settings_of(app, panel);
     let model = FilmBins::new(app, shown, false, true);
-    let collator = craft::i18n::Collator::new(&crate::i18n::bcp47(lang()));
+    let collator = webyt::i18n::Collator::new(&crate::i18n::bcp47(lang()));
     let item = |entry: &ModelEntry<ProjectKey>| match entry {
         ModelEntry::Item(ProjectKey::Item(id)) => Some(ItemId(*id)),
         _ => None,
@@ -310,8 +310,8 @@ pub(crate) fn items_in_view(app: &FilmcraftApp, panel: Panel) -> Vec<ItemId> {
     /// only the items whose names match `filter` when one is given.
     struct Walk<'a> {
         model: &'a FilmBins<'a>,
-        sort: Option<&'a craft::ui::contract::ColumnSort>,
-        collator: &'a craft::i18n::Collator,
+        sort: Option<&'a webyt::ui::contract::ColumnSort>,
+        collator: &'a webyt::i18n::Collator,
         open: &'a dyn Fn(&ProjectKey) -> bool,
         filter: Option<&'a str>,
     }
@@ -361,7 +361,7 @@ pub(crate) fn items_in_view(app: &FilmcraftApp, panel: Panel) -> Vec<ItemId> {
 /// frame, decoded by the frame server. A frame not decoded yet asks for it and shows the kind glyph;
 /// its revision changes when it lands, so the picture follows.
 pub(crate) struct FilmThumbs<'a> {
-    pub app: &'a FilmcraftApp,
+    pub app: &'a HopeCutApp,
 }
 
 impl FilmThumbs<'_> {
@@ -375,7 +375,7 @@ impl FilmThumbs<'_> {
             _ => return None,
         };
         let hovered = self.app.ui.project_panel.hover.filter(|h| h.item == *id).map(|h| Tick(h.time));
-        let time = hovered.or_else(|| filmcraft_engine::keyboard::poster_frame(item)).unwrap_or(Tick(item.duration().0 * 3 / 10));
+        let time = hovered.or_else(|| hopecut_pro_engine::keyboard::poster_frame(item)).unwrap_or(Tick(item.duration().0 * 3 / 10));
         let rate = item.frame_rate();
         let frame = rate.frame_at(quantize(time));
         let key = FrameKey { target: Target::Item(item.id), frame, size: side, revision: self.app.item_revision(item.id), draft: false };
@@ -405,7 +405,7 @@ impl ThumbSource<ProjectKey> for FilmThumbs<'_> {
 
 /// Hover scrub: the media time at `fraction` across `item`'s picture, on a frame and before its
 /// last frame's end. A subclip's frames are those of the media its chain of subclips ends in.
-pub fn hover_time(project: &filmcraft_project::Project, item: ItemId, fraction: f32) -> Option<Tick> {
+pub fn hover_time(project: &hopecut_pro_project::Project, item: ItemId, fraction: f32) -> Option<Tick> {
     let duration = project.item(item)?.duration();
     if duration.0 <= 0 {
         return None;
@@ -419,7 +419,7 @@ pub fn hover_time(project: &filmcraft_project::Project, item: ItemId, fraction: 
 
 /// Parameters for `project.delete`: the selected items, else the selected bin by id (the engine
 /// deletes a named bin with everything in it). `None` when nothing is selected.
-pub fn clear_params(selection: &[filmcraft_project::ItemId], selected_bin: Option<u64>) -> Option<serde_json::Value> {
+pub fn clear_params(selection: &[hopecut_pro_project::ItemId], selected_bin: Option<u64>) -> Option<serde_json::Value> {
     if !selection.is_empty() {
         return Some(json!({}));
     }
@@ -430,7 +430,7 @@ pub fn clear_params(selection: &[filmcraft_project::ItemId], selected_bin: Optio
 /// a script its panel, a sequence the Timeline, anything else the Source monitor.
 pub(super) fn activate_commands(id: ItemId, kind: &ItemKind) -> Vec<(String, Value)> {
     let matte =
-        matches!(kind, ItemKind::Media(m) if matches!(m.media, filmcraft_engine::project::MediaRef::Generator(filmcraft_media::Generator::ColorMatte { .. })));
+        matches!(kind, ItemKind::Media(m) if matches!(m.media, hopecut_pro_engine::project::MediaRef::Generator(hopecut_pro_media::Generator::ColorMatte { .. })));
     if matte {
         vec![("project.select".into(), json!({"items": [id.0]})), ("project.matteColor".into(), json!({}))]
     } else if matches!(kind, ItemKind::Script(_)) {
@@ -456,7 +456,7 @@ fn on_items(items: &[u64], command: &str, params: Value, label: &str, key: Strin
 
 /// The rows of an item's context menu; `targets` are what it acts on (the selection when the item
 /// is in it, else the item).
-pub(crate) fn item_nodes(app: &FilmcraftApp, id: ItemId, targets: &[u64]) -> Vec<Node> {
+pub(crate) fn item_nodes(app: &HopeCutApp, id: ItemId, targets: &[u64]) -> Vec<Node> {
     let Some(kind) = app.session.project.item(id).map(|item| item.kind.clone()) else { return Vec::new() };
     let k = |part: &str| format!("project.itemMenu.{part}");
     let one = [id.0];
@@ -498,7 +498,7 @@ pub(crate) fn item_nodes(app: &FilmcraftApp, id: ItemId, targets: &[u64]) -> Vec
         _ => {}
     }
     nodes.push(label_node(app, id));
-    let file = |m: &filmcraft_project::MediaRef| matches!(m, filmcraft_project::MediaRef::File { .. });
+    let file = |m: &hopecut_pro_project::MediaRef| matches!(m, hopecut_pro_project::MediaRef::File { .. });
     let can_reveal = app.session.project.resolve_media(id).is_some_and(|(_, m, _)| file(&m.media));
     nodes.push(row("file.reveal", json!({"items": [id.0]}), "Reveal in Finder", k("file.reveal")).enabled(can_reveal));
     if matches!(&kind, ItemKind::Media(m) if file(&m.media)) {
@@ -524,10 +524,10 @@ pub(crate) fn item_nodes(app: &FilmcraftApp, id: ItemId, targets: &[u64]) -> Vec
 }
 
 /// The Label submenu: the user's label names and colours, then the custom colours.
-fn label_node(app: &FilmcraftApp, id: ItemId) -> Node {
+fn label_node(app: &HopeCutApp, id: ItemId) -> Node {
     let prefs = &app.session.prefs.labels;
     let prefix = "project.itemMenu.label";
-    let mut children: Vec<Node> = filmcraft_project::Label::ALL
+    let mut children: Vec<Node> = hopecut_pro_project::Label::ALL
         .into_iter()
         .map(|l| {
             Node::from(
@@ -596,7 +596,7 @@ pub(crate) fn background_nodes(prefix: &str, bin: Option<u64>) -> Vec<Node> {
 
 /// The rows of a Freeform card's menu: stacking and card size for `targets` in `bin`, whose canvas
 /// is `width` wide (unscaled), then the item's own rows.
-pub(crate) fn card_nodes(app: &FilmcraftApp, prefix: &str, id: ItemId, targets: &[u64], bin: BinId, width: f32) -> Vec<Node> {
+pub(crate) fn card_nodes(app: &HopeCutApp, prefix: &str, id: ItemId, targets: &[u64], bin: BinId, width: f32) -> Vec<Node> {
     let k = |part: &str| format!("{prefix}.cardMenu.{part}");
     // the targets' cards in this bin: its width lays them out, not another bin's cards
     let here: Vec<u64> = targets.iter().copied().filter(|i| app.session.project.root.parent_of(ItemId(*i)) == Some(bin)).collect();
@@ -618,7 +618,7 @@ pub(crate) fn card_nodes(app: &FilmcraftApp, prefix: &str, id: ItemId, targets: 
 }
 
 /// The rows of the empty Freeform canvas's menu for `bin`, whose canvas is `width` wide (unscaled).
-pub(crate) fn canvas_nodes(app: &FilmcraftApp, prefix: &str, bin: BinId, width: f32) -> Vec<Node> {
+pub(crate) fn canvas_nodes(app: &HopeCutApp, prefix: &str, bin: BinId, width: f32) -> Vec<Node> {
     let k = |part: &str| format!("{prefix}.canvasMenu.{part}");
     let root = app.session.project.root.id;
     let names = pp::arrangement_names(&app.session.project, Some(bin));
@@ -647,7 +647,7 @@ pub(crate) fn canvas_nodes(app: &FilmcraftApp, prefix: &str, bin: BinId, width: 
 #[cfg(test)]
 mod clear_tests {
     use super::clear_params;
-    use filmcraft_project::ItemId;
+    use hopecut_pro_project::ItemId;
     use serde_json::json;
 
     #[test]
@@ -661,13 +661,13 @@ mod clear_tests {
 #[cfg(test)]
 mod search_bin_tests {
     use super::*;
-    use filmcraft_project::{FindOp, FindQuery, SearchBin, SequenceSettings};
+    use hopecut_pro_project::{FindOp, FindQuery, SearchBin, SequenceSettings};
 
     /// A search bin is queried once per pass however often the view asks for its row and its children, and lists
     /// what the query finds.
     #[test]
     fn search_bin_matches_are_found_once_per_pass() {
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         let project = std::sync::Arc::make_mut(&mut session.project);
         let a = project.new_sequence("Beach A", SequenceSettings::default(), 1, 1, None);
         project.new_sequence("Interview", SequenceSettings::default(), 1, 1, None);
@@ -675,7 +675,7 @@ mod search_bin_tests {
         let id = BinId(project.alloc_id());
         let query = FindQuery::simple("Name", FindOp::Contains, "beach");
         project.search_bins.push(SearchBin { id, name: "Beach".into(), query: query.clone() });
-        let app = FilmcraftApp::new(session, &egui::Context::default());
+        let app = HopeCutApp::new(session, &egui::Context::default());
         let top = app.session.project.root.id;
         let model = FilmBins::new(&app, top, true, true);
         let key = ProjectKey::Bin(id.0);
@@ -699,21 +699,21 @@ mod search_bin_tests {
 #[cfg(test)]
 mod badge_tests {
     use super::*;
-    use filmcraft_project::Label;
-    use filmcraft_time::TimeRange;
+    use hopecut_pro_project::Label;
+    use hopecut_pro_time::TimeRange;
 
     /// Every subclip in a chain over missing media shows the badge its media shows: the badge reads
     /// the media the chain ends in, and the missing state recorded for that media item.
     #[test]
     fn a_subclip_of_a_subclip_of_missing_media_shows_its_media_badge() {
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         let media = ItemId(session.execute("file.newBarsAndTone", json!({"seconds": 4})).unwrap()["item"].as_u64().unwrap());
         let project = std::sync::Arc::make_mut(&mut session.project);
         let range = TimeRange::new(Tick::ZERO, project.item(media).unwrap().duration());
         let subclip = project.add_item("Sub", Label::Iris, ItemKind::Subclip { parent: media, range, restrict_trims: true }, None);
         let nested = project.add_item("Sub of Sub", Label::Iris, ItemKind::Subclip { parent: subclip, range, restrict_trims: true }, None);
         session.offline.missing.push(media);
-        let app = FilmcraftApp::new(session, &egui::Context::default());
+        let app = HopeCutApp::new(session, &egui::Context::default());
         let model = FilmBins::new(&app, app.session.project.root.id, true, true);
         let status = |id: ItemId| {
             let mut row = BinItem::default();

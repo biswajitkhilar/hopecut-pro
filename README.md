@@ -17,6 +17,14 @@ needs repository secrets `WINDOWS_CERTIFICATE` (base64 PFX) and `WINDOWS_CERTIFI
 for signed releases. An unsigned build can still be installed manually, but the in-app updater
 will show the download route instead of replacing it.
 
+The separate nightly workflows require a WebYT nightly signing policy, repository IDs and signing infrastructure. They are inactive by default. The stable Windows release uses the tag workflow above.
+
+## Building on Windows
+
+Run `cargo build --locked -p hopecut-pro -p hopecut-pro-cli --features hopecut-pro/neural-voices,hopecut-pro/roto`.
+The desktop, CLI and browser projects are in `apps/hopecut-pro`, `apps/hopecut-pro-cli` and
+`apps/hopecut-pro-web`. The shared libraries build from [vendor/webyt](vendor/webyt/README.md).
+
 ## Licences
 
 The source and notices for bundled components are in `LICENSE-MIT`, `LICENSE-APACHE`,

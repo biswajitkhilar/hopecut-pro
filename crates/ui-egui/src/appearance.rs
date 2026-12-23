@@ -8,35 +8,35 @@
 
 use std::sync::{Arc, LazyLock};
 
-use craft::theme::{AppDefaults, AppSizes, ComponentSet, ContrastChoice, Mode, ModeChoice, MotionChoice, Rgba, Size, ThemeId, ThemePair};
-use craft::theme_store::{Accepted, SelectionChange, StoreOptions, SuiteClient, SuiteDir, SuiteWatch};
-use craft::timeline::ui::{HeaderLayout, Letterbox, MarkerNames, MarkerPlacement, SwitchFaces};
-use craft::ui::bars::BreadcrumbLook;
-use craft::ui::buttons::{ActiveLook, LinkLook, PushButtonLook, SwitchTones, TextToggleLook};
-use craft::ui::choice::ChoiceLook;
-use craft::ui::contract::{FormControls, HeadCaptionColon, UncaptionedRows};
-use craft::ui::controls::disclosure::DropdownArrow;
-use craft::ui::dialog::{DialogHeaderLook, DialogTitleAlign, PromptLook, RevertAnswerLook, SaveQuestionLook};
-use craft::ui::fonts::{EmbeddedFace, Family, FontFetcher, FontRef, I18nScripts, SEMIBOLD, ServedFace, UiFonts};
-use craft::ui::list::{ChosenOption, CommandHighlight};
-use craft::ui::menu::{ContextMenuShortcuts, MenuIcons, ValueMark};
-use craft::ui::patterns::form_dialogs::FormLook;
-use craft::ui::patterns::form_dialogs::{GuideOrientationChoice, OrientationControl, OrientationOrder};
-use craft::ui::patterns::panels::InspectorEmptyLook;
-use craft::ui::rails::FlyoutReleaseAway;
-use craft::ui::runtime::env::{RootEnv, SignSpacing, SystemState};
-use craft::ui::runtime::focus::DialogFocus;
-use craft::ui::sections::{DialogButtonLook, DialogFooterLook, SectionHeaderLook};
-use craft::ui::style::{HandleHover, InlineHover, ModalBackdrop};
-use craft::ui::tabs::{DialogTabLook, DocumentTabLook};
-use craft::ui::text::{NumberLook, NumberPrecision};
-use craft::ui::value_drag::DialLook;
-use filmcraft_engine::settings::{AppearancePrefs, DEFAULT_HIGHLIGHT};
+use webyt::theme::{AppDefaults, AppSizes, ComponentSet, ContrastChoice, Mode, ModeChoice, MotionChoice, Rgba, Size, ThemeId, ThemePair};
+use webyt::theme_store::{Accepted, SelectionChange, StoreOptions, SuiteClient, SuiteDir, SuiteWatch};
+use webyt::timeline::ui::{HeaderLayout, Letterbox, MarkerNames, MarkerPlacement, SwitchFaces};
+use webyt::ui::bars::BreadcrumbLook;
+use webyt::ui::buttons::{ActiveLook, LinkLook, PushButtonLook, SwitchTones, TextToggleLook};
+use webyt::ui::choice::ChoiceLook;
+use webyt::ui::contract::{FormControls, HeadCaptionColon, UncaptionedRows};
+use webyt::ui::controls::disclosure::DropdownArrow;
+use webyt::ui::dialog::{DialogHeaderLook, DialogTitleAlign, PromptLook, RevertAnswerLook, SaveQuestionLook};
+use webyt::ui::fonts::{EmbeddedFace, Family, FontFetcher, FontRef, I18nScripts, SEMIBOLD, ServedFace, UiFonts};
+use webyt::ui::list::{ChosenOption, CommandHighlight};
+use webyt::ui::menu::{ContextMenuShortcuts, MenuIcons, ValueMark};
+use webyt::ui::patterns::form_dialogs::FormLook;
+use webyt::ui::patterns::form_dialogs::{GuideOrientationChoice, OrientationControl, OrientationOrder};
+use webyt::ui::patterns::panels::InspectorEmptyLook;
+use webyt::ui::rails::FlyoutReleaseAway;
+use webyt::ui::runtime::env::{RootEnv, SignSpacing, SystemState};
+use webyt::ui::runtime::focus::DialogFocus;
+use webyt::ui::sections::{DialogButtonLook, DialogFooterLook, SectionHeaderLook};
+use webyt::ui::style::{HandleHover, InlineHover, ModalBackdrop};
+use webyt::ui::tabs::{DialogTabLook, DocumentTabLook};
+use webyt::ui::text::{NumberLook, NumberPrecision};
+use webyt::ui::value_drag::DialLook;
+use hopecut_pro_engine::settings::{AppearancePrefs, DEFAULT_HIGHLIGHT};
 use serde::Deserialize as _;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
-/// HopeCUT Pro's id in a theme's per-app pins (`apps.filmcraft`).
+/// HopeCUT Pro's id in a theme's per-app pins (`apps.hopecut-pro`).
 pub const APP_ID: &str = "hopecut-pro";
 
 /// The suite theme HopeCUT Pro's Darkest look pins: HopeCUT Pro Dark.
@@ -60,7 +60,7 @@ static SIZES: LazyLock<Arc<AppSizes>> = LazyLock::new(|| Arc::new(AppSizes::pars
 /// The craft-fonts faces this build embedded (empty without `CRAFT_FONTS_DIR`), as the font stack
 /// takes them.
 static CRAFT_FACES: LazyLock<Vec<EmbeddedFace>> = LazyLock::new(|| {
-    filmcraft_text::fonts::CRAFT_FONTS
+    hopecut_pro_text::fonts::CRAFT_FONTS
         .iter()
         .map(|f| EmbeddedFace { family: f.family, style: f.style, scripts: f.scripts, index: 0, bytes: f.bytes, role: None })
         .collect()
@@ -121,13 +121,13 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     env.values.set(GuideOrientationChoice::new(OrientationControl::Radios, OrientationOrder::VerticalFirst));
     // Production's safe graphics notice was a small window: its title in the body weight over the message, a little
     // more room above the buttons, and the buttons in the field's well with its edge.
-    env.values.set(craft::ui::notices::NoticeCardLook::Window);
+    env.values.set(webyt::ui::notices::NoticeCardLook::Window);
     // The status bar's message reads small and quiet under the panels.
-    env.values.set(craft::ui::bars::StatusMessageLook::Caption);
+    env.values.set(webyt::ui::bars::StatusMessageLook::Caption);
     // Production's Events rows lay straight on the panel, with no well under them.
-    env.values.set(craft::ui::list::LogListLook::Plain);
+    env.values.set(webyt::ui::list::LogListLook::Plain);
     // Production's gap between docked panels was plain at rest, its line showing only under the pointer.
-    env.values.set(craft::ui::docking::SplitterRest::Clear);
+    env.values.set(webyt::ui::docking::SplitterRest::Clear);
     env.values.set(NumberPrecision::Stepped);
     // Production wrote a space before its percent and degree signs, as before its other units ("100 %", "0.0 °").
     env.values.set(SignSpacing::Spaced);
@@ -138,33 +138,33 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     // Production's monitors (Reference, Trim, Slip) stood their frames on the panel surface, with no black bars.
     env.values.set(Letterbox::Surface);
     // Each scope's plot fills its cell, its name over the plot.
-    env.values.set(craft::imaging::ui::ScopeCells::Plot);
+    env.values.set(webyt::imaging::ui::ScopeCells::Plot);
     // Production's vectorscopes: a ring ticked in degrees, a half ring and the axes, hairline targets.
-    env.values.set(craft::imaging::ui::VectorscopeGraticule::Degrees);
+    env.values.set(webyt::imaging::ui::VectorscopeGraticule::Degrees);
     // Production's monitor rulers wrote their left numbers upright, cut at the strip's edge.
-    env.values.set(craft::ui::canvas::RulerNumbers::Upright);
+    env.values.set(webyt::ui::canvas::RulerNumbers::Upright);
     // Production's canvases showed no values beside the pointer while a shape was drawn or moved.
-    env.values.set(craft::ui::canvas::ShowReadouts(false));
+    env.values.set(webyt::ui::canvas::ShowReadouts(false));
     // The timeline's and the monitors' zoom bars had a round grip at each end of the thumb.
-    env.values.set(craft::ui::style::ZoomEnds::Grips);
+    env.values.set(webyt::ui::style::ZoomEnds::Grips);
     // Production's scroll areas showed a solid bar, its thumb the bar's whole thickness on a tinted track, at rest too.
-    env.values.set(craft::ui::style::ScrollBarRest::Solid);
+    env.values.set(webyt::ui::style::ScrollBarRest::Solid);
     // Production's sliders showed the groove alone, with no fill up to the thumb.
-    env.values.set(craft::ui::style::TrackFill::Plain);
+    env.values.set(webyt::ui::style::TrackFill::Plain);
     // Production's colour wells were desktop colour buttons, wider than high (Effect Controls, Label Colors).
-    env.values.set(craft::ui::choice::SwatchWidth::Wide);
+    env.values.set(webyt::ui::choice::SwatchWidth::Wide);
     // Production wrote a colour's hex with its '#' in the field ("#2f6bdf").
-    env.values.set(craft::ui::text::HexPrefix::Hash);
+    env.values.set(webyt::ui::text::HexPrefix::Hash);
     // Its hex field asked for six digits: three ("FF8") were no colour yet.
-    env.values.set(craft::ui::text::HexShorthand::Refused);
+    env.values.set(webyt::ui::text::HexShorthand::Refused);
     // Production's transform box had small handles and a ringed reference point.
-    env.values.set(craft::draw::ui::transform::BoxHandles::Fine);
+    env.values.set(webyt::draw::ui::transform::BoxHandles::Fine);
     // Production's mask paths drew 8 px vertices, and their feather and expansion marks 8 px across on short stems.
-    env.values.set(craft::draw::ui::PathHandles::Fine);
+    env.values.set(webyt::draw::ui::PathHandles::Fine);
     // Production's canvas handles (mask vertices, transform handles) kept their white fill under the pointer (row 1812).
     env.values.set(HandleHover::Plain);
     // Production's property graphs drew X in blue, Y in green and the velocity in amber.
-    env.values.set(craft::timeline::ui::GraphInks::Video);
+    env.values.set(webyt::timeline::ui::GraphInks::Video);
     // Mute lights green, Solo yellow and Record red, as production's track headers, mixer strips and transport did, and
     // the track headers letter Mute and Solo (M, S).
     env.values.set(SwitchTones::Status);
@@ -175,19 +175,19 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     // Production's path names its current place in the plain text of its ancestors.
     env.values.set(BreadcrumbLook::Plain);
     // Production's start page stands a page margin from the window's edges (q842).
-    env.values.set(craft::ui::shell::GreetingInset::PageMargin);
+    env.values.set(webyt::ui::shell::GreetingInset::PageMargin);
     // Production's menus and pick lists opened from the status bar's and the monitors' small controls had the rows of
     // every other menu, not the small controls' (row 1832).
-    env.values.set(craft::ui::runtime::env::LayerSize::Root);
+    env.values.set(webyt::ui::runtime::env::LayerSize::Root);
     // A point picker beside its fields takes the width they leave, down to the square that grabs the point, as the
     // mixer's 5.1 pad stays a strip wide.
-    env.values.set(craft::ui::value_drag::PointPickerLeast::Grab);
+    env.values.set(webyt::ui::value_drag::PointPickerLeast::Grab);
     // A row counts a column or a captioned field in it at the width it asks for, so a narrow bin footer moves its
     // actions below its view modes and slider rather than past the panel's edge.
-    env.values.set(craft::ui::layout::RowUnitCount::Asked);
+    env.values.set(webyt::ui::layout::RowUnitCount::Asked);
     // Production's Project list kept the label chips in a strip of their own before the Name column, so a name had the
     // column's whole width.
-    env.values.set(craft::ui::table::LabelChips::Strip);
+    env.values.set(webyt::ui::table::LabelChips::Strip);
     // Production's inspectors with nothing selected show only their quiet message in the middle, with no header.
     env.values.set(InspectorEmptyLook::Caption);
     // An icon toggle or a segment that is on shows the pressed fill with its glyph in the text colour, as most of
@@ -229,13 +229,13 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     // A value menu marks its current value with the chosen option's fill and no glyph, as production's did.
     env.values.set(ValueMark::Fill);
     // HopeCUT Pro's panels, windows and wells take the theme's colours: egui's own style follows the theme.
-    env.values.set(craft::ui::runtime::egui::style::EguiStyle::Theme);
+    env.values.set(webyt::ui::runtime::egui::style::EguiStyle::Theme);
     // A focused part takes Delete only when it declares it, so Delete after a click on a timeline clip stays the app's command.
-    env.values.set(craft::ui::runtime::focus::DeleteRouting::Declared);
+    env.values.set(webyt::ui::runtime::focus::DeleteRouting::Declared);
     // Production's Project panel set its header rows tight under the tabs and its footer against the list.
-    env.values.set(craft::browse::ui::MediaBinChrome::Tight);
+    env.values.set(webyt::browse::ui::MediaBinChrome::Tight);
     // Production's History greyed the steps Redo would bring back in its weak ink, far below the done steps.
-    env.values.set(craft::ui::patterns::panels::RedoStepInk::Disabled);
+    env.values.set(webyt::ui::patterns::panels::RedoStepInk::Disabled);
     // Production's section headers were one wide button a control high: the whole row took the hover fill.
     env.values.set(SectionHeaderLook::Row);
     // Production's prompts were message boxes apart from its form dialogs: the title at the start, roomier, wider.
@@ -249,60 +249,60 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     // Production's links (the About tab's, the contributors' names, Import's community links) were accent text alone.
     env.values.set(LinkLook::Plain);
     // Production's preset menus named a built-in preset by its name alone (Essential Sound's "Podcast Voice").
-    env.values.set(craft::ui::patterns::presets::BuiltInMark::Untagged);
+    env.values.set(webyt::ui::patterns::presets::BuiltInMark::Untagged);
     // Production's Label Color Presets row ended with Delete, after the file buttons.
-    env.values.set(craft::ui::patterns::presets::NamedPresetIconOrder::DeleteLast);
+    env.values.set(webyt::ui::patterns::presets::NamedPresetIconOrder::DeleteLast);
     // Production drew a disabled primary button (Add to timeline with no text) as a disabled plain one (q836).
-    env.values.set(craft::ui::style::DisabledSolidLook::Neutral);
+    env.values.set(webyt::ui::style::DisabledSolidLook::Neutral);
     // Production's voice-over card said its phase words ('● Recording', 'Post-roll') at 20 px, the 14 px title at 143%.
-    env.values.set(craft::ui::display::StatusCardTitleSize::new(143));
+    env.values.set(webyt::ui::display::StatusCardTitleSize::new(143));
     // Production's Progress panel ended a running job's bar with a cross a tool glyph wide, in the icon ink.
-    env.values.set(craft::timeline::ui::JobCancelGlyph::Large);
+    env.values.set(webyt::timeline::ui::JobCancelGlyph::Large);
     // Production's job status read 'Exporting… 40%' before its bar, then the cancel cross.
-    env.values.set(craft::ui::bars::StatusProgressLayout::Caption);
+    env.values.set(webyt::ui::bars::StatusProgressLayout::Caption);
     // Production's menus set a row's shortcut at its label's size, as a native menu does.
-    env.values.set(craft::ui::menu::MenuShortcutType::Label);
+    env.values.set(webyt::ui::menu::MenuShortcutType::Label);
     // Its pick lists headed a group with a muted caption, as its menus did.
-    env.values.set(craft::ui::pickers::PickListHeading::Caption);
+    env.values.set(webyt::ui::pickers::PickListHeading::Caption);
     // A dialog's paragraphs ran across the width other content gave the dialog, not the line length.
-    env.values.set(craft::ui::layout::ParagraphSpan::Column);
+    env.values.set(webyt::ui::layout::ParagraphSpan::Column);
     // Its panel menus named what a command acts on: Undock Panel, Close Panel Group.
-    env.values.set(craft::ui::docking::DockCommandNames::Panel);
+    env.values.set(webyt::ui::docking::DockCommandNames::Panel);
     // A collapsible section's automation key names its disclosure, the part a click toggles.
-    env.values.set(craft::ui::sections::SectionKeyOn::Disclosure);
+    env.values.set(webyt::ui::sections::SectionKeyOn::Disclosure);
     // The update dialog's head: the app's mark beside both lines, and "v1 to v2".
     // the updater (and its dialogs) is native only: the web build has no `update` feature
     #[cfg(not(target_arch = "wasm32"))]
-    env.values.set(craft::update::stack_dialogs::UpdateHeadLook::Thumbnail);
+    env.values.set(webyt::update::stack_dialogs::UpdateHeadLook::Thumbnail);
     // Production's timeline: the focus-ink playhead with a pentagon head on the ticks, the grey work-area bar, a fit
     // with room past the end, a docked zoom bar, a marching-ants marquee, thick light clip outlines, names in a top band.
-    env.values.set(craft::timeline::ui::TimelineLook::Video);
+    env.values.set(webyt::timeline::ui::TimelineLook::Video);
     // Production's locked tracks still let a click or the menu pick a clip; only its drags were refused.
-    env.values.set(craft::timeline::ui::LockedClips::Pickable);
+    env.values.set(webyt::timeline::ui::LockedClips::Pickable);
     // Production's transport: its own media glyphs, larger than a tool strip's on roomier buttons set apart, lit toggles in
     // the accent ink, a More menu when narrow.
-    env.values.set(craft::timeline::ui::TransportLook::Media);
+    env.values.set(webyt::timeline::ui::TransportLook::Media);
     // Production's meters: a green that shades up to the warning level, one black well holding the bars and the small
     // faint scale, the names centred under the bars and the loudness values in figures against the readout's end.
-    env.values.set(craft::audio::ui::meter::MeterLook::Video);
+    env.values.set(webyt::audio::ui::meter::MeterLook::Video);
     // Production's export queue: names wrap over the status, Up, Down, Cancel or Retry and Remove under each item.
-    env.values.set(craft::timeline::ui::RenderQueueLook::Stacked);
+    env.values.set(webyt::timeline::ui::RenderQueueLook::Stacked);
     // Production's property graphs drew a dragged key where the pointer took it, reading its value, until the drop.
-    env.values.set(craft::timeline::ui::GraphKeyDrag::Preview);
+    env.values.set(webyt::timeline::ui::GraphKeyDrag::Preview);
     // Production's keyframes: small grey diamonds, filled-triangle navigators, an accent diamond at a key, a stopwatch.
-    env.values.set(craft::timeline::ui::KeyframeLook::Video);
+    env.values.set(webyt::timeline::ui::KeyframeLook::Video);
     // Production's effect switches: the large `fx` beside each effect's name in Effect Controls.
-    env.values.set(craft::timeline::ui::GateGlyph::Large);
+    env.values.set(webyt::timeline::ui::GateGlyph::Large);
     // Production's timecode fields gave up the focus on Enter, and its Timecode panel captions named the monitor first.
-    env.values.set(craft::timeline::ui::TimecodeLook::Video);
+    env.values.set(webyt::timeline::ui::TimecodeLook::Video);
     // Production's canvases drew the lines a transform box snapped to themselves, over the picture.
-    env.values.set(craft::draw::ui::transform::BoxSnapLines::Canvas);
+    env.values.set(webyt::draw::ui::transform::BoxSnapLines::Canvas);
     // Production's monitor rulers, their zero point locked, showed no "+" in the corner.
-    env.values.set(craft::ui::canvas::LockedZeroMark::Hidden);
+    env.values.set(webyt::ui::canvas::LockedZeroMark::Hidden);
     // A monitor's picture holds no momentary Hand: Space reaches Play.
-    env.values.set(craft::ui::canvas::MomentaryKeys::PassedOn);
+    env.values.set(webyt::ui::canvas::MomentaryKeys::PassedOn);
     // Production's title editor filled its selection translucent over the canvas text, the letters reading through it.
-    env.values.set(craft::text::ui::editor::EditorSelectionFill::ReadThrough);
+    env.values.set(webyt::text::ui::editor::EditorSelectionFill::ReadThrough);
     env
 }
 
@@ -317,7 +317,7 @@ pub fn accent(highlight: &str) -> Option<Rgba> {
 }
 
 /// Where the interface fonts come from: the craft-fonts faces and the system's fallback faces. The
-/// app holds one, set when it is made ([`FilmcraftApp::with_font_source`]); every language change
+/// app holds one, set when it is made ([`HopeCutApp::with_font_source`]); every language change
 /// installs the fonts for that language from it, so whether a language can be drawn depends on
 /// the source alone.
 #[derive(Clone)]
@@ -347,7 +347,7 @@ impl Default for FontSource {
         Self {
             craft: CRAFT_FACES.as_slice(),
             #[cfg(target_arch = "wasm32")]
-            served: filmcraft_text::fonts::SERVED_FONTS,
+            served: hopecut_pro_text::fonts::SERVED_FONTS,
             #[cfg(not(target_arch = "wasm32"))]
             served: &[],
             system: None,
@@ -372,7 +372,7 @@ impl FontSource {
     /// Keep a Simplified Chinese face the web build fetched, once it parses and draws the Chinese
     /// sample. A face that fails the check is refused and nothing changes.
     pub fn set_web_chinese(&mut self, bytes: Vec<u8>) -> Result<(), String> {
-        if bytes.len() > MAX_WEB_FONT_BYTES || !filmcraft_text::fonts::font_bytes_cover(&bytes, CHINESE_SAMPLE) {
+        if bytes.len() > MAX_WEB_FONT_BYTES || !hopecut_pro_text::fonts::font_bytes_cover(&bytes, CHINESE_SAMPLE) {
             return Err("the Chinese font is invalid or does not draw Chinese".into());
         }
         self.web_chinese = Some(Arc::new(bytes));
@@ -411,17 +411,17 @@ impl FontSource {
     }
 }
 
-/// `fonts` with installed faces registered on demand ([`craft::ui::fonts::SystemCandidates`]); the web has none.
+/// `fonts` with installed faces registered on demand ([`webyt::ui::fonts::SystemCandidates`]); the web has none.
 fn with_installed_faces(fonts: UiFonts<'_>) -> UiFonts<'_> {
     #[cfg(not(target_arch = "wasm32"))]
-    return fonts.on_demand(Arc::new(craft::ui::fonts::SystemCandidates));
+    return fonts.on_demand(Arc::new(webyt::ui::fonts::SystemCandidates));
     #[cfg(target_arch = "wasm32")]
     fonts
 }
 
 /// The interface fonts over the craft faces `craft` ([`FontSource::fonts`]).
 pub(crate) fn fonts_with<'a>(scripts: &'a I18nScripts, ui_language: &str, craft: &[EmbeddedFace]) -> UiFonts<'a> {
-    use filmcraft_text::fonts::{INTER_MEDIUM, INTER_REGULAR, INTER_SEMIBOLD, JETBRAINS_MONO_REGULAR};
+    use hopecut_pro_text::fonts::{INTER_MEDIUM, INTER_REGULAR, INTER_SEMIBOLD, JETBRAINS_MONO_REGULAR};
     let languages: Vec<&str> = crate::i18n::LANGUAGES.iter().map(|(code, _)| *code).collect();
     UiFonts::new(scripts)
         .app_face(INTER, egui::FontData::from_static(INTER_REGULAR), &[FontRef::proportional()])
@@ -439,7 +439,7 @@ pub(crate) fn fonts_with<'a>(scripts: &'a I18nScripts, ui_language: &str, craft:
 /// Whether the fonts installed in `ctx` (the craft faces and the system's) can draw the language
 /// `code`: switching to a language they cannot draw is refused.
 pub fn covers_language(ctx: &egui::Context, code: &str) -> bool {
-    craft::ui::fonts::covers_language(ctx, code, true)
+    webyt::ui::fonts::covers_language(ctx, code, true)
 }
 
 /// The Color Themes HopeCUT Pro offers, in menu order: the `view.theme.<suffix>` command suffix, the
@@ -485,15 +485,15 @@ fn saved_accepted(saved: &serde_json::Value) -> Accepted {
 /// selection in memory: it neither follows the suite folder nor writes its own theme picks there,
 /// where every other suite app on the machine would take them up.
 pub fn open_store(saved: &serde_json::Value, ctx: &egui::Context, isolated: bool) -> SuiteClient {
-    let options = StoreOptions::new(concat!("filmcraft ", env!("CARGO_PKG_VERSION"))).last_accepted(saved_accepted(saved));
+    let options = StoreOptions::new(concat!("hopecut-pro ", env!("CARGO_PKG_VERSION"))).last_accepted(saved_accepted(saved));
     let ctx = ctx.clone();
     SuiteClient::new(SuiteWatch::open(&SuiteDir::resolve(isolated), options, move || ctx.request_repaint()))
 }
 
 /// Takes a change of the `appearanceMode` preference that came after the start (a script's `prefs.set`) to the
 /// suite's mode, as production's header and theme followed that preference: Auto syncs with the system.
-pub fn follow_mode_pref(app: &mut FilmcraftApp, ctx: &egui::Context) {
-    let id = egui::Id::unique("filmcraft.appearanceModePref");
+pub fn follow_mode_pref(app: &mut HopeCutApp, ctx: &egui::Context) {
+    let id = egui::Id::unique("hopecut-pro.appearanceModePref");
     let now = app.session.prefs.appearance.appearance_mode.clone();
     let last: Option<String> = ctx.data(|d| d.get_temp(id));
     if last.as_deref() == Some(now.as_str()) {
@@ -538,7 +538,7 @@ fn seed_change(prefs: &AppearancePrefs) -> SelectionChange {
 
 /// The root values `app`'s window installs each frame ([`root_env`] of the suite's accepted selection and the
 /// saved highlight), before its scale and library theme.
-pub fn app_root_env(app: &FilmcraftApp, system: &SystemState) -> RootEnv {
+pub fn app_root_env(app: &HopeCutApp, system: &SystemState) -> RootEnv {
     root_env(app.theme.accepted(), system, &app.session.prefs.appearance.highlight_color)
 }
 
@@ -553,7 +553,7 @@ pub(crate) fn default_selection() -> SelectionChange {
 /// object slot. While neither the store nor the saved copy holds a choice, it seeds the store once
 /// from the old appearance prefs; the seed's acceptance then fills the saved copy, which ends the
 /// seeding. A failed seed is not sent again. Called once per frame, after the client is synced.
-pub fn save_accepted(app: &mut FilmcraftApp) {
+pub fn save_accepted(app: &mut HopeCutApp) {
     let accepted = app.theme.accepted();
     let appearance = &app.session.prefs.appearance;
     if *accepted != saved_accepted(&appearance.last_suite) {
@@ -582,8 +582,8 @@ pub fn save_accepted(app: &mut FilmcraftApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::theme::SuiteChoice;
-    use craft::ui::fonts::SystemFonts;
+    use webyt::theme::SuiteChoice;
+    use webyt::ui::fonts::SystemFonts;
 
     /// A selection of `theme` for `mode`, both chosen.
     fn chosen(theme: &str, mode: Mode) -> Accepted {
@@ -696,7 +696,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn hindi_draws_with_an_installed_face_without_craft_fonts() {
-        use craft::ui::fonts::{FontCandidates as _, SystemCandidates};
+        use webyt::ui::fonts::{FontCandidates as _, SystemCandidates};
         const HINDI: &str = "नमस्ते दुनिया";
         if CRAFT_FACES.iter().any(|f| f.scripts.contains(&"Deva")) {
             eprintln!("skipped: built with a craft-fonts Devanagari face");
@@ -721,7 +721,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn hindi_and_thai_resolve_and_recover_via_served_faces() {
-        use craft::ui::fonts::{FetchDone, FetchWake, FontCandidates as _, SystemCandidates};
+        use webyt::ui::fonts::{FetchDone, FetchWake, FontCandidates as _, SystemCandidates};
         use std::sync::Mutex;
 
         /// Coverage descriptor covering every Unicode scalar (as used in craft-ui's served-face tests).
@@ -785,7 +785,7 @@ mod tests {
                     .files(script, None)
                     .into_iter()
                     .filter_map(|p| std::fs::read(p).ok())
-                    .find(|b| filmcraft_text::fonts::bytes_cover_text(b, text))
+                    .find(|b| hopecut_pro_text::fonts::bytes_cover_text(b, text))
                 else {
                     eprintln!("skipped {script}: no craft-fonts or system font covering {text}");
                     continue;
@@ -850,11 +850,11 @@ mod tests {
     }
 
     /// The tokens of `theme` in `mode` with HopeCUT Pro's pins, resolved as the window resolves them.
-    fn tokens(theme: &str, mode: Mode) -> craft::theme::Tokens {
-        use craft::theme::{AppId, Appearance, Contrast, TextSize, builtins, resolve};
+    fn tokens(theme: &str, mode: Mode) -> webyt::theme::Tokens {
+        use webyt::theme::{AppId, Appearance, Contrast, TextSize, builtins, resolve};
         let app = AppId::parse(APP_ID).expect("HopeCUT Pro's app id has the id form");
         let themes = builtins();
-        let system = craft::ui::runtime::env::system_appearance(&egui::Context::default());
+        let system = webyt::ui::runtime::env::system_appearance(&egui::Context::default());
         let env = root_env(&chosen(theme, mode), &system, DEFAULT_HIGHLIGHT);
         let def = themes.iter().find(|def| &def.id == env.theme_id()).unwrap_or_else(|| panic!("{theme} is a built-in theme"));
         let appearance = Appearance { mode, contrast: Contrast::Standard, size: Size::Compact, text_size: TextSize::default(), reduced_motion: false };
@@ -876,7 +876,7 @@ mod tests {
     /// pins in the suite themes, resolved as the window resolves them.
     #[test]
     fn light_theme_has_light_chrome_and_plot_surfaces() {
-        use craft::theme::{Tokens, relative_luminance};
+        use webyt::theme::{Tokens, relative_luminance};
         let light = tokens(PRO, Mode::Light);
         let darks = [("Darkest", tokens(STUDIO, Mode::Dark)), ("Dark", tokens(PRO, Mode::Dark))];
         let surfaces = |t: &Tokens| {

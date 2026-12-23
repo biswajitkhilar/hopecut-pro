@@ -1,9 +1,9 @@
 use super::*;
-use filmcraft_media::generators::GeneratorSource;
-use filmcraft_media::{FrameRequest, Generator, MediaSource};
-use filmcraft_project::{ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
-use filmcraft_render::SourceMap;
-use filmcraft_time::TICKS_PER_SECOND;
+use hopecut_pro_media::generators::GeneratorSource;
+use hopecut_pro_media::{FrameRequest, Generator, MediaSource};
+use hopecut_pro_project::{ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
+use hopecut_pro_render::SourceMap;
+use hopecut_pro_time::TICKS_PER_SECOND;
 
 pub(crate) fn project() -> (Arc<Project>, ItemId, SourceMap) {
     let mut p = Project::new("x");
@@ -59,7 +59,7 @@ fn mjpeg_mov_roundtrip() {
     assert_eq!(r.frames, 24);
     assert!(prog.finished.load(Ordering::Relaxed));
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = filmcraft_codecs::open_bytes("out.mov", bytes).unwrap();
+    let src = hopecut_pro_codecs::open_bytes("out.mov", bytes).unwrap();
     let info = src.info();
     assert_eq!(info.video.as_ref().unwrap().width, 320);
     assert!((info.duration.seconds() - 1.0).abs() < 0.05, "{}", info.duration.seconds());
@@ -68,7 +68,7 @@ fn mjpeg_mov_roundtrip() {
     let a = src.audio(0, 24_000, 48_000).unwrap();
     let pk = a.peaks()[0];
     assert!((pk - 0.5).abs() < 0.05, "tone at -6 dB: {pk}");
-    if let Some(ffprobe) = filmcraft_testkit::ffprobe_or_skip("export mjpeg frame count") {
+    if let Some(ffprobe) = hopecut_pro_testkit::ffprobe_or_skip("export mjpeg frame count") {
         let out = std::process::Command::new(ffprobe)
             .args(["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", &path])
             .output()
@@ -108,7 +108,7 @@ fn sound_starts_with_the_first_frame_of_an_unaligned_range() {
         s.range = Some(TimeRange::new(Tick::from_seconds_f64(start), Tick::from_seconds_f64(1.0)));
         export(&p, seq, &s, &m, &Progress::default()).unwrap();
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let src = filmcraft_codecs::open_bytes("sync.mov", bytes).unwrap();
+        let src = hopecut_pro_codecs::open_bytes("sync.mov", bytes).unwrap();
         let out_rate = rate.unwrap_or(FrameRate::FPS_24);
         // the first frame that shows the red picture, in seconds of the exported file
         let picture = (0..40)
@@ -213,7 +213,7 @@ fn prores_export_roundtrip() {
     let path = tmp("pr.mov");
     export(&p, seq, &ExportSettings { format: Format::ProRes, path: path.clone(), ..Default::default() }, &m, &Progress::default()).unwrap();
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = filmcraft_codecs::open_bytes("pr.mov", bytes).unwrap();
+    let src = hopecut_pro_codecs::open_bytes("pr.mov", bytes).unwrap();
     assert!(src.info().video.as_ref().unwrap().codec.contains("ProRes 422 HQ"));
     let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap().to_rgba8();
     assert!(f[0] > 240 && f[1] < 15 && f[2] < 15, "{:?}", &f[..4]);
@@ -223,7 +223,7 @@ fn prores_export_roundtrip() {
 /// export's BT.709 colour: Apple's media stack reads the colour of the MOV codecs only from there.
 #[test]
 fn sdr_exports_carry_a_colr_box() {
-    use filmcraft_isobmff::ColorInfo;
+    use hopecut_pro_isobmff::ColorInfo;
     let (p, seq, m) = project();
     let nclc = ColorInfo::Nclc { primaries: 1, transfer: 1, matrix: 1 };
     let nclx = ColorInfo::Nclx { primaries: 1, transfer: 1, matrix: 1, full_range: false };
@@ -236,8 +236,8 @@ fn sdr_exports_carry_a_colr_box() {
         let path = tmp(name);
         export(&p, seq, &ExportSettings { format, path: path.clone(), include_audio: false, ..Default::default() }, &m, &Progress::default()).unwrap();
         let bytes = std::fs::read(&path).unwrap();
-        let file = filmcraft_isobmff::open(bytes).unwrap();
-        let t = file.track_of_kind(filmcraft_isobmff::TrackKind::Video).unwrap();
+        let file = hopecut_pro_isobmff::open(bytes).unwrap();
+        let t = file.track_of_kind(hopecut_pro_isobmff::TrackKind::Video).unwrap();
         let v = file.tracks[t].entries[0].video.as_ref().unwrap();
         assert_eq!(v.color.as_ref(), Some(&want), "{name}");
         assert!(v.mastering_display.is_none() && v.content_light.is_none(), "{name}: no HDR metadata on SDR");
@@ -249,9 +249,9 @@ fn sdr_exports_carry_a_colr_box() {
 /// none, as before.
 #[test]
 fn timecode_track_starts_at_the_sequence_start_time_and_names_the_reel() {
-    use filmcraft_isobmff::CodecConfig;
+    use hopecut_pro_isobmff::CodecConfig;
     let timecode = |path: &str| {
-        let file = filmcraft_isobmff::open(std::fs::read(path).unwrap()).unwrap();
+        let file = hopecut_pro_isobmff::open(std::fs::read(path).unwrap()).unwrap();
         file.tracks.iter().find_map(|t| match t.codec() {
             Some(CodecConfig::Timecode(tc)) => Some(tc.clone()),
             _ => None,
@@ -274,7 +274,7 @@ fn timecode_track_starts_at_the_sequence_start_time_and_names_the_reel() {
         assert_eq!((tc.timescale, tc.frame_duration, tc.frames_per_second), (30_000, 1001, 30), "{name}");
         assert_eq!(tc.format_frame(107_892), "01:00:00;00");
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        assert_eq!(filmcraft_codecs::open_bytes(name, bytes).unwrap().info().start_timecode, Some(107_892), "{name}");
+        assert_eq!(hopecut_pro_codecs::open_bytes(name, bytes).unwrap().info().start_timecode, Some(107_892), "{name}");
         export(&p, seq, &ExportSettings { format, path: path.clone(), ..Default::default() }, &m, &Progress::default()).unwrap();
         assert_eq!(timecode(&path), None, "{name}: no timecode track unless asked for");
     }
@@ -290,7 +290,7 @@ fn prores_4444_export_roundtrip() {
         let s = ExportSettings { format: Format::ProRes, path: path.clone(), prores_profile: profile.into(), ..Default::default() };
         export(&p, seq, &s, &m, &Progress::default()).unwrap();
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let src = filmcraft_codecs::open_bytes("pr.mov", bytes).unwrap();
+        let src = hopecut_pro_codecs::open_bytes("pr.mov", bytes).unwrap();
         let codec = src.info().video.as_ref().unwrap().codec.clone();
         assert!(codec.contains(label), "{profile}: {codec}");
         let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap();
@@ -315,7 +315,7 @@ fn prores_4444_export_roundtrip() {
         assert!(s.keeps_alpha() == alpha);
         export(&p, seq, &s, &m, &Progress::default()).unwrap();
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let src = filmcraft_codecs::open_bytes("pr.mov", bytes).unwrap();
+        let src = hopecut_pro_codecs::open_bytes("pr.mov", bytes).unwrap();
         let px = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap().to_rgba8();
         if alpha {
             assert!((px[3] as i32 - 128).abs() <= 3, "alpha kept: {:?}", &px[..4]);
@@ -333,7 +333,7 @@ fn dnxhr_export_roundtrip() {
         let s = ExportSettings { format: Format::DnxHr, path: path.clone(), dnx_profile: profile.into(), ..Default::default() };
         export(&p, seq, &s, &m, &Progress::default()).unwrap();
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let src = filmcraft_codecs::open_bytes("dnx.mov", bytes).unwrap();
+        let src = hopecut_pro_codecs::open_bytes("dnx.mov", bytes).unwrap();
         let info = src.info().video.clone().unwrap();
         assert_eq!(info.codec, label);
         let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap();
@@ -348,7 +348,7 @@ fn dnxhr_export_roundtrip() {
 /// `burn_captions` or above the caption.
 #[test]
 fn caption_burn_in_h264_ffmpeg_oracle() {
-    let Some(ffmpeg) = filmcraft_testkit::ffmpeg_or_skip("H.264 caption burn-in export") else { return };
+    let Some(ffmpeg) = hopecut_pro_testkit::ffmpeg_or_skip("H.264 caption burn-in export") else { return };
     let mut p = Project::new("cap");
     let (w, h) = (640u32, 360u32);
     let g = GeneratorSource::new(Generator::ColorMatte { color: [0.0, 0.0, 0.2, 1.0] }, w, h, FrameRate::FPS_24, Tick(2 * TICKS_PER_SECOND));
@@ -374,11 +374,11 @@ fn caption_burn_in_h264_ffmpeg_oracle() {
     let r = FrameRate::FPS_24;
     let seq = p.new_sequence("s", SequenceSettings { width: w, height: h, frame_rate: r, ..Default::default() }, 1, 0, None);
     let v = p.make_track_item(matte, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, r.tick_of(24)), r).unwrap();
-    let tid = filmcraft_project::TrackId(p.alloc_id());
-    let cid = filmcraft_project::ClipId(p.alloc_id());
-    let mut ct = filmcraft_project::CaptionTrack::new(tid, "Subtitle".into(), filmcraft_project::CaptionFormat::Subtitle);
+    let tid = hopecut_pro_project::TrackId(p.alloc_id());
+    let cid = hopecut_pro_project::ClipId(p.alloc_id());
+    let mut ct = hopecut_pro_project::CaptionTrack::new(tid, "Subtitle".into(), hopecut_pro_project::CaptionFormat::Subtitle);
     ct.style.background = false;
-    ct.captions.push(filmcraft_project::Caption {
+    ct.captions.push(hopecut_pro_project::Caption {
         id: cid,
         start: Tick::ZERO,
         duration: r.tick_of(24),
@@ -424,7 +424,7 @@ fn caption_burn_in_h264_ffmpeg_oracle() {
 /// picture survives the round trip.
 #[test]
 fn hdr_exports_signal_pq_and_hlg() {
-    use filmcraft_color::{ColorPipeline, Transfer, WorkingSpace};
+    use hopecut_pro_color::{ColorPipeline, Transfer, WorkingSpace};
     for (ws, fmt, ext, transfer, ff_transfer) in [
         (WorkingSpace::Rec2100Pq, Format::ProRes, "mov", Transfer::Pq, "smpte2084"),
         (WorkingSpace::Rec2100Pq, Format::H264, "mp4", Transfer::Pq, "smpte2084"),
@@ -440,11 +440,11 @@ fn hdr_exports_signal_pq_and_hlg() {
         export(&p, seq, &s, &m, &Progress::default()).unwrap();
         // our demuxer/decoder sees the signalling
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let src = filmcraft_codecs::open_bytes(&path, bytes).unwrap();
+        let src = hopecut_pro_codecs::open_bytes(&path, bytes).unwrap();
         let v = src.info().video.clone().unwrap();
         assert_eq!(v.color.transfer, transfer, "{path}");
-        assert_eq!(v.color.primaries, filmcraft_color::Primaries::Bt2020, "{path}");
-        assert_eq!(v.color.matrix, filmcraft_color::Matrix::Bt2020Ncl, "{path}");
+        assert_eq!(v.color.primaries, hopecut_pro_color::Primaries::Bt2020, "{path}");
+        assert_eq!(v.color.matrix, hopecut_pro_color::Matrix::Bt2020Ncl, "{path}");
         // PQ exports carry mastering metadata (1000 cd/m² peak; MaxCLL 0 = unknown), which sets
         // the tone-mapping peak when the file is used again
         if transfer == Transfer::Pq {
@@ -456,24 +456,24 @@ fn hdr_exports_signal_pq_and_hlg() {
         // The SDR policy can change while HDR export must retain the original working
         // light. BT.2087 maps linear BT.709 red to this BT.2020 triple; allow the HDR
         // transfer's 8-bit quantization for H.264 (ProRes is 10-bit).
-        let working = filmcraft_render::colorman::decode(&Project::new("x"), ItemId(0), &f, 1, &ColorPipeline { working: ws, ..ColorPipeline::REC709 });
-        let hdr_rgb = filmcraft_render::Image::unpremul(working.get(160, 90));
+        let working = hopecut_pro_render::colorman::decode(&Project::new("x"), ItemId(0), &f, 1, &ColorPipeline { working: ws, ..ColorPipeline::REC709 });
+        let hdr_rgb = hopecut_pro_render::Image::unpremul(working.get(160, 90));
         for (got, expected) in hdr_rgb[..3].iter().zip([0.6274, 0.0691, 0.0164]) {
             assert!((got - expected).abs() < 0.04, "{path}: HDR working light changed: {hdr_rgb:?}");
         }
-        let back = filmcraft_render::colorman::decode(&Project::new("x"), ItemId(0), &f, 1, &ColorPipeline::REC709);
-        let c = filmcraft_render::Image::unpremul(back.get(160, 90));
+        let back = hopecut_pro_render::colorman::decode(&Project::new("x"), ItemId(0), &f, 1, &ColorPipeline::REC709);
+        let c = hopecut_pro_render::Image::unpremul(back.get(160, 90));
         if transfer == Transfer::Hlg {
             // HLG uses the same `hlgSdr` conversion (the SDR-display OOTF by default) on
             // input and output. PQ retains the legacy pre/post-matrix BT.2390 behaviour.
-            let preview = filmcraft_render::render_sequence(&p, seq, Tick::ZERO, Default::default(), &m);
-            let expected = filmcraft_render::Image::unpremul(preview.get(160, 90));
+            let preview = hopecut_pro_render::render_sequence(&p, seq, Tick::ZERO, Default::default(), &m);
+            let expected = hopecut_pro_render::Image::unpremul(preview.get(160, 90));
             assert!(c[..3].iter().zip(&expected[..3]).all(|(a, b)| (a - b).abs() < 0.05), "{path}: SDR round trip {c:?}, monitor {expected:?}");
         }
         let minimum_red = if transfer == Transfer::Hlg { 0.3 } else { 0.6 };
         assert!(c[0] > minimum_red && c[1] < 0.05 && c[2] < 0.05, "{path}: {c:?}");
         // ffprobe agrees
-        let Some(ffprobe) = filmcraft_testkit::ffprobe_or_skip("hdr export signalling") else { continue };
+        let Some(ffprobe) = hopecut_pro_testkit::ffprobe_or_skip("hdr export signalling") else { continue };
         let out = std::process::Command::new(&ffprobe)
             .args([
                 "-v",
@@ -540,7 +540,7 @@ fn gpu_hook_declining_and_producing() {
 
     // 2. Producing renderer: counters up and its picture reaches the export.
     crate::reset_frame_renderers_for_tests();
-    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(filmcraft_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>));
+    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(hopecut_pro_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>));
     mk(&tmp("fake-gpu.png"), Some(true));
     assert!(gpu_render_stats().frames >= 2, "gpu frames counted: {:?}", gpu_render_stats());
     assert_eq!(gpu_render_stats().fallbacks, 0);
@@ -624,10 +624,10 @@ fn project_with_adjustment_effect(effect_id: &str) -> (Arc<Project>, ItemId, Sou
     let r = FrameRate::FPS_24;
     let adj = p.add_item("adj", Label::Iris, ItemKind::AdjustmentLayer { width: 320, height: 180, rate: r, duration: Tick(TICKS_PER_SECOND) }, None);
     let mut over = p.make_track_item(adj, TrackKind::Video, r.tick_of(12), TimeRange::new(Tick::ZERO, r.tick_of(12)), r).unwrap();
-    over.effects.insert(0, filmcraft_project::find_effect(effect_id).unwrap().instance());
-    let v2 = filmcraft_project::TrackId(p.alloc_id());
+    over.effects.insert(0, hopecut_pro_project::find_effect(effect_id).unwrap().instance());
+    let v2 = hopecut_pro_project::TrackId(p.alloc_id());
     let q = p.sequence_mut(seq).unwrap();
-    q.video_tracks.push(filmcraft_project::Track::new(v2, TrackKind::Video, "Video 2".into()));
+    q.video_tracks.push(hopecut_pro_project::Track::new(v2, TrackKind::Video, "Video 2".into()));
     q.video_tracks[1].items.push(over);
     (Arc::new(p), seq, m)
 }
@@ -638,7 +638,7 @@ fn gpu_hook_cpu_adjustment_layer_fallback() {
     //    pooled renderer: it counts as a fallback, and the renderer's picture reaches only the
     //    frames before it.
     crate::reset_frame_renderers_for_tests();
-    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(filmcraft_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>));
+    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(hopecut_pro_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>));
     let (p, seq, m) = project_with_adjustment_effect("emboss");
     let r = FrameRate::FPS_24;
     let mk24 = |path: &String, gpu: crate::GpuRendering| {
@@ -673,7 +673,7 @@ fn gpu_hook_gpu_adjustment_layer_caps() {
     let frame = |name: &str, f: &str| std::fs::read(tmp(&format!("{name}{f}.png"))).unwrap();
     mk24(&tmp("gpu-adj-off.png"), crate::GpuRendering::Off);
     crate::reset_frame_renderers_for_tests();
-    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(filmcraft_render::plan::DeviceCaps::NONE)) as Box<dyn FrameRenderer>));
+    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(hopecut_pro_render::plan::DeviceCaps::NONE)) as Box<dyn FrameRenderer>));
     mk24(&tmp("gpu-adj-nofx.png"), crate::GpuRendering::Auto);
     assert_ne!(frame("gpu-adj-off", "011"), frame("gpu-adj-nofx", "011"), "a frame without the adjustment layer goes to the renderer");
     for f in ["012", "023"] {
@@ -681,7 +681,7 @@ fn gpu_hook_gpu_adjustment_layer_caps() {
     }
     assert_eq!((gpu_render_stats().frames, gpu_render_stats().fallbacks), (12, 12), "{:?}", gpu_render_stats());
     crate::reset_frame_renderers_for_tests();
-    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(filmcraft_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>));
+    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(hopecut_pro_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>));
     mk24(&tmp("gpu-adj-fx.png"), crate::GpuRendering::Auto);
     for f in ["012", "023"] {
         assert_ne!(frame("gpu-adj-off", f), frame("gpu-adj-fx", f), "frame {f}: an effect stage runs the adjustment layer");
@@ -725,7 +725,7 @@ fn gpu_hook_rgba8_direct_bypasses() {
 
     // Reference float-path outputs from `FakeRenderer`.
     crate::reset_frame_renderers_for_tests();
-    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(filmcraft_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>));
+    crate::register_frame_renderer(|| Some(Box::new(FakeRenderer(hopecut_pro_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>));
     let mut s_float = ExportSettings { format: Format::PngSequence, path: tmp("float.png"), ..Default::default() };
     s_float.range = Some(TimeRange::new(Tick::ZERO, FrameRate::FPS_24.tick_of(2)));
     s_float.gpu_rendering = crate::GpuRendering::Auto;
@@ -799,7 +799,7 @@ fn gpu_hook_rgba8_direct_hdr_limiter_and_fallbacks() {
     //     - On `Pipeline::new(..., hdr_out = true)`, `!hdr_out` directly disables `rgba8_direct`
     //       so `pipe.frame(...)` calls float `render` (`f32_calls == 1, rgba8_calls == 0`) and
     //       encodes HDR floats.
-    use filmcraft_color::{ColorPipeline, WorkingSpace};
+    use hopecut_pro_color::{ColorPipeline, WorkingSpace};
     let mut hdr_p = (*p).clone();
     hdr_p.sequence_mut(seq).unwrap().settings.color = ColorPipeline { working: WorkingSpace::Rec2100Pq, ..ColorPipeline::REC709 };
     let hdr_p = Arc::new(hdr_p);
@@ -866,17 +866,17 @@ impl FrameRenderer for FinalFrameRenderer {
         _project: &Project,
         _seq: ItemId,
         _t: Tick,
-        opts: filmcraft_render::RenderOptions,
+        opts: hopecut_pro_render::RenderOptions,
         _sources: &dyn SourceProvider,
-    ) -> Option<filmcraft_render::Image> {
+    ) -> Option<hopecut_pro_render::Image> {
         RENDER_F32_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let w = (320.0 * opts.scale).round().max(1.0) as usize;
         let h = (180.0 * opts.scale).round().max(1.0) as usize;
-        Some(filmcraft_render::Image::new(w, h))
+        Some(hopecut_pro_render::Image::new(w, h))
     }
 
-    fn caps(&self) -> filmcraft_render::plan::DeviceCaps {
-        filmcraft_render::plan::DeviceCaps::ALL
+    fn caps(&self) -> hopecut_pro_render::plan::DeviceCaps {
+        hopecut_pro_render::plan::DeviceCaps::ALL
     }
 
     fn render_rgba8(
@@ -884,7 +884,7 @@ impl FrameRenderer for FinalFrameRenderer {
         _project: &Project,
         _seq: ItemId,
         _t: Tick,
-        _opts: filmcraft_render::RenderOptions,
+        _opts: hopecut_pro_render::RenderOptions,
         _sources: &dyn SourceProvider,
     ) -> Option<(usize, usize, Vec<u8>)> {
         RENDER_RGBA8_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -907,7 +907,7 @@ fn reuse_scenario() {
     BUILT.store(0, std::sync::atomic::Ordering::SeqCst);
     crate::register_frame_renderer(|| {
         BUILT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Some(Box::new(FakeRenderer(filmcraft_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>)
+        Some(Box::new(FakeRenderer(hopecut_pro_render::plan::DeviceCaps::ALL)) as Box<dyn FrameRenderer>)
     });
     let (p, seq, m) = project();
     let part = |path: &String, batch: bool| {
@@ -948,20 +948,20 @@ impl FrameRenderer for PanickingRenderer {
         _project: &Project,
         _seq: ItemId,
         _t: Tick,
-        _opts: filmcraft_render::RenderOptions,
+        _opts: hopecut_pro_render::RenderOptions,
         _sources: &dyn SourceProvider,
-    ) -> Option<filmcraft_render::Image> {
+    ) -> Option<hopecut_pro_render::Image> {
         PANICS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         panic!("GPU renderer failure (test)");
     }
 
-    fn caps(&self) -> filmcraft_render::plan::DeviceCaps {
-        filmcraft_render::plan::DeviceCaps::ALL
+    fn caps(&self) -> hopecut_pro_render::plan::DeviceCaps {
+        hopecut_pro_render::plan::DeviceCaps::ALL
     }
 }
 
 /// Returns a blank picture for every frame it is given, on a device that runs these caps.
-struct FakeRenderer(filmcraft_render::plan::DeviceCaps);
+struct FakeRenderer(hopecut_pro_render::plan::DeviceCaps);
 
 impl FrameRenderer for FakeRenderer {
     fn render(
@@ -969,13 +969,13 @@ impl FrameRenderer for FakeRenderer {
         _project: &Project,
         _seq: ItemId,
         _t: Tick,
-        _opts: filmcraft_render::RenderOptions,
+        _opts: hopecut_pro_render::RenderOptions,
         _sources: &dyn SourceProvider,
-    ) -> Option<filmcraft_render::Image> {
-        Some(filmcraft_render::Image::new(320, 180))
+    ) -> Option<hopecut_pro_render::Image> {
+        Some(hopecut_pro_render::Image::new(320, 180))
     }
 
-    fn caps(&self) -> filmcraft_render::plan::DeviceCaps {
+    fn caps(&self) -> hopecut_pro_render::plan::DeviceCaps {
         self.0
     }
 }
@@ -1061,9 +1061,9 @@ struct DelayedEntryEncoder {
 impl VideoEncoder for DelayedEntryEncoder {
     fn sample_entry(&self) -> SampleEntry {
         if self.ready {
-            SampleEntry::avc(filmcraft_isobmff::AvcConfig::new(vec![vec![0x67, 0x64, 0x00, 0x28]], vec![vec![0x68, 0xee, 0x3c, 0x80]], 4), 320, 180)
+            SampleEntry::avc(hopecut_pro_isobmff::AvcConfig::new(vec![vec![0x67, 0x64, 0x00, 0x28]], vec![vec![0x68, 0xee, 0x3c, 0x80]], 4), 320, 180)
         } else {
-            SampleEntry::avc(filmcraft_isobmff::AvcConfig::default(), 320, 180)
+            SampleEntry::avc(hopecut_pro_isobmff::AvcConfig::default(), 320, 180)
         }
     }
 
@@ -1106,9 +1106,9 @@ fn a_sample_entry_that_is_only_complete_at_flush_still_opens_a_readable_track() 
     let s = ExportSettings { format: Format::H264, path: path.clone(), include_audio: false, ..Default::default() };
     export(&p, seq, &s, &m, &Progress::default()).unwrap();
     let bytes = std::fs::read(&path).unwrap();
-    let file = filmcraft_isobmff::open(bytes.as_slice()).unwrap();
-    let vt = file.track_of_kind(filmcraft_isobmff::TrackKind::Video).unwrap();
-    let filmcraft_isobmff::CodecConfig::Avc(avcc) = &file.tracks[vt].entries[0].codec else { panic!("not AVC: {:?}", file.tracks[vt].entries[0].codec) };
+    let file = hopecut_pro_isobmff::open(bytes.as_slice()).unwrap();
+    let vt = file.track_of_kind(hopecut_pro_isobmff::TrackKind::Video).unwrap();
+    let hopecut_pro_isobmff::CodecConfig::Avc(avcc) = &file.tracks[vt].entries[0].codec else { panic!("not AVC: {:?}", file.tracks[vt].entries[0].codec) };
     assert!(!avcc.sps.is_empty() && !avcc.pps.is_empty(), "the track carries the parameter sets the encoder produced only at flush");
 }
 
@@ -1131,7 +1131,7 @@ fn a_matroska_export_never_writes_a_header_without_codec_headers() {
     let short = tmp("delayed-entry-short.mkv");
     export(&p, seq, &settings(&short, 12), &m, &Progress::default()).unwrap();
     let private = DelayedEntryEncoder { ready: true }.sample_entry();
-    let filmcraft_isobmff::CodecConfig::Avc(avcc) = &private.codec else { panic!("not AVC: {:?}", private.codec) };
+    let hopecut_pro_isobmff::CodecConfig::Avc(avcc) = &private.codec else { panic!("not AVC: {:?}", private.codec) };
     let private = avcc.to_bytes();
     let bytes = std::fs::read(&short).unwrap();
     assert!(bytes.windows(private.len()).any(|w| w == private), "the header carries the parameter sets the encoder produced at flush");
@@ -1149,11 +1149,11 @@ mod apv_chroma {
     use crate::encoders::apv_factory;
 
     /// Encodes one frame with an APV encoder for `profile` and decodes it back.
-    fn encode_apv(profile: &str, w: u32, h: u32, signal: ColorSignal, rgba: &[u8], hdr: Option<&[f32]>) -> Result<craft_video::apv::Frame> {
+    fn encode_apv(profile: &str, w: u32, h: u32, signal: ColorSignal, rgba: &[u8], hdr: Option<&[f32]>) -> Result<webyt_video::apv::Frame> {
         let s = ExportSettings { format: Format::Apv, apv_profile: profile.into(), signal, ..Default::default() };
         let mut enc = apv_factory(Format::Apv, w, h, FrameRate::FPS_24, &s).unwrap()?;
         let packets = enc.encode(&EncoderFrame { width: w, height: h, rgba, hdr, index: 0 })?;
-        Ok(craft_video::apv::decode_frame(&packets[0].data).unwrap())
+        Ok(webyt_video::apv::decode_frame(&packets[0].data).unwrap())
     }
 
     /// One-pixel red and blue columns: the chroma of each column must survive on its own.
@@ -1162,12 +1162,12 @@ mod apv_chroma {
     }
 
     /// The decoded samples scaled back to 10 bits.
-    fn at10(fr: &craft_video::apv::Frame, plane: &[u16], i: usize) -> i32 {
+    fn at10(fr: &webyt_video::apv::Frame, plane: &[u16], i: usize) -> i32 {
         i32::from(plane[i]) >> (fr.bit_depth - 10)
     }
 
     /// Asserts adjacent red and blue columns of every row keep their own chroma.
-    fn assert_stripes(fr: &craft_video::apv::Frame, w: usize, h: usize, what: &str) {
+    fn assert_stripes(fr: &webyt_video::apv::Frame, w: usize, h: usize, what: &str) {
         for row in 0..h {
             let i = row * w;
             let (cb0, cb1) = (at10(fr, &fr.cb, i), at10(fr, &fr.cb, i + 1));

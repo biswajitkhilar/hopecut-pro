@@ -1,18 +1,18 @@
 //! Event log and background job panels.
 
-use craft::behavior::Selection;
-use craft::timeline::ui::{RenderItemId, RenderQueueEvent, RenderQueueList, RenderQueueStyle};
-use craft::ui::contract::Bind;
-use craft::ui::list::{EventLogState, LogEvent};
-use craft::ui::patterns::panels::EventsPanel;
-use craft::ui::runtime::env::{AgeStyle, Env};
+use webyt::behavior::Selection;
+use webyt::timeline::ui::{RenderItemId, RenderQueueEvent, RenderQueueList, RenderQueueStyle};
+use webyt::ui::contract::Bind;
+use webyt::ui::list::{EventLogState, LogEvent};
+use webyt::ui::patterns::panels::EventsPanel;
+use webyt::ui::runtime::env::{AgeStyle, Env};
 use egui::Rect;
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Shows the session log and its filter.
-pub fn events(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn events(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     let entries: Vec<_> = app
         .session
         .log
@@ -46,7 +46,7 @@ pub fn events(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
 }
 
 /// Shows background jobs and dispatches cancellations.
-pub fn progress(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn progress(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     let views = crate::jobs::job_views(app);
     let items = crate::jobs::render_items(&views);
     let mut selection = Selection::default();

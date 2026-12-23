@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use craft_exr::zlib::inflate_exact_without_checksum as zlib;
+    use webyt_exr::zlib::inflate_exact_without_checksum as zlib;
 
     // Vectors made with Python's zlib (an external tool; the bytes are data).
     /// `zlib.compress(b"hello hello hello hello", 9)`: one fixed-Huffman block with a back reference.

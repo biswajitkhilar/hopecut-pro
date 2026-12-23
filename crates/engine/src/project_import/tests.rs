@@ -1,15 +1,15 @@
-//! Native project files and test footage generated here with FilmCraft's own writer and codecs.
+//! Native project files and test footage generated here with HopeCUT Pro's own writer and codecs.
 
 use std::path::Path;
 use std::sync::Arc;
 
-use filmcraft_geom::Vec2;
-use filmcraft_media::{DemoScene, Generator, MediaSource, generators::GeneratorSource};
-use filmcraft_project::{
+use hopecut_pro_geom::Vec2;
+use hopecut_pro_media::{DemoScene, Generator, MediaSource, generators::GeneratorSource};
+use hopecut_pro_project::{
     Camera, Caption, CaptionTrack, ItemId, ItemKind, Keyframe, Label, MediaClip, MediaRef, MergedClip, MulticamSource, ParamValue, Project, ProjectLut,
     SequenceSettings, SourceGraphic, Track, TrackId, TrackKind, TrackSend, Transcript, Transition, TransitionId, find_effect,
 };
-use filmcraft_time::{FrameRate, Tick, TimeRange};
+use hopecut_pro_time::{FrameRate, Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -34,7 +34,7 @@ fn importing_a_project_keeps_source_relative_media_across_undo_redo_and_reopen()
     let target_dir = temp.path().join("into");
     for (dir, frames) in [(&source_dir, 4_800), (&target_dir, 2_400)] {
         std::fs::create_dir(dir).unwrap();
-        std::fs::write(dir.join("dialogue.wav"), filmcraft_media::wav::write_wav16(&vec![0.25; frames], 1, 48_000)).unwrap();
+        std::fs::write(dir.join("dialogue.wav"), hopecut_pro_media::wav::write_wav16(&vec![0.25; frames], 1, 48_000)).unwrap();
     }
     let source_path = source_dir.join("Source.FCPROJ");
     let target_path = target_dir.join("Destination.fcproj");
@@ -56,7 +56,7 @@ fn importing_a_project_keeps_source_relative_media_across_undo_redo_and_reopen()
     source.execute("file.saveAs", json!({"path":source_path})).unwrap();
     let source_bytes = std::fs::read(&source_path).unwrap();
     std::fs::remove_file(&removed).unwrap();
-    let saved = filmcraft_format::decode(&source_bytes).unwrap().project;
+    let saved = hopecut_pro_format::decode(&source_bytes).unwrap().project;
     assert!(matches!(&saved.item(source_media).unwrap().as_media().unwrap().media, MediaRef::File { path } if path == "dialogue.wav"));
 
     let mut target = Session::default();
@@ -133,10 +133,10 @@ fn importing_a_project_remaps_the_editable_relationships_between_sequences_and_a
     source.transcripts.insert(media, Arc::new(Transcript { source: "manual".into(), ..Default::default() }));
     let subclip = source.add_item("Select", Label::Iris, ItemKind::Subclip { parent: media, range: span, restrict_trims: true }, Some(bin));
     for id in [media, subclip] {
-        source.item_mut(id).unwrap().metadata.insert(filmcraft_project::FREEFORM_STACK.into(), media.0.to_string());
+        source.item_mut(id).unwrap().metadata.insert(hopecut_pro_project::FREEFORM_STACK.into(), media.0.to_string());
     }
     let graphic = source.add_item("Lower third", Label::Iris, ItemKind::Graphic { width: 1920, height: 1080, rate }, Some(bin));
-    let layer = filmcraft_project::graphic::new_text_layer("Editorial credit", Vec2::new(80.0, 980.0), 40.0);
+    let layer = hopecut_pro_project::graphic::new_text_layer("Editorial credit", Vec2::new(80.0, 980.0), 40.0);
     source.source_graphics.insert(graphic, SourceGraphic { layers: vec![layer], ..Default::default() });
 
     let mut v = source.make_track_item(subclip, TrackKind::Video, Tick::ZERO, span, rate).unwrap();
@@ -147,7 +147,7 @@ fn importing_a_project_remaps_the_editable_relationships_between_sequences_and_a
     a.group = v.group;
     let mut captions = CaptionTrack::new(TrackId(source.alloc_id()), "Captions".into(), Default::default());
     captions.captions.push(Caption {
-        id: filmcraft_project::ClipId(source.alloc_id()),
+        id: hopecut_pro_project::ClipId(source.alloc_id()),
         start: Tick::ZERO,
         duration: span.duration,
         text: "A caption".into(),
@@ -191,7 +191,7 @@ fn importing_a_project_remaps_the_editable_relationships_between_sequences_and_a
     let q = source.sequence_mut(outer).unwrap();
     q.video_tracks[0].items.extend([nested, title]);
     q.video_tracks[0].transitions.push(transition);
-    std::fs::write(&path, filmcraft_format::encode(&source, false)).unwrap();
+    std::fs::write(&path, hopecut_pro_format::encode(&source, false)).unwrap();
 
     let mut target = Session::default();
     let dest = target.execute("file.newBin", json!({"name":"Imported edits"})).unwrap()["bin"].as_u64().unwrap();
@@ -218,12 +218,12 @@ fn importing_a_project_remaps_the_editable_relationships_between_sequences_and_a
         let p = &target.project;
         assert_eq!(p.notes, "Destination notes");
         assert!(p.settings.ingest.enabled);
-        let imported_bin = p.root.find_bin(filmcraft_project::BinId(dest)).unwrap().parent_of(imported_outer).unwrap();
+        let imported_bin = p.root.find_bin(hopecut_pro_project::BinId(dest)).unwrap().parent_of(imported_outer).unwrap();
         assert_eq!(p.root.find_bin(imported_bin).unwrap().name, "Reusable edits");
         assert!(imported_outer.0 >= first && imported_media.0 >= first);
         assert_eq!(p.resolve_media(imported_subclip).unwrap().0, imported_media);
         assert_eq!(p.transcripts[&imported_media].source, "manual");
-        assert_eq!(p.item(imported_subclip).unwrap().metadata[filmcraft_project::FREEFORM_STACK], imported_media.0.to_string());
+        assert_eq!(p.item(imported_subclip).unwrap().metadata[hopecut_pro_project::FREEFORM_STACK], imported_media.0.to_string());
 
         let q = p.sequence(imported_inner).unwrap();
         let camera = &q.multicam.as_ref().unwrap().cameras[0];
@@ -244,8 +244,8 @@ fn importing_a_project_remaps_the_editable_relationships_between_sequences_and_a
         assert_eq!(track.items[0].item, imported_inner);
         assert!(track.items[0].multicam.unwrap().enabled);
         assert_eq!(track.items[1].item, imported_graphic);
-        let text = |e: &filmcraft_project::EffectInstance| e.params.get("text").unwrap().value.clone();
-        let layer = track.items[1].effects.iter().find(|e| e.effect == filmcraft_project::graphic::TEXT_LAYER).unwrap();
+        let text = |e: &hopecut_pro_project::EffectInstance| e.params.get("text").unwrap().value.clone();
+        let layer = track.items[1].effects.iter().find(|e| e.effect == hopecut_pro_project::graphic::TEXT_LAYER).unwrap();
         assert_eq!(text(&p.source_graphics[&imported_graphic].layers[0]), text(layer));
         let grade = track.items[1].effects.iter().find(|e| e.effect == "lumetri").unwrap();
         assert_eq!(grade.param("input_lut").unwrap().value, ParamValue::Text(format!("lib:{}", p.luts.last().unwrap().id)));
@@ -275,7 +275,7 @@ fn a_missing_clip_source_never_binds_to_an_unrelated_destination_item() {
     source.sequence_mut(seq).unwrap().video_tracks[0].items.push(clip);
     source.items.remove(&graphic);
     source.root.remove_item(graphic);
-    std::fs::write(&path, filmcraft_format::encode(&source, false)).unwrap();
+    std::fs::write(&path, hopecut_pro_format::encode(&source, false)).unwrap();
 
     assert_eq!(graphic, ItemId(unrelated));
     let result = target.execute("file.import", json!({"paths":[path]})).unwrap();
@@ -292,7 +292,7 @@ fn a_project_file_imports_as_a_project_when_image_sequence_import_is_requested()
     let path = temp.path().join("Cut.fcproj");
     let mut source = Project::new("Source");
     source.new_sequence("Imported cut", Default::default(), 1, 0, None);
-    std::fs::write(&path, filmcraft_format::encode(&source, false)).unwrap();
+    std::fs::write(&path, hopecut_pro_format::encode(&source, false)).unwrap();
     let mut target = Session::default();
     let result = target.execute("file.import", json!({"paths":[path], "imageSequence":true})).unwrap();
     assert_eq!(result["errors"], json!([]));
@@ -305,15 +305,15 @@ fn a_project_file_imports_as_a_project_when_image_sequence_import_is_requested()
 fn an_invalid_native_project_reports_the_file_and_leaves_the_current_project_alone() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("invalid.fcproj");
-    let mut future: Value = serde_json::from_slice(&filmcraft_format::encode(&Project::new("Source"), false)).unwrap();
-    future["schema_version"] = json!(filmcraft_format::SCHEMA_VERSION + 1);
+    let mut future: Value = serde_json::from_slice(&hopecut_pro_format::encode(&Project::new("Source"), false)).unwrap();
+    future["schema_version"] = json!(hopecut_pro_format::SCHEMA_VERSION + 1);
     std::fs::write(&path, serde_json::to_vec(&future).unwrap()).unwrap();
     let mut target = Session::default();
     target.execute("file.newSequence", json!({"name":"Current sequence"})).unwrap();
     let original = target.project.clone();
     let revision = target.revision;
     let error = target.execute("file.import", json!({"paths":[path]})).unwrap_err().to_string();
-    assert!(error.contains("invalid.fcproj") && error.contains("newer version of FilmCraft"), "{error}");
+    assert!(error.contains("invalid.fcproj") && error.contains("newer version of HopeCUT Pro"), "{error}");
     assert_eq!(*target.project, *original);
     assert_eq!(target.revision, revision);
 }
@@ -324,7 +324,7 @@ fn importing_from_the_media_browser_menu_refreshes_missing_media_on_undo_and_red
     let path = tmp.path().join("MediaBrowser.fcproj");
     let mut source = Project::new("Source");
     source.add_item("Missing", Label::Iris, file_media("missing.wav"), None);
-    std::fs::write(&path, filmcraft_format::encode(&source, false)).unwrap();
+    std::fs::write(&path, hopecut_pro_format::encode(&source, false)).unwrap();
     let mut target = Session::default();
     let report = target.execute("file.importFromMediaBrowser", json!({"paths":[path]})).unwrap();
     let missing = result_ids(&report["documents"][0]["items"])[0];
@@ -341,7 +341,7 @@ fn media_only_commands_leave_the_current_project_alone_when_given_a_project_file
     let path = tmp.path().join("Other.fcproj");
     let mut source = Project::new("Source");
     source.new_sequence("Other edit", Default::default(), 1, 0, None);
-    std::fs::write(&path, filmcraft_format::encode(&source, false)).unwrap();
+    std::fs::write(&path, hopecut_pro_format::encode(&source, false)).unwrap();
     let mut target = Session::default();
     target.execute("file.newSequence", json!({"name":"Current sequence"})).unwrap();
     let original = target.project.clone();
@@ -365,7 +365,7 @@ fn importing_a_project_refuses_a_media_path_with_conflicting_provenance() {
     let path = "https://example.invalid/dialogue.wav";
     let mut source = Project::new("Source");
     source.add_item("Other media", Label::Iris, file_media(path), None);
-    std::fs::write(&project_path, filmcraft_format::encode(&source, false)).unwrap();
+    std::fs::write(&project_path, hopecut_pro_format::encode(&source, false)).unwrap();
     let mut target = Session::default();
     target.edit("Existing media", |p, _| Ok(p.add_item("Current media", Label::Iris, file_media(path), None))).unwrap();
     let original = target.project.clone();
@@ -378,9 +378,9 @@ fn importing_a_project_refuses_a_media_path_with_conflicting_provenance() {
 fn file_media(path: &str) -> ItemKind {
     ItemKind::Media(Box::new(MediaClip {
         media: MediaRef::File { path: path.into() },
-        info: filmcraft_media::MediaInfo {
+        info: hopecut_pro_media::MediaInfo {
             name: path.into(),
-            kind: filmcraft_media::MediaKind::AudioOnly,
+            kind: hopecut_pro_media::MediaKind::AudioOnly,
             duration: FrameRate::FPS_24.tick_of(24),
             video: None,
             audio_streams: vec![],
@@ -407,8 +407,8 @@ fn a_media_browser_drag_with_a_folder_imports_its_media_without_merging_its_proj
     let path = tmp.path().join("Other.fcproj");
     let mut source = Project::new("Source");
     source.new_sequence("Other edit", Default::default(), 1, 0, None);
-    std::fs::write(&path, filmcraft_format::encode(&source, false)).unwrap();
-    std::fs::write(tmp.path().join("clip.wav"), filmcraft_media::wav::write_wav16(&[0.25; 120], 1, 48_000)).unwrap();
+    std::fs::write(&path, hopecut_pro_format::encode(&source, false)).unwrap();
+    std::fs::write(tmp.path().join("clip.wav"), hopecut_pro_media::wav::write_wav16(&[0.25; 120], 1, 48_000)).unwrap();
     let mut target = Session::default();
     let report = target.execute("mediaBrowser.import", json!({"paths":[tmp.path()],"includeProjects":false})).unwrap();
     let imported = result_ids(&report["items"]);

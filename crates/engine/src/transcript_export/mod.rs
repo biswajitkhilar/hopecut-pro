@@ -12,8 +12,8 @@ mod hwpx;
 
 use serde_json::{Value, json};
 
-use filmcraft_edit::transcript as tx;
-use filmcraft_time::{TICKS_PER_SECOND, Tick};
+use hopecut_pro_edit::transcript as tx;
+use hopecut_pro_time::{TICKS_PER_SECOND, Tick};
 
 use crate::commands::{bad, bool_p, f64_p, str_p};
 use crate::{EngineError, Result, Session};

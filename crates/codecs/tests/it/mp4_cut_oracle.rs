@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use common::*;
-use filmcraft_media::FrameRequest;
+use hopecut_pro_media::FrameRequest;
 
 /// ffprobe's decoded video frames of `file`: their presentation times in seconds, in order.
 fn ffprobe_frame_times(fp: &Path, file: &Path) -> Vec<f64> {
@@ -38,7 +38,7 @@ fn sound_length(x: &[f32]) -> usize {
 /// last picture ends, and the sound lasts as long as ffmpeg's, up to the cut.
 #[test]
 fn a_file_cut_short_plays_up_to_its_last_whole_sample() {
-    let (ff, fp) = filmcraft_testkit::require_oracles!();
+    let (ff, fp) = hopecut_pro_testkit::require_oracles!();
     let input =
         ["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30000/1001:duration=4", "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=44100:duration=4"];
     let cases: [(&str, &[&str]); 3] = [
@@ -48,17 +48,17 @@ fn a_file_cut_short_plays_up_to_its_last_whole_sample() {
     ];
     for (name, codecs) in cases {
         let Some(whole) = fixture(&ff, name, &[&input[..], codecs].concat()) else {
-            filmcraft_testkit::skip("MP4 cut short", &format!("ffmpeg could not write {name} (libx264?)"));
+            hopecut_pro_testkit::skip("MP4 cut short", &format!("ffmpeg could not write {name} (libx264?)"));
             continue;
         };
         let data = std::fs::read(&whole).unwrap();
         let cut = dir().join(name.replacen("cut_source_", "cut_", 1));
-        let cut = filmcraft_testkit::fixtures::generate(&cut, |tmp| std::fs::write(tmp, &data[..data.len() * 6 / 10]).is_ok()).unwrap();
+        let cut = hopecut_pro_testkit::fixtures::generate(&cut, |tmp| std::fs::write(tmp, &data[..data.len() * 6 / 10]).is_ok()).unwrap();
 
-        let src = filmcraft_codecs::open_bytes(name, bytes(&cut)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let src = hopecut_pro_codecs::open_bytes(name, bytes(&cut)).unwrap_or_else(|e| panic!("{name}: {e}"));
         let info = src.info().clone();
         let rate = info.video.as_ref().unwrap().frame_rate;
-        let whole_duration = filmcraft_codecs::open_bytes(name, bytes(&whole)).unwrap().info().duration;
+        let whole_duration = hopecut_pro_codecs::open_bytes(name, bytes(&whole)).unwrap().info().duration;
 
         // The clip ends where the last picture ffmpeg decodes ends.
         let times = ffprobe_frame_times(&fp, &cut);
@@ -91,7 +91,7 @@ fn a_file_cut_short_plays_up_to_its_last_whole_sample() {
         let a = info.audio().unwrap().sample_rate;
         let mut sound = Vec::new();
         let mut at = 0i64;
-        while filmcraft_time::Tick::from_rational(at, 1, i64::from(a)) < info.duration {
+        while hopecut_pro_time::Tick::from_rational(at, 1, i64::from(a)) < info.duration {
             let block = src.audio(at, a as usize, a).unwrap_or_else(|e| panic!("{name}: sound at {at}: {e}"));
             sound.extend_from_slice(&block.channels[0]);
             at += i64::from(a);

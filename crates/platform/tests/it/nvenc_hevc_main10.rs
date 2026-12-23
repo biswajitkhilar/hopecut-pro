@@ -5,12 +5,12 @@
 //! hostile inputs are errors. Skips (with SKIPPED) only on a machine without a 10-bit HEVC encoder.
 #![cfg(any(target_os = "windows", all(target_os = "linux", target_pointer_width = "64")))]
 
-use craft_video::hevc::decode::params::Sps;
-use filmcraft_bitstream::unescape_rbsp;
-use filmcraft_export::{ColorSignal, rgbf_to_yuv420_10};
-use filmcraft_isobmff::SampleEntry;
-use filmcraft_platform::nvenc::export::nvenc_signal;
-use filmcraft_platform::nvenc::{Codec, Config, Nvenc, Packet, Profile, Signal, hevc_available, hevc_hdr_available, nal_type};
+use webyt_video::hevc::decode::params::Sps;
+use hopecut_pro_bitstream::unescape_rbsp;
+use hopecut_pro_export::{ColorSignal, rgbf_to_yuv420_10};
+use hopecut_pro_isobmff::SampleEntry;
+use hopecut_pro_platform::nvenc::export::nvenc_signal;
+use hopecut_pro_platform::nvenc::{Codec, Config, Nvenc, Packet, Profile, Signal, hevc_available, hevc_hdr_available, nal_type};
 
 const W: usize = 1280;
 const H: usize = 720;
@@ -59,7 +59,7 @@ fn picture(i: usize) -> Vec<f32> {
 fn planes(rgb: &[f32], signal: &ColorSignal) -> (Vec<u16>, Vec<u16>, Vec<u16>) {
     let (kr, kb) = signal.kr_kb();
     let (mut y, mut u, mut v) = (Vec::new(), Vec::new(), Vec::new());
-    rgbf_to_yuv420_10(rgb, W, H, filmcraft_export::Matrix::new(kr, kb), &mut y, &mut u, &mut v).expect("convert");
+    rgbf_to_yuv420_10(rgb, W, H, hopecut_pro_export::Matrix::new(kr, kb), &mut y, &mut u, &mut v).expect("convert");
     (y, u, v)
 }
 
@@ -178,7 +178,7 @@ fn round_trip(name: &str, signal: ColorSignal, want_sei: bool) {
 
     // our decoder: 10-bit planes
     let entry = SampleEntry::hevc(hvcc, W as u16, H as u16);
-    let mut dec = filmcraft_codecs::software_video_decoder(&entry).unwrap();
+    let mut dec = hopecut_pro_codecs::software_video_decoder(&entry).unwrap();
     let mut out = Vec::new();
     for p in &packets {
         out.extend(dec.decode(&p.data, p.pts).unwrap());
@@ -189,7 +189,7 @@ fn round_trip(name: &str, signal: ColorSignal, want_sei: bool) {
     let (mut max_code, mut max_ramp_code) = (0u16, 0u16);
     let mut distinct_min = usize::MAX;
     for f in &out {
-        let filmcraft_frame::PixelData::Yuv16 { planes: p, bits, .. } = &f.frame.data else { panic!("{name}: 16-bit planes, got {}", f.frame.format_label()) };
+        let hopecut_pro_frame::PixelData::Yuv16 { planes: p, bits, .. } = &f.frame.data else { panic!("{name}: 16-bit planes, got {}", f.frame.format_label()) };
         assert_eq!(*bits, 10, "{name}: decoded bit depth");
         assert_eq!((f.frame.width as usize, f.frame.height as usize), (W, H));
         assert!(p.iter().all(|pl| pl.iter().all(|c| *c < 1024)), "{name}: codes are 10-bit values, not MSB-aligned");
@@ -261,7 +261,7 @@ fn main_10_and_main_encoders_refuse_each_others_pictures() {
     // H.264 takes no colour signal, no 10-bit profile
     let h264 = Config { profile: Profile::Main, ..config(w as u32, h as u32) };
     assert!(Nvenc::with_signal(&h264, &nvenc_signal(&ColorSignal::PQ)).is_err());
-    assert!(Nvenc::with_signal(&h264, &Signal::default()).is_ok() || !filmcraft_platform::nvenc::available());
+    assert!(Nvenc::with_signal(&h264, &Signal::default()).is_ok() || !hopecut_pro_platform::nvenc::available());
 }
 
 #[test]
@@ -285,9 +285,9 @@ fn hostile_main_10_configurations_give_errors_not_crashes() {
         (
             "a huge SEI payload",
             base.clone(),
-            Signal { sei: vec![filmcraft_platform::nvenc::Sei { payload_type: 137, payload: vec![0xAB; 100_000] }], ..sig.clone() },
+            Signal { sei: vec![hopecut_pro_platform::nvenc::Sei { payload_type: 137, payload: vec![0xAB; 100_000] }], ..sig.clone() },
         ),
-        ("an empty SEI payload", base.clone(), Signal { sei: vec![filmcraft_platform::nvenc::Sei { payload_type: 144, payload: vec![] }], ..sig.clone() }),
+        ("an empty SEI payload", base.clone(), Signal { sei: vec![hopecut_pro_platform::nvenc::Sei { payload_type: 144, payload: vec![] }], ..sig.clone() }),
     ];
     for (name, c, s) in variants {
         match calm(name, || Nvenc::with_signal(&c, &s)) {

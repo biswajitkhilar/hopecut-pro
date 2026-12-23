@@ -1,8 +1,8 @@
 //! Individual linked-clip selection and deletion (#680, #1163).
 
 use crate::Session;
-use filmcraft_project::ClipId;
-use filmcraft_time::Tick;
+use hopecut_pro_project::ClipId;
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
 fn paired_sequence() -> (Session, [(ClipId, ClipId); 2]) {

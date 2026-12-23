@@ -4,12 +4,12 @@
 
 use std::sync::{Arc, mpsc::channel};
 
-use craft::host::{Files, Picked, ScriptedFiles};
+use webyt::host::{Files, Picked, ScriptedFiles};
 
 use crate::support::{Drive, Launch, driver};
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT, Queryable};
-use filmcraft_engine::project::{ItemKind, Label};
+use hopecut_pro_engine::project::{ItemKind, Label};
 use serde_json::{Value, json};
 
 driver! {
@@ -20,11 +20,11 @@ driver! {
 impl Driver {
     fn with_files(files: Arc<ScriptedFiles>) -> Self {
         let (tx, rx) = channel();
-        let app = filmcraft_ui_egui::FilmcraftApp::new(crate::support::demo_session(), &egui::Context::default()).with_control(rx);
+        let app = hopecut_pro_ui_egui::HopeCutApp::new(crate::support::demo_session(), &egui::Context::default()).with_control(rx);
         let harness = crate::support::builder().build_eframe(move |cc| {
-            let mut services = filmcraft_ui_egui::framework::HostServices::headless();
+            let mut services = hopecut_pro_ui_egui::framework::HostServices::headless();
             services.files = files;
-            filmcraft_ui_egui::framework::install_headless_with(&cc.egui_ctx, Arc::new(craft::window::system::NoWindows), services);
+            hopecut_pro_ui_egui::framework::install_headless_with(&cc.egui_ctx, Arc::new(webyt::window::system::NoWindows), services);
             app
         });
         crate::support::start(Self { harness, tx })
@@ -44,7 +44,7 @@ impl Driver {
         self.ok("ui.inspect", json!({}))["dialogs"].as_array().unwrap().iter().any(|dialog| dialog["key"] == key)
     }
 
-    fn v1(&mut self, i: usize) -> filmcraft_engine::project::TrackItem {
+    fn v1(&mut self, i: usize) -> hopecut_pro_engine::project::TrackItem {
         self.app().session.active_sequence().unwrap().video_tracks[0].items[i].clone()
     }
 
@@ -95,10 +95,10 @@ impl Driver {
 
 /// What the form rows of [`command_forms_open_from_their_menu_and_send_the_cleaned_command`] share.
 struct Forms {
-    source: filmcraft_engine::project::TrackItem,
-    target: filmcraft_engine::project::TrackItem,
+    source: hopecut_pro_engine::project::TrackItem,
+    target: hopecut_pro_engine::project::TrackItem,
     ocean: u64,
-    rate: filmcraft_time::FrameRate,
+    rate: hopecut_pro_time::FrameRate,
 }
 
 /// One form row: opens the form from `menu`, checks the dialog `key` is open, fills it and checks the command it sent.
@@ -109,7 +109,7 @@ fn command_forms_open_from_their_menu_and_send_the_cleaned_command() {
     let mut d = Driver::demo();
     let (source, target) = (d.v1(0), d.v1(2));
     let ocean = d.item_named("Ocean_Sunset.mp4");
-    let f = Forms { source, target, ocean, rate: filmcraft_time::FrameRate::FPS_23_976 };
+    let f = Forms { source, target, ocean, rate: hopecut_pro_time::FrameRate::FPS_23_976 };
     let rows: [(&str, &str, FormRow); 12] = [
         ("edit.pasteAttributes", "pasteAttributes", paste_attributes),
         ("file.newOfflineFile", "offlineFile", new_offline_file),
@@ -336,7 +336,7 @@ fn modify_timecode(d: &mut Driver, f: &Forms, menu: &str, key: &str) {
     d.ok("ui.dialog.set", json!({"dialog": "top", "fields": [{"field": "reset", "value": true}, {"field": "timecode", "value": "invalid"}]}));
     d.ok("ui.dialog.confirm", json!({"dialog": "top"}));
     d.frames(3);
-    assert!(d.app().session.project.item(filmcraft_engine::project::ItemId(ocean)).unwrap().as_media().unwrap().info.start_timecode.is_none());
+    assert!(d.app().session.project.item(hopecut_pro_engine::project::ItemId(ocean)).unwrap().as_media().unwrap().info.start_timecode.is_none());
 }
 
 fn frame_hold(d: &mut Driver, f: &Forms, menu: &str, key: &str) {
@@ -379,24 +379,24 @@ fn speed_duration(d: &mut Driver, f: &Forms, menu: &str, key: &str) {
     d.ok("ui.dialog.confirm", json!({"dialog": "top"}));
     d.frames(3);
     assert_eq!(d.v1(0).speed, 2.0);
-    assert_eq!(d.v1(0).time_interpolation, filmcraft_project::TimeInterpolation::FrameBlending);
+    assert_eq!(d.v1(0).time_interpolation, hopecut_pro_project::TimeInterpolation::FrameBlending);
 }
 
 fn transcribe(d: &mut Driver, _: &Forms, menu: &str, key: &str) {
     // Auto is omitted by the form, leaving the engine to use the user's language preference.
     struct RecordingTranscriber(Arc<std::sync::Mutex<Vec<Option<String>>>>);
-    impl craft_asr::transcribe::Transcriber for RecordingTranscriber {
+    impl webyt_asr::transcribe::Transcriber for RecordingTranscriber {
         fn id(&self) -> String {
             "test".into()
         }
         fn transcribe(
             &self,
             _: &[f32],
-            options: &craft_asr::transcribe::Options,
-            _: craft_asr::transcribe::ProgressFn<'_>,
-        ) -> Result<craft_asr::transcribe::Transcript, craft_asr::transcribe::SpeechError> {
+            options: &webyt_asr::transcribe::Options,
+            _: webyt_asr::transcribe::ProgressFn<'_>,
+        ) -> Result<webyt_asr::transcribe::Transcript, webyt_asr::transcribe::SpeechError> {
             self.0.lock().unwrap().push(options.language.clone());
-            Ok(craft_asr::transcribe::Transcript::default())
+            Ok(webyt_asr::transcribe::Transcript::default())
         }
     }
     let languages = Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -411,7 +411,7 @@ fn transcribe(d: &mut Driver, _: &Forms, menu: &str, key: &str) {
     // the app transcribes in the background (#2517): its result is stored when the job finishes
     for _ in 0..400 {
         d.frames(1);
-        if filmcraft_engine::transcript::running_job(&d.app().session).is_none() {
+        if hopecut_pro_engine::transcript::running_job(&d.app().session).is_none() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -495,7 +495,7 @@ fn audio_channel_format_and_count_rebuild_the_matrix() {
     assert_eq!(d.dialog_fields("audioChannels")["clips"], json!([[0], [1]]));
     d.ok("ui.dialog.confirm", json!({"dialog": "top"}));
     d.frames(3);
-    let map = d.app().session.project.item(filmcraft_engine::project::ItemId(item)).unwrap().as_media().unwrap().interpret.audio_channels.clone().unwrap();
+    let map = d.app().session.project.item(hopecut_pro_engine::project::ItemId(item)).unwrap().as_media().unwrap().interpret.audio_channels.clone().unwrap();
     assert_eq!(map.clips, vec![vec![0], vec![1]]);
 }
 
@@ -571,7 +571,7 @@ fn make_subclip_uses_the_focused_timeline_cut_over_the_loaded_source() {
         d.ok("ui.dialog.set", json!({"dialog": "top", "fields": [{"field": "name", "value": name}]}));
         d.ok("ui.dialog.confirm", json!({"dialog": "top"}));
         d.frames(3);
-        let id = filmcraft_engine::project::ItemId(d.item_named(name));
+        let id = hopecut_pro_engine::project::ItemId(d.item_named(name));
         let item = d.app().session.project.item(id).unwrap();
         let ItemKind::Subclip { parent, range, .. } = &item.kind else { panic!("expected a subclip") };
         assert_eq!((*parent, range.start, range.end()), (original.item, clip.source_in, clip.source_out()));
@@ -586,7 +586,7 @@ fn make_subclip_uses_the_focused_timeline_cut_over_the_loaded_source() {
     d.ok("ui.dialog.set", json!({"dialog": "top", "fields": [{"field": "name", "value": "From the source"}]}));
     d.ok("ui.dialog.confirm", json!({"dialog": "top"}));
     d.frames(3);
-    let id = filmcraft_engine::project::ItemId(d.item_named("From the source"));
+    let id = hopecut_pro_engine::project::ItemId(d.item_named("From the source"));
     let item = d.app().session.project.item(id).unwrap();
     let ItemKind::Subclip { parent, .. } = &item.kind else { panic!("expected a subclip") };
     assert_eq!(*parent, other);
@@ -609,7 +609,7 @@ fn make_subclip_confirms_the_bounds_the_dialog_shows_after_the_clip_was_trimmed(
     d.ok("ui.dialog.set", json!({"dialog": "top", "fields": [{"field": "name", "value": "As shown"}]}));
     d.ok("ui.dialog.confirm", json!({"dialog": "top"}));
     d.frames(3);
-    let id = filmcraft_engine::project::ItemId(d.item_named("As shown"));
+    let id = hopecut_pro_engine::project::ItemId(d.item_named("As shown"));
     let item = d.app().session.project.item(id).unwrap();
     let ItemKind::Subclip { range, .. } = &item.kind else { panic!("expected a subclip") };
     assert_eq!((range.start, range.end()), (clip.source_in, clip.source_out()));
@@ -644,7 +644,7 @@ fn close_project_prompt_and_nested_menus() {
 #[test]
 fn subclip_in_the_source_monitor_and_project_menu() {
     let mut d = Driver::demo();
-    let r24 = filmcraft_time::FrameRate::FPS_23_976;
+    let r24 = hopecut_pro_time::FrameRate::FPS_23_976;
     let ocean = d.item_named("Ocean_Sunset.mp4");
     d.exec("project.setMarks", json!({"item": ocean, "in": r24.tick_of(24).0, "out": r24.tick_of(71).0}));
     d.exec("project.select", json!({"items": [ocean]}));
@@ -683,7 +683,7 @@ fn subclip_in_the_source_monitor_and_project_menu() {
     d.exec("project.select", json!({"items": [sub]}));
     d.frames(4);
     // the subclip is made in its master clip's bin: expand it by the disclosure button in the bin's row
-    let bin = d.app().session.project.root.parent_of(filmcraft_engine::project::ItemId(sub));
+    let bin = d.app().session.project.root.parent_of(hopecut_pro_engine::project::ItemId(sub));
     if let Some(b) = bin.filter(|b| *b != d.app().session.project.root.id) {
         let key = format!("project.bin.{}", b.0);
         let at = crate::support::disclosure_click(&d.harness, &key).unwrap_or_else(|| panic!("{key} shows a disclosure"));
@@ -723,7 +723,7 @@ fn subclip_in_the_source_monitor_and_project_menu() {
         d.ok("ui.click", json!({"id": row, "button": "right"}));
         d.frames(3);
         d.click("project.itemMenu.convertToMaster");
-        assert!(d.app().session.project.item(filmcraft_engine::project::ItemId(sub)).unwrap().as_media().is_some(), "converted");
+        assert!(d.app().session.project.item(hopecut_pro_engine::project::ItemId(sub)).unwrap().as_media().is_some(), "converted");
     } else {
         panic!("subclip row not shown: {:?}", d.ok("ui.elements", json!({"prefix": "project.item."})));
     }
@@ -759,7 +759,7 @@ fn speed_duration_reopens_with_the_clips_reverse_state() {
 #[test]
 fn the_clip_menu_label_choices_use_the_user_names() {
     let mut d = Driver::demo();
-    let key = filmcraft_engine::settings::label_id(Label::Iris);
+    let key = hopecut_pro_engine::settings::label_id(Label::Iris);
     d.app().session.prefs.labels.colors.get_mut(&key).unwrap().name = "Interviews".into();
     let c = d.v1(0);
     d.exec("timeline.select", json!({"clips": [c.id.0]}));
@@ -776,13 +776,13 @@ fn the_clip_menu_label_choices_use_the_user_names() {
 /// a word the catalog translates, while a built-in name, or a built-in preset's, is still translated.
 #[test]
 fn the_clip_menu_shows_user_label_names_untranslated() {
-    use filmcraft_ui_egui::i18n::{I18N, code_lang};
+    use hopecut_pro_ui_egui::i18n::{I18N, code_lang};
     let mut d = Driver::demo();
     let german = code_lang("de").unwrap_or_else(|| panic!("de is offered"));
     let (music, blue) = (I18N.t(german, "Music").to_owned(), I18N.t(german, "Blue").to_owned());
     assert!(music != "Music" && blue != "Blue", "the test needs names the German catalog translates");
     d.exec("prefs.set", json!({"key": "general.interfaceLanguage", "value": "de"}));
-    let key = filmcraft_engine::settings::label_id(Label::Iris);
+    let key = hopecut_pro_engine::settings::label_id(Label::Iris);
     d.app().session.prefs.labels.colors.get_mut(&key).unwrap().name = "Music".into();
     let c = d.v1(0);
     d.exec("timeline.select", json!({"clips": [c.id.0]}));
@@ -795,13 +795,13 @@ fn the_clip_menu_shows_user_label_names_untranslated() {
     assert_eq!(built_in[0]["label"], json!(blue), "a built-in name is translated: {built_in}");
     // "Music" typed on Blue under the default preset is the user's name, though the "Roles" preset
     // gives Blue that name
-    let blue_key = filmcraft_engine::settings::label_id(Label::Blue);
+    let blue_key = hopecut_pro_engine::settings::label_id(Label::Blue);
     d.app().session.prefs.labels.colors.get_mut(&blue_key).unwrap().name = "Music".into();
     d.frames(3);
     let typed = d.ok("ui.elements", json!({"prefix": "timeline.clipMenu.label.Blue"}));
     assert_eq!(typed[0]["label"], json!("Music"), "typed under another preset, as typed: {typed}");
-    // with the "Roles" preset selected, its name for Blue is one FilmCraft ships, so it is translated
-    let roles = filmcraft_engine::settings::LabelPreset::builtins().into_iter().find(|p| p.name == "Roles").expect("the Roles preset ships");
+    // with the "Roles" preset selected, its name for Blue is one HopeCUT Pro ships, so it is translated
+    let roles = hopecut_pro_engine::settings::LabelPreset::builtins().into_iter().find(|p| p.name == "Roles").expect("the Roles preset ships");
     roles.apply(&mut d.app().session.prefs.labels);
     d.frames(3);
     let preset = d.ok("ui.elements", json!({"prefix": "timeline.clipMenu.label.Blue"}));
@@ -831,8 +831,8 @@ fn quitting_with_unsaved_changes_asks_to_save() {
 /// #1943: the native Quit command takes the same guarded window-close path.
 #[test]
 fn native_menu_quit_with_unsaved_changes_asks_to_save() {
-    use craft::keymap::Mods;
-    use craft::menu::{Backend, CommandRef, Dispatch, Event, MenuBar, NativeMenu};
+    use webyt::keymap::Mods;
+    use webyt::menu::{Backend, CommandRef, Dispatch, Event, MenuBar, NativeMenu};
     use std::{cell::RefCell, rc::Rc};
 
     #[derive(Default)]
@@ -932,7 +932,7 @@ fn create_proxies_from_the_item_menu_takes_the_whole_selection() {
         let dir = tempfile::tempdir().unwrap();
         let paths: Vec<_> = ["a.mov", "b.mov", "c.mov"].iter().map(|name| dir.path().join(name)).collect();
         for path in &paths {
-            super::media_ui::make_movie(path, filmcraft_media::DemoScene::OceanSunset, 160, 96, 4);
+            super::media_ui::make_movie(path, hopecut_pro_media::DemoScene::OceanSunset, 160, 96, 4);
         }
         let mut d = Driver::demo();
         let items: Vec<u64> = d.exec("file.import", json!({"paths": paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>() }))["items"]
@@ -974,7 +974,7 @@ fn create_proxies_from_the_item_menu_takes_the_whole_selection() {
         assert!(job.result.lock().unwrap_or_else(|e| e.into_inner()).is_some(), "the proxy job finished");
         d.frames(2);
         let proxied =
-            |d: &mut Driver, id: u64| d.app().session.project.item(filmcraft_project::ItemId(id)).and_then(|i| i.as_media()).is_some_and(|m| m.proxy.is_some());
+            |d: &mut Driver, id: u64| d.app().session.project.item(hopecut_pro_project::ItemId(id)).and_then(|i| i.as_media()).is_some_and(|m| m.proxy.is_some());
         for id in expected {
             assert!(proxied(&mut d, *id), "item {id} got its proxy");
         }
@@ -1021,7 +1021,7 @@ fn clip_rename_menu_opens_a_rename_dialog() {
         let a = q.audio_tracks.iter().flat_map(|t| &t.items).find(|a| a.link.is_some() && a.link == v.link).unwrap().clone();
         (v, a)
     };
-    let name = |d: &mut Driver, c: filmcraft_engine::project::ClipId| d.app().session.active_sequence().unwrap().find_item(c).unwrap().1.name.clone();
+    let name = |d: &mut Driver, c: hopecut_pro_engine::project::ClipId| d.app().session.active_sequence().unwrap().find_item(c).unwrap().1.name.clone();
     // nothing selected: an explanation, no dialog
     d.exec("edit.deselectAll", json!({}));
     d.ok("ui.set", json!({"focused": "Timeline"}));
@@ -1073,7 +1073,7 @@ fn duration_text_edits_speed_and_rejects_invalid_input() {
         assert!(d.dialog_open("speedDuration"), "invalid duration must not apply");
         assert_eq!(d.v1(0).duration, original.duration);
     }
-    type_duration(&mut d, &filmcraft_time::format_timecode_frames(rate.frame_at(target), rate, false));
+    type_duration(&mut d, &hopecut_pro_time::format_timecode_frames(rate.frame_at(target), rate, false));
     let speed = d.dialog_fields("speedDuration")["speed"].as_f64().unwrap();
     assert!((speed - original.duration.0 as f64 * 100.0 / target.0 as f64).abs() < 1e-8);
     assert_eq!(d.v1(0).duration, original.duration, "typing only edits the draft");
@@ -1094,7 +1094,7 @@ fn duration_text_edits_speed_and_rejects_invalid_input() {
     d.ok("ui.dialog.set", json!({"dialog": "top", "field": "duration", "value": "00:00:01:00"}));
     d.frames(3);
     d.click("speedDuration.ok");
-    assert!((d.v1(0).duration.0 - rate.tick_of(filmcraft_time::parse_timecode("00:00:01:00", rate, false, 0).unwrap()).0).abs() <= 1);
+    assert!((d.v1(0).duration.0 - rate.tick_of(hopecut_pro_time::parse_timecode("00:00:01:00", rate, false, 0).unwrap()).0).abs() <= 1);
 }
 
 /// Speed edits retain the command's one-frame minimum without changing the requested speed.

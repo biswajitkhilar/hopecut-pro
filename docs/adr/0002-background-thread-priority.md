@@ -18,7 +18,7 @@ default class with the lowest relative priority gives playback the same frames a
 export about 1 % (377, 380 s).
 
 Two things the monitors shared with background jobs are fixed without any `unsafe`: the rendering
-threads (background jobs run on a pool the monitors don't use, `filmcraft_export::on_own_threads`) and the
+threads (background jobs run on a pool the monitors don't use, `hopecut_pro_export::on_own_threads`) and the
 decoders (a job reads its own copy of each file, `MediaPool::own_source`; that was why playing a
 clip while it exported dropped 93 % of the frames). Telling the system which threads can wait is
 an OS call (on macOS `pthread_set_qos_class_self_np`), which needs `unsafe` Rust. ADR 0001 allows
@@ -32,7 +32,7 @@ containment rules (`#[allow(unsafe_code)]` on that module only, a `// SAFETY:` c
 block, a safe public API, nothing that can unwind across the boundary).
 
 - **How it is wired:** the export crate runs a hook on each thread of a background job's pool as
-  it starts (`filmcraft_export::register_background_thread_start`); `filmcraft_platform::register`
+  it starts (`hopecut_pro_export::register_background_thread_start`); `hopecut_pro_platform::register`
   installs `thread_priority::lower_current_thread` there. Lower layers do not depend on the
   platform crate, and without it (tests, the browser) nothing changes.
 - **macOS:** the default quality-of-service class at the lowest relative priority (−15). The

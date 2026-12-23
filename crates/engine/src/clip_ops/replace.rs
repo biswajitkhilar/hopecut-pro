@@ -22,7 +22,7 @@ pub(super) fn replace_with(s: &mut Session, p: &Value, how: Replace) -> Result<V
     let new_item = match how {
         // a replacement that is given must be readable: it never stands for the Project panel's selection
         Replace::Bin => match p.get("item") {
-            Some(v) => Some(v.as_u64().map(filmcraft_project::ItemId).ok_or_else(|| bad(cmd, "`item` must be an integer item id"))?),
+            Some(v) => Some(v.as_u64().map(hopecut_pro_project::ItemId).ok_or_else(|| bad(cmd, "`item` must be an integer item id"))?),
             None => s.state.project_selection.iter().copied().find(|i| is_clip_item(&s.project, *i)),
         },
         _ => s.state.source_item,

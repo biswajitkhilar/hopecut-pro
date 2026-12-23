@@ -1,19 +1,19 @@
 use std::sync::Arc;
 
-use filmcraft_media::{FrameRequest, MediaSource, SharedSource};
+use hopecut_pro_media::{FrameRequest, MediaSource, SharedSource};
 use serde_json::json;
 
 use crate::Session;
-use craft_asr::transcribe::FixedTranscriber;
-use filmcraft_project::{ItemId, MediaRef, Transcript, Word};
-use filmcraft_time::Tick;
+use webyt_asr::transcribe::FixedTranscriber;
+use hopecut_pro_project::{ItemId, MediaRef, Transcript, Word};
+use hopecut_pro_time::Tick;
 
 struct CountingTranscriber {
     calls: std::sync::atomic::AtomicUsize,
     fail_at: Option<usize>,
 }
 
-impl craft_asr::transcribe::Transcriber for CountingTranscriber {
+impl webyt_asr::transcribe::Transcriber for CountingTranscriber {
     fn id(&self) -> String {
         "counting".into()
     }
@@ -21,18 +21,18 @@ impl craft_asr::transcribe::Transcriber for CountingTranscriber {
     fn transcribe(
         &self,
         audio: &[f32],
-        _: &craft_asr::transcribe::Options,
-        progress: craft_asr::transcribe::ProgressFn<'_>,
-    ) -> Result<craft_asr::transcribe::Transcript, craft_asr::transcribe::SpeechError> {
+        _: &webyt_asr::transcribe::Options,
+        progress: webyt_asr::transcribe::ProgressFn<'_>,
+    ) -> Result<webyt_asr::transcribe::Transcript, webyt_asr::transcribe::SpeechError> {
         let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         if self.fail_at == Some(call) {
-            return Err(craft_asr::transcribe::SpeechError::Io("intentional second-part failure".into()));
+            return Err(webyt_asr::transcribe::SpeechError::Io("intentional second-part failure".into()));
         }
         progress(0.5, "test");
-        let end = craft_asr::transcribe::sample_tick(audio.len().min(8_000) as i64);
-        Ok(craft_asr::transcribe::Transcript {
+        let end = webyt_asr::transcribe::sample_tick(audio.len().min(8_000) as i64);
+        Ok(webyt_asr::transcribe::Transcript {
             language: "en".into(),
-            words: vec![craft_asr::transcribe::Word::new("part", Tick::ZERO, end)],
+            words: vec![webyt_asr::transcribe::Word::new("part", Tick::ZERO, end)],
             speakers: Vec::new(),
             source: self.id(),
         })
@@ -177,8 +177,8 @@ fn set_delete_and_models() {
     assert!(s.execute("transcript.set", json!({"item": item.0, "transcript": {"words": 3}})).is_err());
 
     // survives save/load
-    let bytes = filmcraft_format::encode(&s.project, true);
-    let back = filmcraft_format::decode(&bytes).unwrap();
+    let bytes = hopecut_pro_format::encode(&s.project, true);
+    let back = hopecut_pro_format::decode(&bytes).unwrap();
     assert_eq!(back.project.transcripts[&item].words.len(), 2);
 
     s.execute("transcript.delete", json!({"items": [item.0]})).unwrap();
@@ -186,7 +186,7 @@ fn set_delete_and_models() {
     assert!(s.execute("transcript.delete", json!({})).is_err());
 
     let m = s.execute("transcript.models", json!({})).unwrap();
-    assert_eq!(m["available"], craft_asr::transcribe::available());
+    assert_eq!(m["available"], webyt_asr::transcribe::available());
     assert!(m["models"].as_array().unwrap().iter().any(|x| x["id"] == "whisper-base"));
 }
 
@@ -196,9 +196,9 @@ fn generate_without_a_transcriber() {
     s.transcriber = None;
     let e = s.execute("transcript.generate", json!({"items": [item.0], "model": "nope"})).unwrap_err().to_string();
     // a build without speech-to-text says that first: the command is disabled (#97)
-    let why = if craft_asr::transcribe::available() { "unknown speech model" } else { "not available in this build" };
+    let why = if webyt_asr::transcribe::available() { "unknown speech model" } else { "not available in this build" };
     assert!(e.contains(why), "{e}");
-    if !craft_asr::transcribe::available() {
+    if !webyt_asr::transcribe::available() {
         assert!(!s.is_enabled("sequence.transcribe"), "Transcribe Sequence follows transcript.generate");
         let e = s.execute("transcript.generate", json!({"items": [item.0]})).unwrap_err().to_string();
         assert!(e.contains("whisper") && e.contains("not available"), "{e}");
@@ -219,7 +219,7 @@ fn generate_without_a_transcriber() {
 fn the_selected_speech_model_and_download_refusals() {
     let mut s = Session::default();
     let (m, installed) = crate::transcript::selected_model(&s).expect("the default model is in the catalogue");
-    assert_eq!(m.id, craft_asr::transcribe::models::DEFAULT_MODEL);
+    assert_eq!(m.id, webyt_asr::transcribe::models::DEFAULT_MODEL);
     assert!(m.size() > 0);
     assert!(
         !crate::speech_models::licences(m).is_empty() && crate::speech_models::licences(m).iter().all(|l| !l.name.is_empty() && l.url.starts_with("https://")),
@@ -244,21 +244,21 @@ fn the_selected_speech_model_and_download_refusals() {
 #[test]
 fn a_damaged_model_is_offered_for_download_again() {
     let m = crate::transcript::find_model("whisper-tiny").unwrap();
-    let root = std::env::temp_dir().join(format!("filmcraft-damaged-model-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("hopecut-pro-damaged-model-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let not_installed = || craft_asr::transcribe::SpeechError::NotInstalled(m.id.into());
+    let not_installed = || webyt_asr::transcribe::SpeechError::NotInstalled(m.id.into());
     std::fs::create_dir_all(&root).unwrap();
     let missing = crate::transcript::load_error(&root, not_installed()).to_string();
     assert!(missing.contains("not downloaded"), "{missing}");
     assert!(!crate::transcript::damaged(m.id));
     // every file at its size, but zeros: no checksum matches
-    let dir = craft_asr::transcribe::models::model_dir(&root, m);
+    let dir = webyt_asr::transcribe::models::model_dir(&root, m);
     std::fs::create_dir_all(&dir).unwrap();
     for f in m.files {
         std::fs::File::create(dir.join(f.name)).unwrap().set_len(f.size).unwrap();
     }
     assert!(crate::transcript::present_in(&root, m).1, "complete by size");
-    assert!(!craft_asr::transcribe::models::installed(&root, m), "but not by checksum");
+    assert!(!webyt_asr::transcribe::models::installed(&root, m), "but not by checksum");
     let damaged = crate::transcript::load_error(&root, not_installed()).to_string();
     assert!(damaged.contains("damaged") && damaged.contains("Transcribe again"), "{damaged}");
     assert!(crate::transcript::damaged(m.id));
@@ -294,10 +294,10 @@ fn a_damaged_model_is_offered_for_download_again() {
 fn linked_model_files_are_ready_without_a_download() {
     // not whisper-tiny: another test marks that one damaged meanwhile, and the mark is global
     let m = crate::transcript::find_model("whisper-base").unwrap();
-    let root = std::env::temp_dir().join(format!("filmcraft-linked-model-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("hopecut-pro-linked-model-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let elsewhere = root.join("elsewhere");
-    let dir = craft_asr::transcribe::models::model_dir(&root, m);
+    let dir = webyt_asr::transcribe::models::model_dir(&root, m);
     std::fs::create_dir_all(&elsewhere).unwrap();
     std::fs::create_dir_all(&dir).unwrap();
     assert!(!crate::transcript::ready_in(&root, m), "nothing there yet");
@@ -310,7 +310,7 @@ fn linked_model_files_are_ready_without_a_download() {
     assert!(!crate::transcript::present_in(&root, m).1, "Settings doesn't count links as downloaded");
     // the linked files fail their checksums (zeros): loading says the model is damaged and marks it,
     // so Transcribe offers the download instead of counting it ready again (#5573 review)
-    let not_installed = craft_asr::transcribe::SpeechError::NotInstalled(m.id.into());
+    let not_installed = webyt_asr::transcribe::SpeechError::NotInstalled(m.id.into());
     let e = crate::transcript::load_error(&root, not_installed).to_string();
     assert!(e.contains("damaged"), "{e}");
     assert!(!crate::transcript::ready_in(&root, m), "marked damaged: Transcribe offers the download");
@@ -403,22 +403,22 @@ fn a_download_ending_changes_the_models_generation() {
 /// background job is still running while the test changes things.
 struct Gate {
     open: Arc<std::sync::atomic::AtomicBool>,
-    inner: Arc<dyn craft_asr::transcribe::Transcriber>,
+    inner: Arc<dyn webyt_asr::transcribe::Transcriber>,
 }
 
-impl craft_asr::transcribe::Transcriber for Gate {
+impl webyt_asr::transcribe::Transcriber for Gate {
     fn id(&self) -> String {
         self.inner.id()
     }
     fn transcribe(
         &self,
         audio: &[f32],
-        opts: &craft_asr::transcribe::Options,
-        progress: craft_asr::transcribe::ProgressFn,
-    ) -> Result<craft_asr::transcribe::Transcript, craft_asr::transcribe::SpeechError> {
+        opts: &webyt_asr::transcribe::Options,
+        progress: webyt_asr::transcribe::ProgressFn,
+    ) -> Result<webyt_asr::transcribe::Transcript, webyt_asr::transcribe::SpeechError> {
         while !self.open.load(std::sync::atomic::Ordering::Acquire) {
             if !progress(0.0, "Waiting") {
-                return Err(craft_asr::transcribe::SpeechError::Cancelled);
+                return Err(webyt_asr::transcribe::SpeechError::Cancelled);
             }
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
@@ -435,11 +435,11 @@ fn gated_session() -> (Session, ItemId, Arc<std::sync::atomic::AtomicBool>) {
 }
 
 /// Wait (bounded) until the job behind `prog` has finished; fails the test if it doesn't.
-fn wait_finished(prog: &filmcraft_export::Progress) {
+fn wait_finished(prog: &hopecut_pro_export::Progress) {
     wait_finished_with_limit(prog, 1000);
 }
 
-fn wait_finished_with_limit(prog: &filmcraft_export::Progress, polls: usize) {
+fn wait_finished_with_limit(prog: &hopecut_pro_export::Progress, polls: usize) {
     for _ in 0..polls {
         if prog.finished.load(std::sync::atomic::Ordering::Acquire) {
             return;
@@ -449,7 +449,7 @@ fn wait_finished_with_limit(prog: &filmcraft_export::Progress, polls: usize) {
     panic!("the background job did not finish");
 }
 
-fn progress_of(s: &Session, id: u64) -> Arc<filmcraft_export::Progress> {
+fn progress_of(s: &Session, id: u64) -> Arc<hopecut_pro_export::Progress> {
     s.jobs.iter().find(|j| j.id == id).expect("the job").progress.clone()
 }
 
@@ -749,7 +749,7 @@ fn generate_uses_an_online_proxy_after_the_original_was_missing() {
 
     let slate = s.source(item).unwrap();
     assert!(slate.is_offline_slate());
-    assert_eq!(s.media.offline_status(item).unwrap().reason, filmcraft_render::offline::OfflineReason::Missing);
+    assert_eq!(s.media.offline_status(item).unwrap().reason, hopecut_pro_render::offline::OfflineReason::Missing);
 
     Arc::make_mut(&mut s.project).item_mut(item).unwrap().as_media_mut().unwrap().proxy = Some(MediaRef::File { path: "online-proxy.testproxy".into() });
     s.media.set_use_proxies(true);
@@ -856,15 +856,15 @@ impl crate::Services for MissingOriginalWithProxy {
     }
 }
 
-fn online_proxy_opener(name: &str, _: Arc<[u8]>) -> Option<filmcraft_media::Result<SharedSource>> {
+fn online_proxy_opener(name: &str, _: Arc<[u8]>) -> Option<hopecut_pro_media::Result<SharedSource>> {
     if !name.ends_with(".testproxy") {
         return None;
     }
-    let src = filmcraft_media::generators::GeneratorSource::new(
-        filmcraft_media::Generator::Demo(filmcraft_media::DemoScene::Aurora),
+    let src = hopecut_pro_media::generators::GeneratorSource::new(
+        hopecut_pro_media::Generator::Demo(hopecut_pro_media::DemoScene::Aurora),
         64,
         32,
-        filmcraft_time::FrameRate::FPS_24,
+        hopecut_pro_time::FrameRate::FPS_24,
         Tick::from_seconds_f64(4.0),
     );
     Some(Ok(Arc::new(src)))
@@ -897,7 +897,7 @@ fn generate_keeps_audio_when_only_video_decode_is_unreadable() {
     let src = s.source(item).unwrap();
 
     assert!(src.video_frame(FrameRequest { time: Tick::ZERO, scale: 1.0 }).is_ok());
-    assert_eq!(s.media.offline_status(item).unwrap().reason, filmcraft_render::offline::OfflineReason::Unreadable);
+    assert_eq!(s.media.offline_status(item).unwrap().reason, hopecut_pro_render::offline::OfflineReason::Unreadable);
     let audio = src.audio(0, 4_000, 16_000).unwrap();
     assert!(audio.channels.iter().flatten().any(|sample| *sample != 0.0), "source audio is readable, not the silent slate fallback");
 
@@ -910,15 +910,15 @@ struct UnsupportedVideoWithAudio {
     inner: SharedSource,
 }
 
-fn unsupported_video_opener(name: &str, _: Arc<[u8]>) -> Option<filmcraft_media::Result<SharedSource>> {
+fn unsupported_video_opener(name: &str, _: Arc<[u8]>) -> Option<hopecut_pro_media::Result<SharedSource>> {
     if !name.ends_with(".testav") {
         return None;
     }
-    let inner: SharedSource = Arc::new(filmcraft_media::generators::GeneratorSource::new(
-        filmcraft_media::Generator::Demo(filmcraft_media::DemoScene::Aurora),
+    let inner: SharedSource = Arc::new(hopecut_pro_media::generators::GeneratorSource::new(
+        hopecut_pro_media::Generator::Demo(hopecut_pro_media::DemoScene::Aurora),
         64,
         32,
-        filmcraft_time::FrameRate::FPS_24,
+        hopecut_pro_time::FrameRate::FPS_24,
         Tick::from_seconds_f64(4.0),
     ));
     Some(Ok(Arc::new(UnsupportedVideoWithAudio { inner }) as SharedSource))
@@ -937,15 +937,15 @@ impl crate::Services for TestMediaServices {
 }
 
 impl MediaSource for UnsupportedVideoWithAudio {
-    fn info(&self) -> &filmcraft_media::MediaInfo {
+    fn info(&self) -> &hopecut_pro_media::MediaInfo {
         self.inner.info()
     }
 
-    fn video_frame(&self, _: FrameRequest) -> filmcraft_media::Result<Arc<filmcraft_frame::VideoFrame>> {
-        Err(filmcraft_media::MediaError::Unsupported("test video codec".into()))
+    fn video_frame(&self, _: FrameRequest) -> hopecut_pro_media::Result<Arc<hopecut_pro_frame::VideoFrame>> {
+        Err(hopecut_pro_media::MediaError::Unsupported("test video codec".into()))
     }
 
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<filmcraft_frame::AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<hopecut_pro_frame::AudioBuffer> {
         self.inner.audio(start, frames, sample_rate)
     }
 }

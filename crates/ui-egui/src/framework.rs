@@ -1,4 +1,4 @@
-//! HopeCUT Pro hosts the craft runtime from its own eframe `App` through the `craft::ui::shell::embed` hooks
+//! HopeCUT Pro hosts the craft runtime from its own eframe `App` through the `webyt::ui::shell::embed` hooks
 //! (craft-libs docs/craft-framework.md, section 2.2): [`install`] once in the app creator, [`before_input`] in
 //! `raw_input_hook`, [`close_path`] last in `logic` and [`before_ui`] first in `ui`.
 //!
@@ -10,25 +10,25 @@
 use std::sync::{Arc, OnceLock};
 
 #[cfg(not(target_arch = "wasm32"))]
-use craft::host::target::Backend;
-use craft::host::target::ShellInfo;
-use craft::host::{AppInfo, Host};
-use craft::keymap::Overrides;
-use craft::ui::InstallSpec;
-use craft::ui::fonts::{I18nScripts, UiFonts};
-use craft::ui::runtime::commands::{CommandInput, CommandSet as _, NavCommand};
-use craft::ui::runtime::env::{Scale, SystemReader, system_appearance};
-use craft::ui::runtime::focus::{KeepKeys, KeyUse};
-use craft::ui::runtime::frame::{FrameInput, WindowInput};
-use craft::ui::runtime::keys::{Intent, with_window_intents};
-use craft::ui::shell::embed::{self, CloseDecision};
-use craft::window::policy::Decision;
+use webyt::host::target::Backend;
+use webyt::host::target::ShellInfo;
+use webyt::host::{AppInfo, Host};
+use webyt::keymap::Overrides;
+use webyt::ui::InstallSpec;
+use webyt::ui::fonts::{I18nScripts, UiFonts};
+use webyt::ui::runtime::commands::{CommandInput, CommandSet as _, NavCommand};
+use webyt::ui::runtime::env::{Scale, SystemReader, system_appearance};
+use webyt::ui::runtime::focus::{KeepKeys, KeyUse};
+use webyt::ui::runtime::frame::{FrameInput, WindowInput};
+use webyt::ui::runtime::keys::{Intent, with_window_intents};
+use webyt::ui::shell::embed::{self, CloseDecision};
+use webyt::window::policy::Decision;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::window::system::SystemWindows;
-use craft::window::system::{NoWindows, WindowSystem};
+use webyt::window::system::SystemWindows;
+use webyt::window::system::{NoWindows, WindowSystem};
 use egui::{Context, Id, Key, Modifiers, Ui};
 
-use crate::{FilmcraftApp, appearance, links, menus};
+use crate::{HopeCutApp, appearance, links, menus};
 
 /// F6 and Shift+F6 stay keys of the app's own shortcut table (the keyboard editor offers them), so the runtime's
 /// pane moves are unbound. The app registers them with its shortcuts, which fold them into the overrides they hand
@@ -43,7 +43,7 @@ pub(crate) fn fixed_overrides() -> Overrides {
 /// Installs the app's host (its name and version for the runtime's dialogs and the dock's words, and `files`) on
 /// `ctx` unless the context has one. HopeCUT Pro's own catalogs are not craft-i18n's, so the host carries none and the
 /// framework's words are English.
-fn install_host(ctx: &Context, files: Arc<dyn craft::host::Files>) {
+fn install_host(ctx: &Context, files: Arc<dyn webyt::host::Files>) {
     // Register before the runtime splits wheel input among scroll panes.
     ctx.plugin_or_default::<crate::panels::timeline::HeaderWheel>();
     if Host::try_of_ctx(ctx).is_none() {
@@ -58,7 +58,7 @@ fn install_host(ctx: &Context, files: Arc<dyn craft::host::Files>) {
 /// Installs the runtime from `spec`; a context that has it already keeps it.
 fn install_runtime(ctx: &Context, spec: InstallSpec) {
     match embed::install(ctx, spec, &UiFonts::new(&I18nScripts)) {
-        Ok(_) | Err(craft::ui::InstallError::AlreadyInstalled) => {}
+        Ok(_) | Err(webyt::ui::InstallError::AlreadyInstalled) => {}
         Err(error) => log::warn!("the UI runtime could not be installed: {error}"),
     }
     dialog_look(ctx);
@@ -66,15 +66,15 @@ fn install_runtime(ctx: &Context, spec: InstallSpec) {
 
 /// Production's dialogs have no close x in their title: Escape and Cancel close them.
 fn dialog_look(ctx: &Context) {
-    craft::ui::dialog::set_close_button(ctx, false);
+    webyt::ui::dialog::set_close_button(ctx, false);
 }
 
 /// The file and clipboard services a window is handed: on the desktop, the web and in harnesses.
 pub struct HostServices {
     /// The file service (pickers, reads and writes).
-    pub files: Arc<dyn craft::host::Files>,
+    pub files: Arc<dyn webyt::host::Files>,
     /// The clipboard.
-    pub clipboard: craft::platform::clipboard::Clipboard,
+    pub clipboard: webyt::platform::clipboard::Clipboard,
 }
 
 impl HostServices {
@@ -82,26 +82,26 @@ impl HostServices {
     /// clipboard, for harnesses.
     pub fn headless() -> Self {
         Self {
-            files: Arc::new(craft::host::NoPickFiles::default()),
-            clipboard: craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::MemoryClipboard::default()),
+            files: Arc::new(webyt::host::NoPickFiles::default()),
+            clipboard: webyt::platform::clipboard::Clipboard::new(webyt::platform::clipboard::MemoryClipboard::default()),
         }
     }
 }
 
 /// Installs the runtime on the desktop app's context, with the platform's window services and the OS appearance
-/// reader, then the suite's interface fonts; the app's own theme replaces them through `craft::ui::fonts::load` on
+/// reader, then the suite's interface fonts; the app's own theme replaces them through `webyt::ui::fonts::load` on
 /// its first logic pass. `frame` is the decision the main window was opened with: the title bar reserves the room
 /// of the macOS traffic lights (an inset frame) and draws the caption buttons of an integrated one from it. Call it
 /// once from the app creator.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn install(ctx: &Context, app_id: &str, services: HostServices, frame: Decision) -> Result<(), craft::ui::InstallError> {
+pub fn install(ctx: &Context, app_id: &str, services: HostServices, frame: Decision) -> Result<(), webyt::ui::InstallError> {
     let HostServices { files, clipboard } = services;
     install_host(ctx, files);
     let wake = ctx.clone();
     // The main window opens on X11 wherever `prefer_x11` holds (`AppSpec::prefer_x11_for_drops`), XWayland included.
     // `Backend::from_env` says Wayland whenever `WAYLAND_DISPLAY` is set, and the runtime then keeps floating panels
     // inside the main window, though this X11 window reports its position and could give them OS windows of their own.
-    let backend = if craft::host::target::prefer_x11() { Backend::X11 } else { Backend::from_env() };
+    let backend = if webyt::host::target::prefer_x11() { Backend::X11 } else { Backend::from_env() };
     let spec = InstallSpec::new(ShellInfo::default().backend(backend), Arc::new(SystemWindows))
         .system(SystemReader::start(move || wake.request_repaint()))
         .clipboard(clipboard)
@@ -130,31 +130,31 @@ pub fn install_headless(ctx: &Context) {
     install_headless_with(ctx, Arc::new(NoWindows), HostServices::headless());
 }
 
-/// The one start of the global font catalog, with `filmcraft_text`'s bundled faces and the craft-fonts this build
-/// embedded ([`filmcraft_text::fonts::CRAFT_FONTS`], empty without `CRAFT_FONTS_DIR`) added, so the Font pickers list
-/// every family titles draw with, as `filmcraft_text`'s own list did before the framework's catalog took over. A
+/// The one start of the global font catalog, with `hopecut_pro_text`'s bundled faces and the craft-fonts this build
+/// embedded ([`hopecut_pro_text::fonts::CRAFT_FONTS`], empty without `CRAFT_FONTS_DIR`) added, so the Font pickers list
+/// every family titles draw with, as `hopecut_pro_text`'s own list did before the framework's catalog took over. A
 /// system copy of the same face is listed once.
-pub fn start_font_catalog(fonts: craft::font_catalog::app::AppFonts) -> &'static Arc<craft::font_catalog::Catalog> {
-    static STARTED: OnceLock<&'static Arc<craft::font_catalog::Catalog>> = OnceLock::new();
+pub fn start_font_catalog(fonts: webyt::font_catalog::app::AppFonts) -> &'static Arc<webyt::font_catalog::Catalog> {
+    static STARTED: OnceLock<&'static Arc<webyt::font_catalog::Catalog>> = OnceLock::new();
     STARTED.get_or_init(|| {
-        let catalog = craft::font_catalog::app::start(fonts);
-        let limits = craft::font_catalog::Limits::default();
+        let catalog = webyt::font_catalog::app::start(fonts);
+        let limits = webyt::font_catalog::Limits::default();
         for face in [
-            filmcraft_text::fonts::INTER_REGULAR,
-            filmcraft_text::fonts::INTER_MEDIUM,
-            filmcraft_text::fonts::INTER_SEMIBOLD,
-            filmcraft_text::fonts::INTER_BOLD,
-            filmcraft_text::fonts::INTER_ITALIC,
-            filmcraft_text::fonts::JETBRAINS_MONO_REGULAR,
-            filmcraft_text::fonts::NOTO_SERIF_REGULAR,
+            hopecut_pro_text::fonts::INTER_REGULAR,
+            hopecut_pro_text::fonts::INTER_MEDIUM,
+            hopecut_pro_text::fonts::INTER_SEMIBOLD,
+            hopecut_pro_text::fonts::INTER_BOLD,
+            hopecut_pro_text::fonts::INTER_ITALIC,
+            hopecut_pro_text::fonts::JETBRAINS_MONO_REGULAR,
+            hopecut_pro_text::fonts::NOTO_SERIF_REGULAR,
         ] {
-            if let Err(error) = catalog.add_bytes(face.to_vec(), craft::font_catalog::Source::Bundled, &limits) {
+            if let Err(error) = catalog.add_bytes(face.to_vec(), webyt::font_catalog::Source::Bundled, &limits) {
                 log::warn!("a bundled font face was not added to the catalog: {error}");
             }
         }
         // read in place from the binary: the CJK faces are tens of megabytes
-        for font in filmcraft_text::fonts::CRAFT_FONTS {
-            if let Err(error) = catalog.add_static(font.bytes, craft::font_catalog::Source::Bundled) {
+        for font in hopecut_pro_text::fonts::CRAFT_FONTS {
+            if let Err(error) = catalog.add_static(font.bytes, webyt::font_catalog::Source::Bundled) {
                 log::warn!("the craft-fonts face {} {} was not added to the catalog: {error}", font.family, font.style);
             }
         }
@@ -171,7 +171,7 @@ fn headless_link(url: &str) -> Result<(), String> {
 }
 
 /// [`install_headless`] with the window system `system`: a harness that scripts the OS (the desktop pointer of a drag
-/// that crosses into a panel's own OS window) installs a `craft::window::system::FakeSystem`.
+/// that crosses into a panel's own OS window) installs a `webyt::window::system::FakeSystem`.
 pub fn install_headless_with(ctx: &Context, system: Arc<dyn WindowSystem>, services: HostServices) {
     install_headless_framed(ctx, system, services, None);
 }
@@ -180,7 +180,7 @@ pub fn install_headless_with(ctx: &Context, system: Arc<dyn WindowSystem>, servi
 /// desktop app's: a harness checks the header under each platform's frame (the macOS traffic lights' room).
 pub fn install_headless_framed(ctx: &Context, system: Arc<dyn WindowSystem>, services: HostServices, frame: Option<Decision>) {
     let HostServices { files, clipboard } = services;
-    start_font_catalog(craft::font_catalog::app::AppFonts::default());
+    start_font_catalog(webyt::font_catalog::app::AppFonts::default());
     install_host(ctx, files);
     let mut spec = InstallSpec::new(ShellInfo::default(), system).clipboard(clipboard).open_links(headless_link);
     if let Some(frame) = frame {
@@ -194,7 +194,7 @@ pub fn install_headless_framed(ctx: &Context, system: Arc<dyn WindowSystem>, ser
 /// Scale, View ▸ Increase, Decrease and Reset Interface Zoom); the runtime writes it back unchanged. With
 /// `--control-input-only` the runtime drops the window system's input of the OS windows it hosts (a floated panel);
 /// the app's `raw_input_hook` drops the main window's.
-pub fn before_input(ctx: &Context, app: &mut FilmcraftApp) {
+pub fn before_input(ctx: &Context, app: &mut HopeCutApp) {
     let host = Host::try_of_ctx(ctx);
     let system = system_appearance(ctx);
     embed::before_input(ctx, |output| {
@@ -261,7 +261,7 @@ struct PressSuffix {
 struct PressSuffixes([Option<PressSuffix>; 2]);
 
 fn press_suffix_id() -> Id {
-    Id::unique("filmcraft-press-suffix")
+    Id::unique("hopecut-pro-press-suffix")
 }
 
 /// Last in `raw_input_hook`: records how many of the frame's events follow its first pointer press, so
@@ -284,7 +284,7 @@ pub fn note_press_suffix(ctx: &Context, events: &[egui::Event]) {
 struct VDown(bool);
 
 fn v_down_id() -> Id {
-    Id::unique("filmcraft-v-down")
+    Id::unique("hopecut-pro-v-down")
 }
 
 /// With no text on the system clipboard, egui-winit drops the Ctrl+V press but still passes its release: put an
@@ -322,7 +322,7 @@ pub fn restore_dropped_paste_press(ctx: &Context, raw: &mut egui::RawInput) {
 }
 
 fn raw_escape_id() -> Id {
-    Id::unique("filmcraft-raw-escape")
+    Id::unique("hopecut-pro-raw-escape")
 }
 
 /// Last in `raw_input_hook`: records whether the frame's raw input carries an Escape press, before the runtime's key
@@ -359,7 +359,7 @@ pub fn before_ui(ctx: &Context, frame: &eframe::Frame) {
 
 /// Last in `logic`: the root window's close path. Quitting with unsaved changes asks to save them first, and the
 /// window stays open while the question shows.
-pub fn close_path(ctx: &Context, app: &mut FilmcraftApp) {
+pub fn close_path(ctx: &Context, app: &mut HopeCutApp) {
     embed::logic(ctx, || if crate::panels::save_prompts::intercept_quit(app, ctx) { CloseDecision::Hold } else { CloseDecision::Close });
 }
 
@@ -367,7 +367,7 @@ pub fn close_path(ctx: &Context, app: &mut FilmcraftApp) {
 /// egui's input for it, as before the runtime. It lists no edit command: the app reads none of Undo, Select All or
 /// Delete from egui for its views, so those chords fire as commands. Call it each pass the view shows.
 pub fn host_canvas(ctx: &Context, id: Id) {
-    craft::ui::runtime::focus::host_canvas(ctx, id, KeyUse::CANVAS.with_keep(KeepKeys::Tab));
+    webyt::ui::runtime::focus::host_canvas(ctx, id, KeyUse::CANVAS.with_keep(KeepKeys::Tab));
 }
 
 /// Whether Escape was pressed in this pass: in egui's input while one of the app's widgets has focus, else as the
@@ -433,10 +433,10 @@ fn keyboard_taken(ctx: &Context) -> bool {
     if !ctx.memory(|memory| memory.focused().is_some()) {
         return false;
     }
-    match craft::ui::runtime::focus::focused_rec(ctx) {
+    match webyt::ui::runtime::focus::focused_rec(ctx) {
         // The runtime gives each of the app's own focusable widgets a stop of its own (`Stop::automatic`), which
         // still reads its keys from egui, as it did when it had no stop.
-        Some(rec) => rec.stop.automatic() || craft::ui::runtime::focus::takes_letters(&rec.stop.keys),
+        Some(rec) => rec.stop.automatic() || webyt::ui::runtime::focus::takes_letters(&rec.stop.keys),
         None => true,
     }
 }
@@ -466,14 +466,14 @@ mod tests {
     /// Skipped without craft-fonts.
     #[test]
     fn the_font_catalog_lists_the_craft_fonts_families() {
-        if filmcraft_text::fonts::CRAFT_FONTS.is_empty() {
+        if hopecut_pro_text::fonts::CRAFT_FONTS.is_empty() {
             eprintln!("SKIPPED: built without craft-fonts (set CRAFT_FONTS_DIR to run)");
             return;
         }
-        let catalog = start_font_catalog(craft::font_catalog::app::AppFonts::default());
+        let catalog = start_font_catalog(webyt::font_catalog::app::AppFonts::default());
         let families = catalog.families();
-        let drawn: Vec<String> = filmcraft_text::picker_families().into_iter().map(|(family, _)| family).collect();
-        for font in filmcraft_text::fonts::CRAFT_FONTS {
+        let drawn: Vec<String> = hopecut_pro_text::picker_families().into_iter().map(|(family, _)| family).collect();
+        for font in hopecut_pro_text::fonts::CRAFT_FONTS {
             let listed = families.iter().filter(|f| f.eq_ignore_ascii_case(font.family)).count();
             assert_eq!(listed, 1, "{} is listed once in {families:?}", font.family);
             assert!(catalog.styles(font.family).iter().any(|s| s.style.eq_ignore_ascii_case(font.style)), "{} {}", font.family, font.style);

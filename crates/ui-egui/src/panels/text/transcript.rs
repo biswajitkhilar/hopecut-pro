@@ -1,34 +1,34 @@
 //! Transcript search, selection and editing.
 
-use craft::behavior::IconId;
-use craft::behavior::fit::FitKeep;
-use craft::keymap::CommandRef;
-use craft::theme::variant::Tone;
-use craft::ui::bars::{Bar, BarItem, BarItems, BarKind};
-use craft::ui::contract::Politeness;
-use craft::ui::contract::{Bind, Gap, Lazy, Pad, Props as _, Scroll, Show as _, ShowContainer as _};
-use craft::ui::display::Progress;
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::notices::{Notice, NoticeAction, NoticeIcon, NoticeLayout};
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Env as UiEnv;
-use craft::ui::style::{Span, SurfaceKind, TypeRole};
-use craft::ui::text::{RunWord, TextField, WordRange, WordRun, WordState};
-use filmcraft_time::{TimeDisplay, format_time};
+use webyt::behavior::IconId;
+use webyt::behavior::fit::FitKeep;
+use webyt::keymap::CommandRef;
+use webyt::theme::variant::Tone;
+use webyt::ui::bars::{Bar, BarItem, BarItems, BarKind};
+use webyt::ui::contract::Politeness;
+use webyt::ui::contract::{Bind, Gap, Lazy, Pad, Props as _, Scroll, Show as _, ShowContainer as _};
+use webyt::ui::display::Progress;
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::layout_components::Stack;
+use webyt::ui::notices::{Notice, NoticeAction, NoticeIcon, NoticeLayout};
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::runtime::env::Env as UiEnv;
+use webyt::ui::style::{Span, SurfaceKind, TypeRole};
+use webyt::ui::text::{RunWord, TextField, WordRange, WordRun, WordState};
+use hopecut_pro_time::{TimeDisplay, format_time};
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 
 /// Whether speech generation is available, including a held availability value.
-pub(crate) fn filmcraft_speech_available(app: &FilmcraftApp) -> bool {
-    app.holds.speech_available.unwrap_or_else(|| app.session.transcriber.is_some() || filmcraft_engine::transcript::speech_available())
+pub(crate) fn hopecut_pro_speech_available(app: &HopeCutApp) -> bool {
+    app.holds.speech_available.unwrap_or_else(|| app.session.transcriber.is_some() || hopecut_pro_engine::transcript::speech_available())
 }
 
 /// The transcript selection (`app.ui.transcript_sel`), dropped once another sequence or document is shown: its word
 /// indices are the sequence's it was made in, and would pick other words of another.
-pub(crate) fn selection(app: &mut FilmcraftApp) -> Option<(usize, usize)> {
+pub(crate) fn selection(app: &mut HopeCutApp) -> Option<(usize, usize)> {
     let now = (app.session.document_epoch, app.session.state.active_sequence);
     if app.ui.transcript_sel_of.is_some_and(|of| of != now) {
         app.ui.transcript_sel = None;
@@ -40,7 +40,7 @@ pub(crate) fn selection(app: &mut FilmcraftApp) -> Option<(usize, usize)> {
 /// A transcription running in the background: what it is doing, how far it is, and Cancel. Automation ids:
 /// `text.transcribing` (the notice; its label says what it is doing), `text.transcribing.progress`,
 /// `text.transcribing.cancel`.
-fn transcribing(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: u64) {
+fn transcribing(app: &mut HopeCutApp, ui: &mut egui::Ui, id: u64) {
     use std::sync::atomic::Ordering;
     let Some(job) = app.session.jobs.iter().find(|j| j.id == id) else { return };
     let (done, total) = (job.progress.done.load(Ordering::Relaxed), job.progress.total.load(Ordering::Relaxed));
@@ -81,7 +81,7 @@ fn transcribing(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: u64) {
 }
 
 /// Shows the transcript and its editing actions.
-pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) {
+pub(super) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: egui::Rect) {
     let selected = selection(app);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("text-transcript"));
     if app.session.active_sequence().is_none() {
@@ -90,7 +90,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) 
     }
     // A transcription running in the background, or Transcribe without the speech model asking to download it (G19):
     // the notice stands above the transcript, in place of the invitation to transcribe while there is none
-    let running = filmcraft_engine::transcript::running_job(&app.session);
+    let running = hopecut_pro_engine::transcript::running_job(&app.session);
     if running.is_some() || app.ui.speech_download.is_some() {
         Stack::new().pad(Pad::Regular).fill_width().gap(Gap::Item).show(&mut child, |ui, _| {
             if let Some(id) = running {
@@ -105,7 +105,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) 
     let content = app.transcript_cache.content(&app.session);
     let words = content.words();
     if words.is_empty() {
-        let note = if filmcraft_speech_available(app) {
+        let note = if hopecut_pro_speech_available(app) {
             tl!("Speech-to-text turns the dialogue into editable text.")
         } else {
             tl!("This build has no speech-to-text; import a transcript with transcript.set.")

@@ -1,7 +1,7 @@
 //! `timeline.place` with `items` and `file.newSequence` with `fromItems`: several items back to
 //! back, as one undo step.
 
-use filmcraft_project::ItemId;
+use hopecut_pro_project::ItemId;
 use serde_json::json;
 
 use crate::Session;
@@ -92,8 +92,8 @@ fn new_sequence_from_items_is_one_undo_step() {
 fn a_new_sequence_from_a_subclip_takes_the_settings_of_its_movie() {
     let (mut s, media, direct, nested) = crate::media_test_util::subclip_chain(10, 90);
     let file_rate = s.project.item(media).and_then(|i| i.as_media()).unwrap().info.frame_rate();
-    let interpreted = filmcraft_time::FrameRate::FPS_30;
-    assert!(![file_rate, filmcraft_time::FrameRate::default()].contains(&interpreted), "neither the file's rate nor a subclip's own");
+    let interpreted = hopecut_pro_time::FrameRate::FPS_30;
+    assert!(![file_rate, hopecut_pro_time::FrameRate::default()].contains(&interpreted), "neither the file's rate nor a subclip's own");
     std::sync::Arc::make_mut(&mut s.project).item_mut(media).and_then(|i| i.as_media_mut()).unwrap().interpret.frame_rate = Some(interpreted);
     let settings = |s: &mut Session, item: ItemId| {
         let r = s.execute("file.newSequence", json!({"fromItem": item.0})).unwrap();

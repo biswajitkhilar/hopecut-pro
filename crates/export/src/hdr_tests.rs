@@ -149,14 +149,14 @@ fn only_pq_has_static_metadata_and_it_is_what_h264_writes() {
     assert!(ColorSignal::default().static_metadata().is_none());
     let (md, cll) = ColorSignal::PQ.static_metadata().unwrap();
     assert_eq!(cll, (0, 0));
-    assert_eq!(md, filmcraft_isobmff::MasteringDisplay::bt2020(1000.0, 0.0001));
+    assert_eq!(md, hopecut_pro_isobmff::MasteringDisplay::bt2020(1000.0, 0.0001));
     assert_eq!(md.to_bytes().len(), 24);
     // the box on the sample entry is the same value
-    let mut e = filmcraft_isobmff::SampleEntry::hevc(Default::default(), 64, 64);
+    let mut e = hopecut_pro_isobmff::SampleEntry::hevc(Default::default(), 64, 64);
     ColorSignal::PQ.apply_to(&mut e, false);
     let v = e.video.as_ref().unwrap();
     assert_eq!((v.mastering_display, v.content_light), (Some(md), Some((0, 0))));
-    let mut e = filmcraft_isobmff::SampleEntry::hevc(Default::default(), 64, 64);
+    let mut e = hopecut_pro_isobmff::SampleEntry::hevc(Default::default(), 64, 64);
     ColorSignal::HLG.apply_to(&mut e, false);
     let v = e.video.as_ref().unwrap();
     assert!(v.color.is_some() && v.mastering_display.is_none() && v.content_light.is_none());
@@ -207,30 +207,30 @@ fn the_software_h264_sei_is_the_static_metadata_laid_out_as_messages() {
 }
 
 #[test]
-fn software_h264_keeps_the_filmcraft_encoder_identification() {
+fn software_h264_keeps_the_hopecut_pro_encoder_identification() {
     let s = ExportSettings { format: Format::H264, include_audio: false, ..Default::default() };
     let mut enc = h264_factory(Format::H264, 64, 64, FrameRate::FPS_24, &s).unwrap().unwrap();
     let rgba = vec![128u8; 64 * 64 * 4];
     let mut packets = enc.encode(&EncoderFrame { width: 64, height: 64, rgba: &rgba, hdr: None, index: 0 }).unwrap();
     packets.extend(enc.flush().unwrap());
     let first = String::from_utf8_lossy(&packets[0].data);
-    let expected = format!("filmcraft-h264enc {}", env!("CARGO_PKG_VERSION"));
-    assert!(first.contains(&format!("{expected} - clean-room H.264 encoder")), "FilmCraft identification missing from first access unit: {first:?}");
-    assert!(!first.contains("craft-h264enc 0.1.0 - clean-room H.264 encoder"), "shared crate default writer leaked into the FilmCraft bitstream");
+    let expected = format!("hopecut-pro-h264enc {}", env!("CARGO_PKG_VERSION"));
+    assert!(first.contains(&format!("{expected} - clean-room H.264 encoder")), "HopeCUT Pro identification missing from first access unit: {first:?}");
+    assert!(!first.contains("craft-h264enc 0.1.0 - clean-room H.264 encoder"), "shared crate default writer leaked into the HopeCUT Pro bitstream");
 }
 
 /// #2142: SDR gets its `colr` box as well (nclc in MOV, nclx in MP4), and no HDR metadata.
 #[test]
 fn sdr_gets_a_colr_box_and_no_hdr_metadata() {
-    let mut e = filmcraft_isobmff::SampleEntry::prores(filmcraft_isobmff::FourCc(*b"apch"), 64, 64);
+    let mut e = hopecut_pro_isobmff::SampleEntry::prores(hopecut_pro_isobmff::FourCc(*b"apch"), 64, 64);
     ColorSignal::default().apply_to(&mut e, true);
     let v = e.video.as_ref().unwrap();
-    assert_eq!(v.color, Some(filmcraft_isobmff::ColorInfo::Nclc { primaries: 1, transfer: 1, matrix: 1 }));
+    assert_eq!(v.color, Some(hopecut_pro_isobmff::ColorInfo::Nclc { primaries: 1, transfer: 1, matrix: 1 }));
     assert!(v.mastering_display.is_none() && v.content_light.is_none());
-    let mut e = filmcraft_isobmff::SampleEntry::hevc(Default::default(), 64, 64);
+    let mut e = hopecut_pro_isobmff::SampleEntry::hevc(Default::default(), 64, 64);
     ColorSignal::default().apply_to(&mut e, false);
     let v = e.video.as_ref().unwrap();
-    assert_eq!(v.color, Some(filmcraft_isobmff::ColorInfo::Nclx { primaries: 1, transfer: 1, matrix: 1, full_range: false }));
+    assert_eq!(v.color, Some(hopecut_pro_isobmff::ColorInfo::Nclx { primaries: 1, transfer: 1, matrix: 1, full_range: false }));
 }
 
 /// RGBA8 to 10-bit 4:2:0 for High 10 keeps the matrix precision: the limited-range codes, the
@@ -280,7 +280,7 @@ fn high10_export_encodes_sdr_and_hdr_frames_at_10_bits() {
             assert_eq!(packets.len(), 4, "{signal:?}");
             assert_eq!(packets.iter().all(|p| p.key), intra, "{signal:?} intra {intra}");
             let e = enc.sample_entry();
-            let filmcraft_isobmff::CodecConfig::Avc(c) = &e.codec else { panic!("{:?}", e.codec) };
+            let hopecut_pro_isobmff::CodecConfig::Avc(c) = &e.codec else { panic!("{:?}", e.codec) };
             assert_eq!(c.profile, 110);
             assert_eq!(c.compatibility & 0x10 != 0, intra, "constraint_set3 marks High 10 Intra");
             assert_eq!(c.ext, [0xFD, 0xFA, 0xFA, 0x00]);

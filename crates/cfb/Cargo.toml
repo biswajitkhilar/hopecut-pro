@@ -1,5 +1,5 @@
 [package]
-name = "filmcraft-cfb"
+name = "hopecut-pro-cfb"
 description = "Compatibility facade for the shared craft-cfb reader and writer used by AAF"
 version.workspace = true
 edition.workspace = true
@@ -10,4 +10,4 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-craft-cfb = { workspace = true }
+webyt-cfb = { workspace = true }

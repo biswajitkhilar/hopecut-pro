@@ -6,7 +6,7 @@
 
 use crate::support::{Drive, Launch, builder, demo_session, egui_rect, with_snapshots};
 use egui::{Event, Modifiers, PointerButton, Pos2, Rect, pos2};
-use filmcraft_engine::Session;
+use hopecut_pro_engine::Session;
 use serde_json::json;
 
 crate::support::driver!(pub(super) Driver);
@@ -29,7 +29,7 @@ impl Driver {
     }
 
     /// The active sequence now.
-    pub(super) fn sequence(&mut self) -> filmcraft_project::Sequence {
+    pub(super) fn sequence(&mut self) -> hopecut_pro_project::Sequence {
         self.app().session.active_sequence().unwrap().clone()
     }
 }

@@ -15,7 +15,7 @@ mod prefs;
 mod textures;
 mod window;
 
-impl FilmcraftApp {
+impl HopeCutApp {
     /// Build the app around one shared `FrameServer`, falling back to the default language on an unparsable preference and loading workspaces from the prefs
     /// directory. The theme store opens from the copy of the suite choice the preferences saved.
     pub fn new(session: Session, ctx: &egui::Context) -> Self {
@@ -33,9 +33,9 @@ impl FilmcraftApp {
         let remembered_layout = workspace_prefs.last.clone();
         let workspaces = workspace_prefs
             .into_set(&dock::builtin_set())
-            .edits(craft::behavior::dock::WorkspaceEdits::UntilSaved)
-            .order(craft::behavior::dock::WorkspaceOrder::ByName)
-            .deletes(craft::behavior::dock::WorkspaceDeletes::Current);
+            .edits(webyt::behavior::dock::WorkspaceEdits::UntilSaved)
+            .order(webyt::behavior::dock::WorkspaceOrder::ByName)
+            .deletes(webyt::behavior::dock::WorkspaceDeletes::Current);
         // a layout remembered for a workspace in use that names none is no edit of the set; it stays as written
         let unrestored_layout = remembered_layout.filter(|_| workspaces.current().is_none());
         // The code of the saved language (`system` resolved); `i18n::apply_language` installs its fonts, and
@@ -85,13 +85,13 @@ impl FilmcraftApp {
             graphics_tools: Default::default(),
             theme,
             catalog_cache: None,
-            command_states: craft::ui::contract::Tracked::new(Default::default()),
-            template_watch: craft::platform::watch::FileWatch::new(craft::host::Wake::new({
+            command_states: webyt::ui::contract::Tracked::new(Default::default()),
+            template_watch: webyt::platform::watch::FileWatch::new(webyt::host::Wake::new({
                 let ctx = ctx.clone();
                 move || ctx.request_repaint()
             })),
             ui: UiState { language, ..UiState::default() },
-            // Kept for the readers listed at these fields in `FilmcraftApp`; remove when they migrate
+            // Kept for the readers listed at these fields in `HopeCutApp`; remove when they migrate
             hooks: HostHooks::default(),
             auto: Default::default(),
             frames,
@@ -114,7 +114,7 @@ impl FilmcraftApp {
             control_notice: None,
             control_status: None,
             dock_live: Arc::new(dock::Workspace::new(dock::Layout::default())),
-            dock_specs: craft::ui::contract::Tracked::new(dock_ui::FilmSpecs::default()),
+            dock_specs: webyt::ui::contract::Tracked::new(dock_ui::FilmSpecs::default()),
             dock_windows: Vec::new(),
             dock_id: None,
             dock_float_space: None,
@@ -218,7 +218,7 @@ impl FilmcraftApp {
 
     /// The bin File ▸ Import's picker asked for when the browser file with handle `key` came from it (taken once);
     /// `None` for a dropped file.
-    pub fn take_pending_import(&mut self, key: u64) -> Option<filmcraft_project::BinId> {
+    pub fn take_pending_import(&mut self, key: u64) -> Option<hopecut_pro_project::BinId> {
         let at = self.pending_import.iter().position(|(picked, _)| *picked == key)?;
         Some(self.pending_import.remove(at).1)
     }
@@ -243,33 +243,33 @@ impl FilmcraftApp {
     }
 
     /// Forward browser picks and drops to the window's file intake.
-    pub fn with_intake(mut self, sender: craft::platform::open::IntakeSender) -> Self {
+    pub fn with_intake(mut self, sender: webyt::platform::open::IntakeSender) -> Self {
         self.intake = Some(sender);
         self
     }
 
     /// Act on what the OS asks of the app from outside: files to open and Quit.
-    pub fn with_os_requests(mut self, intake: std::rc::Rc<craft::platform::open::FileIntake>) -> Self {
+    pub fn with_os_requests(mut self, intake: std::rc::Rc<webyt::platform::open::FileIntake>) -> Self {
         self.os_requests = Some(intake);
         self
     }
 
     /// Serve the automation interface from `rx`.
-    pub fn with_control(mut self, rx: Receiver<craft::automation::ControlRequest>) -> Self {
-        self.control = Some(craft::automation::ControlChannel::new(rx));
+    pub fn with_control(mut self, rx: Receiver<webyt::automation::ControlRequest>) -> Self {
+        self.control = Some(webyt::automation::ControlChannel::new(rx));
         self
     }
 
     /// Keep the control server running for as long as the app lives.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn with_control_listener(mut self, listening: craft::automation::server::Listening) -> Self {
+    pub fn with_control_listener(mut self, listening: webyt::automation::server::Listening) -> Self {
         self.control_listener = Some(listening);
         self
     }
 
     /// The file panels the frame pumps with the main window as their parent.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn with_file_panels(mut self, panels: craft::dialogs::service::FilePanels) -> Self {
+    pub fn with_file_panels(mut self, panels: webyt::dialogs::service::FilePanels) -> Self {
         self.file_panels = Some(panels);
         self
     }
@@ -282,7 +282,7 @@ impl FilmcraftApp {
 
     /// Isolate an automation-owned app from native keyboard, pointer, drop and menu input.
     /// Window close/quit and screenshot delivery remain available.
-    pub fn with_control_input_only(mut self, rx: Receiver<craft::automation::ControlRequest>) -> Self {
+    pub fn with_control_input_only(mut self, rx: Receiver<webyt::automation::ControlRequest>) -> Self {
         self.control_input_only = true;
         self.with_control(rx)
     }
@@ -344,7 +344,7 @@ impl FilmcraftApp {
     }
 }
 
-impl FilmcraftApp {
+impl HopeCutApp {
     /// Applies the saved interface language once: `apply_language` installs its fonts and falls
     /// back to English when none cover it. The UI pass waits for it.
     fn logic_theme(&mut self, ctx: &egui::Context) {
@@ -403,16 +403,16 @@ impl FilmcraftApp {
     fn logic_session_events(&mut self) {
         for ev in self.session.drain_events() {
             match ev {
-                filmcraft_engine::Event::OpenSequence(_) => {
+                hopecut_pro_engine::Event::OpenSequence(_) => {
                     // show the sequence with its own view (or fitted, the first time)
                     self.timeline_view_of = None;
                     self.ui.dock.restore_timeline();
-                    let _ = self.apply_dock(craft::behavior::dock::Action::activate(PanelKind::Timeline));
+                    let _ = self.apply_dock(webyt::behavior::dock::Action::activate(PanelKind::Timeline));
                 }
-                filmcraft_engine::Event::OpenSource(_) | filmcraft_engine::Event::CueSource(_) => {
+                hopecut_pro_engine::Event::OpenSource(_) | hopecut_pro_engine::Event::CueSource(_) => {
                     // a project clip in Source replaces Help's example
                     panels::script::close_example(self);
-                    let cue = matches!(ev, filmcraft_engine::Event::CueSource(_));
+                    let cue = matches!(ev, hopecut_pro_engine::Event::CueSource(_));
                     let focused = self.ui.focused;
                     // a closed Source panel reopens, and another panel's maximize would hide it
                     if !cue && self.ui.keys.maximized.is_some_and(|p| p != PanelKind::Source) {
@@ -422,15 +422,15 @@ impl FilmcraftApp {
                     // an opened clip takes the keys too, so Space plays it (#3669): key focus moves
                     // into Source's group for one pass; a cue leaves it where it was
                     if cue {
-                        let _ = self.apply_dock(craft::behavior::dock::Action::activate(focused));
+                        let _ = self.apply_dock(webyt::behavior::dock::Action::activate(focused));
                         self.ui.focused = focused;
                     } else {
                         self.dock_focus = Some(PanelKind::Source);
                     }
                 }
-                filmcraft_engine::Event::RevealInProject(item) => self.reveal_in_project(item),
-                filmcraft_engine::Event::Toast { message, .. } => self.status(message),
-                filmcraft_engine::Event::ProjectChanged { .. } => {}
+                hopecut_pro_engine::Event::RevealInProject(item) => self.reveal_in_project(item),
+                hopecut_pro_engine::Event::Toast { message, .. } => self.status(message),
+                hopecut_pro_engine::Event::ProjectChanged { .. } => {}
             }
         }
     }
@@ -493,7 +493,7 @@ impl FilmcraftApp {
             // Whether this frame's input carries a control client's injected input (or the window takes control input
             // only): what it clicks or types is an agent's or a script's. Later passes of the same frame get no new
             // input, so they keep the first pass's answer.
-            self.synthetic_pass = self.control_input_only || craft::ui::runtime::windows::WindowHost::of(&ctx).injected_pass();
+            self.synthetic_pass = self.control_input_only || webyt::ui::runtime::windows::WindowHost::of(&ctx).injected_pass();
             // Setup and fresh-input handling happen where `RawInput::events` are available. Pass 1+
             // has no new events and must not re-run a click, shortcut or drop.
             self.apply_prefs(&ctx);
@@ -511,7 +511,7 @@ impl FilmcraftApp {
         if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame(ui))) {
             // the hook's record of a panic, else the payload of an unwind that did not panic (`injected_fault`)
             let raised = payload.downcast_ref::<String>().cloned();
-            self.ui_error = Some(craft::platform::logs::crash::take_last().or(raised).unwrap_or_else(|| "unknown error".into()));
+            self.ui_error = Some(webyt::platform::logs::crash::take_last().or(raised).unwrap_or_else(|| "unknown error".into()));
             self.playback.playing = false;
         }
         // Leaving Lined Script leaves Help's practice; its session goes once no example shows in Source either.
@@ -547,7 +547,7 @@ impl FilmcraftApp {
     }
 }
 
-impl eframe::App for FilmcraftApp {
+impl eframe::App for HopeCutApp {
     /// Before each frame: hand the runtime the app's input (`framework::before_input`), note the
     /// root window's focus and record the facts of the frame's raw events the app reads later.
     /// Under `--control-input-only` the runtime drops the window system's input

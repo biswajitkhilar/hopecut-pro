@@ -1,12 +1,12 @@
 //! Ask before placing a clip whose settings differ from an empty sequence.
 
-use craft::ui::dialog::{DialogResult, PromptChoice, StandardPrompt};
-use filmcraft_engine::project::{ItemId, SequenceSettings};
+use webyt::ui::dialog::{DialogResult, PromptChoice, StandardPrompt};
+use hopecut_pro_engine::project::{ItemId, SequenceSettings};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
-fn clip_of(app: &FilmcraftApp, command: &str, params: &Value) -> Option<ItemId> {
+fn clip_of(app: &HopeCutApp, command: &str, params: &Value) -> Option<ItemId> {
     match command {
         "timeline.place" => params.get("item").and_then(Value::as_u64).or_else(|| params.get("items")?.as_array()?.first()?.as_u64()).map(ItemId),
         "source.insert" | "source.overwrite" => app.session.state.source_item,
@@ -32,23 +32,23 @@ struct Held {
 
 /// The clip, the active sequence and both settings as the prompt describes them, while `item`
 /// still mismatches the active sequence.
-fn shown(app: &FilmcraftApp, item: ItemId) -> Option<(ItemId, (String, String))> {
-    let clip = filmcraft_engine::commands::clip_mismatch(&app.session, item)?;
+fn shown(app: &HopeCutApp, item: ItemId) -> Option<(ItemId, (String, String))> {
+    let clip = hopecut_pro_engine::commands::clip_mismatch(&app.session, item)?;
     let id = app.session.state.active_sequence?;
     let sequence = app.session.active_sequence()?;
     Some((id, (describe(&clip), describe(&sequence.settings))))
 }
 
 /// Ask about a mismatch, returning whether the edit was held.
-pub(crate) fn ask(app: &mut FilmcraftApp, ctx: &egui::Context, command: &str, params: &Value) -> bool {
+pub(crate) fn ask(app: &mut HopeCutApp, ctx: &egui::Context, command: &str, params: &Value) -> bool {
     if !app.session.prefs.timeline.clip_mismatch_warning || params.get("matchSequence").is_some() {
         return false;
     }
     let Some(item) = clip_of(app, command, params) else { return false };
     let Some((sequence, (clip, settings))) = shown(app, item) else { return false };
-    let key = egui::Id::unique("filmcraft.clipMismatch");
+    let key = egui::Id::unique("hopecut-pro.clipMismatch");
     let mut ids = ctx.data(|data| data.get_temp::<Vec<egui::Id>>(key)).unwrap_or_default();
-    let instance = egui::Id::unique(("filmcraft.clipMismatch", ctx.cumulative_pass_nr(), ids.len()));
+    let instance = egui::Id::unique(("hopecut-pro.clipMismatch", ctx.cumulative_pass_nr(), ids.len()));
     let prompt = StandardPrompt::custom(tl!("This clip does not match the sequence settings."))
         .title(tl!("Clip Mismatch Warning"))
         // The clip's and the sequence's settings are one paragraph of two lines, as production's.
@@ -58,7 +58,7 @@ pub(crate) fn ask(app: &mut FilmcraftApp, ctx: &egui::Context, command: &str, pa
         .button(PromptChoice::Alternate, tl!("Keep Existing Settings"))
         .automation_key("clipMismatch")
         // Production's message box stood 502 points across, less its margins.
-        .box_width(craft::ui::contract::LeastWidth::Points(446))
+        .box_width(webyt::ui::contract::LeastWidth::Points(446))
         .tag(Held { command: command.to_owned(), params: params.clone(), item, sequence, shown: (clip, settings) })
         .instance(instance);
     let id = super::dialogs::host(ctx).with(|host| host.open(prompt));
@@ -68,7 +68,7 @@ pub(crate) fn ask(app: &mut FilmcraftApp, ctx: &egui::Context, command: &str, pa
 }
 
 /// Run an edit, holding it for the mismatch question when necessary.
-pub(crate) fn execute(app: &mut FilmcraftApp, ctx: &egui::Context, command: &str, params: Value) -> Result<Value, String> {
+pub(crate) fn execute(app: &mut HopeCutApp, ctx: &egui::Context, command: &str, params: Value) -> Result<Value, String> {
     if ask(app, ctx, command, &params) {
         return Ok(json!({"dialog": "clipMismatch"}));
     }
@@ -76,8 +76,8 @@ pub(crate) fn execute(app: &mut FilmcraftApp, ctx: &egui::Context, command: &str
 }
 
 /// Take the question's answer and recheck that the edit still has a mismatch.
-pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
-    let key = egui::Id::unique("filmcraft.clipMismatch");
+pub(crate) fn poll(app: &mut HopeCutApp, ctx: &egui::Context) {
+    let key = egui::Id::unique("hopecut-pro.clipMismatch");
     let mut ids = ctx.data(|data| data.get_temp::<Vec<egui::Id>>(key)).unwrap_or_default();
     let mut results = Vec::new();
     ids.retain(|id| {
@@ -94,7 +94,7 @@ pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
     }
 }
 
-fn apply(app: &mut FilmcraftApp, result: DialogResult<craft::ui::dialog::PromptAnswer>) {
+fn apply(app: &mut HopeCutApp, result: DialogResult<webyt::ui::dialog::PromptAnswer>) {
     let DialogResult::Ok(mut answer) = result else { return };
     let change = match answer.choice {
         PromptChoice::Proceed => true,

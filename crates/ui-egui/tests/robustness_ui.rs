@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use filmcraft_engine::{FsServices, Services};
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::frames::FrameServer;
+use hopecut_pro_engine::{FsServices, Services};
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::frames::FrameServer;
 use serde_json::{Value, json};
 #[path = "it/support.rs"]
 mod support;
@@ -62,12 +62,12 @@ impl Services for PanicsOnRead {
         self.files.read_range(path, offset, len)
     }
 
-    fn reader(&self, path: &str) -> Option<std::io::Result<filmcraft_media::SharedReader>> {
+    fn reader(&self, path: &str) -> Option<std::io::Result<hopecut_pro_media::SharedReader>> {
         self.fault();
         self.files.reader(path)
     }
 
-    fn file_loader(&self) -> Option<filmcraft_media::sequence::FrameLoader> {
+    fn file_loader(&self) -> Option<hopecut_pro_media::sequence::FrameLoader> {
         self.files.file_loader()
     }
 }
@@ -76,7 +76,7 @@ driver!(Driver);
 
 impl Driver {
     fn demo() -> Self {
-        craft::platform::logs::crash::install("FilmCraft", env!("CARGO_PKG_VERSION"), None);
+        webyt::platform::logs::crash::install("HopeCUT Pro", env!("CARGO_PKG_VERSION"), None);
         let (harness, tx) = launch(demo_session(), builder());
         start(Driver { harness, tx })
     }
@@ -116,7 +116,7 @@ fn frame_worker_survives_a_panicking_job_and_keeps_rendering() {
     session.execute("file.newSequence", json!({"name": "Still", "video": 1, "audio": 0})).expect("a sequence for the still");
     session.execute("timeline.place", json!({"item": item, "track": "V1", "seconds": 0.0})).expect("the still is placed");
     let length = session.active_sequence().expect("the still's sequence").duration();
-    let length = length.0 as f64 / filmcraft_time::TICKS_PER_SECOND as f64;
+    let length = length.0 as f64 / hopecut_pro_time::TICKS_PER_SECOND as f64;
     assert!(length > 0.0, "the still covers some time");
     d.settle();
     // a frame server of its own over a pool that has opened nothing, so the first reads of the
@@ -126,7 +126,7 @@ fn frame_worker_survives_a_panicking_job_and_keeps_rendering() {
     let faults = workers + 2;
     let services = Arc::new(PanicsOnRead { faults: AtomicU32::new(faults as u32), files: FsServices });
     let previews = d.harness.state().session.previews.clone();
-    let pool = Arc::new(filmcraft_engine::media_pool::MediaPool::default());
+    let pool = Arc::new(hopecut_pro_engine::media_pool::MediaPool::default());
     d.harness.state_mut().session.media = pool.clone();
     d.harness.state_mut().frames = Arc::new(FrameServer::new(pool, services.clone(), previews, workers));
     let jobs = |st: &Value| st["jobs"].as_u64().unwrap_or(0);
@@ -166,7 +166,7 @@ fn frame_worker_survives_a_panicking_job_and_keeps_rendering() {
 
 /// The error `Prompt` is a dialog named by its title; its heading carries the same name.
 fn prompt_listed(d: &Driver) -> bool {
-    d.harness.query_all_by_label("FilmCraft hit an error").any(|node| node.accesskit_node().role() == egui::accesskit::Role::Dialog)
+    d.harness.query_all_by_label("HopeCUT Pro hit an error").any(|node| node.accesskit_node().role() == egui::accesskit::Role::Dialog)
 }
 
 #[test]
@@ -194,12 +194,12 @@ fn a_ui_panic_shows_an_error_window_and_the_app_keeps_running() {
 #[test]
 fn tiny_windows_and_squeezed_panels_do_not_panic() {
     let _serial = serial();
-    craft::platform::logs::crash::install("FilmCraft", env!("CARGO_PKG_VERSION"), None);
+    webyt::platform::logs::crash::install("HopeCUT Pro", env!("CARGO_PKG_VERSION"), None);
     for (w, h) in [(120.0, 80.0), (300.0, 200.0), (60.0, 40.0), (900.0, 560.0)] {
         let session = demo_session();
-        let app = FilmcraftApp::new(session, &egui::Context::default());
+        let app = HopeCutApp::new(session, &egui::Context::default());
         let mut harness = Harness::builder().with_size(egui::vec2(w, h)).with_max_steps(10_000).build_eframe(move |cc| {
-            filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+            hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
             app
         });
         for ws in ["Editing", "Color", "Audio", "Effects", "Captions and Graphics", "Assembly"] {

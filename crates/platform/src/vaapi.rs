@@ -4,7 +4,7 @@
 //! buffer, and the GPU decodes one picture's slice data at a time into a surface. [`h264`] does the
 //! host side with the software decoder's own parsers and DPB (so the two decide alike), [`va`]
 //! drives libva (loaded at run time; no libva means no hardware decoder, never a failure to start),
-//! and [`VaDecoder`] puts them together as a [`filmcraft_codecs::VideoDecoder`]. H.264 8-bit 4:2:0
+//! and [`VaDecoder`] puts them together as a [`hopecut_pro_codecs::VideoDecoder`]. H.264 8-bit 4:2:0
 //! progressive (Constrained Baseline / Main / High), HEVC 4:2:0 (Main, Main 10, Main Still Picture)
 //! through [`hevc`] the same way, VP8 through [`vp8`], VP9 Profile 0 / 2 4:2:0 (8- and 10-bit)
 //! through [`vp9`] and AV1 Main 4:2:0 8- and 10-bit through [`av1`]; everything else stays in
@@ -33,7 +33,7 @@ pub use linux::VaDecoder;
 #[cfg(target_os = "linux")]
 pub(crate) use linux::{stream_info, vp9_driver_supports};
 
-use filmcraft_frame::VideoFrame;
+use hopecut_pro_frame::VideoFrame;
 
 /// The hardware a front end ([`h264::Front`], [`hevc::Front`], [`vp8::Front`], [`vp9::Front`],
 /// [`av1::Front`]) drives: a fixed set of surfaces, picture decoding into one of them, and reading
@@ -98,15 +98,15 @@ pub(crate) trait Accel: Send {
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use filmcraft_bitstream::unescape_rbsp;
-    use filmcraft_codecs::hw::{FrameCodec, FrameStreamInfo, NalCodec, NalStreamInfo, StreamInfo};
-    use filmcraft_codecs::{CodecError, DecodedFrame, Result, VideoDecoder};
+    use hopecut_pro_bitstream::unescape_rbsp;
+    use hopecut_pro_codecs::hw::{FrameCodec, FrameStreamInfo, NalCodec, NalStreamInfo, StreamInfo};
+    use hopecut_pro_codecs::{CodecError, DecodedFrame, Result, VideoDecoder};
 
     use super::va::Session;
     use super::{av1, ffi, h264, hevc, vp8, vp9};
     use crate::biplanar::Geometry;
 
-    pub(crate) fn stream_info(entry: &filmcraft_isobmff::SampleEntry) -> Option<StreamInfo> {
+    pub(crate) fn stream_info(entry: &hopecut_pro_isobmff::SampleEntry) -> Option<StreamInfo> {
         if let Some(nal) = NalStreamInfo::from_entry(entry) {
             return nal.ok().map(StreamInfo::Nal);
         }
@@ -218,7 +218,7 @@ mod linux {
                             }
                             let profiles = h264_profiles(nal.profile_idc).ok_or_else(|| format!("H.264 profile_idc {} is not taken", nal.profile_idc))?;
                             let rbsp = parameter_set(&nal.parameter_sets, 1, |h| h & 0x1f == 7).ok_or("no SPS")?;
-                            let sps = craft_video::h264::decode::params::Sps::parse(&rbsp).map_err(|e| e.to_string())?;
+                            let sps = webyt_video::h264::decode::params::Sps::parse(&rbsp).map_err(|e| e.to_string())?;
                             sps.check_supported().map_err(|e| e.to_string())?;
                             let mbs = (sps.pic_width_in_mbs, sps.frame_height_in_mbs());
                             let count = sps.max_dpb_frames().saturating_add(2).min(18);
@@ -234,7 +234,7 @@ mod linux {
                             let profiles =
                                 hevc_profiles(nal.profile_idc, bits).ok_or_else(|| format!("HEVC profile {} at {bits}-bit is not taken", nal.profile_idc))?;
                             let rbsp = parameter_set(&nal.parameter_sets, 2, |h| (h >> 1) & 0x3f == 33).ok_or("no SPS")?;
-                            let sps = craft_video::hevc::decode::params::Sps::parse(&rbsp).map_err(|e| e.to_string())?;
+                            let sps = webyt_video::hevc::decode::params::Sps::parse(&rbsp).map_err(|e| e.to_string())?;
                             sps.check_supported().map_err(|e| e.to_string())?;
                             if sps.range_extension {
                                 return Err("HEVC range extensions are not taken".into());
@@ -259,7 +259,7 @@ mod linux {
                         let geometry = Geometry {
                             crop: (0, 0, frame.size.0, frame.size.1),
                             bits: 8,
-                            color: frame.color.unwrap_or(filmcraft_color::ColorInfo::REC709),
+                            color: frame.color.unwrap_or(hopecut_pro_color::ColorInfo::REC709),
                             par: (1, 1),
                         };
                         let session = Session::new(&[ffi::VAProfileVP8Version0_3], frame.size, vp8::SURFACES, geometry)?;
@@ -339,7 +339,7 @@ mod linux {
                 return Err(format!("VP9 chroma subsampling {:?} is not taken", info.subsampling));
             }
             let geometry =
-                Geometry { crop: (0, 0, info.size.0, info.size.1), bits, color: info.color.unwrap_or(filmcraft_color::ColorInfo::REC709), par: (1, 1) };
+                Geometry { crop: (0, 0, info.size.0, info.size.1), bits, color: info.color.unwrap_or(hopecut_pro_color::ColorInfo::REC709), par: (1, 1) };
             // 8 reference slots + the picture being decoded + one spare.
             let profiles = vp9_profiles(info.profile, bits).ok_or_else(|| format!("VP9 profile {} at {bits}-bit is not taken", info.profile))?;
             // The exact check the entry-based pre-filter cannot make: this key frame selects

@@ -1,5 +1,5 @@
 /// Largest texture side a plan needs on the GPU (output and every layer).
-pub(crate) fn plan_side(plan: &filmcraft_render::plan::FramePlan) -> usize {
+pub(crate) fn plan_side(plan: &hopecut_pro_render::plan::FramePlan) -> usize {
     plan.max_side()
 }
 
@@ -9,7 +9,7 @@ pub(crate) fn plan_side(plan: &filmcraft_render::plan::FramePlan) -> usize {
 /// frames. Returns the reason when unsupported.
 pub fn gpu_compositor_unsupported(adapter: &eframe::wgpu::Adapter) -> Option<String> {
     use eframe::wgpu::{TextureFormat, TextureFormatFeatureFlags as F, TextureUsages as U};
-    if let Some(why) = craft::gpu::startup::software_rasterizer(&adapter.get_info()) {
+    if let Some(why) = webyt::gpu::startup::software_rasterizer(&adapter.get_info()) {
         return Some(why);
     }
     let f = adapter.get_texture_format_features(TextureFormat::Rgba16Float);
@@ -28,16 +28,16 @@ pub fn gpu_compositor_unsupported(adapter: &eframe::wgpu::Adapter) -> Option<Str
 
 #[cfg(test)]
 mod gpu_fallback_tests {
-    use filmcraft_render::plan::{FramePlan, PlanLayer};
+    use hopecut_pro_render::plan::{FramePlan, PlanLayer};
 
     #[test]
     fn plan_side_covers_output_and_every_layer() {
-        let frame = |w: u32, h: u32| std::sync::Arc::new(filmcraft_frame::VideoFrame::rgba_f32(w, h, vec![0.0; (w * h * 4) as usize]));
+        let frame = |w: u32, h: u32| std::sync::Arc::new(hopecut_pro_frame::VideoFrame::rgba_f32(w, h, vec![0.0; (w * h * 4) as usize]));
         let layer = |w, h| PlanLayer {
             frame: frame(w, h),
-            matrix: filmcraft_geom::Affine::IDENTITY,
+            matrix: hopecut_pro_geom::Affine::IDENTITY,
             opacity: 1.0,
-            blend: filmcraft_render::Blend::Normal,
+            blend: hopecut_pro_render::Blend::Normal,
             fx: None,
             input: None,
         };
@@ -46,7 +46,7 @@ mod gpu_fallback_tests {
         assert_eq!(super::plan_side(&p), 3840);
         let p = FramePlan::Layers { width: 1920, height: 1080, layers: vec![] };
         assert_eq!(super::plan_side(&p), 1920);
-        let p = FramePlan::Image(filmcraft_render::Image::new(800, 4000));
+        let p = FramePlan::Image(hopecut_pro_render::Image::new(800, 4000));
         assert_eq!(super::plan_side(&p), 4000);
     }
 }

@@ -2,16 +2,16 @@
 //! with `ui.set {settings}`, the footer's OK / Cancel / Reset Section by their automation keys, and the
 //! settings that change the UI right away (tooltips, label names in the Edit ▸ Label menu).
 //!
-//! With `FILMCRAFT_UI_SHOTS=<dir>` the test also renders the UI with wgpu.
+//! With `HOPECUT_PRO_UI_SHOTS=<dir>` the test also renders the UI with wgpu.
 
 use std::sync::Arc;
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, save_shot, start, with_shots};
-use craft::host::ScriptedFiles;
-use craft::window::system::NoWindows;
+use webyt::host::ScriptedFiles;
+use webyt::window::system::NoWindows;
 use egui_kittest::kittest::Queryable;
-use filmcraft_ui_egui::{
-    FilmcraftApp,
+use hopecut_pro_ui_egui::{
+    HopeCutApp,
     control::ControlRequest,
     framework::{HostServices, install_headless_with},
 };
@@ -34,7 +34,7 @@ impl Driver {
         let services = HostServices { files: Arc::new(ScriptedFiles::held()), ..HostServices::headless() };
         let harness = with_shots(builder()).build_eframe(move |cc| {
             install_headless_with(&cc.egui_ctx, Arc::new(NoWindows), services);
-            FilmcraftApp::new(session, &cc.egui_ctx).with_control(rx)
+            HopeCutApp::new(session, &cc.egui_ctx).with_control(rx)
         });
         start(Driver { harness, tx })
     }
@@ -53,7 +53,7 @@ impl Driver {
         self.ok("ui.set", json!({"settings": {"values": values}}));
         self.frames(2);
     }
-    /// With `FILMCRAFT_UI_SHOTS` set, writes `settings-<name>.png` there.
+    /// With `HOPECUT_PRO_UI_SHOTS` set, writes `settings-<name>.png` there.
     fn shot(&mut self, name: &str) {
         save_shot(self, 4, &format!("settings-{name}.png"));
     }
@@ -67,7 +67,7 @@ fn checkbox_edits_apply_on_ok_and_not_on_cancel() {
     // The General page's Interface Language row measures every language's own name (日本語, 简体中文, 한국어), which
     // only craft-fonts' CJK faces draw here (the harness has no system fonts). Without them this test lets those
     // glyphs draw as boxes, as the app does, instead of panicking on them.
-    if !filmcraft_text::fonts::CRAFT_FONTS.iter().any(|font| font.scripts.contains(&"Jpan")) {
+    if !hopecut_pro_text::fonts::CRAFT_FONTS.iter().any(|font| font.scripts.contains(&"Jpan")) {
         d.harness.ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
     }
     d.menu("app.settings.trim");
@@ -208,7 +208,7 @@ fn playhead_jumps_to_a_press_on_the_ruler() {
 
 // The automation ids of the Label Color Presets row's buttons are the framework's (`NamedPresetRow` parts `import`,
 // `export`, `folder`, `delete`; its `save` is the new-preset name prompt, not the file Save…). `ui.pick {files}`
-// answers the host `Files` pick; `craft::ui::runtime::frame::take_output` reads `FrameOutput`.
+// answers the host `Files` pick; `webyt::ui::runtime::frame::take_output` reads `FrameOutput`.
 const LOAD: &str = "settings.labelPresets.import";
 const SAVE: &str = "settings.labelPresets.export";
 const FOLDER: &str = "settings.labelPresets.folder";
@@ -255,7 +255,7 @@ fn a_label_swatch_opens_a_colour_dialog_whose_ok_sets_the_draft() {
 #[test]
 fn label_color_presets() {
     let mut d = Driver::demo_picking();
-    let dir = std::env::temp_dir().join(format!("filmcraft-label-presets-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-label-presets-ui-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let folder = dir.join("Label Presets");
@@ -313,7 +313,7 @@ fn label_color_presets() {
     let mut settle = Driver::CLICK_SETTLE;
     for _ in 0..600 {
         d.frames(1);
-        opened.extend(craft::ui::runtime::frame::take_output(&d.harness.ctx).opened);
+        opened.extend(webyt::ui::runtime::frame::take_output(&d.harness.ctx).opened);
         if answered.is_none() {
             answered = reply.try_recv().ok();
         } else if settle == 0 {
@@ -324,7 +324,7 @@ fn label_color_presets() {
     }
     let answered = answered.unwrap_or_default();
     assert_eq!(answered["ok"], true, "Show Folder: {answered}");
-    assert!(opened.iter().any(|r| matches!(r, craft::ui::runtime::open::OpenRequest::File(p) if *p == folder)), "{opened:?}");
+    assert!(opened.iter().any(|r| matches!(r, webyt::ui::runtime::open::OpenRequest::File(p) if *p == folder)), "{opened:?}");
 
     // Cancel discards the choice
     d.click("settings.cancel");
@@ -367,7 +367,7 @@ fn reset_by_control_input_is_not_saved_by_the_persons_ok() {
 /// appearance, not the discarded pick.
 #[test]
 fn reset_appearance_saves_and_drops_a_pending_pick() {
-    use craft::theme::ModeChoice;
+    use webyt::theme::ModeChoice;
     let mut d = Driver::demo();
     d.wait_until("the suite accepted a selection", |d| d.harness.state().session.prefs.appearance.last_suite.is_object());
     d.menu("app.settings.appearance");
@@ -385,8 +385,8 @@ fn reset_appearance_saves_and_drops_a_pending_pick() {
     };
     let shown = |d: &mut Driver| {
         d.frames(3);
-        let system = craft::ui::runtime::env::system_appearance(&d.harness.ctx);
-        filmcraft_ui_egui::appearance::app_root_env(d.harness.state(), &system).mode
+        let system = webyt::ui::runtime::env::system_appearance(&d.harness.ctx);
+        hopecut_pro_ui_egui::appearance::app_root_env(d.harness.state(), &system).mode
     };
     assert_eq!(shown(&mut d), ModeChoice::Dark, "the premise: the default appearance");
     // a pick that OK applies, then the same pick discarded by Reset

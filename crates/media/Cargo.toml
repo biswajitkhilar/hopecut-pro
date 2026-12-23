@@ -1,5 +1,5 @@
 [package]
-name = "filmcraft-media"
+name = "hopecut-pro-media"
 description = "Media sources: probing, decoding traits, frame cache, generators, stills"
 version.workspace = true
 edition.workspace = true
@@ -10,29 +10,29 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-craft-cms = { workspace = true }
-craft-doc = { workspace = true }
-craft-image-codecs = { workspace = true, features = ["cms"] }
-craft-exr = { workspace = true, features = ["decode"] }
+webyt-cms = { workspace = true }
+webyt-doc = { workspace = true }
+webyt-image-codecs = { workspace = true, features = ["cms"] }
+webyt-exr = { workspace = true, features = ["decode"] }
 # To switch on the `exr` crate's parallel block decompression for `craft-exr`'s decoder, which is
 # several times faster on 4K frames than one thread (where threads cannot start, wasm32, it decodes
 # on the calling thread), and to read a part's block size from its header, which `craft-exr`'s
 # part list does not give, to bound the blocks decompressed at once.
 exr = { workspace = true }
-craft-hdr = { workspace = true }
-craft-psd = { workspace = true }
-craft-tiff-ycbcr = { workspace = true }
-craft-tga = { workspace = true }
-craft-sniff = { workspace = true }
-filmcraft-time = { workspace = true }
-filmcraft-color = { workspace = true }
-filmcraft-frame = { workspace = true }
-craft-audio = { workspace = true, features = ["pcm-encode"] }
+webyt-hdr = { workspace = true }
+webyt-psd = { workspace = true }
+webyt-tiff-ycbcr = { workspace = true }
+webyt-tga = { workspace = true }
+webyt-sniff = { workspace = true }
+hopecut-pro-time = { workspace = true }
+hopecut-pro-color = { workspace = true }
+hopecut-pro-frame = { workspace = true }
+webyt-audio = { workspace = true, features = ["pcm-encode"] }
 # `serde` for the Dolby Vision configuration `VideoStreamInfo` carries.
-craft-media = { workspace = true, features = ["serde", "isobmff"] }
-craft-media-source = { workspace = true }
-filmcraft-dng = { workspace = true, features = ["serde"] }
-craft-dpx = { workspace = true }
+webyt-media = { workspace = true, features = ["serde", "isobmff"] }
+webyt-media-source = { workspace = true }
+hopecut-pro-dng = { workspace = true, features = ["serde"] }
+webyt-dpx = { workspace = true }
 rayon = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
@@ -40,12 +40,12 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 
 # AV1 still decoding needs panic recovery, unavailable on wasm32.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-craft-image-codecs = { workspace = true, features = ["avif-decode"] }
+webyt-image-codecs = { workspace = true, features = ["avif-decode"] }
 
 [dev-dependencies]
-craft-zip = { workspace = true }
-filmcraft-testkit = { workspace = true }
-filmcraft-dng = { workspace = true, features = ["writer", "serde"] }
+webyt-zip = { workspace = true }
+hopecut-pro-testkit = { workspace = true }
+hopecut-pro-dng = { workspace = true, features = ["writer", "serde"] }
 serde_json = { workspace = true }
 # APNG fixtures for the animated-image tests (the image crate does not encode APNG)
 png = "0.18"

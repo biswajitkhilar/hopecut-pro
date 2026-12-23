@@ -25,7 +25,7 @@ impl Driver {
     /// Put the view at `start` seconds and `pps` points a second, and let it settle.
     fn set_view(&mut self, start: f64, pps: f64) {
         let v = &mut self.app().ui.timeline.time;
-        v.start = filmcraft_time::Tick::from_seconds_f64(start);
+        v.start = hopecut_pro_time::Tick::from_seconds_f64(start);
         v.points_per_second = pps;
         self.frames(3);
     }
@@ -160,7 +160,7 @@ fn shift_wheel_is_scoped_to_the_native_timeline_window() {
     let (id, info) = opened.lock().unwrap().clone().expect("native window opened");
     d.harness.input_mut().viewports.insert(id, info);
     d.set_view(2., 160.);
-    let row = d.app().tl.rows.iter().find(|r| r.kind == craft::timeline::TrackKind::Video && r.visible.is_positive()).unwrap();
+    let row = d.app().tl.rows.iter().find(|r| r.kind == webyt::timeline::TrackKind::Video && r.visible.is_positive()).unwrap();
     let pos = egui::pos2(row.lane_left - 10., row.visible.center().y);
     let before = d.app().ui.timeline.video_track_h;
     let view = d.view();

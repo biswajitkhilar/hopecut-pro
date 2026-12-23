@@ -1,19 +1,19 @@
 //! CinemaDNG in MXF (CinemaDNG Image Data Format Specification 1.0.0.0, §7): synthetic OP1a
-//! files from our MXF writer, wrapping DNG frames from the `filmcraft-dng` test writer, one
+//! files from our MXF writer, wrapping DNG frames from the `hopecut-pro-dng` test writer, one
 //! frame-wrapped DNG dataset per edit unit with PCM sound and a start timecode. No tool we can
 //! run reads CinemaDNG MXF, so the expected values are the DNGs' own (known) contents.
 
 use std::io::Cursor;
 use std::sync::Arc;
 
-use craft_media::mxf::{FrameInfo, MxfWriter, PackageIds, Pattern, PictureCoding, PictureDesc, Rational, SoundDesc, StartTimecode, WriterConfig};
-use filmcraft_codecs::MxfSource;
-use filmcraft_color::Transfer;
-use filmcraft_dng::tiff::tags;
-use filmcraft_dng::writer::{Compression, Options, Value, write};
-use filmcraft_frame::{PixelData, VideoFrame};
-use filmcraft_media::{FrameRequest, MediaKind, MediaSource};
-use filmcraft_time::FrameRate;
+use webyt_media::mxf::{FrameInfo, MxfWriter, PackageIds, Pattern, PictureCoding, PictureDesc, Rational, SoundDesc, StartTimecode, WriterConfig};
+use hopecut_pro_codecs::MxfSource;
+use hopecut_pro_color::Transfer;
+use hopecut_pro_dng::tiff::tags;
+use hopecut_pro_dng::writer::{Compression, Options, Value, write};
+use hopecut_pro_frame::{PixelData, VideoFrame};
+use hopecut_pro_media::{FrameRequest, MediaKind, MediaSource};
+use hopecut_pro_time::FrameRate;
 
 const W: usize = 16;
 const H: usize = 12;
@@ -108,7 +108,7 @@ fn cinemadng_mxf_plays_every_frame() {
 #[test]
 fn cinemadng_mxf_opens_through_the_registered_openers() {
     let f: Arc<[u8]> = cinemadng_mxf(2, false).into();
-    let src = filmcraft_media::open_bytes("clip.mxf", f, &filmcraft_codecs::openers()).unwrap();
+    let src = hopecut_pro_media::open_bytes("clip.mxf", f, &hopecut_pro_codecs::openers()).unwrap();
     assert_eq!(src.info().video.as_ref().unwrap().codec, "CinemaDNG");
     assert!(src.video_frame(FrameRequest::full(FrameRate::FPS_24.tick_of(1))).is_ok());
 }
@@ -124,10 +124,10 @@ fn broken_dng_frames_are_errors_not_panics() {
     let f = w.finish().unwrap().into_inner();
     let src = MxfSource::open("bad.mxf", f.into()).unwrap();
     assert!(src.info().video.as_ref().unwrap().codec.contains("unsupported"));
-    assert!(src.video_frame(FrameRequest::full(filmcraft_time::Tick::ZERO)).is_err());
+    assert!(src.video_frame(FrameRequest::full(hopecut_pro_time::Tick::ZERO)).is_err());
     // nothing to develop: no raw settings
     assert!(src.raw_info().is_none());
-    assert!(src.with_raw_settings(&filmcraft_media::raw::RawSettings::default()).is_none());
+    assert!(src.with_raw_settings(&hopecut_pro_media::raw::RawSettings::default()).is_none());
 }
 
 #[test]
@@ -165,8 +165,8 @@ fn truncated_and_mutated_files_never_panic() {
 fn raw_settings_reach_every_mxf_picture() {
     let src = MxfSource::open("A001_C001.mxf", cinemadng_mxf(3, false).into()).unwrap();
     let raw = src.raw_info().unwrap();
-    assert_eq!(raw.settings, filmcraft_media::raw::RawSettings::default());
-    let bright = src.with_raw_settings(&filmcraft_media::raw::RawSettings { exposure: 1.0, ..Default::default() }).unwrap();
+    assert_eq!(raw.settings, hopecut_pro_media::raw::RawSettings::default());
+    let bright = src.with_raw_settings(&hopecut_pro_media::raw::RawSettings { exposure: 1.0, ..Default::default() }).unwrap();
     assert_eq!(bright.info(), src.info());
     assert_eq!(bright.raw_info().unwrap().settings.exposure, 1.0);
     for i in 0..3 {

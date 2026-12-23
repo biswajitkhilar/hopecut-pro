@@ -9,7 +9,7 @@
 //! then encodes for real with the first pass's statistics.
 //!
 //! When a source's bytes are not available yet (asynchronous web reads mark
-//! [`filmcraft_media::pending`]), the video batch is rendered again on the next call: nothing is encoded
+//! [`hopecut_pro_media::pending`]), the video batch is rendered again on the next call: nothing is encoded
 //! from frames with missing media. Known, pre-existing web issue (TODO, separate fix): the audio pull
 //! has already advanced its position when it hits a pending source, so a retried group loses its audio.
 //!
@@ -34,7 +34,7 @@
 //!   ones in particular) may be tied to a thread, and the exporter need not be `Send`; only the
 //!   render of the next batch moves to the pool. It needs no `&mut` access to the exporter: it
 //!   holds an `Arc<Pipeline>` and the source provider.
-//! * **Pending media.** [`filmcraft_media::pending`] is a thread-local flag, set by web readers
+//! * **Pending media.** [`hopecut_pro_media::pending`] is a thread-local flag, set by web readers
 //!   (whose export never overlaps: wasm has no threads, so [`Exporter::overlapping`] is false and
 //!   every step is the sequential render-then-encode of before). The render of a batch takes the
 //!   flag after every frame, on whatever thread drew it, and a batch that saw it is discarded:
@@ -63,10 +63,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use filmcraft_isobmff::{Brand, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
-use filmcraft_project::{ItemId, Project};
-use filmcraft_render::SourceProvider;
-use filmcraft_time::FrameRate;
+use hopecut_pro_isobmff::{Brand, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use hopecut_pro_project::{ItemId, Project};
+use hopecut_pro_render::SourceProvider;
+use hopecut_pro_time::FrameRate;
 use rayon::prelude::*;
 
 use crate::audio_out::AudioOut;
@@ -135,7 +135,7 @@ fn render_batch(
         .into_par_iter()
         .map(|fi| {
             let frame = pipe.frame_for_encoder(fi, sources, accepts_gpu);
-            if filmcraft_media::pending::take() {
+            if hopecut_pro_media::pending::take() {
                 pending.store(true, Ordering::Relaxed);
             }
             if let (Some(prepare), Frame::Pixels(rgba, hdr)) = (prepare, &frame) {
@@ -237,9 +237,9 @@ pub fn timecode_track_supported(rate: FrameRate) -> bool {
     timecode_config(rate, false, "").is_some()
 }
 
-fn timecode_config(rate: FrameRate, drop_frame: bool, reel: &str) -> Option<filmcraft_isobmff::TimecodeConfig> {
+fn timecode_config(rate: FrameRate, drop_frame: bool, reel: &str) -> Option<hopecut_pro_isobmff::TimecodeConfig> {
     let rate = rate.sane();
-    Some(filmcraft_isobmff::TimecodeConfig {
+    Some(hopecut_pro_isobmff::TimecodeConfig {
         flags: u32::from(drop_frame) | 2,
         timescale: u32::try_from(rate.num).ok().filter(|n| *n > 0)?,
         frame_duration: u32::try_from(rate.den).ok().filter(|d| *d > 0)?,
@@ -265,7 +265,7 @@ fn make_venc(settings: &ExportSettings, w: u32, h: u32, rate: FrameRate) -> Resu
     pick_encoder(&video_factories().read().unwrap_or_else(|e| e.into_inner()).clone(), settings.video_format(), w, h, rate, settings)
 }
 
-/// What the report says when FilmCraft's own encoder runs where a hardware one was asked for (H.264
+/// What the report says when HopeCUT Pro's own encoder runs where a hardware one was asked for (H.264
 /// with Hardware encoding Auto) or declined the export (`declined`: which one and why). `None` when
 /// a hardware encoder runs, or none was asked for.
 fn software_fallback(settings: &ExportSettings, venc: &dyn VideoEncoder, declined: Option<String>) -> Option<String> {
@@ -340,7 +340,7 @@ impl Exporter {
         let hdr_out = hdr_output(pipe.working.is_hdr(), settings.sdr, settings.video_format(), crate::hdr_available);
         let mut settings = settings.clone();
         settings.signal = match (hdr_out, pipe.working) {
-            (true, filmcraft_color::WorkingSpace::Rec2100Pq) => ColorSignal::PQ,
+            (true, hopecut_pro_color::WorkingSpace::Rec2100Pq) => ColorSignal::PQ,
             (true, _) => ColorSignal::HLG,
             _ => ColorSignal::default(),
         };
@@ -623,7 +623,7 @@ impl Exporter {
             self.ahead = None;
             return Err(ExportError::Cancelled);
         }
-        let _ = filmcraft_media::pending::take();
+        let _ = hopecut_pro_media::pending::take();
         if !self.measured {
             if !self.settings.part_of_batch {
                 progress.set_status("Measuring loudness");
@@ -631,7 +631,7 @@ impl Exporter {
             let a = self.audio.as_mut().ok_or_else(|| ExportError::Encode("internal: the audio pipeline was not created".into()))?;
             let settings = &self.settings;
             timed(Stage::Loudness, || a.measure(settings, sources, &|| progress.cancel.load(Ordering::Relaxed)))?;
-            if filmcraft_media::pending::take() {
+            if hopecut_pro_media::pending::take() {
                 return Ok(Step::Pending);
             }
             *progress.loudness.lock().unwrap_or_else(|e| e.into_inner()) = a.loudness;
@@ -659,7 +659,7 @@ impl Exporter {
         }
         let finishing = web_time::Instant::now();
         let mixed = self.audio.as_mut().and_then(|a| a.rest(sources));
-        if filmcraft_media::pending::take() {
+        if hopecut_pro_media::pending::take() {
             return Ok(Step::Pending);
         }
         let unopened = self.mux.is_none() && self.mxf.is_none() && self.mkv.is_none();
@@ -830,7 +830,7 @@ impl Exporter {
             note_stage(Stage::Audio, t.elapsed());
         }
         // taken right here, on the thread that pulled, before other work can touch the flag
-        if filmcraft_media::pending::take() {
+        if hopecut_pro_media::pending::take() {
             return Ok(Encoded::Pending);
         }
         let mut mixed = mixed.into_iter();
@@ -872,7 +872,7 @@ impl Exporter {
                     // A device failure can prevent readback too. The usual pipeline can still
                     // render the picture on the CPU. Don't encode a pending source as a blank.
                     let pixels = self.pipe.cpu_frame(f, sources);
-                    if filmcraft_media::pending::take() {
+                    if hopecut_pro_media::pending::take() {
                         return Err(ExportError::Encode("source not ready after GPU readback failed".into()));
                     }
                     pixels
@@ -893,7 +893,7 @@ mod tests {
     pub(crate) fn a_resident_picture_reads_back_only_when_the_encoder_declines_it() {
         use std::sync::atomic::AtomicUsize;
 
-        use filmcraft_time::Tick;
+        use hopecut_pro_time::Tick;
 
         struct Picture {
             pixels: Option<Vec<u8>>,
@@ -952,8 +952,8 @@ mod tests {
 
         struct WrongPicture;
         impl crate::FrameRenderer for WrongPicture {
-            fn caps(&self) -> filmcraft_render::plan::DeviceCaps {
-                filmcraft_render::plan::DeviceCaps::ALL
+            fn caps(&self) -> hopecut_pro_render::plan::DeviceCaps {
+                hopecut_pro_render::plan::DeviceCaps::ALL
             }
 
             fn render(
@@ -961,10 +961,10 @@ mod tests {
                 _: &Project,
                 _: ItemId,
                 _: Tick,
-                _: filmcraft_render::RenderOptions,
+                _: hopecut_pro_render::RenderOptions,
                 _: &dyn SourceProvider,
-            ) -> Option<filmcraft_render::Image> {
-                Some(filmcraft_render::Image { w: 320, h: 180, px: [1.0, 0.0, 1.0, 1.0].repeat(320 * 180) })
+            ) -> Option<hopecut_pro_render::Image> {
+                Some(hopecut_pro_render::Image { w: 320, h: 180, px: [1.0, 0.0, 1.0, 1.0].repeat(320 * 180) })
             }
         }
         let expected = job.pipe.frame(job.f0 + 3, &sources).0;
@@ -984,7 +984,7 @@ mod tests {
     pub(crate) fn a_frame_the_renderer_already_drew_on_the_cpu_is_not_rendered_again() {
         use std::sync::atomic::AtomicUsize;
 
-        use filmcraft_time::Tick;
+        use hopecut_pro_time::Tick;
 
         static HANDED_OVER: AtomicUsize = AtomicUsize::new(0);
         static DRAWN_AGAIN: AtomicUsize = AtomicUsize::new(0);
@@ -992,8 +992,8 @@ mod tests {
 
         struct PlansOneImage;
         impl crate::FrameRenderer for PlansOneImage {
-            fn caps(&self) -> filmcraft_render::plan::DeviceCaps {
-                filmcraft_render::plan::DeviceCaps::ALL
+            fn caps(&self) -> hopecut_pro_render::plan::DeviceCaps {
+                hopecut_pro_render::plan::DeviceCaps::ALL
             }
 
             fn render(
@@ -1001,9 +1001,9 @@ mod tests {
                 _: &Project,
                 _: ItemId,
                 _: Tick,
-                _: filmcraft_render::RenderOptions,
+                _: hopecut_pro_render::RenderOptions,
                 _: &dyn SourceProvider,
-            ) -> Option<filmcraft_render::Image> {
+            ) -> Option<hopecut_pro_render::Image> {
                 DRAWN_AGAIN.fetch_add(1, Ordering::Relaxed);
                 None
             }
@@ -1013,7 +1013,7 @@ mod tests {
                 _: &Project,
                 _: ItemId,
                 _: Tick,
-                _: filmcraft_render::RenderOptions,
+                _: hopecut_pro_render::RenderOptions,
                 _: &dyn SourceProvider,
             ) -> Option<(usize, usize, Vec<u8>)> {
                 DRAWN_AGAIN.fetch_add(1, Ordering::Relaxed);
@@ -1025,7 +1025,7 @@ mod tests {
                 _: &Project,
                 _: ItemId,
                 _: Tick,
-                _: filmcraft_render::RenderOptions,
+                _: hopecut_pro_render::RenderOptions,
                 _: &dyn SourceProvider,
             ) -> Option<crate::GpuRgba8Render> {
                 HANDED_OVER.fetch_add(1, Ordering::Relaxed);
@@ -1112,7 +1112,7 @@ mod tests {
 
     impl VideoEncoder for Dummy {
         fn sample_entry(&self) -> SampleEntry {
-            SampleEntry::avc(filmcraft_isobmff::AvcConfig::default(), 0, 0)
+            SampleEntry::avc(hopecut_pro_isobmff::AvcConfig::default(), 0, 0)
         }
         fn timescale(&self) -> u32 {
             1
@@ -1146,7 +1146,7 @@ mod tests {
     }
 
     /// A factory that *fails* must not stop the walk: the next factory may be the one that can
-    /// take the export. For H.264 that is FilmCraft's own encoder, and for H.265 it is a second
+    /// take the export. For H.264 that is HopeCUT Pro's own encoder, and for H.265 it is a second
     /// hardware encoder, because there is no software H.265 encoder at all.
     #[test]
     fn a_failing_factory_does_not_stop_the_walk() {

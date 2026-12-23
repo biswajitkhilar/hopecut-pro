@@ -8,10 +8,10 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, builder, demo_session, driver, start};
-use craft::host::{Files, PickKind, Picked, ScriptedFiles};
-use filmcraft_engine::project::{ClipId, Label};
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::state::Mode;
+use webyt::host::{Files, PickKind, Picked, ScriptedFiles};
+use hopecut_pro_engine::project::{ClipId, Label};
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::state::Mode;
 use serde_json::{Value, json};
 
 driver! {
@@ -24,11 +24,11 @@ impl Driver {
         let files = Arc::new(ScriptedFiles::held());
         let installed = files.clone();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(demo_session(), &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(demo_session(), &egui::Context::default()).with_control(rx);
         let harness = builder().build_eframe(move |cc| {
-            let mut services = filmcraft_ui_egui::framework::HostServices::headless();
+            let mut services = hopecut_pro_ui_egui::framework::HostServices::headless();
             services.files = installed;
-            filmcraft_ui_egui::framework::install_headless_with(&cc.egui_ctx, Arc::new(craft::window::system::NoWindows), services);
+            hopecut_pro_ui_egui::framework::install_headless_with(&cc.egui_ctx, Arc::new(webyt::window::system::NoWindows), services);
             app
         });
         start(Self { harness, tx, files })

@@ -1,6 +1,6 @@
 //! Tests of the panel commands (`panels`): Events log, Metadata edits with undo.
 
-use filmcraft_project::{ItemId, Label};
+use hopecut_pro_project::{ItemId, Label};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -70,8 +70,8 @@ fn metadata_edits_are_undoable_and_saved_in_the_project() {
     }
     assert_eq!(s.history.undo.len(), n);
     // saved in the project file and read back
-    let bytes = filmcraft_format::encode(&s.project, false);
-    let back = filmcraft_format::decode(&bytes).unwrap().project;
+    let bytes = hopecut_pro_format::encode(&s.project, false);
+    let back = hopecut_pro_format::decode(&bytes).unwrap().project;
     assert_eq!(back.item(id).unwrap().metadata["Scene"], "12");
 }
 
@@ -171,7 +171,7 @@ fn events_report_background_jobs() {
     s.poll_persistence();
     assert_eq!(s.log.entries.iter().filter(|e| e.message.starts_with("Started:")).count(), 3);
     *a.result.lock().unwrap() =
-        Some(Ok(filmcraft_export::Report { path: "a.mp4".into(), frames: 1, seconds: 0.1, bytes: 1, render_fps: 10.0, ..Default::default() }));
+        Some(Ok(hopecut_pro_export::Report { path: "a.mp4".into(), frames: 1, seconds: 0.1, bytes: 1, render_fps: 10.0, ..Default::default() }));
     *b.result.lock().unwrap() = Some(Err("disk full".into()));
     c.progress.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
     *c.result.lock().unwrap() = Some(Err("cancelled".into()));
@@ -198,7 +198,7 @@ fn events_show_a_finished_exports_warnings() {
         let job = crate::Job::new(911, "Export a.mp4".into(), crate::JobKind::Export);
         s.jobs.push(job.clone());
         let warnings: Vec<String> = warnings.into_iter().map(String::from).collect();
-        let report = filmcraft_export::Report { path: "a.mp4".into(), encoder: Some("software".into()), warnings: warnings.clone(), ..Default::default() };
+        let report = hopecut_pro_export::Report { path: "a.mp4".into(), encoder: Some("software".into()), warnings: warnings.clone(), ..Default::default() };
         *job.result.lock().unwrap() = Some(Ok(report));
         let l = s.execute("events.list", json!({})).unwrap();
         let msgs: Vec<(String, String)> = l["entries"]
@@ -234,12 +234,12 @@ fn project_notes_are_saved_and_typing_is_one_undo_step() {
     assert_eq!(r["changed"], json!(false));
     assert_eq!(s.history.undo.len(), undo0 + 1);
 
-    let loaded = filmcraft_format::decode(&filmcraft_format::encode(&s.project, false)).unwrap();
+    let loaded = hopecut_pro_format::decode(&hopecut_pro_format::encode(&s.project, false)).unwrap();
     assert_eq!(loaded.project.notes, "To do: fix the logo at 00:01:02:03");
     // an older file without notes still loads, with none
-    let mut doc: Value = serde_json::from_slice(&filmcraft_format::encode(&filmcraft_project::Project::new("old"), false)).unwrap();
+    let mut doc: Value = serde_json::from_slice(&hopecut_pro_format::encode(&hopecut_pro_project::Project::new("old"), false)).unwrap();
     doc["schema_version"] = json!(14);
-    assert_eq!(filmcraft_format::decode(&serde_json::to_vec(&doc).unwrap()).unwrap().project.notes, "");
+    assert_eq!(hopecut_pro_format::decode(&serde_json::to_vec(&doc).unwrap()).unwrap().project.notes, "");
 
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.notes, "");

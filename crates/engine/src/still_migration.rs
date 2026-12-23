@@ -18,8 +18,8 @@
 
 use std::collections::HashSet;
 
-use filmcraft_media::MediaKind;
-use filmcraft_project::{ItemId, ItemKind, Param, ParamValue, Project, TrackKind};
+use hopecut_pro_media::MediaKind;
+use hopecut_pro_project::{ItemId, ItemKind, Param, ParamValue, Project, TrackKind};
 use image::metadata::Orientation;
 
 use crate::{MediaPool, Services};

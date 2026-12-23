@@ -32,11 +32,11 @@ body:
   - type: textarea
     id: environment
     attributes:
-      label: FilmCraft version and system information
+      label: HopeCUT Pro version and system information
       description: |
         You can paste a report from Help > System Info > Copy.
-        If FilmCraft won’t start or you’re using the web app, share any versions you know for FilmCraft, your operating system, or your browser.
-      placeholder: "Optional. For example, FilmCraft 0.21.1, Windows 11 24H2 (x64)"
+        If HopeCUT Pro won’t start or you’re using the web app, share any versions you know for HopeCUT Pro, your operating system, or your browser.
+      placeholder: "Optional. For example, HopeCUT Pro 0.21.1, Windows 11 24H2 (x64)"
   - type: dropdown
     id: build
     attributes:

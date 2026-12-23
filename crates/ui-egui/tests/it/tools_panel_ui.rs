@@ -2,11 +2,11 @@
 //! workspace saved at the old width takes the new one, and a wider panel fits as many tools in a row as it has room for.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, with_snapshots};
-use craft::behavior::dock::{Node, SplitSize};
-use craft::behavior::flow::Axis;
+use webyt::behavior::dock::{Node, SplitSize};
+use webyt::behavior::flow::Axis;
 use egui::{Event, Modifiers, PointerButton, Rect};
-use filmcraft_ui_egui::dock::{Layout, PanelKind};
-use filmcraft_ui_egui::state::Tool;
+use hopecut_pro_ui_egui::dock::{Layout, PanelKind};
+use hopecut_pro_ui_egui::state::Tool;
 use serde_json::json;
 use std::path::Path;
 
@@ -124,7 +124,7 @@ fn a_tool_wraps_only_when_the_row_above_has_no_room_for_it() {
 /// The Tools panel's width when the app reopens on the preferences it saved with the panel `width` points wide, after
 /// `change` is made to them.
 fn reopened_width(name: &str, width: f32, change: impl Fn(&mut serde_json::Value)) -> f32 {
-    let data = std::env::temp_dir().join(format!("filmcraft-tools-{name}-{}", std::process::id()));
+    let data = std::env::temp_dir().join(format!("hopecut-pro-tools-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&data);
     std::fs::create_dir_all(&data).unwrap();
     let mut d = Driver::launch(&data);

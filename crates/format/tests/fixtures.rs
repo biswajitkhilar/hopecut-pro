@@ -1,8 +1,8 @@
 //! Old project files keep opening: hand-made fixtures of every past schema are upgraded on load.
 
-use filmcraft_format::{FormatError, SCHEMA_VERSION, decode, encode};
-use filmcraft_project::{ClipId, ItemId, ItemKind, Project};
-use filmcraft_time::Tick;
+use hopecut_pro_format::{FormatError, SCHEMA_VERSION, decode, encode};
+use hopecut_pro_project::{ClipId, ItemId, ItemKind, Project};
+use hopecut_pro_time::Tick;
 
 fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)).unwrap()
@@ -70,19 +70,19 @@ fn legacy_audio_field_becomes_primary_stream_and_clip_defaults_to_zero() {
 fn hostile_audio_stream_counts_and_indices_are_repaired_not_rejected() {
     let mut p = decode(&fixture("v1-edit.fcproj")).unwrap().project;
     let seq = ItemId(21);
-    for bad in [filmcraft_media::MAX_AUDIO_STREAMS, usize::MAX] {
+    for bad in [hopecut_pro_media::MAX_AUDIO_STREAMS, usize::MAX] {
         p.sequence_mut(seq).unwrap().audio_tracks[0].items[0].audio_stream = bad;
         let loaded = decode(&encode(&p, false)).unwrap().project;
         assert_eq!(loaded.sequence(seq).unwrap().audio_tracks[0].items[0].audio_stream, 0);
     }
-    p.sequence_mut(seq).unwrap().audio_tracks[0].items[0].audio_stream = filmcraft_media::MAX_AUDIO_STREAMS - 1;
+    p.sequence_mut(seq).unwrap().audio_tracks[0].items[0].audio_stream = hopecut_pro_media::MAX_AUDIO_STREAMS - 1;
     let loaded = decode(&encode(&p, false)).unwrap().project;
-    assert_eq!(loaded.sequence(seq).unwrap().audio_tracks[0].items[0].audio_stream, filmcraft_media::MAX_AUDIO_STREAMS - 1, "in range: kept");
+    assert_eq!(loaded.sequence(seq).unwrap().audio_tracks[0].items[0].audio_stream, hopecut_pro_media::MAX_AUDIO_STREAMS - 1, "in range: kept");
     let media = p.item_mut(ItemId(5)).unwrap().as_media_mut().unwrap();
     let stream = media.info.audio_streams[0].clone();
-    media.info.audio_streams.resize(filmcraft_media::MAX_AUDIO_STREAMS + 1, stream);
+    media.info.audio_streams.resize(hopecut_pro_media::MAX_AUDIO_STREAMS + 1, stream);
     let loaded = decode(&encode(&p, false)).unwrap().project;
-    assert_eq!(loaded.item(ItemId(5)).unwrap().as_media().unwrap().info.audio_streams.len(), filmcraft_media::MAX_AUDIO_STREAMS);
+    assert_eq!(loaded.item(ItemId(5)).unwrap().as_media().unwrap().info.audio_streams.len(), hopecut_pro_media::MAX_AUDIO_STREAMS);
 }
 
 /// Unsupported codecs are reported as zero dimensions; keep that marker so such projects still
@@ -149,7 +149,7 @@ fn future_schema_is_refused_with_a_clear_error() {
     v["version"] = 99.into();
     let e = decode(&serde_json::to_vec(&v).unwrap()).unwrap_err();
     assert!(matches!(e, FormatError::TooNew { found: 99, .. }), "{e}");
-    assert!(e.to_string().contains("Update FilmCraft"));
+    assert!(e.to_string().contains("Update HopeCUT Pro"));
 }
 
 /// Build a project with `n` clips (half video, half linked audio) on 4+4 tracks.
@@ -169,10 +169,10 @@ pub fn big_project(n: usize) -> Project {
     let mut vt = seq.video_tracks[0].clone();
     let mut at = seq.audio_tracks[0].clone();
     for k in 1..4 {
-        vt.id = filmcraft_project::TrackId(500 + k);
+        vt.id = hopecut_pro_project::TrackId(500 + k);
         vt.name = format!("Video {}", k + 1);
         seq.video_tracks.push(vt.clone());
-        at.id = filmcraft_project::TrackId(600 + k);
+        at.id = hopecut_pro_project::TrackId(600 + k);
         at.name = format!("Audio {}", k + 1);
         seq.audio_tracks.push(at.clone());
     }
@@ -221,9 +221,9 @@ fn large_project_roundtrip_and_timing() {
     let decode_ms = t0.elapsed().as_secs_f64() * 1000.0;
     assert_eq!(back.project, p);
     let t0 = std::time::Instant::now();
-    let dir = std::env::temp_dir().join(format!("filmcraft-big-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-big-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    filmcraft_format::atomic_write(&dir.join("big.fcproj"), &compact).unwrap();
+    hopecut_pro_format::atomic_write(&dir.join("big.fcproj"), &compact).unwrap();
     let write_ms = t0.elapsed().as_secs_f64() * 1000.0;
     std::fs::remove_dir_all(&dir).unwrap();
     println!(
@@ -240,8 +240,8 @@ fn v8_loads_without_transcripts_and_v9_roundtrips_them() {
     assert!(l.migrated());
     assert!(l.project.transcripts.is_empty());
     let mut p = l.project;
-    let mut t = filmcraft_project::Transcript { language: "en".into(), source: "manual".into(), ..Default::default() };
-    t.words.push(filmcraft_project::Word::new("Hello", Tick(0), Tick(1000)));
+    let mut t = hopecut_pro_project::Transcript { language: "en".into(), source: "manual".into(), ..Default::default() };
+    t.words.push(hopecut_pro_project::Word::new("Hello", Tick(0), Tick(1000)));
     t.words[0].speaker = Some(0);
     t.normalize();
     p.transcripts.insert(ItemId(7), std::sync::Arc::new(t));
@@ -263,7 +263,7 @@ fn v11_minimal_loads_without_graphics_design_data() {
     let p = &l.project;
     assert_eq!(p.name, "Before Graphics Templates");
     assert!(p.source_graphics.is_empty());
-    assert!(p.root.find_bin(filmcraft_project::BinId(1)).is_some());
+    assert!(p.root.find_bin(hopecut_pro_project::BinId(1)).is_some());
     let again = decode(&encode(p, true)).unwrap();
     assert_eq!(again.schema_version, SCHEMA_VERSION);
     const { assert!(SCHEMA_VERSION >= 12) };
@@ -283,7 +283,7 @@ fn v10_minimal_loads_with_m3_11_defaults() {
     assert_eq!((p.settings.title_safe, p.settings.action_safe), ((20.0, 20.0), (10.0, 10.0)));
     assert_eq!(p.settings.capture_format, "DV");
     assert_eq!(p.settings.scratch, Default::default());
-    assert!(p.root.find_bin(filmcraft_project::BinId(1)).is_some());
+    assert!(p.root.find_bin(hopecut_pro_project::BinId(1)).is_some());
     let again = decode(&encode(p, true)).unwrap();
     assert_eq!(again.schema_version, SCHEMA_VERSION);
     assert_eq!(&again.project, p);
@@ -298,7 +298,7 @@ fn v15_dng_item_loads_without_raw_settings() {
     assert!(l.migrated());
     let p = &l.project;
     assert_eq!(p.name, "Before Raw Settings");
-    let m = p.item(filmcraft_project::ItemId(1)).and_then(|i| i.as_media()).unwrap();
+    let m = p.item(hopecut_pro_project::ItemId(1)).and_then(|i| i.as_media()).unwrap();
     assert_eq!(m.interpret.raw, None);
     assert_eq!(m.interpret.par, Some((1, 1)));
     assert_eq!(m.info.video.as_ref().unwrap().codec, "DNG sequence");
@@ -313,7 +313,7 @@ fn v15_dng_item_loads_without_raw_settings() {
 /// Raw settings round-trip through the current schema.
 #[test]
 fn raw_settings_roundtrip() {
-    use filmcraft_media::raw::{DemosaicQuality, RawSettings, WhiteBalance};
+    use hopecut_pro_media::raw::{DemosaicQuality, RawSettings, WhiteBalance};
     let mut p = decode(&fixture("v15-dng.fcproj")).unwrap().project;
     let s = RawSettings {
         white_balance: WhiteBalance::Custom { temperature: 3200.0, tint: 12.5 },
@@ -321,9 +321,9 @@ fn raw_settings_roundtrip() {
         demosaic: DemosaicQuality::Fast,
         ..Default::default()
     };
-    p.item_mut(filmcraft_project::ItemId(1)).and_then(|i| i.as_media_mut()).unwrap().interpret.raw = Some(s);
+    p.item_mut(hopecut_pro_project::ItemId(1)).and_then(|i| i.as_media_mut()).unwrap().interpret.raw = Some(s);
     let l = decode(&encode(&p, false)).unwrap();
-    assert_eq!(l.project.item(filmcraft_project::ItemId(1)).and_then(|i| i.as_media()).unwrap().interpret.raw, Some(s));
+    assert_eq!(l.project.item(hopecut_pro_project::ItemId(1)).and_then(|i| i.as_media()).unwrap().interpret.raw, Some(s));
 }
 
 /// #2809: `next_id` is read from the file, and nothing raised it past the ids already in it. A file
@@ -332,7 +332,7 @@ fn raw_settings_roundtrip() {
 /// the loader forgets fails here.
 #[test]
 fn next_id_is_raised_past_every_id_in_the_file() {
-    use filmcraft_project::{
+    use hopecut_pro_project::{
         BinId, Camera, Caption, CaptionFormat, CaptionTrack, Label, Marker, MarkerId, MarkerKind, MergedClip, MulticamSource, Narration, ProjectLut, SearchBin,
         Track, TrackId, TrackKind, TrackSend, Transition, TransitionId,
     };
@@ -439,7 +439,7 @@ fn next_id_is_raised_past_every_id_in_the_file() {
         (
             "subclip's parent",
             Box::new(|p| {
-                let range = filmcraft_time::TimeRange::new(Tick::ZERO, Tick(1));
+                let range = hopecut_pro_time::TimeRange::new(Tick::ZERO, Tick(1));
                 p.add_item("Subclip", Label::Iris, ItemKind::Subclip { parent: ItemId(BIG), range, restrict_trims: false }, None);
             }),
         ),
@@ -497,7 +497,7 @@ fn a_new_item_never_replaces_one_from_a_file_with_a_stale_next_id() {
     let mut p = decode(&encode(&p, false)).unwrap().project;
     let before = p.items.len();
     let kind = p.item(ItemId(5)).unwrap().kind.clone();
-    let new = p.add_item("Copy", filmcraft_project::Label::Iris, kind, None);
+    let new = p.add_item("Copy", hopecut_pro_project::Label::Iris, kind, None);
     assert_ne!(new, ItemId(5));
     assert_eq!(p.items.len(), before + 1, "a new item replaced an old one");
     assert_eq!(p.item(ItemId(5)).unwrap().name, "Ocean_Sunset.mp4");
@@ -511,7 +511,7 @@ fn a_new_item_never_replaces_one_from_a_file_with_a_stale_next_id() {
 /// wrapping to 0 (release) on the first new item.
 #[test]
 fn an_exhausted_id_space_is_refused_on_load() {
-    use filmcraft_project::MarkerId;
+    use hopecut_pro_project::MarkerId;
     let base = decode(&fixture("v1-edit.fcproj")).unwrap().project;
     let mut p = base.clone();
     p.sequence_mut(ItemId(21)).unwrap().markers[0].id = MarkerId(u64::MAX);

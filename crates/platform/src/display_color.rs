@@ -1,6 +1,6 @@
 //! The colour space of the window's picture, for the operating system's colour management.
 //!
-//! FilmCraft draws sRGB-encoded BT.709 pixels (the GPU resolve applies the sRGB curve; egui's UI
+//! HopeCUT Pro draws sRGB-encoded BT.709 pixels (the GPU resolve applies the sRGB curve; egui's UI
 //! colours are sRGB). On macOS the window's `CAMetalLayer` has no colour space unless one is set,
 //! and an untagged layer is shown without colour matching: its values go to the display as they
 //! are, so on a wide-gamut (Display P3) screen BT.709 red is shown as P3 red, oversaturated
@@ -18,7 +18,7 @@
 //! binding.
 
 /// Tag the Metal layers of the app's windows that have no colour space with sRGB, so macOS colour
-/// matches FilmCraft's picture to each display. Returns how many layers it tagged; elsewhere (and
+/// matches HopeCUT Pro's picture to each display. Returns how many layers it tagged; elsewhere (and
 /// off the main thread) it does nothing.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]

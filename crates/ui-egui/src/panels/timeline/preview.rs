@@ -3,15 +3,15 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use craft::behavior::EditEvent;
-use craft::timeline::ui::{LineOwner, TimelineEdit, ValueLineEdit};
-use craft::timeline::{ClipEdge, ClipEdit, ClipId as FwClip, TrimKind};
-use filmcraft_project::mixer::{FADER_MIN_DB, LANE_VOLUME};
-use filmcraft_project::{ClipId, ItemId, Sequence, TrackId, TrackItem, TrackKind, TransitionId};
-use filmcraft_time::Tick;
+use webyt::behavior::EditEvent;
+use webyt::timeline::ui::{LineOwner, TimelineEdit, ValueLineEdit};
+use webyt::timeline::{ClipEdge, ClipEdit, ClipId as FwClip, TrimKind};
+use hopecut_pro_project::mixer::{FADER_MIN_DB, LANE_VOLUME};
+use hopecut_pro_project::{ClipId, ItemId, Sequence, TrackId, TrackItem, TrackKind, TransitionId};
+use hopecut_pro_time::Tick;
 use serde_json::Value;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::mixer::{FADER_RANGE, FADER_SCALE, FLOOR_LABEL};
 use crate::panels::timeline_volume::VolumesDrag;
 use crate::panels::{slip_monitor, timeline_automation};
@@ -69,10 +69,10 @@ fn app_clip(c: FwClip) -> ClipId {
     ClipId(c.0)
 }
 
-fn engine_edge(edge: ClipEdge) -> filmcraft_edit::Edge {
+fn engine_edge(edge: ClipEdge) -> hopecut_pro_edit::Edge {
     match edge {
-        ClipEdge::In => filmcraft_edit::Edge::In,
-        ClipEdge::Out => filmcraft_edit::Edge::Out,
+        ClipEdge::In => hopecut_pro_edit::Edge::In,
+        ClipEdge::Out => hopecut_pro_edit::Edge::Out,
     }
 }
 
@@ -93,7 +93,7 @@ impl Preview {
     /// The preview after folding this frame's `edits` into it: an `Update` sets the preview of its
     /// gesture, a `Commit`, `Cancel` or one-step `Set` ends it. A pass without gesture edits
     /// leaves it as it was. The caller assigns `app.tl.preview = app.tl.preview.next(app, &edits)`.
-    pub(crate) fn next(&self, app: &FilmcraftApp, edits: &[TimelineEdit]) -> Preview {
+    pub(crate) fn next(&self, app: &HopeCutApp, edits: &[TimelineEdit]) -> Preview {
         let mut next = self.clone();
         for edit in edits {
             match edit {
@@ -168,7 +168,7 @@ impl Preview {
 }
 
 impl LineGesture {
-    fn of(app: &FilmcraftApp, owner: LineOwner, edit: &ValueLineEdit) -> Self {
+    fn of(app: &HopeCutApp, owner: LineOwner, edit: &ValueLineEdit) -> Self {
         let position = match edit {
             ValueLineEdit::Level { position, .. } | ValueLineEdit::MoveKey { position, .. } | ValueLineEdit::AddKey { position, .. } => Some(*position),
             _ => None,
@@ -190,7 +190,7 @@ impl LineGesture {
 /// The tip of a drag on `owner`'s line at `position`: the value there, in the line's own mapping. A clip's volume line
 /// and a track's level lanes (volume, sends) read in dB with two decimals and the fader's floor label; a track's other
 /// lanes read the lane's value with two decimals, as production's lane tip did.
-fn line_tip(app: &FilmcraftApp, owner: LineOwner, position: f32) -> Option<String> {
+fn line_tip(app: &HopeCutApp, owner: LineOwner, position: f32) -> Option<String> {
     let level = |db: f64| {
         let db = if db <= FADER_MIN_DB { FLOOR_LABEL.to_owned() } else { format!("{db:+.2}") };
         tlf!("{db} dB", db)
@@ -209,7 +209,7 @@ fn line_tip(app: &FilmcraftApp, owner: LineOwner, position: f32) -> Option<Strin
 
 impl ClipGesture {
     /// The preview of one `Update` of a clip drag.
-    fn of(app: &FilmcraftApp, edit: &ClipEdit) -> Self {
+    fn of(app: &HopeCutApp, edit: &ClipEdit) -> Self {
         let mut g = ClipGesture { running: true, ..ClipGesture::default() };
         let Some(seq) = app.session.active_sequence() else { return g };
         match edit {
@@ -273,14 +273,14 @@ impl ClipGesture {
             ClipEdit::Roll { left, right, delta } => {
                 let (left, right) = (&app_clip(*left), &app_clip(*right));
                 // a roll stops where the engine's roll does, as the commit
-                let delta = &filmcraft_engine::commands::roll_delta(&app.session, *left, *right, *delta).unwrap_or(*delta);
-                let pairs = filmcraft_engine::commands::linked_roll_pairs(seq, *left, *right, app.session.state.linked_selection);
+                let delta = &hopecut_pro_engine::commands::roll_delta(&app.session, *left, *right, *delta).unwrap_or(*delta);
+                let pairs = hopecut_pro_engine::commands::linked_roll_pairs(seq, *left, *right, app.session.state.linked_selection);
                 for (pl, pr) in pairs {
                     if let Some((_, l)) = seq.find_item(pl) {
-                        g.edge_moved(l, filmcraft_edit::Edge::Out, *delta);
+                        g.edge_moved(l, hopecut_pro_edit::Edge::Out, *delta);
                     }
                     if let Some((_, r)) = seq.find_item(pr) {
-                        g.edge_moved(r, filmcraft_edit::Edge::In, *delta);
+                        g.edge_moved(r, hopecut_pro_edit::Edge::In, *delta);
                     }
                 }
                 g.deltas.push((*left, *delta));
@@ -319,14 +319,14 @@ impl ClipGesture {
         g
     }
 
-    fn partners(app: &FilmcraftApp, clip: ClipId, linked: bool) -> Vec<ClipId> {
-        if linked { filmcraft_engine::commands::with_links(&app.session, &[clip]) } else { vec![clip] }
+    fn partners(app: &HopeCutApp, clip: ClipId, linked: bool) -> Vec<ClipId> {
+        if linked { hopecut_pro_engine::commands::with_links(&app.session, &[clip]) } else { vec![clip] }
     }
 
     /// The item as the edge move leaves it, and its place in the preview.
-    fn edge_moved(&mut self, it: &TrackItem, edge: filmcraft_edit::Edge, delta: Tick) {
+    fn edge_moved(&mut self, it: &TrackItem, edge: hopecut_pro_edit::Edge, delta: Tick) {
         let mut e = it.clone();
-        filmcraft_edit::move_edge(&mut e, edge, delta, true);
+        hopecut_pro_edit::move_edge(&mut e, edge, delta, true);
         self.spans.insert(e.id, (e.start, e.duration, None));
         self.items.insert(e.id, e);
     }
@@ -361,8 +361,8 @@ impl ClipGesture {
 
 #[cfg(test)]
 mod tests {
-    use craft::behavior::{GestureId, Mixed};
-    use filmcraft_time::TICKS_PER_SECOND;
+    use webyt::behavior::{GestureId, Mixed};
+    use hopecut_pro_time::TICKS_PER_SECOND;
 
     use super::*;
 
@@ -371,18 +371,18 @@ mod tests {
         FwClip(c.0)
     }
 
-    fn demo() -> (FilmcraftApp, Sequence) {
-        let mut s = filmcraft_engine::Session::default();
+    fn demo() -> (HopeCutApp, Sequence) {
+        let mut s = hopecut_pro_engine::Session::default();
         s.execute("file.openDemoProject", serde_json::json!({})).unwrap();
         let seq = s.active_sequence().unwrap().clone();
-        (FilmcraftApp::new(s, &egui::Context::default()), seq)
+        (HopeCutApp::new(s, &egui::Context::default()), seq)
     }
 
     fn music(seq: &Sequence) -> TrackItem {
         seq.audio_tracks.iter().flat_map(|t| &t.items).find(|i| i.name.contains("Ambient")).unwrap().clone()
     }
 
-    fn update(app: &FilmcraftApp, edit: ClipEdit) -> Preview {
+    fn update(app: &HopeCutApp, edit: ClipEdit) -> Preview {
         Preview::default().next(app, &[TimelineEdit::Clip(EditEvent::update(GestureId::new(1), edit))])
     }
 
@@ -441,7 +441,7 @@ mod tests {
         let p = update(&app, ClipEdit::Slip { clip: fw_clip(clip.id), delta });
         assert!(p.slip().is_some() && p.tip().is_some());
         assert!(p.span(clip.id).is_none(), "nothing moves or changes length");
-        let partners = filmcraft_engine::commands::with_links(&app.session, &[clip.id]);
+        let partners = hopecut_pro_engine::commands::with_links(&app.session, &[clip.id]);
         let sound: Vec<ClipId> = partners.iter().copied().filter(|c| seq.audio_tracks.iter().any(|t| t.item(*c).is_some())).collect();
         assert!(!sound.is_empty(), "the demo clip has linked sound");
         for c in &sound {
@@ -475,17 +475,17 @@ mod tests {
     fn a_track_lines_tip_reads_its_own_lanes_value() {
         let (mut app, seq) = demo();
         let track = seq.audio_tracks[0].id;
-        let owner = LineOwner::Track(craft::timeline::TrackId(track.0));
+        let owner = LineOwner::Track(webyt::timeline::TrackId(track.0));
         let volume = line_tip(&app, owner, 0.8).expect("a volume tip");
         assert!(volume.contains("dB"), "the volume lane reads in dB: {volume}");
         assert_eq!(Some(volume), line_tip(&app, LineOwner::Clip(fw_clip(seq.audio_tracks[0].items[0].id)), 0.8), "as a clip's volume line");
 
-        app.ui.timeline.track_lanes.insert(track.0, filmcraft_project::mixer::LANE_PAN.to_owned());
+        app.ui.timeline.track_lanes.insert(track.0, hopecut_pro_project::mixer::LANE_PAN.to_owned());
         let pan = line_tip(&app, owner, 0.75).expect("a pan tip");
         assert!(!pan.contains("dB"), "the pan lane is no level: {pan}");
         let read: f64 = pan.parse().unwrap_or_else(|_| panic!("the pan tip is the lane's value: {pan}"));
         let tr = app.session.active_sequence().unwrap().track(track).unwrap();
-        assert!((read - timeline_automation::denorm(tr, filmcraft_project::mixer::LANE_PAN, 0.75)).abs() < 0.01, "the value at the position: {pan}");
+        assert!((read - timeline_automation::denorm(tr, hopecut_pro_project::mixer::LANE_PAN, 0.75)).abs() < 0.01, "the value at the position: {pan}");
     }
 
     #[test]
@@ -499,7 +499,7 @@ mod tests {
         let commit = TimelineEdit::Clip(EditEvent::commit(id, Mixed::from(edit.clone()), edit.clone()));
         let ended = running.next(&app, &[commit]);
         assert!(!ended.is_running() && ended.span(music.id).is_none() && ended.item(music.id).is_none() && ended.tip().is_none());
-        let cancel = TimelineEdit::Clip(EditEvent::cancel(id, craft::behavior::CancelReason::Escape, Some(Mixed::from(edit))));
+        let cancel = TimelineEdit::Clip(EditEvent::cancel(id, webyt::behavior::CancelReason::Escape, Some(Mixed::from(edit))));
         let ended = running.next(&app, &[cancel]);
         assert!(!ended.is_running() && ended.span(music.id).is_none());
     }

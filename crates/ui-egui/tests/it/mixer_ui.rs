@@ -1,15 +1,15 @@
 //! Headless UI tests of the Audio Track Mixer, Audio Clip Mixer and timeline track keyframes: the
-//! real `FilmcraftApp` under `egui_kittest`, driven by automation id and by frame-by-frame pointer
+//! real `HopeCutApp` under `egui_kittest`, driven by automation id and by frame-by-frame pointer
 //! input (a fader drag spans several frames, as with a mouse).
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write PNGs
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write PNGs
 //! there (`mixer-*.png`); without it no GPU is needed.
 
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, build, builder, demo_session, driver, save_snapshot, start, with_snapshots};
 use egui_kittest::kittest::Queryable as _;
-use filmcraft_ui_egui::{FilmcraftApp, playback_mix};
+use hopecut_pro_ui_egui::{HopeCutApp, playback_mix};
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -22,7 +22,7 @@ impl Driver {
     fn demo_with_step_dt(step_dt: Option<f32>) -> Self {
         let session = demo_session();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         let mut b = builder();
         if let Some(dt) = step_dt {
             b = b.with_step_dt(dt);
@@ -69,7 +69,7 @@ impl Driver {
 
 #[test]
 fn track_mixer_controls_by_id_and_by_drag() {
-    use filmcraft_project::mixer::LANE_VOLUME;
+    use hopecut_pro_project::mixer::LANE_VOLUME;
     let mut d = Driver::demo();
     d.ok("ui.set", json!({"workspace": "Audio"}));
     d.frames(3);
@@ -234,7 +234,7 @@ fn paused_meters_repaint_without_input_and_settle_after_release() {
 /// automation when the pass ends and returns from where it was let go.
 #[test]
 fn timeline_mix_drag_during_playback_is_one_gesture() {
-    use filmcraft_project::mixer::{LANE_VOLUME, MASTER_STRIP};
+    use hopecut_pro_project::mixer::{LANE_VOLUME, MASTER_STRIP};
     let mut d = Driver::demo();
     let mix = |d: &mut Driver| d.harness.state().session.active_sequence().unwrap().master_volume_db;
     d.frames(2);
@@ -295,12 +295,12 @@ fn a_clicked_pan_readout_takes_the_typed_value_in_place_of_its_own() {
 /// playhead, and its menu's Delete removes the clicked track's keyframe.
 #[test]
 fn track_keyframe_line_edits_reach_the_track_they_are_on() {
-    use filmcraft_project::mixer::LANE_VOLUME;
+    use hopecut_pro_project::mixer::LANE_VOLUME;
     let mut d = Driver::demo();
     d.ok("ui.set", json!({"workspace": "Audio"}));
     d.frames(3);
     d.exec("mixer.setStrip", json!({"strip": "A2", "name": "Mix"}));
-    let sec = |s: f64| filmcraft_time::Tick::from_seconds_f64(s).0;
+    let sec = |s: f64| hopecut_pro_time::Tick::from_seconds_f64(s).0;
     for (strip, t) in [("A2", 1.0), ("A2", 3.0), ("Mix", 1.0), ("Mix", 3.0)] {
         d.exec("mixer.setKeyframe", json!({"strip": strip, "time": sec(t), "value": -10.0}));
     }
@@ -358,7 +358,7 @@ fn track_keyframe_line_edits_reach_the_track_they_are_on() {
 /// keyframes for it when it stops.
 #[test]
 fn escape_during_a_fader_drag_in_a_touch_pass_records_nothing() {
-    use filmcraft_project::mixer::LANE_VOLUME;
+    use hopecut_pro_project::mixer::LANE_VOLUME;
     let mut d = Driver::demo();
     d.ok("ui.set", json!({"workspace": "Audio"}));
     d.frames(3);

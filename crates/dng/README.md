@@ -1,4 +1,4 @@
-# filmcraft-dng
+# hopecut-pro-dng
 
 Clean-room DNG and CinemaDNG camera RAW decoder in pure Rust. Layer L0: depends on `thiserror`,
 `image` (its baseline JPEG decoder only, for lossy JPEG DNG; the workspace already uses it in
@@ -28,17 +28,17 @@ when it is installed, never linked.
 ## API
 
 ```rust
-if filmcraft_dng::sniff(&bytes) {
-    let dng = filmcraft_dng::Dng::parse(&bytes)?;
+if hopecut_pro_dng::sniff(&bytes) {
+    let dng = hopecut_pro_dng::Dng::parse(&bytes)?;
     let info = dng.info()?;     // size after crop, bits, CFA or LinearRaw, frame rate, time code, camera, reel
     let raw = dng.raw()?;       // the stored samples (u16), bit-exact
     let img = dng.develop()?;   // linear Rec. 709 RGBA f32 (alpha 1), info.width × info.height
 }
-let img = filmcraft_dng::decode(&bytes)?; // parse + develop
+let img = hopecut_pro_dng::decode(&bytes)?; // parse + develop
 // raw settings: white balance (as shot or temperature / tint), exposure, highlights, demosaic
 // quality, output space, and a target size for a reduced-resolution fast path
-let o = filmcraft_dng::ProcessOptions { exposure: 0.5, ..Default::default() };
-let img = filmcraft_dng::decode_with(&bytes, &o)?;
+let o = hopecut_pro_dng::ProcessOptions { exposure: 0.5, ..Default::default() };
+let img = hopecut_pro_dng::decode_with(&bytes, &o)?;
 ```
 
 `ProcessOptions::default()` develops exactly like `decode`. `Highlights::Recover` is accepted but
@@ -84,7 +84,7 @@ the raw image in a SubIFD, and arbitrary extra tags.
   size. At most 256 opcodes per list; counts are checked against the parameter bytes before
   anything is allocated.
 - **Output:** scene-linear Rec. 709 floats: a white the sensor clipped is 1.0 × 2^BaselineExposure;
-  brighter values are kept (FilmCraft's compositor works in linear float). Negative results of the
+  brighter values are kept (HopeCUT Pro's compositor works in linear float). Negative results of the
   colour matrix are clipped to 0. Black levels scale per pixel by (white − black).
 - **White balance without a ForwardMatrix** follows the specification: the camera matrix takes the
   values to XYZ and a Bradford adaptation moves the as-shot white to D50. Decoders in the dcraw
@@ -103,7 +103,7 @@ the raw image in a SubIFD, and arbitrary extra tags.
   picture develops at 1/2, 1/4 or 1/8 size (the smallest that still covers the target) by
   averaging each colour over 2 × 2 (4 × 4, 8 × 8) blocks of the crop, without a demosaic: about
   three times less processing at half size.
-- `cargo run --release -p filmcraft-dng --example bench` times the current pipeline against the
+- `cargo run --release -p hopecut-pro-dng --example bench` times the current pipeline against the
   reference at 1, 4 and 16 threads, interleaved in one run.
 
 ## Not supported (errors name them)

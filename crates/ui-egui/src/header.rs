@@ -4,18 +4,18 @@
 
 use std::cell::RefCell;
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
-use craft::menu::MenuBarUi;
-use craft::ui::buttons::IconButton;
-use craft::ui::contract::{BodyCx, CollectionEvent, PopupKind, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked};
-use craft::ui::patterns::dock::{SwitcherActions, SwitcherKind, WorkspaceSwitcher};
-use craft::ui::runtime::commands::CommandRef;
-use craft::ui::runtime::env::with_env;
-use craft::ui::shell::{Title, TitleBar, TitleCentre};
-use craft::ui::style::{GlyphRole, TypeRole};
-use craft::ui::tabs::{Tab, TabKind, TabStrip, TextTabLook};
+use webyt::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
+use webyt::menu::MenuBarUi;
+use webyt::ui::buttons::IconButton;
+use webyt::ui::contract::{BodyCx, CollectionEvent, PopupKind, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked};
+use webyt::ui::patterns::dock::{SwitcherActions, SwitcherKind, WorkspaceSwitcher};
+use webyt::ui::runtime::commands::CommandRef;
+use webyt::ui::runtime::env::with_env;
+use webyt::ui::shell::{Title, TitleBar, TitleCentre};
+use webyt::ui::style::{GlyphRole, TypeRole};
+use webyt::ui::tabs::{Tab, TabKind, TabStrip, TextTabLook};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::state::Mode;
 
 /// The modes in tab order; a tab's key is its index here. Home is the house before them.
@@ -67,7 +67,7 @@ fn mode_key(mode: Mode) -> &'static str {
 /// switching workspaces (their Reset, Save and Edit commands act on a project's layout), Appearance Mode and Full
 /// screen work, and the mode tabs, Quick Export, Search and Volume, which act on a project, show disabled with a
 /// tooltip that says to open or create one. On Home no mode tab is the shown one.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
     let title = Title::new(app.document_title());
     let project_open = app.project_open();
     let home = app.ui.mode == Mode::Home;
@@ -84,7 +84,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
         title,
         |ui, _| {
             let mut guard = app.borrow_mut();
-            let app: &mut FilmcraftApp = &mut guard;
+            let app: &mut HopeCutApp = &mut guard;
             // Keep the editing menus first, like the reference header; mode tabs follow them.
             if show_menu_bar {
                 MenuBarUi::new(&app.menu_bar).show(ui);
@@ -150,7 +150,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
         },
         |ui, _| {
             let mut guard = app.borrow_mut();
-            let app: &mut FilmcraftApp = &mut guard;
+            let app: &mut HopeCutApp = &mut guard;
             let ctx = ui.ctx().clone();
             let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter().map(|action| CommandRef::new(format!("window.workspace.{action}"))).collect();
             // The workspace lays out the editor's panels; picked on Home, it is the layout the editor opens in.
@@ -169,15 +169,15 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
             // Appearance Mode: click for the next one (Auto, Light, Dark); the icon shows the current one.
             // The mode the theme selection shows, which a theme picked from any surface sets, not the saved preference.
             let (icon, mode) = match app.theme.shown().mode {
-                Some(craft::theme::ModeChoice::System) => ("monitor", tl!("Sync with system")),
-                Some(craft::theme::ModeChoice::Light) => ("sun", tl!("Light")),
+                Some(webyt::theme::ModeChoice::System) => ("monitor", tl!("Sync with system")),
+                Some(webyt::theme::ModeChoice::Light) => ("sun", tl!("Light")),
                 _ => ("moon", tl!("Dark")),
             };
             let tip = format!("{}: {mode}", tl!("Appearance Mode"));
             let appearance =
                 IconButton::new(IconId::new(icon)).label(tip.clone()).tooltip(tip).glyphs(GlyphRole::Header).automation_key("header.appearance").show(ui);
             let _ =
-                craft::ui::menu::Menu::context(tl!("Appearance Mode"), &appearance).show(ui, |ui, _| crate::panels::settings::appearance_context_menu(app, ui));
+                webyt::ui::menu::Menu::context(tl!("Appearance Mode"), &appearance).show(ui, |ui, _| crate::panels::settings::appearance_context_menu(app, ui));
             if clicked(&appearance) {
                 crate::panels::settings::cycle_appearance(app, &ctx);
             }
@@ -207,7 +207,7 @@ fn needs_project(name: &str) -> String {
 
 /// The quick actions: Quick Export, Progress, Search and Volume. With no project open, Quick Export, Search and Volume
 /// show disabled and say why, and Progress shows only while a job runs.
-fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) {
+fn quick_actions(app: &mut HopeCutApp, ui: &mut egui::Ui, project_open: bool) {
     let tip = |name: &str| if project_open { name.to_string() } else { needs_project(name) };
     // The button shows the on look while its popover is open.
     let quick_open = app.ui.export.quick_open && project_open;
@@ -252,7 +252,7 @@ fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) 
 }
 
 /// Progress: the Export page, where the queue's jobs show.
-fn progress_button(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+fn progress_button(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let progress = IconButton::new(IconId::new("bell"))
         .label(tl!("Progress").to_string())
         .tooltip(tl!("Progress").to_string())

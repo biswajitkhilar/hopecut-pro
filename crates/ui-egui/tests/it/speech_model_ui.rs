@@ -2,7 +2,7 @@
 //! network: Download is pressed only in a build without model downloads, where the notice reports why.
 
 use crate::support::{Drive, Launch, driver};
-use filmcraft_ui_egui::state::SpeechDownload;
+use hopecut_pro_ui_egui::state::SpeechDownload;
 use serde_json::json;
 
 driver!(Driver);
@@ -30,9 +30,9 @@ impl Driver {
 }
 
 /// A finished download job of the given outcome in the session's job list.
-fn finished_job(d: &mut Driver, error: Option<&str>) -> (u64, std::sync::Arc<filmcraft_export::Progress>) {
+fn finished_job(d: &mut Driver, error: Option<&str>) -> (u64, std::sync::Arc<hopecut_pro_export::Progress>) {
     let id = 9_000 + d.app().session.jobs.len() as u64;
-    let job = filmcraft_engine::Job::new(id, "Downloading test".into(), filmcraft_engine::JobKind::Other);
+    let job = hopecut_pro_engine::Job::new(id, "Downloading test".into(), hopecut_pro_engine::JobKind::Other);
     *job.progress.error.lock().unwrap() = error.map(str::to_string);
     job.progress.finished.store(true, std::sync::atomic::Ordering::Release);
     let progress = job.progress.clone();
@@ -42,7 +42,7 @@ fn finished_job(d: &mut Driver, error: Option<&str>) -> (u64, std::sync::Arc<fil
 
 #[test]
 fn the_download_notice_names_the_model_licence_and_can_be_cancelled() {
-    let model = filmcraft_engine::transcript::find_model("whisper-base").unwrap();
+    let model = hopecut_pro_engine::transcript::find_model("whisper-base").unwrap();
     let mut d =
         Driver::asking(SpeechDownload { model: model.id.into(), then_command: "transcript.generate".into(), then_params: json!({}), ..Default::default() });
     // both licences are disclosed, each linked to its terms: the weights' and the files'
@@ -55,7 +55,7 @@ fn the_download_notice_names_the_model_licence_and_can_be_cancelled() {
     // a build with downloads (the app's default features, unified into this test when built together) would really
     // download: only a build without them is checked here, offline; and so would a computer that already has the
     // model (Download then transcribes)
-    let installed = filmcraft_engine::transcript::selected_model(&d.app().session).is_some_and(|(_, installed)| installed);
+    let installed = hopecut_pro_engine::transcript::selected_model(&d.app().session).is_some_and(|(_, installed)| installed);
     if d.app().session.is_enabled("transcript.downloadModel") || installed {
         d.click("speechModel.cancel");
         assert!(d.app().ui.speech_download.is_none(), "Cancel closes it");
@@ -79,8 +79,8 @@ fn the_download_notice_names_the_model_licence_and_can_be_cancelled() {
 /// Download, so two downloads never write the same files; once it ends, Download comes back.
 #[test]
 fn a_download_still_ending_holds_back_another() {
-    let model = filmcraft_engine::transcript::find_model("whisper-tiny").unwrap();
-    let mark = filmcraft_engine::transcript::InFlight::start(model.id).expect("nothing else downloads in this test");
+    let model = hopecut_pro_engine::transcript::find_model("whisper-tiny").unwrap();
+    let mark = hopecut_pro_engine::transcript::InFlight::start(model.id).expect("nothing else downloads in this test");
     let mut d =
         Driver::asking(SpeechDownload { model: model.id.into(), then_command: "transcript.generate".into(), then_params: json!({}), ..Default::default() });
     let waiting = d.state();
@@ -97,7 +97,7 @@ fn a_download_still_ending_holds_back_another() {
 /// click in the pass it finishes); a failed one shows its error instead.
 #[test]
 fn a_finished_download_transcribes_only_in_the_same_project() {
-    let model = filmcraft_engine::transcript::find_model("whisper-base").unwrap();
+    let model = hopecut_pro_engine::transcript::find_model("whisper-base").unwrap();
     let mut d = Driver::asking(SpeechDownload { model: model.id.into(), then_command: "transcript.generate".into(), ..Default::default() });
     let item = d.app().session.project.items.keys().next().copied().unwrap().0;
     let epoch = d.app().session.document_epoch;

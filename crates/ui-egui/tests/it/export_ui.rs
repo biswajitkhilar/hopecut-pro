@@ -2,18 +2,18 @@
 //! (search, favourites, save, apply), the export queue panel (send, reorder, cancel, start, retry),
 //! the Export button and the header's Quick Export popup.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
 //! `export-*.png` there; without it no GPU is needed.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc::channel};
 
 use crate::support::{Drive, builder, demo_session, driver, save_snapshot, start, with_snapshots};
-use craft::host::{Picked, ScriptedFiles};
-use craft::window::system::NoWindows;
+use webyt::host::{Picked, ScriptedFiles};
+use webyt::window::system::NoWindows;
 use egui_kittest::kittest::{NodeT, Queryable};
-use filmcraft_ui_egui::{
-    FilmcraftApp,
+use hopecut_pro_ui_egui::{
+    HopeCutApp,
     framework::{self, HostServices},
 };
 use serde_json::{Value, json};
@@ -34,7 +34,7 @@ impl Driver {
         let mut s = demo_session();
         s.export_presets.set_dir(&dir.join("data"));
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(s, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(s, &egui::Context::default()).with_control(rx);
         let files = Arc::new(ScriptedFiles::held());
         let host_files = files.clone();
         let harness = with_snapshots(builder()).build_eframe(move |cc| {
@@ -189,7 +189,7 @@ fn export_mode_settings_and_summary() {
     d.frames(4);
     // the default preset and the file name from the sequence
     let st = d.ok("ui.inspect", json!({}))["ui"]["export"].clone();
-    assert_eq!(st["preset"], filmcraft_engine::export::presets::DEFAULT_PRESET);
+    assert_eq!(st["preset"], hopecut_pro_engine::export::presets::DEFAULT_PRESET);
     assert!(!st["fileName"].as_str().unwrap().is_empty());
     // a 4K preset shows in the summary
     d.ok("ui.set", json!({"export": {"preset": "YouTube 2160p 4K Ultra HD"}}));
@@ -211,9 +211,9 @@ thread_local! {
 
 #[test]
 fn a_control_change_that_takes_constant_qp_away_leaves_a_mode_the_export_takes() {
-    use filmcraft_engine::export::{BitrateMode, Format, H264Profile, HardwareEncoding};
+    use hopecut_pro_engine::export::{BitrateMode, Format, H264Profile, HardwareEncoding};
     H264_CQP.with(|on| on.set(true));
-    filmcraft_engine::export::register_cqp_probe(Format::H264, || H264_CQP.with(std::cell::Cell::get));
+    hopecut_pro_engine::export::register_cqp_probe(Format::H264, || H264_CQP.with(std::cell::Cell::get));
     let mut d = Driver::new("cqp");
     d.ok("ui.set", json!({"mode": "export"}));
     for control in ["export.video.maxQuality", "export.video.hardwareEncoding", "export.video.intraOnly"] {
@@ -264,7 +264,7 @@ fn a_format_shows_its_own_video_and_audio_rows() {
             d.click("export.video.alpha");
             assert!(!d.app().ui.export.settings.keeps_alpha());
         }
-        if format == "hevc" && !filmcraft_engine::export::available(filmcraft_engine::export::Format::Hevc) {
+        if format == "hevc" && !hopecut_pro_engine::export::available(hopecut_pro_engine::export::Format::Hevc) {
             let why = d.find_element("export.format.unavailable").unwrap()["label"].as_str().unwrap().to_owned();
             assert!(why.contains("H.265") && why.contains("H.264"), "{why}");
         }
@@ -327,7 +327,7 @@ fn preset_manager_search_favourite_save_apply() {
     d.click("presetManager.ok");
     assert!(!d.ok("ui.inspect", json!({}))["dialogs"].as_array().unwrap().iter().any(|dialog| dialog["key"] == "presetManager"), "closed on OK");
     assert_eq!(d.app().ui.export.preset, "Apple ProRes 422 LT");
-    assert_eq!(d.app().ui.export.settings.format, filmcraft_engine::export::Format::ProRes);
+    assert_eq!(d.app().ui.export.settings.format, hopecut_pro_engine::export::Format::ProRes);
     assert_eq!(d.app().ui.export.settings.prores_profile, "lt");
     // delete the user preset through the manager
     d.click("export.preset.more");
@@ -395,7 +395,7 @@ fn export_panels_follow_the_preference_until_each_folder_is_chosen() {
     let first = d.path("first renders");
     // The General page measures every language's own name, which only craft-fonts' CJK faces draw here; without them
     // let those glyphs draw as boxes instead of panicking on them.
-    if !filmcraft_text::fonts::CRAFT_FONTS.iter().any(|font| font.scripts.contains(&"Jpan")) {
+    if !hopecut_pro_text::fonts::CRAFT_FONTS.iter().any(|font| font.scripts.contains(&"Jpan")) {
         d.harness.ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
     }
     d.menu("app.settings.general");
@@ -549,7 +549,7 @@ fn export_mode_file_name_can_be_emptied_and_retyped() {
 /// 32-bit integer.
 #[test]
 fn sample_size_lists_every_size_and_greys_out_what_the_format_cannot_store() {
-    use filmcraft_engine::export::{AudioCodec, ExportSettings, Format, SampleFormat};
+    use hopecut_pro_engine::export::{AudioCodec, ExportSettings, Format, SampleFormat};
     let mut d = Driver::new("sample-size");
     d.ok("ui.set", json!({"mode": "export"}));
     d.frames(4);
@@ -615,7 +615,7 @@ fn sample_size_lists_every_size_and_greys_out_what_the_format_cannot_store() {
 
 #[test]
 fn export_preview_plays_steps_and_scrubs_without_changing_settings() {
-    use filmcraft_ui_egui::dock::PanelKind;
+    use hopecut_pro_ui_egui::dock::PanelKind;
     let mut d = Driver::new("preview");
     // Entering Export picks the Range from the sequence marks (#2749); choose Custom afterwards.
     d.ok("ui.set", json!({"mode":"export"}));
@@ -628,9 +628,9 @@ fn export_preview_plays_steps_and_scrubs_without_changing_settings() {
     let dirty = d.app().session.is_dirty();
     d.click("export.preview.first");
     let rate = d.app().session.sequence_rate();
-    assert_eq!(d.app().session.playhead(), rate.snap(filmcraft_engine::time::Tick::from_seconds_f64(2.0)));
+    assert_eq!(d.app().session.playhead(), rate.snap(hopecut_pro_engine::time::Tick::from_seconds_f64(2.0)));
     d.click("export.preview.stepForward");
-    assert_eq!(rate.frame_at(d.app().session.playhead()), rate.frame_at(filmcraft_engine::time::Tick::from_seconds_f64(2.0)) + 1);
+    assert_eq!(rate.frame_at(d.app().session.playhead()), rate.frame_at(hopecut_pro_engine::time::Tick::from_seconds_f64(2.0)) + 1);
     d.click("export.preview.stepBack");
     // A press on the picture, which takes no click, leaves Space to the transport.
     let picture = d.element_rect("export.preview").expect("the preview picture");
@@ -652,13 +652,13 @@ fn export_preview_plays_steps_and_scrubs_without_changing_settings() {
     assert!(d.app().session.playhead().seconds() < 4.0);
     assert!(!d.app().playback.playing);
     d.click("export.preview.last");
-    assert_eq!(rate.frame_at(d.app().session.playhead()), rate.frame_at(filmcraft_engine::time::Tick::from_seconds_f64(4.0) - filmcraft_engine::time::Tick(1)));
+    assert_eq!(rate.frame_at(d.app().session.playhead()), rate.frame_at(hopecut_pro_engine::time::Tick::from_seconds_f64(4.0) - hopecut_pro_engine::time::Tick(1)));
     assert_eq!(serde_json::to_value(&d.app().ui.export.settings).unwrap(), settings);
     assert_eq!(serde_json::to_value(&d.app().session.project).unwrap(), project);
     assert_eq!(d.app().session.is_dirty(), dirty);
     d.snapshot("export-preview-controls");
     // Audio-only exports keep navigation and audition available without requesting picture.
-    d.app().ui.export.settings.format = filmcraft_engine::export::Format::Wav;
+    d.app().ui.export.settings.format = hopecut_pro_engine::export::Format::Wav;
     d.frames(3);
     d.click("export.preview.first");
     assert!(d.has("export.preview.scrub"));
@@ -681,11 +681,11 @@ fn export_preview_range_change_stops_at_the_new_start() {
     d.frames(3);
     assert!(!d.app().playback.playing);
     let rate = d.app().session.sequence_rate();
-    assert_eq!(d.app().session.playhead(), rate.snap(filmcraft_engine::time::Tick::from_seconds_f64(8.0)));
+    assert_eq!(d.app().session.playhead(), rate.snap(hopecut_pro_engine::time::Tick::from_seconds_f64(8.0)));
     assert_eq!(serde_json::to_value(&d.app().session.project).unwrap(), project);
     assert_eq!(d.app().session.undo_mark(), undo);
     assert_eq!(d.app().session.is_dirty(), dirty);
-    let first = rate.frame_at(filmcraft_engine::time::Tick::from_seconds_f64(8.0));
+    let first = rate.frame_at(hopecut_pro_engine::time::Tick::from_seconds_f64(8.0));
     assert!(d.app().texture_key("export-preview").is_none_or(|key| key.frame >= first));
     d.wait_until("new range preview picture", |d| d.app().texture_key("export-preview").is_some_and(|key| key.frame == first));
     d.snapshot("export-preview-range-change");
@@ -698,9 +698,9 @@ fn export_button_locks_and_cancels_during_active_export() {
     let loc = d.dir.to_string_lossy().to_string();
     d.ok("ui.set", json!({"export": {"preset": "Waveform Audio 48 kHz 24-bit", "location": loc, "fileName": "lock_test", "range": "custom", "customStart": 0.0, "customEnd": 20.0}}));
     d.frames(2);
-    let prog = std::sync::Arc::new(filmcraft_export::Progress::default());
+    let prog = std::sync::Arc::new(hopecut_pro_export::Progress::default());
     let res = std::sync::Arc::new(std::sync::Mutex::new(None));
-    let mut job = filmcraft_engine::Job::new(999, "Export lock_test.wav".into(), filmcraft_engine::JobKind::Export);
+    let mut job = hopecut_pro_engine::Job::new(999, "Export lock_test.wav".into(), hopecut_pro_engine::JobKind::Export);
     job.progress = prog.clone();
     job.result = res.clone();
     d.app().session.jobs.push(job);
@@ -719,8 +719,8 @@ fn export_button_locks_and_cancels_during_active_export() {
 /// ranges can be queued; Export waits for the queue. An Export still locks them all (#2670).
 #[test]
 fn more_can_be_queued_while_the_queue_encodes() {
-    use filmcraft_engine::export_tools::QueueStatus;
-    use filmcraft_engine::{Job, JobKind};
+    use hopecut_pro_engine::export_tools::QueueStatus;
+    use hopecut_pro_engine::{Job, JobKind};
     let mut d = Driver::new("queue-busy");
     d.ok("ui.set", json!({"mode": "export"}));
     let loc = d.dir.to_string_lossy().to_string();
@@ -771,8 +771,8 @@ fn the_status_bar_and_the_queue_show_the_time_left() {
     use std::sync::atomic::Ordering;
     use std::time::Duration;
 
-    use filmcraft_engine::export_tools::QueueStatus;
-    use filmcraft_engine::{Job, JobKind};
+    use hopecut_pro_engine::export_tools::QueueStatus;
+    use hopecut_pro_engine::{Job, JobKind};
     let mut d = Driver::new("eta");
     d.ok("ui.set", json!({"mode": "export"}));
     d.frames(3);
@@ -803,7 +803,7 @@ fn the_status_bar_and_the_queue_show_the_time_left() {
     let bar = bar.as_array().and_then(|bars| bars.first()).cloned().unwrap_or_default();
     assert!(bar["value"].as_str().is_some_and(|value| value.contains("25")), "the status bar's job shows its percentage: {bar}");
     // The status bar writes the time left as the interface's clock of the job's estimate, a part second as a whole one.
-    let clock = filmcraft_ui_egui::i18n::I18N.format().clock(Duration::from_secs(eta.ceil() as u64));
+    let clock = hopecut_pro_ui_egui::i18n::I18N.format().clock(Duration::from_secs(eta.ceil() as u64));
     use egui_kittest::kittest::{By, Queryable as _};
     let shown = d.harness.query_all(By::new().predicate(|a| a.label().is_some_and(|text| text.contains(clock.as_str())))).count();
     assert!(shown > 0, "the status bar shows the time left {clock:?}");

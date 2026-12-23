@@ -2,14 +2,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use filmcraft_engine::Session;
-use filmcraft_engine::clip_ops::source_view;
-use filmcraft_project::{ItemId, ItemKind, MediaClip};
-use filmcraft_render::SourceProvider;
-use filmcraft_time::Tick;
+use hopecut_pro_engine::Session;
+use hopecut_pro_engine::clip_ops::source_view;
+use hopecut_pro_project::{ItemId, ItemKind, MediaClip};
+use hopecut_pro_render::SourceProvider;
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
-use crate::{AUDIO_RETRY_S, AUDIO_STALL_S, FilmcraftApp, Playback, shuttle};
+use crate::{AUDIO_RETRY_S, AUDIO_STALL_S, HopeCutApp, Playback, shuttle};
 
 #[derive(Default)]
 pub struct SourcePlayback {
@@ -36,7 +36,7 @@ fn media_mix(
     let source = session.media.provider(session.project.clone(), session.services.clone()).source(id)?;
     let channels = media.interpret.audio_channels.as_ref().and_then(|m| m.clips.first()).cloned().unwrap_or_default();
     let map = [session.prefs.audio_hardware.map_left, session.prefs.audio_hardware.map_right];
-    let mixdown = filmcraft_audio_dsp::channels::Mixdown::from_id(&session.prefs.audio.mixdown_type).unwrap_or_default();
+    let mixdown = hopecut_pro_audio_dsp::channels::Mixdown::from_id(&session.prefs.audio.mixdown_type).unwrap_or_default();
     Some(move |cursor: i64, buf: &mut [f32], ch: usize| {
         buf.fill(0.0);
         if ch == 0 || cursor >= end {
@@ -48,10 +48,10 @@ fn media_mix(
                 if !channels.is_empty() {
                     sound.channels = channels.iter().filter_map(|c| sound.channels.get(usize::from(*c)).cloned()).collect();
                 }
-                let sound = filmcraft_render::audio::to_layout(sound, filmcraft_audio_dsp::channels::Layout::Stereo, mixdown);
+                let sound = hopecut_pro_render::audio::to_layout(sound, hopecut_pro_audio_dsp::channels::Layout::Stereo, mixdown);
                 let Some(left) = sound.channels.first() else { return };
                 let right = sound.channels.get(1).unwrap_or(left);
-                filmcraft_engine::settings::map_output(left, right, buf, ch, map);
+                hopecut_pro_engine::settings::map_output(left, right, buf, ch, map);
             }
             Err(e) => failed(e.to_string()),
         }
@@ -83,7 +83,7 @@ pub(crate) fn scrub_mix(
     }
 }
 
-impl FilmcraftApp {
+impl HopeCutApp {
     pub fn toggle_source_play(&mut self) -> Result<(), String> {
         if self.source_playback.clock.playing {
             self.stop_source();

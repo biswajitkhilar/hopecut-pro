@@ -1,11 +1,11 @@
-//! AMD AMF integration with FilmCraft export pipeline.
+//! AMD AMF integration with HopeCUT Pro export pipeline.
 
-use filmcraft_export::{
+use hopecut_pro_export::{
     BitrateMode, ColorSignal, EncodedPacket, EncoderFrame, ExportError, ExportSettings, FieldOrder, Format, H264Pass, H264Profile, HardwareEncoding, Result,
     VideoEncoder,
 };
-use filmcraft_isobmff::{Av1Config, AvcConfig, HevcConfig, SampleEntry};
-use filmcraft_time::FrameRate;
+use hopecut_pro_isobmff::{Av1Config, AvcConfig, HevcConfig, SampleEntry};
+use hopecut_pro_time::FrameRate;
 
 use super::{Codec, Config, Profile, Session};
 
@@ -51,7 +51,7 @@ fn factory_with(
         }
     };
 
-    filmcraft_export::note_hw_encode_session();
+    hopecut_pro_export::note_hw_encode_session();
     Some(Ok(Box::new(AmfEncoder {
         session,
         w,
@@ -171,7 +171,7 @@ impl AmfEncoder {
         let mut out = Vec::new();
 
         for p in packets {
-            filmcraft_export::note_hw_encode_frame();
+            hopecut_pro_export::note_hw_encode_frame();
             let codec = self.session.codec();
             let is_av1 = codec == Codec::Av1;
 
@@ -246,12 +246,12 @@ impl VideoEncoder for AmfEncoder {
         let raw = match (self.session.is_ten_bit(), f.hdr) {
             (true, Some(rgb)) => {
                 let (kr, kb) = self.signal.kr_kb();
-                filmcraft_export::timed(filmcraft_export::Stage::Convert, || {
-                    filmcraft_export::rgbf_to_yuv420_10(
+                hopecut_pro_export::timed(hopecut_pro_export::Stage::Convert, || {
+                    hopecut_pro_export::rgbf_to_yuv420_10(
                         rgb,
                         self.w as usize,
                         self.h as usize,
-                        filmcraft_export::Matrix::new(kr, kb),
+                        hopecut_pro_export::Matrix::new(kr, kb),
                         &mut self.y16,
                         &mut self.u16,
                         &mut self.v16,
@@ -262,8 +262,8 @@ impl VideoEncoder for AmfEncoder {
             (true, None) => return Err(ExportError::Unsupported("AMD AMF Main 10 needs the HDR picture (EncoderFrame::hdr)".into())),
             (false, Some(_)) => return Err(ExportError::Unsupported("AMD AMF Main (8-bit) does not take HDR pictures".into())),
             (false, None) => {
-                filmcraft_export::timed(filmcraft_export::Stage::Convert, || {
-                    filmcraft_export::rgba_to_yuv420_8(f.rgba, self.w as usize, self.h as usize, &mut self.y, &mut self.u, &mut self.v)
+                hopecut_pro_export::timed(hopecut_pro_export::Stage::Convert, || {
+                    hopecut_pro_export::rgba_to_yuv420_8(f.rgba, self.w as usize, self.h as usize, &mut self.y, &mut self.u, &mut self.v)
                 });
                 self.session.encode_8bit(&self.y, &self.u, &self.v, pts, duration)
             }
@@ -409,7 +409,7 @@ fn av1_config(key: bool, data: &[u8]) -> std::result::Result<Av1Config, String> 
     }
     let (obu, payload) =
         av1_obus(data).into_iter().find(|(t, ..)| *t == 1).map(|(_, o, p)| (o, p)).ok_or("AMD AMF: the first AV1 keyframe has no sequence header")?;
-    let seq = craft_video::av1::decode::SequenceHeader::parse(payload).map_err(|e| format!("AMD AMF: the AV1 sequence header is unusable: {e}"))?;
+    let seq = webyt_video::av1::decode::SequenceHeader::parse(payload).map_err(|e| format!("AMD AMF: the AV1 sequence header is unusable: {e}"))?;
     let c = &seq.color;
     Ok(Av1Config {
         seq_profile: seq.profile,

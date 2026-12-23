@@ -1,11 +1,11 @@
 //! Headless UI test of the project links: Help menu commands, the About dialog and the Home
 //! (Import) screen.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
 //! `links-*.png` there; without it no GPU is needed.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, save_snapshot, with_snapshots};
-use filmcraft_ui_egui::links;
+use hopecut_pro_ui_egui::links;
 use serde_json::json;
 
 driver!(Driver);
@@ -45,9 +45,9 @@ fn community_links_everywhere() {
         for (label, url) in [("Source code on GitHub", links::GITHUB), ("Report an issue", links::ISSUES)] {
             d.harness.query_by_label(label).unwrap_or_else(|| panic!("About lists {label}")).click();
             crate::support::step(&mut d.harness, |_| {});
-            let output = craft::ui::runtime::frame::take_output(&d.harness.ctx);
+            let output = webyt::ui::runtime::frame::take_output(&d.harness.ctx);
             assert!(
-                output.opened.iter().any(|request| matches!(request, craft::ui::runtime::open::OpenRequest::Url { url: target, .. } if target == url)),
+                output.opened.iter().any(|request| matches!(request, webyt::ui::runtime::open::OpenRequest::Url { url: target, .. } if target == url)),
                 "{label} opens {url}"
             );
         }
@@ -83,16 +83,16 @@ fn system_info_copies_a_report_for_bug_filing() {
     let copy = d.harness.query_by_label("Copy").expect("the Copy button is visible");
     copy.click();
     d.frames(3);
-    let copied = craft::ui::runtime::commands::ClipboardHandle::of(&d.harness.ctx).read_text().unwrap().unwrap();
+    let copied = webyt::ui::runtime::commands::ClipboardHandle::of(&d.harness.ctx).read_text().unwrap().unwrap();
     // The report opens with the build it describes, and states the architecture it was built for.
-    assert!(copied.lines().next().is_some_and(|header| header.contains(filmcraft_ui_egui::os_window::display_version())), "{copied}");
+    assert!(copied.lines().next().is_some_and(|header| header.contains(hopecut_pro_ui_egui::os_window::display_version())), "{copied}");
     assert!(copied.contains(std::env::consts::ARCH));
     // One fact per line, and the report says what it is: never a bare value.
     assert!(copied.lines().count() >= 4 && copied.lines().skip(1).all(|line| line.contains(": ")), "{copied}");
     // The command's report and the dialog's copy are one report, and says each fact once.
     assert_eq!(copied, response["report"].as_str().expect("the command answers with the report"));
     // On desktop the worker's snapshot is in it: the system's own name for itself, which the build's constants lack.
-    if let Some(system) = craft::platform::diagnostics::collect(Default::default()) {
+    if let Some(system) = webyt::platform::diagnostics::collect(Default::default()) {
         let named = copied.lines().filter(|line| line.split_once(": ").is_some_and(|(_, value)| value == system.os)).count();
         assert_eq!(named, 1, "the system's name is one line of the report: {copied}");
     }

@@ -1,7 +1,7 @@
 //! View menu and monitor behavior, driven through the control channel.
 
 use crate::support::{Drive, builder, demo_session, driver, first_media_item, launch, painted_rects, shots_dir, start, with_shots};
-use filmcraft_ui_egui::control::ControlRequest;
+use hopecut_pro_ui_egui::control::ControlRequest;
 use serde_json::{Value, json};
 
 driver! { Driver {} }
@@ -77,7 +77,7 @@ fn view_menu_resolutions_and_display_modes() {
 
 #[test]
 fn alpha_display_mode_shows_a_live_render() {
-    use filmcraft_ui_egui::frames::Target;
+    use hopecut_pro_ui_egui::frames::Target;
     let shown_live = |d: &mut Driver, live: bool| {
         let is = |d: &Driver| match d.harness.state().program_picture().map(|k| k.target) {
             Some(Target::SequenceLive(_)) => live,
@@ -115,7 +115,7 @@ fn the_source_waveform_shades_the_span_the_ruler_marks() {
     let mut d = Driver::demo();
     let sound = d.app().session.project.items.values().find(|i| i.has_audio() && !i.has_video()).map(|i| i.id).expect("a sound clip in the demo");
     d.exec("source.open", json!({"item": sound.0}));
-    let rate = filmcraft_engine::clip_ops::source_view(&d.app().session, sound).unwrap().rate;
+    let rate = hopecut_pro_engine::clip_ops::source_view(&d.app().session, sound).unwrap().rate;
     let (mark_in, mark_out) = (12, 23);
     d.exec("project.setMarks", json!({"item": sound.0, "in": rate.tick_of(mark_in).0, "out": rate.tick_of(mark_out).0}));
     // zoomed in to the start of the clip, so a frame spans several points
@@ -251,7 +251,7 @@ fn snap_in_program_monitor_snaps_video_clip_motion_drags() {
     d.frames(3);
     let pos_x = |d: &mut Driver| {
         let app = d.harness.state();
-        let it = app.session.active_sequence().unwrap().find_item(filmcraft_project::ClipId(clip)).unwrap().1;
+        let it = app.session.active_sequence().unwrap().find_item(hopecut_pro_project::ClipId(clip)).unwrap().1;
         let mt = it.source_time_at(app.session.playhead());
         it.effect("motion").unwrap().param("position").unwrap().vec2_at(mt).x
     };

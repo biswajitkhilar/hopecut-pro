@@ -11,7 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
-pub use filmcraft_dng::{DemosaicQuality, Highlights, OutputSpace, WhiteBalance};
+pub use hopecut_pro_dng::{DemosaicQuality, Highlights, OutputSpace, WhiteBalance};
 
 /// Exposure change limit in stops (either way).
 pub const MAX_EXPOSURE: f64 = 8.0;
@@ -35,8 +35,8 @@ pub struct RawSettings {
 impl RawSettings {
     /// The decoder options for these settings, developing at reduced-resolution `level`
     /// ([`scale_level`]) of a `width` × `height` picture.
-    pub fn options(&self, width: u32, height: u32, level: u8) -> filmcraft_dng::ProcessOptions {
-        filmcraft_dng::ProcessOptions {
+    pub fn options(&self, width: u32, height: u32, level: u8) -> hopecut_pro_dng::ProcessOptions {
+        hopecut_pro_dng::ProcessOptions {
             white_balance: self.white_balance,
             exposure: if self.exposure.is_finite() { self.exposure.clamp(-MAX_EXPOSURE, MAX_EXPOSURE) } else { 0.0 },
             highlights: self.highlights,
@@ -124,7 +124,7 @@ mod tests {
         let s = RawSettings { exposure: 1.5, demosaic: DemosaicQuality::Fast, ..Default::default() };
         let o = s.options(100, 50, 1);
         assert_eq!((o.exposure, o.demosaic, o.target_size), (1.5, DemosaicQuality::Fast, Some((50, 25))));
-        assert_eq!(RawSettings::default().options(8, 8, 0), filmcraft_dng::ProcessOptions::default());
+        assert_eq!(RawSettings::default().options(8, 8, 0), hopecut_pro_dng::ProcessOptions::default());
         // hostile values never reach the decoder
         assert_eq!(RawSettings { exposure: f64::INFINITY, ..Default::default() }.options(8, 8, 0).exposure, 0.0);
         assert_eq!(RawSettings { exposure: 99.0, ..Default::default() }.options(8, 8, 0).exposure, MAX_EXPOSURE);

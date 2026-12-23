@@ -1,6 +1,6 @@
-use super::{CUSTOM, ExportUi, FilmcraftApp, FrameKey, Scaling, Target, Tick, Value, are_settings_locked, export_params, format_bytes, json, output_path};
+use super::{CUSTOM, ExportUi, HopeCutApp, FrameKey, Scaling, Target, Tick, Value, are_settings_locked, export_params, format_bytes, json, output_path};
 use egui::{Rect, vec2};
-use filmcraft_project::marked_end;
+use hopecut_pro_project::marked_end;
 
 // ---------------------------------------------------------------------------------------------
 // right: preview, range, summary, buttons
@@ -9,7 +9,7 @@ use filmcraft_project::marked_end;
 pub(crate) const RANGES: [(&str, &str); 4] = [("entire", "Entire Source"), ("inOut", "Source In/Out"), ("workArea", "Work Area"), ("custom", "Custom")];
 
 /// First and last visible frames in the export range; invalid ranges still clamp safely.
-pub(crate) fn preview_bounds(app: &FilmcraftApp) -> Option<(i64, i64)> {
+pub(crate) fn preview_bounds(app: &HopeCutApp) -> Option<(i64, i64)> {
     let q = app.session.active_sequence()?;
     let rate = q.settings.frame_rate;
     let (start, end) = range_ticks(&app.ui.export, q);
@@ -20,7 +20,7 @@ pub(crate) fn preview_bounds(app: &FilmcraftApp) -> Option<(i64, i64)> {
 }
 
 /// Navigate the sequence playhead without editing project content or export settings.
-pub(crate) fn preview_command(app: &mut FilmcraftApp, command: &str, params: &Value) -> Result<Value, String> {
+pub(crate) fn preview_command(app: &mut HopeCutApp, command: &str, params: &Value) -> Result<Value, String> {
     if app.ui.mode != crate::state::Mode::Export {
         return Err("Open Export mode to use its preview controls".into());
     }
@@ -56,18 +56,18 @@ pub(crate) fn preview_command(app: &mut FilmcraftApp, command: &str, params: &Va
 
 /// The export transport: the timecode, the scrubber over the export range and the transport buttons. Each runs an
 /// `export.preview.*` command, so automation does what the controls do.
-fn preview_transport(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    use craft::timeline::ui::{TransportBar, TransportButton};
-    use craft::ui::contract::{Bind, Props as _, Show as _, Sizing};
-    use craft::ui::display::Text;
-    use craft::ui::style::TypeRole;
-    use craft::ui::value_drag::Slider;
+fn preview_transport(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    use webyt::timeline::ui::{TransportBar, TransportButton};
+    use webyt::ui::contract::{Bind, Props as _, Show as _, Sizing};
+    use webyt::ui::display::Text;
+    use webyt::ui::style::TypeRole;
+    use webyt::ui::value_drag::Slider;
 
     let Some((first, last)) = preview_bounds(app) else { return };
     let rate = app.session.sequence_rate();
     let frame = rate.frame_at(app.session.playhead());
     let drop = app.session.active_sequence().is_some_and(|q| q.settings.drop_frame);
-    let tc = |f| filmcraft_time::format_timecode_frames(f, rate, drop);
+    let tc = |f| hopecut_pro_time::format_timecode_frames(f, rate, drop);
     Text::new(format!("{} / {}", tc(frame), tc(last))).role(TypeRole::Mono).automation_key("export.preview.timecode").show(ui);
     let scrub = Slider::new(Bind::given(frame.clamp(first, last) as f64), first as f64..=last as f64)
         .step(1.0)
@@ -103,14 +103,14 @@ const VIDEO_BLACK: egui::Color32 = egui::Color32::BLACK;
 /// Video has square corners.
 const SQUARE: f32 = 0.0;
 
-pub(super) fn preview_column(app: &mut FilmcraftApp, ui: &mut egui::Ui, seq_id: filmcraft_engine::project::ItemId) {
-    use craft::theme::variant::Tone;
-    use craft::ui::buttons::Button;
-    use craft::ui::contract::{LeastWidth, Politeness, Props as _, RowAlign, Show as _, ShowContainer as _, clicked};
-    use craft::ui::layout_components::{Row, Stack};
-    use craft::ui::notices::{Notice, NoticeLayout};
-    use craft::ui::runtime::focus::FocusRequest;
-    use craft::ui::style::Variant;
+pub(super) fn preview_column(app: &mut HopeCutApp, ui: &mut egui::Ui, seq_id: hopecut_pro_engine::project::ItemId) {
+    use webyt::theme::variant::Tone;
+    use webyt::ui::buttons::Button;
+    use webyt::ui::contract::{LeastWidth, Politeness, Props as _, RowAlign, Show as _, ShowContainer as _, clicked};
+    use webyt::ui::layout_components::{Row, Stack};
+    use webyt::ui::notices::{Notice, NoticeLayout};
+    use webyt::ui::runtime::focus::FocusRequest;
+    use webyt::ui::style::Variant;
 
     let Some(q) = app.session.active_sequence().cloned() else { return };
     let rate = q.settings.frame_rate;
@@ -193,14 +193,14 @@ pub(super) fn preview_column(app: &mut FilmcraftApp, ui: &mut egui::Ui, seq_id: 
             }
             // Production's page buttons: 30 px round-ended, Send to Queue outlined and Export the solid accent, 122 and 104
             // px wide.
-            let place = |overrides: &mut craft::ui::runtime::env::Overrides| {
-                overrides.values.set(craft::ui::buttons::ControlPlace::PageCommit);
+            let place = |overrides: &mut webyt::ui::runtime::env::Overrides| {
+                overrides.values.set(webyt::ui::buttons::ControlPlace::PageCommit);
             };
-            craft::ui::runtime::env::with_env(ui, place, |ui| {
+            webyt::ui::runtime::env::with_env(ui, place, |ui| {
                 Row::new().fill_width().align(RowAlign::End).show(ui, |ui, _| {
                     // Choosing to burn the captions in leaves the keyboard at the export controls.
                     let queue = Button::new(tl!("Send to Queue"))
-                        .variant(craft::ui::buttons::PILL_OUTLINE)
+                        .variant(webyt::ui::buttons::PILL_OUTLINE)
                         .least_width(LeastWidth::Points(122))
                         .enabled(!locked)
                         .automation_key("export.sendToQueue");
@@ -208,7 +208,7 @@ pub(super) fn preview_column(app: &mut FilmcraftApp, ui: &mut egui::Ui, seq_id: 
                     send.set(clicked(&queue.show(ui)));
                     go.set(clicked(
                         &Button::new(label)
-                            .variant(if active { Variant::DANGER } else { craft::ui::buttons::PILL_ACCEPT })
+                            .variant(if active { Variant::DANGER } else { webyt::ui::buttons::PILL_ACCEPT })
                             .least_width(LeastWidth::Points(104))
                             .enabled(!queue_active)
                             .automation_key("export.button")
@@ -254,7 +254,7 @@ pub(super) fn preview_column(app: &mut FilmcraftApp, ui: &mut egui::Ui, seq_id: 
 
 /// Would this video export lose visible caption text? Burn-in keeps every enabled track; a sidecar
 /// keeps only the first track, so text on any other enabled track is still lost.
-fn omits_captions(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, rate: filmcraft_time::FrameRate) -> bool {
+fn omits_captions(ex: &ExportUi, seq: &hopecut_pro_engine::project::Sequence, rate: hopecut_pro_time::FrameRate) -> bool {
     if !ex.settings.has_video() || ex.settings.burn_captions {
         return false;
     }
@@ -263,12 +263,12 @@ fn omits_captions(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, rate
 }
 
 /// Does burn-in have visible caption text to draw in this video export?
-fn burns_captions(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, rate: filmcraft_time::FrameRate) -> bool {
+fn burns_captions(ex: &ExportUi, seq: &hopecut_pro_engine::project::Sequence, rate: hopecut_pro_time::FrameRate) -> bool {
     ex.settings.has_video() && ex.settings.burn_captions && has_caption_text(ex, seq, rate, 0)
 }
 
 /// Do enabled caption tracks, after the first `skipped` tracks, have text on an actual frame in the export range?
-fn has_caption_text(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, rate: filmcraft_time::FrameRate, skipped: usize) -> bool {
+fn has_caption_text(ex: &ExportUi, seq: &hopecut_pro_engine::project::Sequence, rate: hopecut_pro_time::FrameRate, skipped: usize) -> bool {
     if seq.caption_tracks.len() <= skipped {
         return false;
     }
@@ -279,11 +279,11 @@ fn has_caption_text(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, ra
         _ => range_ticks(ex, seq),
     };
     let Some(duration) = end.checked_sub(start) else { return false };
-    let range = filmcraft_time::TimeRange::new(start, duration);
-    if filmcraft_engine::export::validate_range(range).is_err() {
+    let range = hopecut_pro_time::TimeRange::new(start, duration);
+    if hopecut_pro_engine::export::validate_range(range).is_err() {
         return false;
     }
-    let (first, end) = filmcraft_engine::export::frame_span(rate, range);
+    let (first, end) = hopecut_pro_engine::export::frame_span(rate, range);
     let first_time = rate.tick_of(first);
     let last_time = rate.tick_of(end - 1);
     seq.caption_tracks.iter().skip(skipped).filter(|track| track.enabled).any(|track| {
@@ -291,31 +291,31 @@ fn has_caption_text(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, ra
         track.captions[first_cue..].iter().take_while(|cue| cue.start <= last_time).any(|cue| {
             let frame = rate.frame_at(cue.start);
             let frame = frame + i64::from(rate.tick_of(frame) < cue.start);
-            rate.tick_of(frame.max(first)) < cue.end() && !filmcraft_engine::project::plain_text(&cue.text).trim().is_empty()
+            rate.tick_of(frame.max(first)) < cue.end() && !hopecut_pro_engine::project::plain_text(&cue.text).trim().is_empty()
         })
     })
 }
 
 /// The preview column's picture, transport, range, scaling, summary and estimate.
 fn preview_details(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ui: &mut egui::Ui,
-    q: &filmcraft_engine::project::Sequence,
+    q: &hopecut_pro_engine::project::Sequence,
     texture: Option<egui::TextureId>,
     video: bool,
     locked: bool,
 ) {
-    use craft::behavior::ColumnWidth;
-    use craft::theme::variant::Tone;
-    use craft::ui::contract::Pad;
-    use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
-    use craft::ui::display::{Picture, PictureSize, Shade, Text};
-    use craft::ui::layout_components::Stack;
-    use craft::ui::layout_components::{Grid, Row};
-    use craft::ui::list::ThumbAspect;
-    use craft::ui::pickers::Select;
-    use craft::ui::style::SurfaceKind;
-    use craft::ui::text::NumberField;
+    use webyt::behavior::ColumnWidth;
+    use webyt::theme::variant::Tone;
+    use webyt::ui::contract::Pad;
+    use webyt::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::display::{Picture, PictureSize, Shade, Text};
+    use webyt::ui::layout_components::Stack;
+    use webyt::ui::layout_components::{Grid, Row};
+    use webyt::ui::list::ThumbAspect;
+    use webyt::ui::pickers::Select;
+    use webyt::ui::style::SurfaceKind;
+    use webyt::ui::text::NumberField;
 
     let rate = q.settings.frame_rate;
     let resolved = app.ui.export.settings.resolve(q.settings.width, q.settings.height, rate, q.settings.sample_rate);
@@ -378,7 +378,7 @@ fn preview_details(
             ex.custom_end = end.unwrap_or(ex.custom_end);
         }
         let (start, end) = range_ticks(ex, q);
-        let span = filmcraft_time::TimeRange::from_bounds(start, end);
+        let span = hopecut_pro_time::TimeRange::from_bounds(start, end);
         let frames = rate.frame_at(end - Tick(1)).saturating_add(1).saturating_sub(rate.frame_at(start)).max(0);
         let seconds = format!("{:.3}", span.duration.seconds());
         let duration = if frames == 1 {
@@ -389,7 +389,7 @@ fn preview_details(
         Text::new(duration).shade(Shade::Muted).automation_key("export.range.duration").show(ui);
     });
     let (start, end) = range_ticks(ex, q);
-    if ex.range == "inOut" && filmcraft_engine::export_tools::single_frame_in_out(q, filmcraft_time::TimeRange::from_bounds(start, end)) {
+    if ex.range == "inOut" && hopecut_pro_engine::export_tools::single_frame_in_out(q, hopecut_pro_time::TimeRange::from_bounds(start, end)) {
         Text::new(tl!("Source In/Out is only 1 frame. Choose Entire Source to export the whole sequence."))
             .tone(Tone::Bad)
             .automation_key("export.range.warning")
@@ -420,7 +420,7 @@ fn preview_details(
         const COLUMNS: &[ColumnWidth] = &[ColumnWidth::Content, ColumnWidth::fill(1.0)];
         // A label stands level with its value's first line, as production's summary did; its lines stood a control row
         // apart, the label an item's gap from its value.
-        Grid::new(COLUMNS).cells(craft::ui::layout::CellAlign::Top).gap(craft::ui::contract::Gap::Item).fill_width().show(ui, |ui, _| {
+        Grid::new(COLUMNS).cells(webyt::ui::layout::CellAlign::Top).gap(webyt::ui::contract::Gap::Item).fill_width().show(ui, |ui, _| {
             for (label, value, key) in [
                 (tl!("Output"), output_path(ex), "output"),
                 ("", sum.format.clone(), "format"),
@@ -438,9 +438,9 @@ fn preview_details(
 }
 
 /// The export range in sequence ticks (for the summary).
-fn range_ticks(ex: &ExportUi, q: &filmcraft_engine::project::Sequence) -> (Tick, Tick) {
+fn range_ticks(ex: &ExportUi, q: &hopecut_pro_engine::project::Sequence) -> (Tick, Tick) {
     let fd = q.settings.frame_rate.frame_duration();
-    // the same ends as `filmcraft_export::export_range` and the engine's `range: "entire"`
+    // the same ends as `hopecut_pro_export::export_range` and the engine's `range: "entire"`
     let end = q.export_end(Tick::ZERO).max(fd);
     match ex.range.as_str() {
         "inOut" => {
@@ -458,10 +458,10 @@ mod preview_tests {
     use super::*;
     use crate::{dock::PanelKind, state::Mode};
 
-    fn app() -> FilmcraftApp {
-        let mut s = filmcraft_engine::Session::default();
+    fn app() -> HopeCutApp {
+        let mut s = hopecut_pro_engine::Session::default();
         s.execute("file.openDemoProject", json!({})).unwrap();
-        let mut app = FilmcraftApp::new(s, &egui::Context::default());
+        let mut app = HopeCutApp::new(s, &egui::Context::default());
         app.ui.mode = Mode::Export;
         app.ui.export.range = "custom".into();
         app.ui.export.custom_start = 2.0;
@@ -660,7 +660,7 @@ mod preview_tests {
         let q = std::sync::Arc::make_mut(&mut app.session.project).sequence_mut(id).unwrap();
         q.mark_in = Some(rate.tick_of(10));
         q.mark_out = Some(rate.tick_of(20));
-        q.work_area = Some(filmcraft_time::TimeRange::new(rate.tick_of(30), rate.tick_of(10)));
+        q.work_area = Some(hopecut_pro_time::TimeRange::new(rate.tick_of(30), rate.tick_of(10)));
         app.ui.export.range = "inOut".into();
         assert_eq!(preview_bounds(&app), Some((10, 20)));
         app.ui.export.range = "workArea".into();
@@ -672,7 +672,7 @@ mod preview_tests {
             let (first, last) = preview_bounds(&app).unwrap();
             assert!(first >= 0 && last >= first);
         }
-        let mut empty = FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let mut empty = HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         assert!(preview_command(&mut empty, "export.preview.toggle", &json!({})).is_err());
     }
 }

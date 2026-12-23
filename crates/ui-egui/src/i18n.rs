@@ -11,7 +11,7 @@
 //!   i18n-report` lists the `tl!` literals each catalog lacks.
 //! - `I18N.t(lang(), name)` for a string that is not a literal (a name from a registry or a list),
 //!   `I18N.tc(lang(), context, text)` when one English word needs different translations.
-//! - `craft::i18n::fmt` fills `{name}` placeholders after translating a template; translators may
+//! - `webyt::i18n::fmt` fills `{name}` placeholders after translating a template; translators may
 //!   reorder them.
 //!
 //! The interface language is one process-wide value ([`lang`]), set only when it changes
@@ -21,8 +21,8 @@
 
 use std::sync::{Arc, LazyLock};
 
-use craft::i18n::{Embedded, I18n, Lang};
-use craft::ui::fonts::I18nScripts;
+use webyt::i18n::{Embedded, I18n, Lang};
+use webyt::ui::fonts::I18nScripts;
 
 /// The languages the interface offers, in menu order: English, then by each language's own name
 /// (Latin, Cyrillic, Devanagari, then CJK names). The saved code (`general.interfaceLanguage`, `UiState::language`)
@@ -107,7 +107,7 @@ pub fn set_lang(ctx: &egui::Context, lang: Lang) {
         LANG.with(|current| current.set(lang));
         GENERATION.with(|generation| generation.set(generation.get() + 1));
     }
-    if let Some(host) = craft::host::Host::try_of_ctx(ctx)
+    if let Some(host) = webyt::host::Host::try_of_ctx(ctx)
         && host.lang() != lang
     {
         host.with_lang(lang).install(ctx);
@@ -140,21 +140,21 @@ pub fn tr_ctx<'a>(context: &str, text: &'a str) -> &'a str {
 }
 
 /// Fills `{name}` placeholders; unknown ones stay as written.
-// Kept for the readers of i18n::fmt; remove when they migrate to `craft::i18n::fmt`
+// Kept for the readers of i18n::fmt; remove when they migrate to `webyt::i18n::fmt`
 pub fn fmt(template: &str, args: &[(&str, &str)]) -> String {
-    craft::i18n::fmt(template, args)
+    webyt::i18n::fmt(template, args)
 }
 
 /// Uppercases `text` for the language shown (Turkish-aware).
 // Kept for the readers of i18n::to_uppercase; remove when they migrate to `Folder::to_upper`
 pub fn to_uppercase(text: &str) -> String {
-    craft::i18n::Folder::new(code(lang())).to_upper(text)
+    webyt::i18n::Folder::new(code(lang())).to_upper(text)
 }
 
 /// Lowercases `text` for the language shown (Turkish-aware).
 // Kept for the readers of i18n::to_lowercase; remove when they migrate to the framework's folding
 pub fn to_lowercase(text: &str) -> String {
-    if craft::i18n::Folder::new(code(lang())).turkic() {
+    if webyt::i18n::Folder::new(code(lang())).turkic() {
         let mapped: String = text
             .replace("I\u{0307}", "i")
             .chars()
@@ -285,7 +285,7 @@ pub fn pref_lang(value: &str, hooks: &crate::HostHooks) -> Lang {
 /// installs the interface fonts for that language and, when they cannot draw it, keeps English and
 /// says so in the status line. The one place the language changes: at launch and at each change
 /// (Edit ▸ Language, Settings, the control channel). `app.ui.language` gets the code shown.
-pub fn apply_language(app: &mut crate::FilmcraftApp, ctx: &egui::Context, code: &str) {
+pub fn apply_language(app: &mut crate::HopeCutApp, ctx: &egui::Context, code: &str) {
     let wanted = pref_lang(code, &app.hooks);
     let wanted_code = self::code(wanted);
     // A newer choice supersedes a web font still on its way (see `needs_web_font`).
@@ -349,18 +349,18 @@ pub(crate) struct WebFontRequest {
 /// web build embeds no Simplified Chinese face (its CJK faces are kept out of the served set), so
 /// Chinese waits for the host's fetch unless the fonts already draw it. Japanese (embedded) and
 /// Korean (served by `served_faces`) do not come through here.
-pub(crate) fn needs_web_font(app: &crate::FilmcraftApp, code: &str) -> bool {
+pub(crate) fn needs_web_font(app: &crate::HopeCutApp, code: &str) -> bool {
     code == "zh-cn" && app.hooks.request_language_font.is_some() && !app.font_source.has_web_chinese()
 }
 
 /// Whether a host font request for a language is pending (the interface has not changed yet).
-pub(crate) fn web_font_pending(app: &crate::FilmcraftApp) -> bool {
+pub(crate) fn web_font_pending(app: &crate::HopeCutApp) -> bool {
     app.pending_web_font.is_some()
 }
 
 /// Chinese regional stacks share Han glyphs, so also probe glyphs used by the Taiwan interface.
-fn covers_traditional_chinese(fonts: &craft::ui::fonts::Stack) -> bool {
-    use craft::ui::fonts::{FontRef, Sample, missing_glyphs};
+fn covers_traditional_chinese(fonts: &webyt::ui::fonts::Stack) -> bool {
+    use webyt::ui::fonts::{FontRef, Sample, missing_glyphs};
     let sample = Sample::new("zh-tw", "Taiwan interface", "繁體中文臺灣檔案編輯設定軌道匯入匯出");
     missing_glyphs(fonts, &FontRef::proportional(), [sample], true).is_empty()
 }
@@ -380,10 +380,10 @@ fn refusal(code: &str) -> &'static str {
 
 /// Match Chinese tags by their script, including Traditional Chinese regions outside Taiwan.
 fn match_tag(tag: &str) -> Option<Lang> {
-    use craft::i18n::Han;
+    use webyt::i18n::Han;
     let primary = tag.trim().split(['-', '_', '.', '@']).next().unwrap_or_default();
     if primary.eq_ignore_ascii_case("zh") {
-        return match craft::i18n::han(tag) {
+        return match webyt::i18n::han(tag) {
             Some(Han::Simplified) => code_lang("zh-cn"),
             Some(Han::Traditional | Han::HongKong) => code_lang("zh-tw"),
             _ => None,

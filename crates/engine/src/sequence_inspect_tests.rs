@@ -149,7 +149,7 @@ fn sequence_inspect_reads_only_the_window_it_is_given() {
     assert_eq!(markers, vec![inside.clone()], "a marker at `to` is outside: {js}");
 
     // time objects work as elsewhere, and an open end reaches the end of the sequence
-    let secs = from.0 as f64 / filmcraft_time::TICKS_PER_SECOND as f64;
+    let secs = from.0 as f64 / hopecut_pro_time::TICKS_PER_SECOND as f64;
     let open = s.execute("sequence.inspect", json!({"from": {"seconds": secs}})).unwrap();
     assert!(clips(&open).contains(&q.video_tracks[0].items.last().unwrap().id.0), "{open}");
     assert!(open["markers"].as_array().unwrap().iter().any(|m| m["id"] == outside));

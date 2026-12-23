@@ -2,8 +2,8 @@
 //! never falls back to what it acts on when no target is given (every transcript, the selection,
 //! the first caption track): a caller who named something did not mean that.
 
-use filmcraft_project::{ClipId, ItemId};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{ClipId, ItemId};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use crate::{EngineError, Session};

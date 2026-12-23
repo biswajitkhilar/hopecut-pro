@@ -5,7 +5,7 @@ use super::{
     Arc, ExportError, Exporter, FrameRate, IntoParallelIterator, ItemId, Ordering, ParallelIterator, PoisonError, Progress, Project, Report, Result,
     SourceProvider, Step, Tick, TimeRange, Write, aac_out, audio_out, mp3_out, pcm, pipeline, stepped,
 };
-use filmcraft_project::marked_end;
+use hopecut_pro_project::marked_end;
 
 /// The range to export (settings → In/Out → whole sequence).
 pub fn export_range(project: &Project, seq: ItemId, settings: &ExportSettings) -> Result<TimeRange> {
@@ -71,7 +71,7 @@ fn capped_pool(max_threads: u32) -> Option<rayon::ThreadPool> {
     if cap == 0 || cap >= rayon::current_num_threads() || cfg!(target_arch = "wasm32") {
         return None;
     }
-    rayon::ThreadPoolBuilder::new().num_threads(cap).thread_name(|i| format!("filmcraft-export-{i}")).build().ok()
+    rayon::ThreadPoolBuilder::new().num_threads(cap).thread_name(|i| format!("hopecut-pro-export-{i}")).build().ok()
 }
 
 /// Run `f`, a background job's exports, on the background pool: one thread per core, shared by
@@ -111,7 +111,7 @@ fn background_pool(threads: usize) -> Option<rayon::ThreadPool> {
     }
     rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
-        .thread_name(|i| format!("filmcraft-export-{i}"))
+        .thread_name(|i| format!("hopecut-pro-export-{i}"))
         .start_handler(|_| super::registry::background_thread_start())
         .build()
         .ok()
@@ -154,9 +154,9 @@ fn export_here(project: &Arc<Project>, seq: ItemId, settings: &ExportSettings, s
             // the sizes are known up front: refuse an AIFF that cannot hold them before measuring
             let mut writer = match settings.format {
                 Format::Flac => {
-                    let mut cfg = craft_audio::flac::EncoderConfig::new(sr, ch as u8, fmt.bits() as u8);
+                    let mut cfg = webyt_audio::flac::EncoderConfig::new(sr, ch as u8, fmt.bits() as u8);
                     cfg.level = settings.audio.flac_level.min(8);
-                    AudioWriter::Flac(Box::new(craft_audio::flac::Encoder::new(cfg).map_err(|e| ExportError::Unsupported(format!("FLAC: {e}")))?))
+                    AudioWriter::Flac(Box::new(webyt_audio::flac::Encoder::new(cfg).map_err(|e| ExportError::Unsupported(format!("FLAC: {e}")))?))
                 }
                 Format::Wav => AudioWriter::Pcm(pcm::PcmContainer::Wav),
                 _ => AudioWriter::Pcm(pcm::PcmContainer::Aiff),
@@ -201,7 +201,7 @@ fn export_here(project: &Arc<Project>, seq: ItemId, settings: &ExportSettings, s
                     out.write_all(&enc.finish()).map_err(io)?;
                     // the frame sizes and MD5 are known now: fill them into STREAMINFO
                     use std::io::{Seek, SeekFrom};
-                    out.seek(SeekFrom::Start(craft_audio::flac::STREAMINFO_OFFSET)).map_err(io)?;
+                    out.seek(SeekFrom::Start(webyt_audio::flac::STREAMINFO_OFFSET)).map_err(io)?;
                     out.write_all(&enc.streaminfo()).map_err(io)?;
                     out.seek(SeekFrom::End(0)).map_err(io)?;
                 }

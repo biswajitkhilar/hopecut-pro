@@ -1,4 +1,4 @@
-//! GPU-vs-CPU parity of the blend modes (`filmcraft_render::blend::composite` is the reference).
+//! GPU-vs-CPU parity of the blend modes (`hopecut_pro_render::blend::composite` is the reference).
 //!
 //! Tolerances: the composited 8-bit output uses the compositor's parity criterion (99th percentile
 //! of the per-pixel max channel difference ≤ 6, mean < 1.5; antialiased edges and half-float
@@ -7,15 +7,15 @@
 //! flip a pixel whose blend lands on its 0.5 threshold.
 
 use super::*;
-use filmcraft_geom::{Affine, Vec2};
-use filmcraft_render::plan::execute_cpu;
+use hopecut_pro_geom::{Affine, Vec2};
+use hopecut_pro_render::plan::execute_cpu;
 
 /// The device for the GPU tests of this crate, or `None` without an adapter. wgpu offers a software
 /// adapter (lavapipe, llvmpipe, WARP) too, after any GPU: CI's tests run on lavapipe. The adapter is
 /// printed so that a log shows what the tests ran on.
 pub(crate) fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let instance = crate::adapter::native_instance();
-    let required = std::env::var_os("FILMCRAFT_REQUIRE_GPU").is_some();
+    let required = std::env::var_os("HOPECUT_PRO_REQUIRE_GPU").is_some();
     let adapter = checked_gpu_result(pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())), required)?;
     let info = adapter.get_info();
     eprintln!("GPU test adapter: {} ({:?}, {:?})", info.name, info.backend, info.device_type);
@@ -63,7 +63,7 @@ pub(crate) fn yuv_frame(w: u32, h: u32) -> Arc<VideoFrame> {
         width: w,
         height: h,
         data: PixelData::Yuv8 { planes: [Arc::new(y), Arc::new(u), Arc::new(v)], chroma: Chroma::C420, alpha: None },
-        color: filmcraft_color::ColorInfo::REC709,
+        color: hopecut_pro_color::ColorInfo::REC709,
         par: (1, 1),
         pts: Default::default(),
     })
@@ -182,13 +182,13 @@ fn gpu_blend_modes_match_cpu() {
     };
     let mut c = GpuCompositor::new(&dev, &q);
     let (w, h) = (320usize, 180usize);
-    let pixels = filmcraft_media::generators::render(
-        &filmcraft_media::Generator::Demo(filmcraft_media::DemoScene::Dunes),
+    let pixels = hopecut_pro_media::generators::render(
+        &hopecut_pro_media::Generator::Demo(hopecut_pro_media::DemoScene::Dunes),
         320,
         180,
         1.0,
         24,
-        filmcraft_time::FrameRate::FPS_24,
+        hopecut_pro_time::FrameRate::FPS_24,
     )
     .unwrap();
     let demo = Arc::new(VideoFrame::rgba8(320, 180, pixels));

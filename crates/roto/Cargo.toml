@@ -1,6 +1,6 @@
 [package]
-name = "filmcraft-roto"
-description = "FilmCraft rotoscoping: SAM 2.1 video object tracking on ONNX Runtime (DirectML first, CPU fallback). The model is downloaded on first use, never bundled."
+name = "hopecut-pro-roto"
+description = "HopeCUT Pro rotoscoping: SAM 2.1 video object tracking on ONNX Runtime (DirectML first, CPU fallback). The model is downloaded on first use, never bundled."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,11 +15,11 @@ default = []
 # next to the exe on Windows, never linked at build time). Off by default and in wasm builds.
 ort = ["dep:ort", "dep:ndarray"]
 # Downloading the model package over HTTPS (the TTS downloader: ureq + rustls, SHA-256 checked).
-download = ["filmcraft-tts/download"]
+download = ["hopecut-pro-tts/download"]
 
 [dependencies]
-filmcraft-geom = { workspace = true }
-filmcraft-tts = { workspace = true }
+hopecut-pro-geom = { workspace = true }
+hopecut-pro-tts = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 # api-24: the DirectML runtime DLL we ship is ONNX Runtime 1.24.4 (the DirectML NuGet

@@ -3,13 +3,13 @@
 //! sequence New Sequence From Clip makes of it in the Program monitor. Square pixels stay 4:3.
 //! Driven headless through the control channel.
 //!
-//! With `FILMCRAFT_UI_SHOTS=<dir>` the test also renders the UI with wgpu and writes `par-*.png`.
+//! With `HOPECUT_PRO_UI_SHOTS=<dir>` the test also renders the UI with wgpu and writes `par-*.png`.
 
 use std::sync::Arc;
 
 use crate::support::{Drive, Launch, builder, driver, shots_dir, with_shots};
-use filmcraft_engine::Session;
-use filmcraft_engine::project::{ItemId, ItemKind};
+use hopecut_pro_engine::Session;
+use hopecut_pro_engine::project::{ItemId, ItemKind};
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -91,7 +91,7 @@ fn the_motion_path_follows_the_pixel_aspect() {
     d.exec("playhead.set", json!({"time": start + duration / 4}));
     let times: Vec<i64> = {
         let session = &d.harness.state().session;
-        let it = session.active_sequence().unwrap().find_item(filmcraft_engine::project::ClipId(clip)).unwrap().1;
+        let it = session.active_sequence().unwrap().find_item(hopecut_pro_engine::project::ClipId(clip)).unwrap().1;
         it.effect("motion").unwrap().param("position").unwrap().keyframes.iter().map(|k| k.time.0).collect()
     };
     assert_eq!(times.len(), 2);

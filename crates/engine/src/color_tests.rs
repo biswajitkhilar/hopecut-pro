@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use crate::{Services, Session};
-use filmcraft_color::{Lut, Lut3d};
-use filmcraft_project::{ClipId, ParamValue};
+use hopecut_pro_color::{Lut, Lut3d};
+use hopecut_pro_project::{ClipId, ParamValue};
 
 fn demo() -> Session {
     let mut s = Session::default();
@@ -50,7 +50,7 @@ fn lumetri_bool(s: &Session, clip: ClipId, p: &str) -> bool {
     }
 }
 
-fn mean(img: &filmcraft_render::Image) -> [f32; 3] {
+fn mean(img: &hopecut_pro_render::Image) -> [f32; 3] {
     assert!(img.px.iter().any(|v| *v > 0.01), "blank render");
     let mut m = [0f64; 3];
     for p in img.px.as_chunks::<4>().0 {
@@ -63,7 +63,7 @@ fn mean(img: &filmcraft_render::Image) -> [f32; 3] {
 }
 
 fn tmp(name: &str) -> String {
-    let d = std::env::temp_dir().join(format!("filmcraft-color-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("hopecut-pro-color-{}-{name}", std::process::id()));
     d.to_string_lossy().to_string()
 }
 
@@ -100,7 +100,7 @@ fn import_lut_set_input_and_look_then_undo() {
     assert_eq!(lib["library"].as_array().unwrap().len(), 1);
     assert!(lib["builtin"].as_array().unwrap().iter().any(|b| b["ref"] == "builtin:slog3-sgamut3cine-to-rec709"));
     let js = serde_json::to_string(&*s.project).unwrap();
-    let back: filmcraft_project::Project = serde_json::from_str(&js).unwrap();
+    let back: hopecut_pro_project::Project = serde_json::from_str(&js).unwrap();
     assert_eq!(back.luts, s.project.luts);
     // undo the look, the section toggles and the input LUT
     for _ in 0..4 {
@@ -117,8 +117,8 @@ fn export_builtin_and_library_luts() {
         let path = tmp(&format!("slog3.{ext}"));
         s.execute("lut.export", json!({"lut": "builtin:slog3-sgamut3cine-to-rec709", "path": path, "format": fmt})).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        let back = Lut::parse(&text, filmcraft_color::LutFormat::from_path(&path)).unwrap();
-        let orig = filmcraft_render::luts::resolve(None, "builtin:slog3-sgamut3cine-to-rec709").unwrap();
+        let back = Lut::parse(&text, hopecut_pro_color::LutFormat::from_path(&path)).unwrap();
+        let orig = hopecut_pro_render::luts::resolve(None, "builtin:slog3-sgamut3cine-to-rec709").unwrap();
         for c in [[0.4, 0.4, 0.4], [0.6, 0.3, 0.2]] {
             let (a, b) = (orig.apply(c), back.apply(c));
             assert!((0..3).all(|k| (a[k] - b[k]).abs() < 2e-3), "{fmt}: {a:?} vs {b:?}");
@@ -179,7 +179,7 @@ fn apply_match_grades_the_clip_towards_the_reference() {
     let q = s.active_sequence().unwrap();
     // reference: the middle of the last clip on V1 (a different shot)
     let other = q.video_tracks[0].items.iter().rfind(|i| i.id != clip).unwrap();
-    let reference = other.start + filmcraft_time::Tick(other.duration.0 / 2);
+    let reference = other.start + hopecut_pro_time::Tick(other.duration.0 / 2);
     let r = s.execute("lumetri.applyMatch", json!({"referenceTime": reference.0, "faceDetection": true})).unwrap();
     let (before, after) = (r["distanceBefore"].as_f64().unwrap(), r["distanceAfter"].as_f64().unwrap());
     assert!(after < before * 0.8, "match improves the statistics distance: {r}");
@@ -232,7 +232,7 @@ fn interpret_footage_and_sequence_colour_settings() {
     assert!(work.iter().zip(&sdr).all(|(a, b)| (a - b).abs() < 0.08), "BT.2020 working values ≈ BT.709 SDR values: {work:?} vs {sdr:?}");
     assert!(disp.iter().zip(&sdr).all(|(a, b)| (a - b).abs() < 0.08), "display transform: {disp:?} vs {sdr:?}");
     let spaces = s.execute("color.spaces", json!({})).unwrap();
-    assert_eq!(spaces["colorSpaces"].as_array().unwrap().len(), filmcraft_color::ColorSpace::ALL.len());
+    assert_eq!(spaces["colorSpaces"].as_array().unwrap().len(), hopecut_pro_color::ColorSpace::ALL.len());
     assert!(s.execute("sequence.colorSettings", json!({"workingSpace": "xyz"})).is_err());
     // the HLG to SDR choice: a wrong type or name is refused and keeps the stored choice
     let hlg = |s: &Session| s.active_sequence().unwrap().settings.color.hlg_sdr;
@@ -240,12 +240,12 @@ fn interpret_footage_and_sequence_colour_settings() {
     for bad in [json!({"hlgSdr": 2446}), json!({"hlgSdr": "nope"})] {
         assert!(s.execute("sequence.colorSettings", bad.clone()).is_err(), "{bad}");
         assert!(s.execute("sequence.settings", bad.clone()).is_err(), "{bad}");
-        assert_eq!(hlg(&s), filmcraft_color::HlgSdr::Bt2446, "{bad}");
+        assert_eq!(hlg(&s), hopecut_pro_color::HlgSdr::Bt2446, "{bad}");
     }
     s.execute("sequence.colorSettings", json!({"hlgSdr": null})).unwrap();
-    assert_eq!(hlg(&s), filmcraft_color::HlgSdr::Bt2446, "null leaves it unchanged");
+    assert_eq!(hlg(&s), hopecut_pro_color::HlgSdr::Bt2446, "null leaves it unchanged");
     s.execute("sequence.settings", json!({"hlgSdr": "ootf"})).unwrap();
-    assert_eq!(hlg(&s), filmcraft_color::HlgSdr::Ootf);
+    assert_eq!(hlg(&s), hopecut_pro_color::HlgSdr::Ootf);
 }
 
 /// Interpret Footage on a subclip goes to the media its chain of subclips ends in: a subclip of
@@ -261,11 +261,11 @@ fn interpret_footage_through_a_subclip_of_a_subclip_reaches_its_media() {
 }
 
 /// An MXF of `pipeline`'s working space exported by us: a 6-frame 320x180 DNxHR colour matte.
-fn export_mxf(path: &std::path::Path, pipeline: filmcraft_color::ColorPipeline) {
-    use filmcraft_media::generators::GeneratorSource;
-    use filmcraft_media::{Generator, MediaSource};
-    use filmcraft_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
-    use filmcraft_time::{FrameRate, Tick, TimeRange};
+fn export_mxf(path: &std::path::Path, pipeline: hopecut_pro_color::ColorPipeline) {
+    use hopecut_pro_media::generators::GeneratorSource;
+    use hopecut_pro_media::{Generator, MediaSource};
+    use hopecut_pro_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
+    use hopecut_pro_time::{FrameRate, Tick, TimeRange};
     let rate = FrameRate::FPS_25;
     let dur = rate.tick_of(6);
     let matte = Generator::ColorMatte { color: [0.5, 0.5, 0.5, 1.0] };
@@ -289,22 +289,22 @@ fn export_mxf(path: &std::path::Path, pipeline: filmcraft_color::ColorPipeline) 
     let seq = p.new_sequence("s", settings, 1, 0, None);
     let v = p.make_track_item(item, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, dur), rate).unwrap();
     p.sequence_mut(seq).unwrap().video_tracks[0].items.push(v);
-    let settings = filmcraft_export::ExportSettings {
-        format: filmcraft_export::Format::MxfOp1a,
+    let settings = hopecut_pro_export::ExportSettings {
+        format: hopecut_pro_export::Format::MxfOp1a,
         path: path.to_string_lossy().into_owned(),
         include_audio: false,
         ..Default::default()
     };
-    let shared: filmcraft_media::SharedSource = std::sync::Arc::new(src);
+    let shared: hopecut_pro_media::SharedSource = std::sync::Arc::new(src);
     let provider = move |id: ItemId| (id == item).then(|| shared.clone());
-    filmcraft_export::export(&std::sync::Arc::new(p), seq, &settings, &provider, &Default::default()).unwrap();
+    hopecut_pro_export::export(&std::sync::Arc::new(p), seq, &settings, &provider, &Default::default()).unwrap();
 }
 
 /// An MXF says its colour with the picture descriptor's labels. HLG and PQ MXFs we export read
 /// back as HLG and PQ, not Rec. 709, and so does an ffmpeg-made HLG MXF when ffmpeg is installed.
 #[test]
 fn mxf_colour_labels_are_read() {
-    use filmcraft_color::{ColorPipeline, WorkingSpace};
+    use hopecut_pro_color::{ColorPipeline, WorkingSpace};
     let dir = crate::media_test_util::tmp_dir("mxf-colour");
     let mut files = Vec::new();
     for (working, want) in [(WorkingSpace::Rec2100Hlg, "rec2100-hlg"), (WorkingSpace::Rec2100Pq, "rec2100-pq"), (WorkingSpace::Rec709, "rec709")] {
@@ -312,8 +312,8 @@ fn mxf_colour_labels_are_read() {
         export_mxf(&path, ColorPipeline { working, ..ColorPipeline::REC709 });
         files.push((path, want));
     }
-    if let Some(ff) = filmcraft_testkit::oracle::ffmpeg_or_skip("mxf colour labels") {
-        if filmcraft_testkit::oracle::ffmpeg_has_encoder(&ff, "dnxhd") {
+    if let Some(ff) = hopecut_pro_testkit::oracle::ffmpeg_or_skip("mxf colour labels") {
+        if hopecut_pro_testkit::oracle::ffmpeg_has_encoder(&ff, "dnxhd") {
             let path = dir.join("ffmpeg-hlg.mxf");
             let out = std::process::Command::new(&ff)
                 .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=25:duration=0.2"])
@@ -327,7 +327,7 @@ fn mxf_colour_labels_are_read() {
             assert!(out.status.success(), "ffmpeg HLG DNxHR MXF: {}", String::from_utf8_lossy(&out.stderr));
             files.push((path, "rec2100-hlg"));
         } else {
-            filmcraft_testkit::oracle::skip("mxf colour labels", "this ffmpeg has no dnxhd encoder");
+            hopecut_pro_testkit::oracle::skip("mxf colour labels", "this ffmpeg has no dnxhd encoder");
         }
     }
     for (path, want) in files {
@@ -425,7 +425,7 @@ fn preset_thumbnails_are_written_through_the_host_and_no_wider_than_the_presets(
     assert!(files.read_file(path).unwrap().starts_with(b"\x89PNG"));
     assert!(!std::path::Path::new(path).exists());
     // Asking for more columns than there are presets lays them out in one row.
-    let n = filmcraft_render::lumetri_presets::presets().len();
+    let n = hopecut_pro_render::lumetri_presets::presets().len();
     let r = s.execute("lumetri.presetThumbnails", json!({"width": 16, "columns": 32})).unwrap();
     assert_eq!(r["columns"].as_u64(), Some(n as u64));
     assert_eq!(r["width"].as_u64(), Some((n * (16 + 4) + 4) as u64));
@@ -450,10 +450,10 @@ const TAGGED_BT709: [&str; 10] = [
 /// file and one tagged BT.709 give the same `metadata`; `assumed` tells them apart.
 #[test]
 fn color_info_says_which_values_no_tag_gave() {
-    let Some(ffmpeg) = filmcraft_testkit::oracle::ffmpeg_or_skip("color_info_assumed") else { return };
-    let dir = filmcraft_testkit::fixtures_dir("engine/color-assumed");
+    let Some(ffmpeg) = hopecut_pro_testkit::oracle::ffmpeg_or_skip("color_info_assumed") else { return };
+    let dir = hopecut_pro_testkit::fixtures_dir("engine/color-assumed");
     let make = |name: &str, filter: &[&str]| {
-        filmcraft_testkit::fixtures::generate(&dir.join(name), |tmp| {
+        hopecut_pro_testkit::fixtures::generate(&dir.join(name), |tmp| {
             std::process::Command::new(&ffmpeg)
                 .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=25:duration=0.2"])
                 .args(filter)
@@ -463,7 +463,7 @@ fn color_info_says_which_values_no_tag_gave() {
                 .is_ok_and(|s| s.success())
         })
     };
-    let skip = |name: &str| filmcraft_testkit::oracle::skip("color_info_assumed", &format!("ffmpeg could not write {name}"));
+    let skip = |name: &str| hopecut_pro_testkit::oracle::skip("color_info_assumed", &format!("ffmpeg could not write {name}"));
     let Some(untagged) = make("untagged.mp4", &[]) else { return skip("untagged.mp4") };
     let Some(tagged) = make("tagged-vui.mp4", &TAGGED_BT709) else { return skip("tagged-vui.mp4") };
     let mut s = Session::default();
@@ -484,8 +484,8 @@ fn color_info_says_which_values_no_tag_gave() {
 
 /// Linear premultiplied pixels to encoded RGB (sRGB transfer), for comparing renders as the
 /// viewer sees them.
-fn encoded(img: &filmcraft_render::Image) -> Vec<[f32; 3]> {
-    use filmcraft_color::linear_to_srgb;
+fn encoded(img: &hopecut_pro_render::Image) -> Vec<[f32; 3]> {
+    use hopecut_pro_color::linear_to_srgb;
     img.px.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]].map(|v| linear_to_srgb(v.clamp(0.0, 1.0)))).collect()
 }
 
@@ -506,7 +506,7 @@ fn export_cube_gives_the_render_when_applied_to_the_ungraded_frame() {
     let lut = Lut3d::parse_cube(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(lut.size, 33);
     // the render without the vignette and sharpen, and the ungraded render the table is applied to
-    let render = |s: &mut Session, edit: &dyn Fn(&mut filmcraft_project::EffectInstance)| {
+    let render = |s: &mut Session, edit: &dyn Fn(&mut hopecut_pro_project::EffectInstance)| {
         s.edit_sequence("probe", |q, _, _| {
             let (_, it) = q.find_item_mut(clip).unwrap();
             edit(it.effects.iter_mut().find(|e| e.effect == "lumetri").unwrap());
@@ -550,7 +550,7 @@ fn export_cube_exports_an_apply_match_result_and_refuses_what_it_cannot() {
     assert!(s.execute("lumetri.exportCube", json!({"clip": "x", "path": path})).is_err());
     let q = s.active_sequence().unwrap();
     let other = q.video_tracks[0].items.iter().rfind(|i| i.id != clip).unwrap();
-    let reference = other.start + filmcraft_time::Tick(other.duration.0 / 2);
+    let reference = other.start + hopecut_pro_time::Tick(other.duration.0 / 2);
     s.execute("lumetri.applyMatch", json!({"referenceTime": reference.0})).unwrap();
     let path = tmp("match.cube");
     let r = s.execute("lumetri.exportCube", json!({"path": path, "size": 17})).unwrap();
@@ -585,7 +585,7 @@ fn export_cube_exports_an_apply_match_result_and_refuses_what_it_cannot() {
 
 #[test]
 fn export_cube_goes_through_the_host_and_refuses_a_masked_lumetri() {
-    use filmcraft_project::{Mask, MaskPath};
+    use hopecut_pro_project::{Mask, MaskPath};
     let files = std::sync::Arc::new(WrittenFiles::default());
     let mut s = Session::new(files.clone());
     s.execute("file.openDemoProject", json!({})).unwrap();

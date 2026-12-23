@@ -11,9 +11,9 @@
 //! marker of one clip on a timeline. `markers.edit` and `markers.delete` take the first two.
 //! Edit ▸ Find's Markers scope (`crate::project_tools`) walks the same results.
 
-use filmcraft_project::find::markers::{MarkerColor, MarkerField, MarkerHit, MarkerOwner, MarkerQuery};
-use filmcraft_project::{ClipId, ItemId, Marker, MarkerId, MarkerKind};
-use filmcraft_time::Tick;
+use hopecut_pro_project::find::markers::{MarkerColor, MarkerField, MarkerHit, MarkerOwner, MarkerQuery};
+use hopecut_pro_project::{ClipId, ItemId, Marker, MarkerId, MarkerKind};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, marker_color_p, str_p, u64_p};

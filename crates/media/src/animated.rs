@@ -20,8 +20,8 @@ use std::io::Cursor;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock};
 
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use image::codecs::gif::GifDecoder;
 use image::codecs::png::PngDecoder;
 use image::{AnimationDecoder, Delay, Frames, ImageDecoder, Limits};
@@ -66,10 +66,10 @@ impl Format {
     /// Identify an animated image format from its container signature.
     fn sniff(b: &[u8]) -> Option<Format> {
         let header = b.get(..12).unwrap_or(b);
-        match craft_sniff::identify(header) {
-            Some(craft_sniff::Kind::Png) => Some(Format::Apng),
-            Some(craft_sniff::Kind::Gif) => Some(Format::Gif),
-            Some(craft_sniff::Kind::WebP) => Some(Format::WebP),
+        match webyt_sniff::identify(header) {
+            Some(webyt_sniff::Kind::Png) => Some(Format::Apng),
+            Some(webyt_sniff::Kind::Gif) => Some(Format::Gif),
+            Some(webyt_sniff::Kind::WebP) => Some(Format::WebP),
             _ => None,
         }
     }
@@ -250,7 +250,7 @@ impl AnimatedSource {
                 par: (1, 1),
                 codec: format.codec().into(),
                 pixel_format: if has_alpha { "RGBA 8-bit".into() } else { "RGB 8-bit".into() },
-                color: filmcraft_color::ColorInfo::SRGB_FULL,
+                color: hopecut_pro_color::ColorInfo::SRGB_FULL,
                 has_alpha,
                 bitrate: None,
                 hdr: None,

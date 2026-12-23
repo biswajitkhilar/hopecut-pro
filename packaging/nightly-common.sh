@@ -5,19 +5,19 @@ nightly_die() { printf 'error: %s\n' "$*" >&2; exit 2; }
 
 nightly_init() {
   local os="$1" arch="$2" target="$3" date_digits
-  [[ "${FILMCRAFT_BUILD_CHANNEL:-}" == nightly-v1 ]] || nightly_die 'FILMCRAFT_BUILD_CHANNEL must be nightly-v1'
-  [[ "${FILMCRAFT_VERSION:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+\.[0-9]+\.g[0-9a-f]{12}$ ]] || nightly_die 'an exact prepared nightly version is required'
-  [[ "${FILMCRAFT_BUILD_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || nightly_die 'an exact source commit is required'
-  [[ "${FILMCRAFT_VERSION##*.g}" == "${FILMCRAFT_BUILD_SHA:0:12}" ]] || nightly_die 'version/source commit mismatch'
-  [[ "${FILMCRAFT_BUILD_DATE:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || nightly_die 'the original run-created UTC date is required'
-  date_digits="${FILMCRAFT_VERSION#*-nightly.}"
+  [[ "${HOPECUT_PRO_BUILD_CHANNEL:-}" == nightly-v1 ]] || nightly_die 'HOPECUT_PRO_BUILD_CHANNEL must be nightly-v1'
+  [[ "${HOPECUT_PRO_VERSION:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+\.[0-9]+\.g[0-9a-f]{12}$ ]] || nightly_die 'an exact prepared nightly version is required'
+  [[ "${HOPECUT_PRO_BUILD_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || nightly_die 'an exact source commit is required'
+  [[ "${HOPECUT_PRO_VERSION##*.g}" == "${HOPECUT_PRO_BUILD_SHA:0:12}" ]] || nightly_die 'version/source commit mismatch'
+  [[ "${HOPECUT_PRO_BUILD_DATE:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || nightly_die 'the original run-created UTC date is required'
+  date_digits="${HOPECUT_PRO_VERSION#*-nightly.}"
   date_digits="${date_digits%%.*}"
-  [[ "${FILMCRAFT_BUILD_DATE//-/}" == "$date_digits" ]] || nightly_die 'version/original-run date mismatch'
+  [[ "${HOPECUT_PRO_BUILD_DATE//-/}" == "$date_digits" ]] || nightly_die 'version/original-run date mismatch'
   [[ "${CARGO_TARGET_DIR:-}" == /* && "$CARGO_TARGET_DIR" != / ]] || nightly_die 'an absolute owned CARGO_TARGET_DIR base is required'
   [[ "${DIST:-}" == /* && "$DIST" != / ]] || nightly_die 'an absolute DIST output directory is required'
   [[ "/$CARGO_TARGET_DIR/" != *'/../'* && "/$DIST/" != *'/../'* ]] || nightly_die 'output paths must not contain parent traversal'
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$FILMCRAFT_BUILD_SHA" ]] || nightly_die 'prepared source is not the checked-out commit'
+  [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$HOPECUT_PRO_BUILD_SHA" ]] || nightly_die 'prepared source is not the checked-out commit'
   [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || nightly_die 'nightly packaging requires the frozen clean source'
   if [[ -n "${CRAFT_FONTS_DIR:-}" && ! -d "$CRAFT_FONTS_DIR/fonts" ]]; then
     nightly_die 'declared CRAFT_FONTS_DIR has no fonts directory'
@@ -39,19 +39,19 @@ nightly_compile_gui() {
   # version, commit and date disagree.
   # The same features the official package builds with (packaging/linux/package.sh): without
   # natural voices the Nightly would quietly have fewer voices than stable.
-  (cd "$ROOT" && FILMCRAFT_VERSION="$VERSION" FILMCRAFT_BUILD_CHANNEL=nightly-v1 cargo build --release --locked \
-    -p filmcraft --features filmcraft/neural-voices --target "$NIGHTLY_RUST_TARGET")
-  NIGHTLY_GUI="$CARGO_TARGET_DIR/$NIGHTLY_RUST_TARGET/release/filmcraft"
+  (cd "$ROOT" && HOPECUT_PRO_VERSION="$VERSION" HOPECUT_PRO_BUILD_CHANNEL=nightly-v1 cargo build --release --locked \
+    -p hopecut-pro --features hopecut-pro/neural-voices --target "$NIGHTLY_RUST_TARGET")
+  NIGHTLY_GUI="$CARGO_TARGET_DIR/$NIGHTLY_RUST_TARGET/release/hopecut-pro"
   [[ -f "$NIGHTLY_GUI" && ! -L "$NIGHTLY_GUI" ]] || nightly_die 'the owned GUI build did not produce a regular executable'
-  [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$FILMCRAFT_BUILD_SHA" && -z "$(git -C "$ROOT" status --porcelain)" ]] || nightly_die 'source changed during the build'
+  [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$HOPECUT_PRO_BUILD_SHA" && -z "$(git -C "$ROOT" status --porcelain)" ]] || nightly_die 'source changed during the build'
 }
 
 nightly_build_gui() {
   nightly_compile_gui
   local actual
   actual="$("$NIGHTLY_GUI" --version)" || nightly_die 'side-effect-free nightly version verification failed'
-  [[ "$actual" == "FilmCraft $VERSION (nightly-v1)" ]] || nightly_die 'the built version/flavor is not the prepared identity'
-  [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$FILMCRAFT_BUILD_SHA" && -z "$(git -C "$ROOT" status --porcelain)" ]] || nightly_die 'source changed during the version query'
+  [[ "$actual" == "HopeCUT Pro $VERSION (nightly-v1)" ]] || nightly_die 'the built version/flavor is not the prepared identity'
+  [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$HOPECUT_PRO_BUILD_SHA" && -z "$(git -C "$ROOT" status --porcelain)" ]] || nightly_die 'source changed during the version query'
 }
 
 # Signing material never reaches compilation (the Windows -CheckBuildEnvironment rule).

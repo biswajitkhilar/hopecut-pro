@@ -8,24 +8,24 @@
 
 use std::sync::Arc;
 
-use craft::behavior::DockSide;
-use craft::behavior::dock::{Action, Layout, Node, Permissions};
-use craft::host::target::WindowKind;
-use craft::ui::contract::{Bind, BodyCx, Tracked};
-use craft::ui::docking::{
+use webyt::behavior::DockSide;
+use webyt::behavior::dock::{Action, Layout, Node, Permissions};
+use webyt::host::target::WindowKind;
+use webyt::ui::contract::{Bind, BodyCx, Tracked};
+use webyt::ui::docking::{
     DividerKind, DockCommands, DockConfig, DockEvent, DockPanels, DockScene, DockSizes, DockTo, DragUnit, FloatSpace, HeaderPlace, PanelSpec, PanelSpecs,
     SourceKind, actions, move_actions,
 };
-use craft::ui::menu::PanelRow;
-use craft::ui::patterns::dock::{DockArea, WindowEvents};
-use craft::ui::runtime::commands::{CommandScope, FirePhase, FireSource, Fired};
-use craft::ui::runtime::windows::ResizeEdge;
-use craft::ui::tabs::{DocumentTabsEvent, PanelTabLook};
+use webyt::ui::menu::PanelRow;
+use webyt::ui::patterns::dock::{DockArea, WindowEvents};
+use webyt::ui::runtime::commands::{CommandScope, FirePhase, FireSource, Fired};
+use webyt::ui::runtime::windows::ResizeEdge;
+use webyt::ui::tabs::{DocumentTabsEvent, PanelTabLook};
 use egui::{Rect, Sense};
 use serde_json::{Value, json};
 
 use crate::dock::{self, LayoutExt as _, PanelKind};
-use crate::{FilmcraftApp, panels};
+use crate::{HopeCutApp, panels};
 
 /// The label of the main window's dock area.
 pub(crate) const DOCK_KEY: &str = "Panels";
@@ -50,7 +50,7 @@ const PANEL_COMMANDS: [&str; 9] = [
 
 /// The panels' specs the dock area reads: each panel's tab title and the kind of OS window it
 /// floats in. While no sequence is open the Timeline's tab says so.
-#[derive(Clone, Debug, Default, PartialEq, craft::ui::contract::PlainData)]
+#[derive(Clone, Debug, Default, PartialEq, webyt::ui::contract::PlainData)]
 pub(crate) struct FilmSpecs {
     timeline_title: Option<String>,
     /// Each bin panel's title by its number, "Bin: name" as production titles a bin's window.
@@ -75,7 +75,7 @@ impl PanelSpecs<PanelKind> for FilmSpecs {
         };
         // A panel the shortcut presets give shortcuts of its own is an instance of its scope: they match while focus
         // is in it, over the application's.
-        let scope = filmcraft_engine::shortcuts::PANELS.iter().find(|name| **name == panel.context_name()).map(|name| CommandScope::new(name));
+        let scope = hopecut_pro_engine::shortcuts::PANELS.iter().find(|name| **name == panel.context_name()).map(|name| CommandScope::new(name));
         let spec = PanelSpec::new(title).window_kind(kind).allow_native(true).host_body().command_scope(scope);
         match panel {
             PanelKind::Bin(_) => spec.float_size(crate::dock::bin_float_size()),
@@ -84,7 +84,7 @@ impl PanelSpecs<PanelKind> for FilmSpecs {
     }
 }
 
-pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
     if id == "window.dockAction" {
         return Some((|| {
             let value = params.get("action").cloned().ok_or("missing docking action")?;
@@ -148,7 +148,7 @@ fn destination(params: &Value) -> Result<DockTo<PanelKind>, String> {
 
 /// HopeCUT Pro's own docking commands, as its `window.panel.*` commands. `panel` defaults to the
 /// focused panel.
-fn alias(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Result<Value, String> {
+fn alias(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value) -> Result<Value, String> {
     let panel = panel_param(params, "panel")?.unwrap_or(app.ui.focused);
     let mut command = if params.is_object() { params.clone() } else { json!({}) };
     command["panel"] = json!(panel.id());
@@ -179,7 +179,7 @@ fn check_last_docked(before: &Layout<PanelKind>, action: &Action<PanelKind>, aft
     Ok(())
 }
 
-impl FilmcraftApp {
+impl HopeCutApp {
     /// A layout action from the dock area, through the command path the control channel uses.
     fn dock_command(&mut self, ctx: &egui::Context, action: Action<PanelKind>) -> Result<(), String> {
         let value = serde_json::to_value(action).map_err(|error| error.to_string())?;
@@ -310,7 +310,7 @@ impl FilmcraftApp {
                 self.session
                     .project
                     .item(*id)
-                    .filter(|item| matches!(item.kind, filmcraft_project::ItemKind::Sequence(_)))
+                    .filter(|item| matches!(item.kind, hopecut_pro_project::ItemKind::Sequence(_)))
                     .map(|item| (id.0, item.name.clone()))
             })
             .collect()
@@ -358,12 +358,12 @@ impl FilmcraftApp {
         // production framed it.
         let config = DockConfig::default()
             .tab_look(PanelTabLook::Underline)
-            .panel_menu_icon(craft::behavior::IconId::new("menu"))
+            .panel_menu_icon(webyt::behavior::IconId::new("menu"))
             // The three-line mark at the icon size, as production's 12 × 9 hamburger beside the tabs.
-            .panel_menu_glyphs(craft::ui::style::GlyphRole::Tool)
+            .panel_menu_glyphs(webyt::ui::style::GlyphRole::Tool)
             .current_outline(true)
             // Production's panel menus opened with Close Panel, Undock Panel and Maximize Frame, then the panel's rows.
-            .menu_order(craft::ui::docking::DockMenuOrder::DockFirst)
+            .menu_order(webyt::ui::docking::DockMenuOrder::DockFirst)
             .side_edge_zones(true)
             .new_dock_zones(false)
             .maximize_item(true)
@@ -371,7 +371,7 @@ impl FilmcraftApp {
             .float_on_empty_drop(false)
             .title_bar_docks(false)
             .wheel_selects_tabs(true);
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("filmcraft-dock-area"));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("hopecut-pro-dock-area"));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         let focus = self.dock_focus_pass;
         let raise = self.dock_raise_pass;
@@ -405,10 +405,10 @@ impl FilmcraftApp {
         let key_focus = output.focused;
         // A focus the app set itself since the last pass (Source after `source.open`) stays: the key focus
         // left behind in another group is not a move to it.
-        let focus_id = egui::Id::unique("filmcraft-dock-last-focused");
+        let focus_id = egui::Id::unique("hopecut-pro-dock-last-focused");
         // The frame the app last moved it in: a later pass of that frame can still bring key focus that predates the
         // move (a Timeline clip's, from an access click), which must not undo it either.
-        let moved_frame_id = egui::Id::unique("filmcraft-dock-app-focus-frame");
+        let moved_frame_id = egui::Id::unique("hopecut-pro-dock-app-focus-frame");
         let frame = ctx.cumulative_frame_nr();
         let app_moved_now = ctx.data(|d| d.get_temp::<PanelKind>(focus_id)).is_some_and(|last| last != self.ui.focused);
         if app_moved_now {
@@ -520,15 +520,15 @@ impl FilmcraftApp {
             return;
         }
         self.dock_forwarded_keys_frame = Some(frame);
-        let platform = craft::keymap::egui::platform(ctx);
-        let layout = craft::keymap::Layout::new();
+        let platform = webyt::keymap::egui::platform(ctx);
+        let layout = webyt::keymap::Layout::new();
         for window in windows {
             for event in window.events {
                 let egui::Event::Key { pressed: true, repeat, .. } = &event else { continue };
-                let Some(input) = craft::keymap::KeyInput::from_egui(&event, platform) else { continue };
+                let Some(input) = webyt::keymap::KeyInput::from_egui(&event, platform) else { continue };
                 let run = layout.candidates(&input).into_iter().find_map(|chord| {
-                    let command = craft::ui::runtime::commands::holder(ctx, &chord)?;
-                    craft::ui::runtime::commands::resolve(ctx, command.clone()).enabled.then_some((command, chord))
+                    let command = webyt::ui::runtime::commands::holder(ctx, &chord)?;
+                    webyt::ui::runtime::commands::resolve(ctx, command.clone()).enabled.then_some((command, chord))
                 });
                 let Some((command, chord)) = run else { continue };
                 let phase = if *repeat { FirePhase::Repeat } else { FirePhase::Press };
@@ -540,7 +540,7 @@ impl FilmcraftApp {
 
 /// HopeCUT Pro's side of the dock area for one pass.
 struct FilmPanels<'a> {
-    app: &'a mut FilmcraftApp,
+    app: &'a mut HopeCutApp,
     /// The open sequences, `(project item id, name)`, in tab order.
     open: Vec<(u64, String)>,
     /// The active sequence's project item id.
@@ -649,7 +649,7 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
     }
 
     fn panel_rows(&mut self, panel: &PanelKind) -> Vec<PanelRow> {
-        let app: &FilmcraftApp = self.app;
+        let app: &HopeCutApp = self.app;
         let mut rows = vec![PanelRow::Command("window.restoreWorkspace".into())];
         match panel {
             PanelKind::Timeline => rows.extend(self.timeline_rows()),
@@ -693,8 +693,8 @@ fn tab_group(layout: &Layout<PanelKind>, panel: PanelKind) -> Option<Vec<PanelKi
 
 #[cfg(test)]
 mod tests {
-    use craft::behavior::dock::{Action, DockEdge, Node, SplitSize, Target};
-    use craft::behavior::flow::Axis;
+    use webyt::behavior::dock::{Action, DockEdge, Node, SplitSize, Target};
+    use webyt::behavior::flow::Axis;
 
     use super::tab_group;
     use crate::dock::{Layout, PanelKind};

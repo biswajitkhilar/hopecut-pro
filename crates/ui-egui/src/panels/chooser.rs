@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use craft::ui::list::{ListRow, TrailingFace, TrailingPart};
+use webyt::ui::list::{ListRow, TrailingFace, TrailingPart};
 
 const UP: TrailingPart = TrailingPart::new(0);
 const DOWN: TrailingPart = TrailingPart::new(1);

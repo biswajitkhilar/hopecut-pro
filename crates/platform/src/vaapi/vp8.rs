@@ -9,7 +9,7 @@
 //! advanced (`observe`) only after the driver accepts a frame, so a failed decode
 //! leaves the next frame's snapshot state untouched.
 
-use filmcraft_frame::VideoFrame;
+use hopecut_pro_frame::VideoFrame;
 
 use super::Accel;
 use super::ffi::{
@@ -62,9 +62,9 @@ pub(crate) struct Front {
     last: Option<usize>,
     golden: Option<usize>,
     altref: Option<usize>,
-    tracker: craft_video::vp8::HeaderTracker,
-    prev_seg: craft_video::vp8::Segmentation,
-    prev_lf: craft_video::vp8::LfDeltas,
+    tracker: webyt_video::vp8::HeaderTracker,
+    prev_seg: webyt_video::vp8::Segmentation,
+    prev_lf: webyt_video::vp8::LfDeltas,
 }
 
 impl Front {
@@ -75,7 +75,7 @@ impl Front {
             last: None,
             golden: None,
             altref: None,
-            tracker: craft_video::vp8::HeaderTracker::new(),
+            tracker: webyt_video::vp8::HeaderTracker::new(),
             prev_seg: Default::default(),
             prev_lf: Default::default(),
         }
@@ -351,11 +351,11 @@ mod tests {
             Ok(())
         }
         fn read(&mut self, _index: usize) -> Result<VideoFrame, String> {
-            use filmcraft_frame::{Chroma, PixelData};
+            use hopecut_pro_frame::{Chroma, PixelData};
             use std::sync::Arc;
             let plane = |len: usize| Arc::new(vec![128u8; len]);
             let data = PixelData::Yuv8 { planes: [plane(4), plane(1), plane(1)], chroma: Chroma::C420, alpha: None };
-            Ok(VideoFrame { width: 2, height: 2, data, color: filmcraft_color::ColorInfo::REC709, par: (1, 1), pts: filmcraft_time::Tick::ZERO })
+            Ok(VideoFrame { width: 2, height: 2, data, color: hopecut_pro_color::ColorInfo::REC709, par: (1, 1), pts: hopecut_pro_time::Tick::ZERO })
         }
         fn fill(&mut self, _index: usize, _from: Option<usize>) -> Result<(), String> {
             Ok(())
@@ -484,8 +484,8 @@ mod tests {
         );
         assert_eq!(submitted_key.pic.y_mode_probs, KF_YMODE_PROBS);
         assert_eq!(submitted_key.pic.uv_mode_probs, KF_UV_MODE_PROBS);
-        assert_eq!(submitted_key.pic.mv_probs, craft_video::vp8::EntropyContext::default().mv);
-        assert_eq!(submitted_key.prob.dct_coeff_probs, craft_video::vp8::EntropyContext::default().coeff, "no coefficient updates: the persistent table");
+        assert_eq!(submitted_key.pic.mv_probs, webyt_video::vp8::EntropyContext::default().mv);
+        assert_eq!(submitted_key.prob.dct_coeff_probs, webyt_video::vp8::EntropyContext::default().coeff, "no coefficient updates: the persistent table");
         assert!(submitted_key.iq.quantization_index.iter().all(|&segment| segment == [0; 6]), "an all-zero header: quantizer 0, no deltas");
         assert_eq!(submitted_key.slice.slice_data_size as usize, submitted_key.data.len());
         assert_eq!(submitted_key.slice.slice_data_offset, 0);
@@ -504,10 +504,10 @@ mod tests {
             [accel.surfaces[0]; 3],
             "the references are the surfaces the key frame filled"
         );
-        assert_eq!(submitted_inter.pic.y_mode_probs, craft_video::vp8::EntropyContext::default().ymode);
-        assert_eq!(submitted_inter.pic.uv_mode_probs, craft_video::vp8::EntropyContext::default().uv_mode);
-        assert_eq!(submitted_inter.pic.mv_probs, craft_video::vp8::EntropyContext::default().mv);
-        assert_eq!(submitted_inter.prob.dct_coeff_probs, craft_video::vp8::EntropyContext::default().coeff);
+        assert_eq!(submitted_inter.pic.y_mode_probs, webyt_video::vp8::EntropyContext::default().ymode);
+        assert_eq!(submitted_inter.pic.uv_mode_probs, webyt_video::vp8::EntropyContext::default().uv_mode);
+        assert_eq!(submitted_inter.pic.mv_probs, webyt_video::vp8::EntropyContext::default().mv);
+        assert_eq!(submitted_inter.prob.dct_coeff_probs, webyt_video::vp8::EntropyContext::default().coeff);
         assert!(submitted_inter.iq.quantization_index.iter().all(|&segment| segment == [0; 6]));
         assert_eq!(submitted_inter.slice.slice_data_size as usize, submitted_inter.data.len());
         assert_eq!(submitted_inter.slice.slice_data_offset, 0);
@@ -526,8 +526,8 @@ mod tests {
     fn a_real_encoded_key_frame_submits_consistent_buffers() {
         let (w, h) = (33u32, 17u32);
         let rgba: Vec<u8> = (0..w * h).flat_map(|i| [i as u8, (i * 7) as u8, (i * 13) as u8, 255]).collect();
-        let params = craft_video::vp8::Vp8Params { quality: 60, loop_filter: Some(17) };
-        let encoded = craft_video::vp8::encode_rgba(&rgba, w, h, &params).unwrap();
+        let params = webyt_video::vp8::Vp8Params { quality: 60, loop_filter: Some(17) };
+        let encoded = webyt_video::vp8::encode_rgba(&rgba, w, h, &params).unwrap();
         let first_part_size = (u32::from(encoded.data[0]) | u32::from(encoded.data[1]) << 8 | u32::from(encoded.data[2]) << 16) >> 5;
 
         let mut front = Front::new(w, h);

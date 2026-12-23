@@ -1,21 +1,21 @@
 //! AAF and OMF export settings.
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::command_forms::{self, Accepted, FormOwner};
-use craft::host::PickRequest;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::host::PickRequest;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use serde_json::{Value, json};
 
 const RATES: [u32; 4] = [32_000, 44_100, 48_000, 96_000];
 
 /// Opens the AAF or OMF settings for the menu command `id`.
-pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str) -> Result<Value, String> {
+pub fn open(app: &mut HopeCutApp, ctx: &egui::Context, id: &str) -> Result<Value, String> {
     let omf = id == "file.exportOmf";
     let title = app.session.state.active_sequence.and_then(|s| app.session.project.item(s)).map(|i| i.name.clone()).unwrap_or_default();
     let sr = app.session.active_sequence().map(|q| q.settings.sample_rate).filter(|r| RATES.contains(r)).unwrap_or(48_000);
     // The sequence the settings are for: the export writes it even when another one is made active meanwhile.
     let sequence = app.session.state.active_sequence.map(|s| s.0);
     let key = if omf { "omfExport" } else { "aafExport" };
-    let available = craft::host::Host::try_of_ctx(ctx).is_some_and(|host| {
+    let available = webyt::host::Host::try_of_ctx(ctx).is_some_and(|host| {
         let files = host.files();
         files.can_pick() || files.browser_saves()
     });
@@ -78,10 +78,10 @@ pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str) -> Result<Val
         rows.push(Param::new("breakoutToMono", tl!("Breakout to mono"), ParamKind::bool(false)).check_caption(""));
         // Production's rows stood 30 px apart.
         ParamDialog::new(key, if omf { tl!("OMF Export Settings") } else { tl!("AAF Export Settings") }, rows)
-            .row_gap(craft::ui::contract::Gap::Stack)
+            .row_gap(webyt::ui::contract::Gap::Stack)
             // Production's captions stood at the row start, "Audio File Format:" and the rest left-aligned.
             .env(|values| {
-                values.set(craft::ui::contract::CaptionAlign::Start);
+                values.set(webyt::ui::contract::CaptionAlign::Start);
             })
             // Production accented OK after Cancel.
             .accent_ok(true)
@@ -97,7 +97,7 @@ struct Owner {
 }
 
 impl FormOwner for Owner {
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         if !self.available {
             app.ui.status = "no save dialog available: run the command with a `path`".into();
@@ -141,7 +141,7 @@ impl FormOwner for Owner {
 }
 
 /// Runs the export `cmd` with the settings `params` to `path`.
-fn export(app: &mut FilmcraftApp, cmd: &str, mut params: Value, path: String) {
+fn export(app: &mut HopeCutApp, cmd: &str, mut params: Value, path: String) {
     params["path"] = json!(path);
     match app.session.execute(cmd, params) {
         Ok(v) => app.ui.status = tlf!("Exported {path}", path = v["path"].as_str().unwrap_or_default()),

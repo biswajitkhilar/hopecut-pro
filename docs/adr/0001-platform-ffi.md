@@ -6,7 +6,7 @@
 
 ## Context
 
-FilmCraft is pure Rust and the workspace sets `unsafe_code = "forbid"`. Every codec has a
+HopeCUT Pro is pure Rust and the workspace sets `unsafe_code = "forbid"`. Every codec has a
 clean-room software decoder, and those remain the reference. But decoding 4K H.264 / HEVC in
 software costs 85â€“120 ms of CPU per frame on an M4 Pro, so 4K playback drops frames under load,
 while every current computer has a hardware video decoder the operating system exposes
@@ -17,7 +17,7 @@ Using it needs FFI into C / Objective-C APIs, which is `unsafe` Rust. The bindin
 
 ## Decision
 
-Allow `unsafe` in exactly one crate, `crates/platform` (`filmcraft-platform`, layer L5), for one
+Allow `unsafe` in exactly one crate, `crates/platform` (`hopecut-pro-platform`, layer L5), for one
 job: OS media FFI (hardware decoding, and hardware encoding through NVENC). Audio output, dialogs, menus
 and other OS integration do not go in it. The exception is one small window-system call that
 needs `unsafe` and that no safe binding offers: `display_color` (tagging the macOS window's Metal
@@ -51,8 +51,8 @@ Containment rules:
 ## Current implementation (source audit, 2026-10-24)
 
 Checked against `main` at
-[`552f008d2757e307194256b3e672c9c1de4fa9b2`](https://github.com/storytold/filmcraft/commit/552f008d2757e307194256b3e672c9c1de4fa9b2)
-for [#2814](https://github.com/storytold/filmcraft/issues/2814). This section records source
+[`552f008d2757e307194256b3e672c9c1de4fa9b2`](https://github.com/biswajitkhilar/hopecut-pro/commit/552f008d2757e307194256b3e672c9c1de4fa9b2)
+for [#2814](https://github.com/biswajitkhilar/hopecut-pro/issues/2814). This section records source
 facts, not new architecture approvals or evidence that builds, hardware tests or a complete
 soundness review passed. The accepted decision, its approval date and the containment rules above
 remain in effect; implementation differences are not exceptions to those rules.
@@ -119,11 +119,11 @@ An `extern "C-unwind"` signature does not relax the requirement that no panic re
   `nvdec` publicly exports `ffi` and `cuvid`; for example, `ffi::CUVIDPICPARAMS` exposes the raw
   `pBitstreamData` and `pSliceDataOffsets` fields, and `nvdec::ffi` callback types contain raw pointers.
   There is no production `pub unsafe fn`, but that alone does not meet the no-public-FFI-types
-  rule. [#2800](https://github.com/storytold/filmcraft/issues/2800) tracks the VA-API visibility
+  rule. [#2800](https://github.com/biswajitkhilar/hopecut-pro/issues/2800) tracks the VA-API visibility
   and driver-input validation problem: `Session::decode_into` forwards supplied parameter
   structures and slice data to libva. Restoring encapsulation and checking caller-controlled
   driver inputs are code follow-ups; this document does not waive rule 3 or fix #2800.
-- **Separate FFI hardening:** [#2812](https://github.com/storytold/filmcraft/issues/2812) remains
+- **Separate FFI hardening:** [#2812](https://github.com/biswajitkhilar/hopecut-pro/issues/2812) remains
   open. Callback guards are not a resolution of its lifetime, COM-apartment or cleanup concerns.
   For example, `media_foundation::mft::Mft` still has a `Send` implementation based on a
   free-threaded assumption, `gpu::init_com` accepts `RPC_E_CHANGED_MODE`, and
@@ -173,7 +173,7 @@ for it ([addendum](#addendum-2026-12-14-formats-that-leave-rounding-to-the-decod
 ## Addendum (2026-10-06): hardware H.264 encoding
 
 The crate's second use of the FFI is the one this decision named, hardware encoding: a VideoToolbox
-H.264 encoder behind `filmcraft_export::VideoEncoder` (`videotoolbox_encode`, with the same
+H.264 encoder behind `hopecut_pro_export::VideoEncoder` (`videotoolbox_encode`, with the same
 containment rules; `hardware_encode` is safe code). It differs from decoding in two ways, both
 deliberate:
 
@@ -204,7 +204,7 @@ float pictures to 10-bit planes is safe code in the export crate.
 The same VideoToolbox session wrapper also creates HEVC sessions (`VtProfile::HevcMain`). The rules
 above hold; HEVC adds one difference. The crate has no software HEVC encoder to fall back to, and
 there will not be one (pure Rust, clean-room: x265 is GPL), so `Format::Hevc` exists only where the
-OS has a hardware encoder. Choosing the format is the opt-in, `filmcraft_export::available` asks a
+OS has a hardware encoder. Choosing the format is the opt-in, `hopecut_pro_export::available` asks a
 probe the platform crate registers, and what the hardware path does not take (two-pass, odd sizes,
 a machine without the encoder) is an error naming the reason instead of a different encoder.
 
@@ -221,8 +221,8 @@ hold; VA-API differs from the other two backends in three ways.
   C compiler's view of it, as for NVENC. Only `vaapi::va` carries `#[allow(unsafe_code)]`; the
   declarations, the H.264 front end (`vaapi::h264`) and the decoder (`VaDecoder`) are safe code.
 - **Decoding is stateless:** the host parses the stream and keeps the decoded picture buffer; the GPU
-  only decodes slice data. FilmCraft does that host side with the software decoders' own parsers and
-  DPBs (`filmcraft_h264::dpb` and `filmcraft_hevc::dpb` are generic over what a picture is), so the two decoders decide alike by
+  only decodes slice data. HopeCUT Pro does that host side with the software decoders' own parsers and
+  DPBs (`hopecut_pro_h264::dpb` and `hopecut_pro_hevc::dpb` are generic over what a picture is), so the two decoders decide alike by
   construction, and the front end is tested on every OS against a stand-in for the hardware. The
   one place they cannot agree is concealment: pictures predicted from frames that were never decoded
   (the leading pictures of an open H.264 GOP after a seek) are concealed by both but can differ;
@@ -303,7 +303,7 @@ Intel Quick Sync Video (QSV) hardware encoding for H.264, H.265 (HEVC Main / Mai
 - **No callbacks into Rust:** Asynchronous hardware MFTs are unlocked via `MF_TRANSFORM_ASYNC_UNLOCK`
   and driven synchronously through `IMFMediaEventGenerator::GetEvent` / `ProcessInput` /
   `ProcessOutput`. No Rust function pointers or callbacks are registered with COM or the driver.
-- **Public API:** `filmcraft_platform::qsv` exposes only safe Rust types (`Codec`, `Profile`,
+- **Public API:** `hopecut_pro_platform::qsv` exposes only safe Rust types (`Codec`, `Profile`,
   `IntelAdapterInfo`, `probe_adapter`, availability probes, and `export::factory`); COM interfaces
   and `GUID`s stay module-private (`pub(crate)`).
 - **Platform compilation & opt-in:** On Windows `register()` checks for an Intel adapter and
@@ -336,7 +336,7 @@ the rounding to the implementation: ProRes (SMPTE RDD 36, Annex A), and JPEG and
 correct decoders for such a format can differ in the last bits of a sample, so a hardware decoder
 for one need not be bit-exact with ours.
 
-Maintainer decision on [#6046](https://github.com/storytold/filmcraft/pull/6046): such a decoder may
+Maintainer decision on [#6046](https://github.com/biswajitkhilar/hopecut-pro/pull/6046): such a decoder may
 be registered, under these rules.
 
 - **Exact formats stay exact.** For H.264, HEVC, VP8, VP9 and AV1, a hardware picture that differs
@@ -353,7 +353,7 @@ be registered, under these rules.
   byte-identical across machines (the 2026-10-06 addendum), which is why hardware encoding and GPU
   rendering are each opt-in per export. A decoder with a tolerance follows the same rule: an export
   decodes such a format with the software decoder. Proxies and render previews are written through
-  `filmcraft_export::export` with settings of their own, so the same holds for them. An export
+  `hopecut_pro_export::export` with settings of their own, so the same holds for them. An export
   can ask only through a per-export setting that is Off by default, and until that setting exists
   no export uses such a decoder. Nothing on `main` lets an export choose its decoders apart from
   playback yet, so that routing lands first, with the test below, and no such decoder is
@@ -372,7 +372,7 @@ be registered, under these rules.
   the hardware exists.
 - **Off still means ours.** With Settings â–¸ Playback â–¸ Hardware decoding Off, every new decoder is
   the software decoder, as before. A decoder that already exists keeps running, so a source that is
-  open picks the change up when it is reopened (`filmcraft_codecs::hw::set_hardware_decoding`).
+  open picks the change up when it is reopened (`hopecut_pro_codecs::hw::set_hardware_decoding`).
 
 The rest of the guarantee is unchanged: what the hardware path does not take is declined up front,
 and a decoder that fails mid-stream becomes the software decoder. No decoder on `main` uses a

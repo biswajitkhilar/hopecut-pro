@@ -20,33 +20,33 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
-use craft::color_ui::ui::{ColorPopover, PickedColor};
-use craft::ui::buttons::{Button, ToggleButton};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, CollectionEvent, Entry, FieldLayout, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::list::ThumbAspect;
-use craft::ui::patterns::presets::{CellShape, PresetBrowser, PresetEvent, PresetFns, PresetRow, PresetSource, PresetState, PresetTiles, PresetView};
-use craft::ui::pickers::Select;
-use craft::ui::primitives::FacePaint;
-use craft::ui::runtime::env::{Env, UnitKind};
-use craft::ui::sections::Panel;
-use craft::ui::tabs::{Tab, TabKind, TabStrip};
-use craft::ui::text::{FieldLook, NumberField, TextField};
-use craft::ui::value_drag::Slider;
+use webyt::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
+use webyt::color_ui::ui::{ColorPopover, PickedColor};
+use webyt::ui::buttons::{Button, ToggleButton};
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::{Bind, CollectionEvent, Entry, FieldLayout, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::form::Field;
+use webyt::ui::layout_components::Row;
+use webyt::ui::list::ThumbAspect;
+use webyt::ui::patterns::presets::{CellShape, PresetBrowser, PresetEvent, PresetFns, PresetRow, PresetSource, PresetState, PresetTiles, PresetView};
+use webyt::ui::pickers::Select;
+use webyt::ui::primitives::FacePaint;
+use webyt::ui::runtime::env::{Env, UnitKind};
+use webyt::ui::sections::Panel;
+use webyt::ui::tabs::{Tab, TabKind, TabStrip};
+use webyt::ui::text::{FieldLook, NumberField, TextField};
+use webyt::ui::value_drag::Slider;
 use egui::Rect;
-use filmcraft_engine::graphic_templates::{self, LibraryEntry, thumbnail_cached};
-use filmcraft_project::graphic::{self, layer_display_name, layer_indices};
-use filmcraft_project::gtemplate::ControlKind;
-use filmcraft_project::{ClipId, ParamValue, RollMode, TrackItem};
-use filmcraft_time::Tick;
+use hopecut_pro_engine::graphic_templates::{self, LibraryEntry, thumbnail_cached};
+use hopecut_pro_project::graphic::{self, layer_display_name, layer_indices};
+use hopecut_pro_project::gtemplate::ControlKind;
+use hopecut_pro_project::{ClipId, ParamValue, RollMode, TrackItem};
+use hopecut_pro_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Frontend state (`UiState::gfx_templates`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -63,7 +63,7 @@ pub struct GfxTemplatesState {
 
 const THUMB_W: u32 = 192;
 
-#[derive(craft::ui::contract::MemoProps)]
+#[derive(webyt::ui::contract::MemoProps)]
 struct LibraryRows {
     revision: u64,
     language_revision: u64,
@@ -109,7 +109,7 @@ fn library_rows(input: &LibraryRows, _: &Env) -> Vec<PresetRow<String>> {
                             let picture = Rect::from_center_size(rect.center(), size * scale);
                             // A template's frame is transparent: it stands on the canvas surface, as on the Program
                             // monitor's canvas, so its white titles read.
-                            draw.fill(&craft::ui::primitives::PaintShape::Rect(rect, egui::CornerRadius::ZERO), draw.role(|c| c.surface.canvas));
+                            draw.fill(&webyt::ui::primitives::PaintShape::Rect(rect, egui::CornerRadius::ZERO), draw.role(|c| c.surface.canvas));
                             draw.texture(picture, texture, Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)));
                         });
                     }),
@@ -130,7 +130,7 @@ impl DisplayOrder<usize> for TemplateTabs {
 impl ItemSource<usize> for TemplateTabs {}
 
 /// The Essential Graphics panel: Browse and Edit tabs.
-pub fn essential_graphics(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn essential_graphics(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     app.template_watch.set(graphic_templates::user_templates_dir(&app.session).map(|path| ((), path)));
     if !app.template_watch.take_changes().is_empty() {
         graphic_templates::library_changed(&mut app.session);
@@ -146,11 +146,11 @@ pub fn essential_graphics(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect)
     Panel::new(tl!("Essential Graphics").to_string()).show(&mut child, |ui, _| {
         // Production's shown Browse or Edit tab was semibold over an accent underline: the accent text-tab look,
         // scoped to this strip.
-        let strip = TabStrip::new(tl!("Essential Graphics").to_string()).kind(TabKind::Text).width(craft::ui::tabs::TabWidth::Even);
-        let tabs = craft::ui::runtime::env::with_env(
+        let strip = TabStrip::new(tl!("Essential Graphics").to_string()).kind(TabKind::Text).width(webyt::ui::tabs::TabWidth::Even);
+        let tabs = webyt::ui::runtime::env::with_env(
             ui,
             |overrides| {
-                overrides.values.set(craft::ui::tabs::TextTabLook::Accent);
+                overrides.values.set(webyt::ui::tabs::TextTabLook::Accent);
             },
             |ui| {
                 strip.shown(current).show_items(ui, &TemplateTabs, &mut |index, _| {
@@ -175,7 +175,7 @@ pub fn essential_graphics(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect)
     });
 }
 
-fn browse(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+fn browse(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let (revision, library) = graphic_templates::shared_library(&mut app.session);
     let mut categories: Vec<String> = library.iter().map(|entry| entry.template.category.clone()).collect();
     categories.sort();
@@ -198,7 +198,7 @@ fn browse(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
         .view_lock(PresetView::Grid)
         // production's template cards: the picture large, the name and category under it
         .tiles(PresetTiles::Cards)
-        .card_mark(craft::ui::tile_grid::CardMark::Card)
+        .card_mark(webyt::ui::tile_grid::CardMark::Card)
         .cell_shape(CellShape::ratio(16, 9))
         .toolbar(true)
         .search_key("gfxTemplates.search")
@@ -268,12 +268,12 @@ fn clip_merge_key(clip: ClipId, suffix: &str) -> String {
 }
 
 /// Whether the Edit-tab section stored under `key` in `collapsed_fx` is open.
-fn section_open(app: &FilmcraftApp, key: &str) -> bool {
+fn section_open(app: &HopeCutApp, key: &str) -> bool {
     !app.ui.collapsed_fx.iter().any(|item| item == key)
 }
 
 /// Stores the open state a `Section` left in `open` back into `collapsed_fx`.
-fn section_sync(app: &mut FilmcraftApp, key: String, open: bool) {
+fn section_sync(app: &mut HopeCutApp, key: String, open: bool) {
     if open {
         app.ui.collapsed_fx.retain(|item| item != &key);
     } else if !app.ui.collapsed_fx.contains(&key) {
@@ -283,7 +283,7 @@ fn section_sync(app: &mut FilmcraftApp, key: String, open: bool) {
 
 /// The "Template Properties" section of Essential Graphics ▸ Edit. Returns whether the graphic
 /// has a template.
-pub(crate) fn template_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, mt: Tick) -> bool {
+pub(crate) fn template_controls(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, mt: Tick) -> bool {
     let Some(link) = it.graphic.as_ref().and_then(|meta| meta.template.as_ref()) else { return false };
     let section_key = "gfx:Template Properties".to_string();
     let mut open = section_open(app, &section_key);
@@ -293,10 +293,10 @@ pub(crate) fn template_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip:
         .open(Bind::bound(&mut open))
         .show(ui, |ui, _| {
             super::graphics::section_rows(ui, |ui| {
-                Text::new(tlf!("Template: {name}", name = link.name)).role(craft::ui::style::TypeRole::Caption).shade(Shade::Faint).show(ui);
+                Text::new(tlf!("Template: {name}", name = link.name)).role(webyt::ui::style::TypeRole::Caption).shade(Shade::Faint).show(ui);
                 for control in &link.controls {
                     let Some(effect) =
-                        it.effects.iter().find(|effect| graphic::is_layer(effect) && filmcraft_project::gtemplate::layer_uid(effect) == control.layer)
+                        it.effects.iter().find(|effect| graphic::is_layer(effect) && hopecut_pro_project::gtemplate::layer_uid(effect) == control.layer)
                     else {
                         continue;
                     };
@@ -338,7 +338,7 @@ pub(crate) fn template_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip:
                                 if multiline {
                                     // spans the section under its label and grows with its text, as production showed
                                     // every line of a template's text (as the Source Text area of a text layer)
-                                    input = input.lines(2).max_lines(usize::MAX).sizing(craft::ui::contract::Sizing::FillWidth);
+                                    input = input.lines(2).max_lines(usize::MAX).sizing(webyt::ui::contract::Sizing::FillWidth);
                                 }
                                 input.show(ui)
                             });
@@ -350,7 +350,7 @@ pub(crate) fn template_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip:
                         }
                         ControlKind::Color => {
                             let [r, g, b, _] = current.and_then(|value| value.as_color()).unwrap_or([1.0; 4]);
-                            let mut value = PickedColor::rgb(craft::theme::Srgba::rgb(r, g, b));
+                            let mut value = PickedColor::rgb(webyt::theme::Srgba::rgb(r, g, b));
                             let row = Field::new(label.clone())
                                 .show(ui, |ui, _| ColorPopover::new(label.clone(), Bind::bound(&mut value)).automation_key(id.clone()).show(ui));
                             if let Some(out) = row.inner {
@@ -378,7 +378,7 @@ pub(crate) fn template_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip:
                                 _ => String::new(),
                             };
                             let row = Field::new(label.clone()).show(ui, |ui, _| {
-                                craft::font_manager::picker::FontPicker::new(label.clone(), Bind::bound(&mut value), craft::font_catalog::Catalog::global())
+                                webyt::font_manager::picker::FontPicker::new(label.clone(), Bind::bound(&mut value), webyt::font_catalog::Catalog::global())
                                     .automation_key(id.clone())
                                     .show(ui)
                             });
@@ -416,7 +416,7 @@ pub(crate) fn template_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip:
 }
 
 /// The "Responsive Design - Time" section of Essential Graphics ▸ Edit.
-pub(crate) fn responsive_time(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem) {
+pub(crate) fn responsive_time(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem) {
     let key = "gfx:Responsive Design - Time".to_owned();
     let mut open = section_open(app, &key);
     let meta = it.graphic.as_deref().cloned().unwrap_or_default();
@@ -446,7 +446,7 @@ pub(crate) fn responsive_time(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: C
                 let selected = Field::new(tl!("Roll").to_string()).show(ui, |ui, _| {
                     // The choice is as wide as its longest entry, as production's, not the value column's width.
                     Select::new(tl!("Roll").to_string(), Bind::bound(&mut mode), &choices)
-                        .sizing(craft::ui::contract::Sizing::Content)
+                        .sizing(webyt::ui::contract::Sizing::Content)
                         .automation_key("graphics.roll.mode")
                         .show(ui)
                 });
@@ -461,7 +461,7 @@ pub(crate) fn responsive_time(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: C
                 if meta.roll.mode != RollMode::Off {
                     // The checks stand in the value column, under the Roll choice, named by their own labels. A column too
                     // narrow for both puts the second on its own line, its label whole.
-                    let side = craft::ui::contract::SideLabel::new().kind(craft::ui::contract::LabelKind::Hidden);
+                    let side = webyt::ui::contract::SideLabel::new().kind(webyt::ui::contract::LabelKind::Hidden);
                     Field::new(tl!("Off Screen").to_string()).side(side).show(ui, |ui, _| {
                         Row::new().wrap(true).show(ui, |ui, _| {
                             for (name, label, mut value) in [
@@ -496,14 +496,14 @@ pub(crate) fn responsive_time(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: C
 
 /// One frame-count `NumberField` of the Responsive Design - Time section: `group` is `time` (intro,
 /// outro) or `roll`, and picks the command that stores it; `slot` is `(group, name)`.
-fn frame_field(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, merge: &str, slot: (&str, &str), label: &str, frames: f64) {
+fn frame_field(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, merge: &str, slot: (&str, &str), label: &str, frames: f64) {
     let (group, name) = slot;
     let mut value = Some(frames);
     let row = Field::new(label.to_string()).show(ui, |ui, _| {
         // A frame count is a boxed field as wide as its value, as production's.
         NumberField::new(label.to_string(), Bind::bound(&mut value))
-            .sizing(craft::ui::contract::Sizing::Content)
-            .fit(craft::ui::text::NumberFit::Value)
+            .sizing(webyt::ui::contract::Sizing::Content)
+            .fit(webyt::ui::text::NumberFit::Value)
             .unit_kind(UnitKind::Frames)
             .range(0.0..=100_000.0)
             .automation_key(format!("graphics.{group}.{name}"))
@@ -522,16 +522,16 @@ fn frame_field(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, merge: &
 }
 
 /// The "Responsive Design - Position" section of Essential Graphics ▸ Edit.
-pub(crate) fn responsive_position(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, layer: usize) {
+pub(crate) fn responsive_position(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, layer: usize) {
     let indices = layer_indices(&it.effects);
     let Some(&effect) = indices.get(layer) else { return };
     let pin = it.effects[effect].layer.as_ref().and_then(|data| data.pin.clone());
     let target = match pin.as_ref().map(|pin| pin.to) {
         None => "none".to_string(),
-        Some(filmcraft_project::PinTarget::Frame) => "frame".to_string(),
-        Some(filmcraft_project::PinTarget::Layer(uid)) => indices
+        Some(hopecut_pro_project::PinTarget::Frame) => "frame".to_string(),
+        Some(hopecut_pro_project::PinTarget::Layer(uid)) => indices
             .iter()
-            .position(|&index| filmcraft_project::gtemplate::layer_uid(&it.effects[index]) == uid)
+            .position(|&index| hopecut_pro_project::gtemplate::layer_uid(&it.effects[index]) == uid)
             .map(|index| index.to_string())
             .unwrap_or_else(|| "none".to_string()),
     };
@@ -571,8 +571,8 @@ pub(crate) fn responsive_position(app: &mut FilmcraftApp, ui: &mut egui::Ui, cli
                             for (index, (name, label)) in [("left", "L"), ("top", "T"), ("right", "R"), ("bottom", "B")].into_iter().enumerate() {
                                 // Production's edge letters are bare at rest and a solid tile while pinned.
                                 let out = ToggleButton::new(label, Bind::bound(&mut edges[index]))
-                                    .variant(craft::theme::Variant::GHOST)
-                                    .size(craft::theme::ControlSize::Sm)
+                                    .variant(webyt::theme::Variant::GHOST)
+                                    .size(webyt::theme::ControlSize::Sm)
                                     .automation_key(format!("graphics.pin.{name}"))
                                     .show(ui);
                                 for event in &out.events {

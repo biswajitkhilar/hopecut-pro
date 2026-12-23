@@ -3,21 +3,21 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use craft::behavior::kurbo::Point;
-use craft::text::ui::editor::{CaretAffinity, CaretLine, EditKind, EditorMode, HostLine, HostRun, TextEditor, TextEditorHost, TextReplacement, TextSelection};
-use craft::ui::contract::{Bind, Props as _, Show as _};
-use craft::ui::runtime::env::Env;
-use craft::ui::runtime::focus::FocusRequest;
-use filmcraft_project::graphic::TextProps;
-use filmcraft_text::layout::Layout;
+use webyt::behavior::kurbo::Point;
+use webyt::text::ui::editor::{CaretAffinity, CaretLine, EditKind, EditorMode, HostLine, HostRun, TextEditor, TextEditorHost, TextReplacement, TextSelection};
+use webyt::ui::contract::{Bind, Props as _, Show as _};
+use webyt::ui::runtime::env::Env;
+use webyt::ui::runtime::focus::FocusRequest;
+use hopecut_pro_project::graphic::TextProps;
+use hopecut_pro_text::layout::Layout;
 use serde_json::{Value, json};
 
 use super::layer_identity::{current_layer_identity, current_layer_text, layer_fingerprint};
-use super::{Affine, ClipId, FilmcraftApp, GfxEdit, ItemKind, Session, Vec2, eval_layer, layer_indices, layer_matrix, text_layout};
+use super::{Affine, ClipId, HopeCutApp, GfxEdit, ItemKind, Session, Vec2, eval_layer, layer_indices, layer_matrix, text_layout};
 use crate::dock::PanelKind;
 
 /// Start editing the specified layer with a selection in character offsets.
-pub(crate) fn start(app: &mut FilmcraftApp, clip: u64, layer: usize, sel: TextSelection) {
+pub(crate) fn start(app: &mut HopeCutApp, clip: u64, layer: usize, sel: TextSelection) {
     let Some((uid, fingerprint)) = current_layer_identity(&app.session, clip, layer) else { return };
     app.ui.gfx_edit = Some(GfxEdit {
         clip,
@@ -35,12 +35,12 @@ pub(crate) fn start(app: &mut FilmcraftApp, clip: u64, layer: usize, sel: TextSe
 }
 
 /// Keep the edited text and end the session.
-pub(crate) fn end(app: &mut FilmcraftApp) {
+pub(crate) fn end(app: &mut HopeCutApp) {
     app.ui.gfx_edit = None;
 }
 
 /// Return the nonempty selected character range for the requested layer.
-pub(crate) fn selection(app: &FilmcraftApp, clip: u64, layer: usize) -> Option<(usize, usize)> {
+pub(crate) fn selection(app: &HopeCutApp, clip: u64, layer: usize) -> Option<(usize, usize)> {
     let edit = app.ui.gfx_edit.as_ref().filter(|edit| edit.clip == clip && edit.layer == layer)?;
     let range = TextSelection::new(edit.anchor, edit.caret).range();
     (!range.is_empty()).then_some((range.start, range.end))
@@ -50,7 +50,7 @@ pub(crate) fn selection(app: &FilmcraftApp, clip: u64, layer: usize) -> Option<(
 ///
 /// The control channel names `caret` and `anchor` as UTF-8 byte offsets into the layer's text, as it
 /// always has; the editor keeps char offsets. [`control_offsets`] gives them back as bytes.
-pub(crate) fn set_from_control(app: &mut FilmcraftApp, v: &Value) -> Result<(), String> {
+pub(crate) fn set_from_control(app: &mut HopeCutApp, v: &Value) -> Result<(), String> {
     let mut edit: Option<GfxEdit> = serde_json::from_value(v.clone()).map_err(|e| format!("bad `gfxEdit`: {e}"))?;
     if let Some(edit) = &mut edit {
         if let Some(text) = current_layer_text(&app.session, edit.clip, edit.layer) {
@@ -70,7 +70,7 @@ pub(crate) fn set_from_control(app: &mut FilmcraftApp, v: &Value) -> Result<(), 
 
 /// The text session's `(caret, anchor)` as the control channel names them: UTF-8 byte offsets into
 /// the layer's text.
-pub(crate) fn control_offsets(app: &FilmcraftApp) -> Option<(usize, usize)> {
+pub(crate) fn control_offsets(app: &HopeCutApp) -> Option<(usize, usize)> {
     let edit = app.ui.gfx_edit.as_ref()?;
     let text = current_layer_text(&app.session, edit.clip, edit.layer)?;
     let byte = |at: usize| text.char_indices().nth(at).map_or(text.len(), |(i, _)| i);
@@ -106,7 +106,7 @@ fn resolve_gfx_edit(session: &Session, ed: &GfxEdit) -> Option<(usize, u64, u64)
 
 /// Follow the edited layer through reorders, deletions and undo, and drop the session when its
 /// layer or document is gone, whether or not the monitor is drawn.
-pub(crate) fn reconcile(app: &mut FilmcraftApp) {
+pub(crate) fn reconcile(app: &mut HopeCutApp) {
     let Some(ed) = app.ui.gfx_edit.clone() else { return };
     let epoch = app.session.document_epoch;
     if ed.epoch.is_some_and(|e| e != epoch) {
@@ -132,7 +132,7 @@ impl GraphicsTextHost {
         self.props.text.char_indices().take_while(|(start, ch)| *start + ch.len_utf8() <= byte).count()
     }
     fn columns(&self) -> Vec<Range<usize>> {
-        filmcraft_text::layout::hard_paragraphs(&self.props.text).into_iter().map(|(start, column)| start..start + column.len()).collect()
+        hopecut_pro_text::layout::hard_paragraphs(&self.props.text).into_iter().map(|(start, column)| start..start + column.len()).collect()
     }
     fn point(&self, x: f32, y: f32) -> Point {
         let p = self.matrix.apply(Vec2::new(f64::from(x), f64::from(y)));
@@ -308,7 +308,7 @@ impl TextEditorHost for GraphicsTextHost {
 }
 
 /// Show the session on the Program canvas and apply this pass's editor events.
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     reconcile(app);
     let Some(mut edit) = app.ui.gfx_edit.clone() else { return };
     if edit.panel.is_some_and(|p| p != app.ui.focused) && !matches!(app.ui.focused, PanelKind::Program | PanelKind::Properties | PanelKind::EssentialGraphics) {
@@ -352,12 +352,12 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
         return;
     };
     let square = Affine::scale(f64::from(doc.width()) / f64::from(frame.0.max(1)), 1.0);
-    let matrix = square.then_apply(&filmcraft_render::motion_matrix(seq, item, (*width, *height), None, time).then_apply(&layer_matrix(&spec)));
+    let matrix = square.then_apply(&hopecut_pro_render::motion_matrix(seq, item, (*width, *height), None, time).then_apply(&layer_matrix(&spec)));
     let locked = seq.track(track).is_none_or(|t| t.locked);
     let mut host = GraphicsTextHost { layout: text_layout(&props), props, matrix, locked };
     let mut rect = egui::Rect::NOTHING;
     let env = Env::of(ui);
-    let view = craft::ui::canvas::canvas_space(&env.view()).map(|space| space.view);
+    let view = webyt::ui::canvas::canvas_space(&env.view()).map(|space| space.view);
     for p in host.quad(host.layout.bounds) {
         rect.extend_with(view.as_ref().map_or_else(|| egui::pos2(p.x as f32, p.y as f32), |view| view.to_screen(p)));
     }
@@ -387,10 +387,10 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     app.ui.gfx_edit = Some(edit.clone());
     for event in output.edit.events.into_iter().map(|event| event.map(|_| ())) {
         let kind = match &event {
-            craft::behavior::EditEvent::Begin { .. } => "begin",
-            craft::behavior::EditEvent::Update { .. } => "update",
-            craft::behavior::EditEvent::Set { .. } => "set",
-            craft::behavior::EditEvent::Commit { .. } => "commit",
+            webyt::behavior::EditEvent::Begin { .. } => "begin",
+            webyt::behavior::EditEvent::Update { .. } => "update",
+            webyt::behavior::EditEvent::Set { .. } => "set",
+            webyt::behavior::EditEvent::Commit { .. } => "commit",
             _ => "other",
         };
         let same = current_layer_text(&app.session, edit.clip, edit.layer) == Some(host.props.text.as_str());
@@ -420,8 +420,8 @@ mod tests {
 
     /// A host over paragraph text that wraps into several lines.
     fn wrapped() -> GraphicsTextHost {
-        let effect = filmcraft_project::graphic::new_text_layer("alpha beta gamma delta epsilon zeta", Vec2::new(0.0, 0.0), 40.0);
-        let spec = eval_layer(&effect, filmcraft_time::Tick::ZERO, (1920, 1080)).expect("a text layer");
+        let effect = hopecut_pro_project::graphic::new_text_layer("alpha beta gamma delta epsilon zeta", Vec2::new(0.0, 0.0), 40.0);
+        let spec = eval_layer(&effect, hopecut_pro_time::Tick::ZERO, (1920, 1080)).expect("a text layer");
         let mut props = super::super::text_of(&spec).cloned().expect("text");
         props.box_width = 260.0;
         GraphicsTextHost { layout: text_layout(&props), props, matrix: Affine::IDENTITY, locked: false }

@@ -4,11 +4,11 @@
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, build, builder, demo_session, driver, start};
-use filmcraft_engine::Session;
-use filmcraft_engine::shortcut_presets as presets;
-use filmcraft_engine::shortcuts::Shortcuts;
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::control::ControlRequest;
+use hopecut_pro_engine::Session;
+use hopecut_pro_engine::shortcut_presets as presets;
+use hopecut_pro_engine::shortcuts::Shortcuts;
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::control::ControlRequest;
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -20,7 +20,7 @@ impl Driver {
 
     fn with_session(s: Session) -> Self {
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(s, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(s, &egui::Context::default()).with_control(rx);
         let harness = build(builder(), app);
         start(Driver { harness, tx })
     }
@@ -33,14 +33,14 @@ impl Driver {
 
     /// [`Self::picking`] on `s`.
     fn picking_on(s: Session) -> Self {
-        use craft::host::ScriptedFiles;
-        use craft::window::system::NoWindows;
-        use filmcraft_ui_egui::framework::{HostServices, install_headless_with};
+        use webyt::host::ScriptedFiles;
+        use webyt::window::system::NoWindows;
+        use hopecut_pro_ui_egui::framework::{HostServices, install_headless_with};
         let (tx, rx) = channel();
         let services = HostServices { files: std::sync::Arc::new(ScriptedFiles::held()), ..HostServices::headless() };
         let harness = builder().build_eframe(move |cc| {
             install_headless_with(&cc.egui_ctx, std::sync::Arc::new(NoWindows), services);
-            FilmcraftApp::new(s, &cc.egui_ctx).with_control(rx)
+            HopeCutApp::new(s, &cc.egui_ctx).with_control(rx)
         });
         start(Driver { harness, tx })
     }
@@ -55,7 +55,7 @@ impl Driver {
         self.frames(2);
     }
 
-    fn app(&self) -> &FilmcraftApp {
+    fn app(&self) -> &HopeCutApp {
         self.harness.state()
     }
 
@@ -74,13 +74,13 @@ impl Driver {
 
 #[test]
 fn premiere_table_has_no_dangling_ids_or_new_conflicts() {
-    use craft::ui::runtime::commands::{CommandRef, CommandSet as _};
-    let ui: Vec<String> = filmcraft_ui_egui::menus::external_commands().into_iter().map(|c| c.id).collect();
+    use webyt::ui::runtime::commands::{CommandRef, CommandSet as _};
+    let ui: Vec<String> = hopecut_pro_ui_egui::menus::external_commands().into_iter().map(|c| c.id).collect();
     // The engine's commands, the app's UI commands, and the framework's command sets the panels take (the bins' zoom keys).
     let known = |id: &str| {
-        filmcraft_engine::find_command(id).is_some()
+        hopecut_pro_engine::find_command(id).is_some()
             || ui.iter().any(|u| u == id)
-            || craft::browse::ui::bin::MediaBinCommand::from_ref(&CommandRef::new(id)).is_some()
+            || webyt::browse::ui::bin::MediaBinCommand::from_ref(&CommandRef::new(id)).is_some()
     };
     for (id, keys, panel) in presets::premiere() {
         assert!(known(id), "Premiere table: `{id}` ({keys} {panel}) is not a command");
@@ -88,7 +88,7 @@ fn premiere_table_has_no_dangling_ids_or_new_conflicts() {
     for (id, keys, panel) in presets::RESOLVE {
         assert!(known(id), "Edit table: `{id}` ({keys} {panel}) is not a command");
     }
-    for (id, _, _) in presets::FILMCRAFT_PANEL.iter().chain(presets::PREMIERE_PANEL) {
+    for (id, _, _) in presets::HOPECUT_PRO_PANEL.iter().chain(presets::PREMIERE_PANEL) {
         assert!(known(id), "panel table: `{id}` is not a command");
     }
 }
@@ -96,15 +96,15 @@ fn premiere_table_has_no_dangling_ids_or_new_conflicts() {
 /// The tool commands arrive from the frontend after the engine has built its preset catalog.
 #[test]
 fn edit_preset_routes_tools_after_frontend_registration() {
-    use filmcraft_ui_egui::state::Tool;
+    use hopecut_pro_ui_egui::state::Tool;
     let mut d = Driver::new();
-    d.exec("shortcuts.loadPreset", json!({"name": filmcraft_engine::shortcuts::RESOLVE_PRESET}));
+    d.exec("shortcuts.loadPreset", json!({"name": hopecut_pro_engine::shortcuts::RESOLVE_PRESET}));
     d.focus("Timeline");
     for (key, tool) in [("B", Tool::Razor), ("T", Tool::Ripple), ("A", Tool::Selection)] {
         d.key(key);
         assert_eq!(d.app().ui.tool, tool, "{key}");
     }
-    d.exec("shortcuts.loadPreset", json!({"name": filmcraft_engine::shortcuts::DEFAULT_PRESET}));
+    d.exec("shortcuts.loadPreset", json!({"name": hopecut_pro_engine::shortcuts::DEFAULT_PRESET}));
     d.key("B");
     assert_eq!(d.app().ui.tool, Tool::Ripple);
 }
@@ -112,7 +112,7 @@ fn edit_preset_routes_tools_after_frontend_registration() {
 #[test]
 fn edit_preset_zooms_without_changing_video_track_height() {
     let mut d = Driver::new();
-    d.exec("shortcuts.loadPreset", json!({"name": filmcraft_engine::shortcuts::RESOLVE_PRESET}));
+    d.exec("shortcuts.loadPreset", json!({"name": hopecut_pro_engine::shortcuts::RESOLVE_PRESET}));
     d.focus("Timeline");
     let before = d.app().ui.timeline.time.points_per_second;
     let height = d.app().ui.timeline.video_track_h;
@@ -127,7 +127,7 @@ fn edit_preset_zooms_without_changing_video_track_height() {
 
 #[test]
 fn export_select_all_leaves_the_hidden_timeline_alone() {
-    use filmcraft_ui_egui::state::Mode;
+    use hopecut_pro_ui_egui::state::Mode;
 
     let mut d = Driver::new();
     d.exec("file.newSequence", json!({"fps":30,"video":1,"audio":1}));
@@ -159,7 +159,7 @@ fn export_select_all_leaves_the_hidden_timeline_alone() {
 #[test]
 fn edit_preset_routes_timeline_delete_keys_and_undo() {
     let mut d = Driver::new();
-    d.exec("shortcuts.loadPreset", json!({"name":filmcraft_engine::shortcuts::RESOLVE_PRESET}));
+    d.exec("shortcuts.loadPreset", json!({"name":hopecut_pro_engine::shortcuts::RESOLVE_PRESET}));
     d.exec("file.newSequence", json!({"fps":25,"video":1,"audio":0}));
     let item = d.exec("file.newColorMatte", json!({"seconds":1,"color":"#408080"}))["item"].clone();
     for second in 0..3 {
@@ -189,19 +189,19 @@ fn import_through_the_dialog(d: &mut Driver, path: &std::path::Path) {
     d.frames(4);
 }
 
-/// A preset file an earlier FilmCraft wrote, picked through the dialog's Import, becomes a set of the dialog whose keys
+/// A preset file an earlier HopeCUT Pro wrote, picked through the dialog's Import, becomes a set of the dialog whose keys
 /// OK puts in force; a Premiere `.kys` shows the engine's message and changes no binding (#2489).
 #[test]
 fn importing_an_old_preset_and_a_premiere_file_through_the_dialog() {
     let mut d = Driver::picking();
-    let dir = std::env::temp_dir().join(format!("filmcraft-keyboard-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-keyboard-ui-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
 
     // An earlier version's preset: the whole set of bindings, here Add Edit alone on a key it does not have today.
     let old = dir.join("Old Set.json");
-    let preset = json!({"format": "filmcraft-keyboard-shortcuts", "name": "Old Set", "bindings": [{"command": "sequence.addEdit", "keys": "Cmd+Alt+F9"}]});
+    let preset = json!({"format": "hopecut-pro-keyboard-shortcuts", "name": "Old Set", "bindings": [{"command": "sequence.addEdit", "keys": "Cmd+Alt+F9"}]});
     std::fs::write(&old, preset.to_string()).unwrap();
-    let keys = craft::keymap::Trigger::parse("Cmd+Alt+F9").unwrap().portable();
+    let keys = webyt::keymap::Trigger::parse("Cmd+Alt+F9").unwrap().portable();
     assert_ne!(d.app().session.shortcuts.primary("sequence.addEdit"), Some(keys.clone()));
     d.ok("ui.menu.invoke", json!({"id": "help.shortcuts"}));
     d.frames(3);
@@ -224,21 +224,21 @@ fn importing_an_old_preset_and_a_premiere_file_through_the_dialog() {
 /// The demo with the shortcuts as on Windows, whichever system the tests run on, and its data in `dir`.
 fn windows_session(dir: &std::path::Path) -> Session {
     let mut s = demo_session();
-    s.shortcuts = Shortcuts::for_platform(craft::keymap::Platform::Windows);
+    s.shortcuts = Shortcuts::for_platform(webyt::keymap::Platform::Windows);
     s.shortcuts.set_dir(dir);
     s
 }
 
-/// A preset file an earlier FilmCraft wrote, named `name`: Range Marker's and Export's keys are one key off macOS.
+/// A preset file an earlier HopeCUT Pro wrote, named `name`: Range Marker's and Export's keys are one key off macOS.
 fn old_preset(name: &str) -> String {
-    json!({"format": "filmcraft-keyboard-shortcuts", "version": 1, "name": name, "modified": true,
+    json!({"format": "hopecut-pro-keyboard-shortcuts", "version": 1, "name": name, "modified": true,
         "bindings": [{"command": "markers.addRangeInOut", "keys": "Ctrl+M"}, {"command": "mode.export", "keys": "Cmd+M"}]})
     .to_string()
 }
 
 /// What the app says about [`old_preset`]'s key, after the set's name.
 fn lost_key() -> String {
-    let keys = craft::keymap::Trigger::parse("Ctrl+M").unwrap().display(craft::keymap::Platform::current());
+    let keys = webyt::keymap::Trigger::parse("Ctrl+M").unwrap().display(webyt::keymap::Platform::current());
     format!(": {keys} now runs Export, not Add Range Marker")
 }
 
@@ -246,10 +246,10 @@ fn lost_key() -> String {
 /// and says in a notice which command lost it; closing the notice ends it, and the next start has nothing to say.
 #[test]
 fn a_key_taken_out_of_an_old_shortcut_file_is_told_once() {
-    let dir = std::env::temp_dir().join(format!("filmcraft-keyboard-notice-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-keyboard-notice-{}", std::process::id()));
     let folder = dir.join("Keyboard Shortcuts");
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("active.json"), old_preset("FilmCraft Default")).unwrap();
+    std::fs::write(folder.join("active.json"), old_preset("HopeCUT Pro Default")).unwrap();
     let notices = |d: &mut Driver| d.ok("ui.elements", json!({"prefix": "shortcuts.notice"})).as_array().unwrap().len();
 
     let mut d = Driver::picking_on(windows_session(&dir));
@@ -269,7 +269,7 @@ fn a_key_taken_out_of_an_old_shortcut_file_is_told_once() {
 /// leaves no set and no notice behind.
 #[test]
 fn importing_a_set_with_exports_key_twice_says_which_command_lost_it() {
-    let dir = std::env::temp_dir().join(format!("filmcraft-keyboard-import-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-keyboard-import-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("old.json");
     std::fs::write(&file, old_preset("Old Set")).unwrap();
@@ -328,7 +328,7 @@ fn new_keys_work_in_the_app() {
 
     // Shift+` maximizes the focused frame, again restores it
     d.key("Shift+`");
-    assert_eq!(d.app().ui.keys.maximized, Some(filmcraft_ui_egui::dock::PanelKind::Timeline));
+    assert_eq!(d.app().ui.keys.maximized, Some(hopecut_pro_ui_egui::dock::PanelKind::Timeline));
     let r = d.ok("ui.elements", json!({"prefix": "panel."}));
     let frames: Vec<&Value> = r.as_array().unwrap().iter().filter(|e| e["id"].as_str().is_some_and(|i| !i["panel.".len()..].contains('.'))).collect();
     assert_eq!(frames.len(), 1, "only the maximized panel is laid out: {r}");
@@ -339,7 +339,7 @@ fn new_keys_work_in_the_app() {
     d.focus("Project");
     // in List view Down always has a next row (Icon view moves by grid row): open the first bin in place
     d.exec("project.view.set", json!({"view": "list"}));
-    let bin = d.app().session.project.root.children.iter().find_map(|e| if let filmcraft_project::BinEntry::Bin(b) = e { Some(b.id.0) } else { None }).unwrap();
+    let bin = d.app().session.project.root.children.iter().find_map(|e| if let hopecut_pro_project::BinEntry::Bin(b) = e { Some(b.id.0) } else { None }).unwrap();
     d.ok("ui.menu.invoke", json!({"id": "projectPanel.openBin", "params": {"bin": bin, "how": "inPlace"}}));
     d.frames(3);
     // the keys go to the bin that holds the keyboard focus: a click on one of its rows puts it there
@@ -359,7 +359,7 @@ fn new_keys_work_in_the_app() {
 /// overlap the main window's.
 #[test]
 fn maximize_under_cursor_ignores_native_window_rects() {
-    use filmcraft_ui_egui::dock::PanelKind;
+    use hopecut_pro_ui_egui::dock::PanelKind;
     let mut d = Driver::new();
     // A stand-in for OS windows: each native viewport runs its own frame, with no input. As under egui-winit, the
     // main window's input then lists every open window (`opened`), which the framework keeps per-window records by.
@@ -414,7 +414,7 @@ fn maximize_under_cursor_ignores_native_window_rects() {
 /// Select Next / Previous Panel skip the narrow Tools and Audio Meters strips.
 #[test]
 fn panel_cycling_skips_tools_and_audio_meters() {
-    use filmcraft_ui_egui::dock::{LayoutExt as _, PanelKind};
+    use hopecut_pro_ui_egui::dock::{LayoutExt as _, PanelKind};
     let mut d = Driver::new();
     let shown = d.app().ui.dock.visible_panels();
     assert!(shown.contains(&PanelKind::Tools) && shown.contains(&PanelKind::AudioMeters), "{shown:?}");
@@ -442,7 +442,7 @@ fn audio_track_mixer_keys_open_show_hide_and_toggle_meter_input_only() {
     assert_eq!(r["dialog"], "showHideTracks", "the reply names what opened, as it always has: {r}");
     d.frames(2);
     assert!(dialog(&mut d), "mixer.showHideTracks opens the dialog");
-    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::AudioTrackMixer);
+    assert_eq!(d.app().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::AudioTrackMixer);
     d.ok("ui.click", json!({"id": "mixer.showHide.ok"}));
     d.frames(2);
     assert!(!dialog(&mut d), "OK closes it");
@@ -607,7 +607,7 @@ fn shift_delete_with_the_playhead_option_keeps_caption_selection_and_track_locks
     d.exec("captions.select", json!({"captions":[caption]}));
     d.key("Shift+Delete");
     let sequence = d.app().session.active_sequence().unwrap();
-    assert!(sequence.find_caption(filmcraft_project::ClipId(caption)).is_none());
+    assert!(sequence.find_caption(hopecut_pro_project::ClipId(caption)).is_none());
     assert!(sequence.find_item(wanted).is_some(), "a selected caption has priority");
 
     d.exec("timeline.select", json!({"clips": []}));
@@ -619,7 +619,7 @@ fn shift_delete_with_the_playhead_option_keeps_caption_selection_and_track_locks
 
 #[test]
 fn shift_delete_with_the_playhead_option_leaves_the_timeline_alone_in_dialogs() {
-    use filmcraft_ui_egui::panels::audio_fx_editor::{FxTarget, open};
+    use hopecut_pro_ui_egui::panels::audio_fx_editor::{FxTarget, open};
 
     let mut d = Driver::new();
     for t in ["V2", "V3", "A2", "A3"] {
@@ -670,12 +670,12 @@ fn shift_delete_with_the_playhead_option_leaves_the_timeline_alone_in_dialogs() 
 #[test]
 fn shift_delete_with_the_playhead_option_leaves_the_timeline_alone_in_remix_properties() {
     const SR: u32 = 48_000;
-    let (music, _) = filmcraft_audio_dsp::remix::test_music(SR, 120.0, 16, 5);
+    let (music, _) = hopecut_pro_audio_dsp::remix::test_music(SR, 120.0, 16, 5);
     let mut s = Session::default();
     s.execute("file.newSequence", json!({"name": "remix", "audio": 2, "video": 1})).unwrap();
     let interleaved: Vec<f32> = (0..music[0].len()).flat_map(|i| [music[0][i], music[1][i]]).collect();
-    let bytes: std::sync::Arc<[u8]> = filmcraft_engine::previews::write_wav_f32(&interleaved, SR).into();
-    let item = filmcraft_engine::commands::import_bytes(&mut s, "/music.wav", bytes, None).unwrap();
+    let bytes: std::sync::Arc<[u8]> = hopecut_pro_engine::previews::write_wav_f32(&interleaved, SR).into();
+    let item = hopecut_pro_engine::commands::import_bytes(&mut s, "/music.wav", bytes, None).unwrap();
     let clip = s.execute("timeline.place", json!({"item": item.0, "audioTrack": "A1", "seconds": 0.0})).unwrap()["clips"][0].as_u64().unwrap();
     s.execute("timeline.select", json!({"clips": [clip]})).unwrap();
     let mut d = Driver::with_session(s);
@@ -694,7 +694,7 @@ fn shift_delete_with_the_playhead_option_leaves_the_timeline_alone_in_remix_prop
     d.click("remixProperties.cancel");
     d.focus("Timeline");
     d.key("Shift+Delete");
-    assert!(d.app().session.active_sequence().unwrap().find_item(filmcraft_project::ClipId(clip)).is_none(), "the shortcut applies once the dialog closes");
+    assert!(d.app().session.active_sequence().unwrap().find_item(hopecut_pro_project::ClipId(clip)).is_none(), "the shortcut applies once the dialog closes");
 }
 
 #[test]

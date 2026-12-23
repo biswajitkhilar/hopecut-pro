@@ -1,5 +1,5 @@
 [package]
-name = "filmcraft-time"
+name = "hopecut-pro-time"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,5 +9,5 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-craft-time = { workspace = true }
-craft-timeline = { workspace = true }
+webyt-time = { workspace = true }
+webyt-timeline = { workspace = true }

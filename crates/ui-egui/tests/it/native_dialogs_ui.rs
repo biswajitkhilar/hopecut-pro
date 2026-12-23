@@ -4,11 +4,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc::channel};
 
 use crate::support::{Drive, builder, demo_session, driver, start};
-use craft::host::{PickKind, Picked, ScriptedFiles};
-use craft::window::system::NoWindows;
+use webyt::host::{PickKind, Picked, ScriptedFiles};
+use webyt::window::system::NoWindows;
 use egui_kittest::kittest::{NodeT, Queryable};
-use filmcraft_ui_egui::{
-    FilmcraftApp,
+use hopecut_pro_ui_egui::{
+    HopeCutApp,
     framework::{HostServices, install_headless_with},
 };
 use serde_json::{Value, json};
@@ -26,7 +26,7 @@ impl Driver {
         let services = HostServices { files: files.clone(), ..HostServices::headless() };
         let harness = builder().build_eframe(move |cc| {
             install_headless_with(&cc.egui_ctx, Arc::new(NoWindows), services);
-            FilmcraftApp::new(session, &cc.egui_ctx).with_control(rx)
+            HopeCutApp::new(session, &cc.egui_ctx).with_control(rx)
         });
         start(Driver { harness, tx, files })
     }
@@ -164,8 +164,8 @@ fn closed_settings(d: &mut Driver) {
     d.harness.get_by_role_and_label(egui::accesskit::Role::Group, "Media Cache Files").get_by_label("Browse…").click();
     d.frames(3);
     assert_eq!(d.files.requests().last().unwrap().kind, PickKind::Folder);
-    d.answer(Picked::Paths(vec![PathBuf::from("/tmp/filmcraft-cache-test")]));
-    assert_eq!(d.app().ui.settings.as_ref().unwrap().values.pointer("/mediaCache/location"), Some(&json!("/tmp/filmcraft-cache-test")));
+    d.answer(Picked::Paths(vec![PathBuf::from("/tmp/hopecut-pro-cache-test")]));
+    assert_eq!(d.app().ui.settings.as_ref().unwrap().values.pointer("/mediaCache/location"), Some(&json!("/tmp/hopecut-pro-cache-test")));
     d.harness.get_by_role_and_label(egui::accesskit::Role::Group, "Media Cache Files").get_by_label("Browse…").click();
     d.frames(3);
     let count = d.files.requests().len();
@@ -351,8 +351,8 @@ fn attach_proxies_for_several_clips_pairs_the_picked_files_by_name() {
     assert!(d.files.requests().last().is_some_and(|r| r.kind == PickKind::OpenMany), "one pick of several files");
     d.answer(Picked::Paths(proxies.iter().rev().cloned().collect()));
     for ((id, _), proxy) in originals.iter().zip(&proxies) {
-        let attached = d.app().session.project.item(filmcraft_engine::project::ItemId(*id)).and_then(|i| i.as_media()).and_then(|m| m.proxy.clone());
-        assert_eq!(attached, Some(filmcraft_engine::project::MediaRef::File { path: proxy.to_string_lossy().into_owned() }), "clip {id}");
+        let attached = d.app().session.project.item(hopecut_pro_engine::project::ItemId(*id)).and_then(|i| i.as_media()).and_then(|m| m.proxy.clone());
+        assert_eq!(attached, Some(hopecut_pro_engine::project::MediaRef::File { path: proxy.to_string_lossy().into_owned() }), "clip {id}");
     }
 }
 
@@ -376,9 +376,9 @@ fn attach_proxies_reports_the_unused_numbered_copy_and_undo_restores_all_three()
     d.ok("ui.menu.invoke", json!({"id":"media.attachProxies"}));
     d.frames(2);
     d.answer(Picked::Paths(picked.clone()));
-    let proxy = |d: &mut Driver, id| d.app().session.project.item(filmcraft_engine::project::ItemId(id)).unwrap().as_media().unwrap().proxy.clone();
+    let proxy = |d: &mut Driver, id| d.app().session.project.item(hopecut_pro_engine::project::ItemId(id)).unwrap().as_media().unwrap().proxy.clone();
     for (&id, path) in ids.iter().zip(&picked[1..]) {
-        assert_eq!(proxy(&mut d, id), Some(filmcraft_engine::project::MediaRef::File { path: path.to_string_lossy().into_owned() }));
+        assert_eq!(proxy(&mut d, id), Some(hopecut_pro_engine::project::MediaRef::File { path: path.to_string_lossy().into_owned() }));
     }
     assert!(d.harness.query_all_by_label("Attached proxies to 3 of 3 clips").any(|node| !node.accesskit_node().is_hidden()));
     let warning = format!("Unused proxy: {}", picked[0].display());
@@ -417,7 +417,7 @@ fn attach_proxies_answered_after_the_project_changed_attaches_nothing() {
     d.answer(Picked::Paths(proxies.clone()));
     assert_eq!(d.app().ui.status, "Nothing attached: another project opened meanwhile", "the dropped pick says why");
     for id in &after {
-        let proxy = d.app().session.project.item(filmcraft_engine::project::ItemId(*id)).and_then(|i| i.as_media()).and_then(|m| m.proxy.clone());
+        let proxy = d.app().session.project.item(hopecut_pro_engine::project::ItemId(*id)).and_then(|i| i.as_media()).and_then(|m| m.proxy.clone());
         assert_eq!(proxy, None, "clip {id} of the new project took a proxy picked for the old one");
     }
     // a pick for one clip says so too
@@ -469,16 +469,16 @@ impl egui::DroppedFile for OsFile {
 /// A native menu bar whose clicks the test queues, as the bar's dispatch makes them.
 #[derive(Default)]
 struct MenuBackend {
-    events: std::rc::Rc<std::cell::RefCell<Vec<craft::menu::Event>>>,
-    dispatch: std::rc::Rc<std::cell::RefCell<Option<craft::menu::Dispatch>>>,
+    events: std::rc::Rc<std::cell::RefCell<Vec<webyt::menu::Event>>>,
+    dispatch: std::rc::Rc<std::cell::RefCell<Option<webyt::menu::Dispatch>>>,
 }
 
-impl craft::menu::Backend for MenuBackend {
-    fn sync(&mut self, _bar: &craft::menu::MenuBar) {}
-    fn drain(&mut self) -> Vec<craft::menu::Event> {
+impl webyt::menu::Backend for MenuBackend {
+    fn sync(&mut self, _bar: &webyt::menu::MenuBar) {}
+    fn drain(&mut self) -> Vec<webyt::menu::Event> {
         std::mem::take(&mut *self.events.borrow_mut())
     }
-    fn attach(&mut self, dispatch: craft::menu::Dispatch) {
+    fn attach(&mut self, dispatch: webyt::menu::Dispatch) {
         *self.dispatch.borrow_mut() = Some(dispatch);
     }
 }
@@ -565,22 +565,22 @@ fn menu_commands_wait_for_the_dialog_but_quit_does_not() {
     let mut d = Driver::new();
     let backend = MenuBackend::default();
     let (events, dispatch) = (backend.events.clone(), backend.dispatch.clone());
-    d.app().native_menu = Some(craft::menu::NativeMenu::new(Box::new(backend)));
+    d.app().native_menu = Some(webyt::menu::NativeMenu::new(Box::new(backend)));
     d.frames(2);
-    let click = |d: &mut Driver, command: craft::menu::CommandRef| {
+    let click = |d: &mut Driver, command: webyt::menu::CommandRef| {
         let event =
-            dispatch.borrow().as_ref().expect("the bar attached its dispatch").chosen(&command, None, false, false, craft::keymap::Mods::default(), None);
+            dispatch.borrow().as_ref().expect("the bar attached its dispatch").chosen(&command, None, false, false, webyt::keymap::Mods::default(), None);
         events.borrow_mut().push(event);
         d.frames(1);
     };
     d.dirty();
     d.ok("ui.menu.invoke", json!({"id": "file.import"}));
     d.frames(2);
-    click(&mut d, craft::menu::CommandRef::new("playback.reverse"));
+    click(&mut d, webyt::menu::CommandRef::new("playback.reverse"));
     assert!(!d.app().playback.playing, "a menu command is ignored while the dialog is open");
     assert!(d.app().pending_pick());
     // the native menu's Quit item runs the menu's built-in Quit (`menu_model::native_quit`)
-    click(&mut d, craft::menu::Builtin::Quit.command());
+    click(&mut d, webyt::menu::Builtin::Quit.command());
     assert!(d.close_sent(), "Quit asks the window to close");
     d.close();
     d.prompt();
@@ -589,7 +589,7 @@ fn menu_commands_wait_for_the_dialog_but_quit_does_not() {
     d.frames(3);
     d.answer(Picked::Cancelled);
     assert!(!d.app().pending_pick());
-    click(&mut d, craft::menu::CommandRef::new("playback.reverse"));
+    click(&mut d, webyt::menu::CommandRef::new("playback.reverse"));
     assert!(d.app().playback.playing, "the same command runs once the dialog is closed");
 }
 
@@ -608,9 +608,9 @@ fn a_pick_through_the_native_file_service_is_answered() {
     let harness = builder().build_eframe(move |cc| {
         let ctx = cc.egui_ctx.clone();
         let (service, panels) =
-            craft::dialogs::service::FileService::scripted(craft::host::Wake::new(move || ctx.request_repaint()), [craft::dialogs::Answer::Paths(vec![wav()])]);
+            webyt::dialogs::service::FileService::scripted(webyt::host::Wake::new(move || ctx.request_repaint()), [webyt::dialogs::Answer::Paths(vec![wav()])]);
         install_headless_with(&cc.egui_ctx, Arc::new(NoWindows), HostServices { files: Arc::new(service), ..HostServices::headless() });
-        FilmcraftApp::new(session, &cc.egui_ctx).with_control(rx).with_file_panels(panels)
+        HopeCutApp::new(session, &cc.egui_ctx).with_control(rx).with_file_panels(panels)
     });
     let mut d: PanelsDriver = start(PanelsDriver { harness, tx });
     let before = d.app().session.project.items.len();
@@ -637,8 +637,8 @@ fn file_menu_image_sequence_import_uses_the_shown_bin() {
     d.answer(Picked::Paths(vec![dir.path().join("plate_001.png")]));
     d.wait_until("image sequence imported", |d| d.app().session.project.items.len() > before);
     let project = &d.app().session.project;
-    let [filmcraft_project::BinEntry::Item(id)] = project.root.find_bin(filmcraft_project::BinId(bin)).unwrap().children.as_slice() else {
+    let [hopecut_pro_project::BinEntry::Item(id)] = project.root.find_bin(hopecut_pro_project::BinId(bin)).unwrap().children.as_slice() else {
         panic!("the imported image sequence belongs to the shown bin");
     };
-    assert_eq!(project.item(*id).unwrap().as_media().unwrap().info.kind, filmcraft_media::MediaKind::ImageSequence);
+    assert_eq!(project.item(*id).unwrap().as_media().unwrap().info.kind, hopecut_pro_media::MediaKind::ImageSequence);
 }

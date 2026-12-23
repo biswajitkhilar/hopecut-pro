@@ -1,14 +1,14 @@
-//! FilmCraft's speech-model folder: what is on disk for a craft-asr catalogue model, removing it,
+//! HopeCUT Pro's speech-model folder: what is on disk for a craft-asr catalogue model, removing it,
 //! the licences the download notice discloses, and the download job's fetch with byte progress and
 //! Cancel.
 //!
 //! The catalogue, the consent gate and the verified download are craft-asr's
-//! ([`craft_asr::transcribe::models`], [`craft_asr::download_with`]). The model folder is
-//! FilmCraft's: `<data dir>/models/<id>/`, as [`crate::transcript::models_dir`] names it.
+//! ([`webyt_asr::transcribe::models`], [`webyt_asr::download_with`]). The model folder is
+//! HopeCUT Pro's: `<data dir>/models/<id>/`, as [`crate::transcript::models_dir`] names it.
 
 use std::path::Path;
 
-use craft_asr::transcribe::models::{ModelInfo, model_dir};
+use webyt_asr::transcribe::models::{ModelInfo, model_dir};
 use serde::Serialize;
 
 /// One licence the download notice and `transcript.models` disclose for a model.
@@ -60,7 +60,7 @@ fn is_part_of(file: &str, name: &str) -> bool {
 fn own_paths(dir: &Path, m: &ModelInfo) -> std::io::Result<Vec<std::path::PathBuf>> {
     let names: Vec<&str> = m.files.iter().map(|f| f.name).filter(|n| valid_name(n)).collect();
     let mut out: Vec<std::path::PathBuf> = names.iter().map(|n| dir.join(n)).collect();
-    out.push(dir.join(craft_asr::SIDECAR));
+    out.push(dir.join(webyt_asr::SIDECAR));
     out.push(dir.join(LOCK));
     match std::fs::read_dir(dir) {
         Ok(entries) => {
@@ -138,21 +138,21 @@ pub fn remove(models_dir: &Path, m: &ModelInfo) -> std::io::Result<u64> {
 /// reporting bytes to `prog` as they arrive and stopping when `prog.cancel` is set. The download
 /// job is the consent: the notice (or the agent) showed the size, source and licences first.
 #[cfg(feature = "speech-download")]
-pub(crate) fn fetch(models_dir: &Path, m: &ModelInfo, prog: &filmcraft_export::Progress) -> std::result::Result<(), String> {
+pub(crate) fn fetch(models_dir: &Path, m: &ModelInfo, prog: &hopecut_pro_export::Progress) -> std::result::Result<(), String> {
     use std::sync::atomic::Ordering;
     let manifest = m.manifest();
-    let mut consent = craft_asr::Consent::new();
+    let mut consent = webyt_asr::Consent::new();
     consent.accept(&manifest).map_err(|e| format!("download: {e}"))?;
-    let transport = Progressive { inner: craft_asr::HttpTransport::new(), prog, base: std::cell::Cell::new(0) };
+    let transport = Progressive { inner: webyt_asr::HttpTransport::new(), prog, base: std::cell::Cell::new(0) };
     let mut progress = |done: u64, total: u64| {
         transport.base.set(done);
         prog.done.store(done, Ordering::Relaxed);
         prog.total.store(total, Ordering::Relaxed);
     };
-    match craft_asr::download_with(&consent, &manifest, &model_dir(models_dir, m), &transport, &mut progress) {
+    match webyt_asr::download_with(&consent, &manifest, &model_dir(models_dir, m), &transport, &mut progress) {
         Ok(()) => Ok(()),
-        Err(_) if prog.cancel.load(Ordering::Relaxed) => Err(craft_asr::transcribe::SpeechError::Cancelled.to_string()),
-        Err(e) => Err(craft_asr::transcribe::SpeechError::Download(e.to_string()).to_string()),
+        Err(_) if prog.cancel.load(Ordering::Relaxed) => Err(webyt_asr::transcribe::SpeechError::Cancelled.to_string()),
+        Err(e) => Err(webyt_asr::transcribe::SpeechError::Download(e.to_string()).to_string()),
     }
 }
 
@@ -161,18 +161,18 @@ pub(crate) fn fetch(models_dir: &Path, m: &ModelInfo, prog: &filmcraft_export::P
 /// craft-asr then removes the temporary file and returns, and nothing is installed.
 #[cfg(feature = "speech-download")]
 struct Progressive<'a> {
-    inner: craft_asr::HttpTransport,
-    prog: &'a filmcraft_export::Progress,
+    inner: webyt_asr::HttpTransport,
+    prog: &'a hopecut_pro_export::Progress,
     /// Bytes of the files before this one.
     base: std::cell::Cell<u64>,
 }
 
 #[cfg(feature = "speech-download")]
-impl craft_asr::Transport for Progressive<'_> {
-    fn fetch(&self, url: &str, sink: &mut dyn std::io::Write) -> std::result::Result<(), craft_asr::TransportError> {
+impl webyt_asr::Transport for Progressive<'_> {
+    fn fetch(&self, url: &str, sink: &mut dyn std::io::Write) -> std::result::Result<(), webyt_asr::TransportError> {
         use std::sync::atomic::Ordering;
         if self.prog.cancel.load(Ordering::Relaxed) {
-            return Err(craft_asr::TransportError::new("stopped"));
+            return Err(webyt_asr::TransportError::new("stopped"));
         }
         let file = url.rsplit('/').next().unwrap_or(url);
         *self.prog.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = format!("Downloading {file}");
@@ -184,7 +184,7 @@ impl craft_asr::Transport for Progressive<'_> {
 #[cfg(feature = "speech-download")]
 struct Counted<'a, 'b> {
     sink: &'b mut dyn std::io::Write,
-    prog: &'a filmcraft_export::Progress,
+    prog: &'a hopecut_pro_export::Progress,
     base: u64,
     written: u64,
 }
@@ -210,7 +210,7 @@ impl std::io::Write for Counted<'_, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft_asr::transcribe::models::ModelFile;
+    use webyt_asr::transcribe::models::ModelFile;
 
     static FILES: &[ModelFile] = &[ModelFile { name: "tiny.bin", url: "https://example.invalid/tiny.bin", sha256: "", size: 3 }];
 
@@ -238,7 +238,7 @@ mod tests {
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(directory.join("tiny.bin"), b"abc").unwrap();
         std::fs::write(directory.join(".tiny.bin.123.0.part"), b"ab").unwrap();
-        std::fs::write(directory.join(craft_asr::SIDECAR), b"{}").unwrap();
+        std::fs::write(directory.join(webyt_asr::SIDECAR), b"{}").unwrap();
         std::fs::write(directory.join(LOCK), b"").unwrap();
         std::fs::write(directory.join("notes.txt"), b"mine").unwrap();
         std::fs::write(directory.join(".other.bin.1.0.part"), b"theirs").unwrap();

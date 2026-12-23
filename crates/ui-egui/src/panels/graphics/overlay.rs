@@ -1,24 +1,24 @@
-use craft::behavior::geometry::{BoxAllow, BoxPart, BoxRules, BoxState, ScaleOrigin, ScaleRule};
-use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect};
-use craft::draw::ui::corner::{CornerKind, CornerPoint, CornerTarget, CornerWidgets};
-use craft::draw::ui::transform::{OverflowMark, TransformBox, TransformReach};
-use craft::theme::variant::Tone;
-use craft::ui::canvas::{CanvasBody as _, canvas_space};
-use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::contract::{Bind, BodyCx, Props as _, Show as _};
-use craft::ui::runtime::env::Env;
+use webyt::behavior::geometry::{BoxAllow, BoxPart, BoxRules, BoxState, ScaleOrigin, ScaleRule};
+use webyt::behavior::kurbo::{BezPath, Point, Rect as DocRect};
+use webyt::draw::ui::corner::{CornerKind, CornerPoint, CornerTarget, CornerWidgets};
+use webyt::draw::ui::transform::{OverflowMark, TransformBox, TransformReach};
+use webyt::theme::variant::Tone;
+use webyt::ui::canvas::{CanvasBody as _, canvas_space};
+use webyt::ui::canvas_controls::SelectionOutline;
+use webyt::ui::contract::{Bind, BodyCx, Props as _, Show as _};
+use webyt::ui::runtime::env::Env;
 
 use super::canvas::{canvas_target, screen_scale, sp, to_canvas, visible_layers};
 use super::handles::{is_paragraph, props_for};
 use super::layer_identity::layer_display_name_view;
 use super::text_of;
-use super::{FilmcraftApp, LayerContent, LayerView, Pos2, Rect, Tool, Value, json, pos2, selected_graphic, text_layout};
+use super::{HopeCutApp, LayerContent, LayerView, Pos2, Rect, Tool, Value, json, pos2, selected_graphic, text_layout};
 use crate::panels::monitor::Which;
 use crate::panels::monitor_view;
 
 /// `graphics.newText` for the Type tool: point text at `at`, or paragraph text in the box from
 /// `at` to `corner`.
-pub(super) fn new_text_action(app: &FilmcraftApp, pic: Rect, frame: (u32, u32), at: Pos2, corner: Option<Pos2>) -> (String, Value) {
+pub(super) fn new_text_action(app: &HopeCutApp, pic: Rect, frame: (u32, u32), at: Pos2, corner: Option<Pos2>) -> (String, Value) {
     let (into, m) = canvas_target(app, pic, frame);
     let a = to_canvas(&m, at);
     let size = 100.0 * frame.1 as f64 / 1080.0;
@@ -40,7 +40,7 @@ pub(super) fn new_text_action(app: &FilmcraftApp, pic: Rect, frame: (u32, u32), 
 /// The Program canvas's document: the picture at its display aspect in square document units
 /// (the sequence width times the pixel aspect, by the height), and the sequence frame size.
 /// `visible_layers` and `canvas_target` over this rectangle map layers into document units.
-pub(super) fn program_doc(app: &FilmcraftApp) -> Option<(Rect, (u32, u32))> {
+pub(super) fn program_doc(app: &HopeCutApp) -> Option<(Rect, (u32, u32))> {
     let frame = monitor_view::frame_size(app, Which::Program)?;
     let aspect = monitor_view::pixel_aspect(app, Which::Program);
     if !aspect.is_finite() || aspect <= 0.0 {
@@ -51,7 +51,7 @@ pub(super) fn program_doc(app: &FilmcraftApp) -> Option<(Rect, (u32, u32))> {
 
 /// A click on the Program monitor's empty space (the picture's, or around it): end the text edit
 /// and let go of the selected graphic layers and mask (#683).
-pub(crate) fn deselect_on_monitor(app: &mut FilmcraftApp) {
+pub(crate) fn deselect_on_monitor(app: &mut HopeCutApp) {
     super::session::end(app);
     app.session.state.graphic_layers.clear();
     if app.session.state.selected_mask.is_some()
@@ -66,7 +66,7 @@ pub(crate) fn deselect_on_monitor(app: &mut FilmcraftApp) {
 /// rectangle's corner widget) on each selected layer of the selected graphic, or the red outline
 /// of the layer whose text is being typed into. The boxes take presses with the Selection and Type
 /// tools; with the shape and pen tools they only show.
-pub(crate) fn canvas_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, body: &mut BodyCx<'_>) {
+pub(crate) fn canvas_controls(app: &mut HopeCutApp, ui: &mut egui::Ui, body: &mut BodyCx<'_>) {
     let Some((doc, frame)) = program_doc(app) else { return };
     let Some(space) = canvas_space(&Env::of(ui).view()) else { return };
     let tool = app.ui.tool;
@@ -132,7 +132,7 @@ impl SelectedLayer<'_> {
     /// Point text scales about its anchor point (the box's reference point), a paragraph box
     /// resizes freely down to half its font size, shapes and paths stretch; nothing rotates, skews
     /// or distorts. A press inside the box is the tool's (a move, a selection, a caret).
-    fn show_box(&self, app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+    fn show_box(&self, app: &mut HopeCutApp, ui: &mut egui::Ui) {
         let v = self.view;
         let quad = v.quad().map(point);
         let anchor = point(sp(&v.to_screen, v.spec.transform.anchor.x as f32, v.spec.transform.anchor.y as f32));
@@ -195,10 +195,10 @@ impl SelectedLayer<'_> {
             let after = event.value().copied().unwrap_or(shown);
             let params = json!({"clip": v.clip.0, "layer": v.layer, "props": props_for(v, &shown, &after)});
             match &event {
-                craft::behavior::EditEvent::Begin { .. } | craft::behavior::EditEvent::Update { .. } => {
+                webyt::behavior::EditEvent::Begin { .. } | webyt::behavior::EditEvent::Update { .. } => {
                     ui.ctx().data_mut(|d| d.insert_temp(kept_id, after));
                 }
-                craft::behavior::EditEvent::Commit { .. } | craft::behavior::EditEvent::Cancel { .. } => {
+                webyt::behavior::EditEvent::Commit { .. } | webyt::behavior::EditEvent::Cancel { .. } => {
                     ui.ctx().data_mut(|d| d.remove::<BoxState>(kept_id));
                 }
                 _ => {}
@@ -211,7 +211,7 @@ impl SelectedLayer<'_> {
 
     /// A rectangle's corner widget: one radius for all four corners, at most half the shorter
     /// side and never below 0, carried out as `graphics.set {corner_radius}`.
-    fn show_corners(&self, app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+    fn show_corners(&self, app: &mut HopeCutApp, ui: &mut egui::Ui) {
         let v = self.view;
         let LayerContent::Shape(shape) = &v.spec.content else { return };
         if shape.shape != 0 {
@@ -243,7 +243,7 @@ impl SelectedLayer<'_> {
             // The proposal is kept only while the drag runs: after it the handles follow the radius at the view's
             // scale again, so a zoom or a resized monitor moves them with the picture.
             match (&event, proposed) {
-                (craft::behavior::EditEvent::Commit { .. } | craft::behavior::EditEvent::Cancel { .. }, _) => {
+                (webyt::behavior::EditEvent::Commit { .. } | webyt::behavior::EditEvent::Cancel { .. }, _) => {
                     ui.ctx().data_mut(|d| d.remove::<(f32, f64)>(kept_id));
                 }
                 (_, Some(screen)) => {
@@ -265,7 +265,7 @@ fn point(p: Pos2) -> Point {
 
 /// Run the canvas tools' accepted `graphics.*` commands in order; `#edit` opens the text edit on
 /// the layer the command created or selected.
-pub(super) fn run_actions(app: &mut FilmcraftApp, actions: Vec<(String, Value)>) {
+pub(super) fn run_actions(app: &mut HopeCutApp, actions: Vec<(String, Value)>) {
     for (cmd, p) in actions {
         let (cmd, then_edit) = match cmd.strip_suffix("#edit") {
             Some(c) => (c.to_string(), true),
@@ -275,7 +275,7 @@ pub(super) fn run_actions(app: &mut FilmcraftApp, actions: Vec<(String, Value)>)
             Ok(r) => {
                 if then_edit && let (Some(c), Some(l)) = (r["clip"].as_u64(), r["layer"].as_u64()) {
                     app.ui.focused = crate::dock::PanelKind::Program;
-                    super::session::start(app, c, l as usize, craft::text::ui::editor::TextSelection::caret_at(0));
+                    super::session::start(app, c, l as usize, webyt::text::ui::editor::TextSelection::caret_at(0));
                 }
             }
             Err(e) => app.ui.status = e.to_string(),

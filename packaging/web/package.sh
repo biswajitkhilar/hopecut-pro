@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build the browser version and zip it:  $DIST/filmcraft-web-<version>.zip
+# Build the browser version and zip it:  $DIST/hopecut-pro-web-<version>.zip
 #
 # Usage: packaging/web/package.sh [--skip-build]
 #
 # Needs: the wasm32-unknown-unknown target and the wasm-bindgen CLI at the crate's exact version
-# (cargo install wasm-bindgen-cli --version <see xtask WASM_BINDGEN> --locked); `cargo xtask web` builds it. The zip holds a self-contained static site in filmcraft-web-<version>/ that works
+# (cargo install wasm-bindgen-cli --version <see xtask WASM_BINDGEN> --locked); `cargo xtask web` builds it. The zip holds a self-contained static site in hopecut-pro-web-<version>/ that works
 # from any URL path and inside an <iframe>. Hosting notes: packaging/web/README.md.
 set -euo pipefail
 # shellcheck source=../env.sh
@@ -26,14 +26,14 @@ fi
 SITE="$CARGO_TARGET_DIR/web/dist"
 [[ -f "$SITE/index.html" ]] || { echo "error: $SITE/index.html missing; run without --skip-build" >&2; exit 1; }
 # The app fetches the Simplified Chinese face on demand; a release without it loses Chinese.
-[[ -f "$SITE/filmcraft-cjk-sc.otf" ]] || { echo "error: $SITE/filmcraft-cjk-sc.otf missing; rebuild with CRAFT_FONTS_DIR set to the pinned craft-fonts checkout" >&2; exit 1; }
+[[ -f "$SITE/hopecut-pro-cjk-sc.otf" ]] || { echo "error: $SITE/hopecut-pro-cjk-sc.otf missing; rebuild with CRAFT_FONTS_DIR set to the pinned craft-fonts checkout" >&2; exit 1; }
 # Paths must be relative so the site works under any prefix.
 if grep -Eq '(src|href)="/[^/]' "$SITE/index.html"; then
   echo "error: $SITE/index.html has root-absolute URLs; it would break when served from a sub-path" >&2
   exit 1
 fi
 
-NAME="filmcraft-web-$VERSION"
+NAME="hopecut-pro-web-$VERSION"
 WORK="$CARGO_TARGET_DIR/web-package"
 rm -rf "$WORK"
 mkdir -p "$WORK/$NAME"

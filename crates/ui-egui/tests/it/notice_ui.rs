@@ -6,26 +6,26 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 
 use egui_kittest::Harness;
-use filmcraft_engine::Session;
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::control::ControlRequest;
-use filmcraft_ui_egui::notices::Notice;
+use hopecut_pro_engine::Session;
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::control::ControlRequest;
+use hopecut_pro_ui_egui::notices::Notice;
 use serde_json::{Value, json};
 
 struct Driver {
-    harness: Harness<'static, FilmcraftApp>,
+    harness: Harness<'static, HopeCutApp>,
     tx: Sender<ControlRequest>,
 }
 
 impl Driver {
     fn new(notice: Option<Notice>) -> Self {
         let (tx, rx) = channel();
-        let mut app = FilmcraftApp::new(Session::default(), &egui::Context::default()).with_control(rx);
+        let mut app = HopeCutApp::new(Session::default(), &egui::Context::default()).with_control(rx);
         app.notice = notice;
         // The window hosts the craft runtime now: a harness that drives frames without installing it
         // headless panics ("the runtime plugin's hooks did not run for the previous pass").
         let harness = crate::support::harness().with_size(egui::vec2(1600.0, 980.0)).with_max_steps(10_000).build_eframe(move |cc| {
-            filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+            hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
             app
         });
         let mut d = Driver { harness, tx };
@@ -69,14 +69,14 @@ fn the_notice_acknowledges_its_record_only_once_it_is_drawn() {
     // The Nightly session-health record is cleared by this flag, so a window that closes before
     // the notice reached a kept pass keeps the record for the next launch.
     let drawn = Arc::new(AtomicBool::new(false));
-    let mut notice = Notice::new("FilmCraft Nightly", vec!["The previous FilmCraft Nightly session did not finish normally.".into()]);
+    let mut notice = Notice::new("HopeCUT Pro Nightly", vec!["The previous HopeCUT Pro Nightly session did not finish normally.".into()]);
     notice.shown = Some(drawn.clone());
     let mut d = Driver::new(Some(notice));
     assert!(d.ids().iter().any(|id| id == "notice"));
     assert!(drawn.load(Ordering::Relaxed), "a drawn notice acknowledges the interruption it reports");
 
     let dismissed = Arc::new(AtomicBool::new(false));
-    let mut notice = Notice::new("FilmCraft Nightly", vec!["The previous FilmCraft Nightly session did not finish normally.".into()]);
+    let mut notice = Notice::new("HopeCUT Pro Nightly", vec!["The previous HopeCUT Pro Nightly session did not finish normally.".into()]);
     notice.closed = true;
     notice.shown = Some(dismissed.clone());
     let _d = Driver::new(Some(notice));
@@ -91,7 +91,7 @@ fn no_notice_without_a_session_health_message() {
 
 #[test]
 fn the_notice_is_shown_and_close_dismisses_it() {
-    let mut d = Driver::new(Some(Notice::new("FilmCraft Nightly", vec!["The previous FilmCraft Nightly session did not finish normally.".into()])));
+    let mut d = Driver::new(Some(Notice::new("HopeCUT Pro Nightly", vec!["The previous HopeCUT Pro Nightly session did not finish normally.".into()])));
     let ids = d.ids();
     assert!(ids.iter().any(|id| id == "notice"), "{ids:?}");
     assert!(ids.iter().any(|id| id == "notice.close"), "{ids:?}");

@@ -1,10 +1,10 @@
 //! Exercise the actual resident output and its lazy CPU fallback with B-frames and a seek.
 
-use filmcraft_codecs::{
+use hopecut_pro_codecs::{
     VideoDecoder,
     hw::{NalStreamInfo, StreamInfo},
 };
-use filmcraft_frame::{PixelData, with_resident_nv12};
+use hopecut_pro_frame::{PixelData, with_resident_nv12};
 use wgpu::{Backends, DeviceDescriptor, Instance, InstanceDescriptor};
 
 use crate::nvdec::{NvDecoder, vulkan};
@@ -14,8 +14,8 @@ mod fixtures;
 
 #[test]
 fn h264_4k_nvdec_feeds_vulkan_plane_textures_without_host_pixels() {
-    if std::env::var_os("FILMCRAFT_TEST_NVDEC_VULKAN").is_none() {
-        eprintln!("Set FILMCRAFT_TEST_NVDEC_VULKAN=1 on Linux with NVIDIA to require the hardware oracle");
+    if std::env::var_os("HOPECUT_PRO_TEST_NVDEC_VULKAN").is_none() {
+        eprintln!("Set HOPECUT_PRO_TEST_NVDEC_VULKAN=1 on Linux with NVIDIA to require the hardware oracle");
         return;
     }
     let instance = Instance::new(InstanceDescriptor { backends: Backends::VULKAN, ..InstanceDescriptor::new_without_display_handle() });
@@ -33,8 +33,8 @@ fn h264_4k_nvdec_feeds_vulkan_plane_textures_without_host_pixels() {
     assert!(vulkan::install(&device, &other_queue).is_none(), "a queue of another device must be refused");
     assert!(vulkan::install(&device, &queue).is_some());
 
-    let ffmpeg = filmcraft_testkit::ffmpeg().expect("ffmpeg required for the NVDEC oracle");
-    // FilmCraft-generated Rec.709 test pattern with two closed GOPs and B-pictures.
+    let ffmpeg = hopecut_pro_testkit::ffmpeg().expect("ffmpeg required for the NVDEC oracle");
+    // HopeCUT Pro-generated Rec.709 test pattern with two closed GOPs and B-pictures.
     let path = fixtures::fixture(
         &ffmpeg,
         "nvdec_vulkan_4k.mp4",

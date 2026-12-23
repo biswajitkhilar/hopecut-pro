@@ -3,12 +3,12 @@
 //! `invoke` is the single entry point used by menus, shortcuts and the control channel; the menu
 //! model itself is `menu_model.rs`.
 
-use craft::menu::{LanguageChoice, ThemeChoice};
+use webyt::menu::{LanguageChoice, ThemeChoice};
 use serde_json::{Value, json};
 
-use filmcraft_project::{ClipId, marked_end};
+use hopecut_pro_project::{ClipId, marked_end};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 use crate::state::{Mode, Tool};
 
@@ -261,7 +261,7 @@ pub fn panel_command_id(p: PanelKind) -> String {
 }
 
 /// Explicit monitor parameters override keyboard focus.
-pub fn targets_source(app: &FilmcraftApp, params: &Value) -> bool {
+pub fn targets_source(app: &HopeCutApp, params: &Value) -> bool {
     match params.get("monitor").and_then(Value::as_str) {
         Some("source") => true,
         Some(_) => false,
@@ -273,8 +273,8 @@ pub fn targets_source(app: &FilmcraftApp, params: &Value) -> bool {
 /// frame, opens that marker's Edit Marker dialog instead of stacking a second marker there.
 /// `markers.add` sent through `engine.execute` always adds, so scripts and agents get the marker
 /// they ask for.
-fn open_marker_at_playhead(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Value> {
-    let color_command = filmcraft_engine::marker_color_commands::color_of(id).is_some();
+fn open_marker_at_playhead(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Value> {
+    let color_command = hopecut_pro_engine::marker_color_commands::color_of(id).is_some();
     if id != "markers.add" && !color_command {
         return None;
     }
@@ -291,7 +291,7 @@ fn open_marker_at_playhead(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str
 }
 
 /// Run the command `id`: the one entry point of menus, shortcuts and the control channel.
-pub fn invoke(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: Value) -> Result<Value, String> {
+pub fn invoke(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: Value) -> Result<Value, String> {
     invoke_with_paste(app, ctx, id, params, None)
 }
 
@@ -299,19 +299,19 @@ pub fn invoke(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: Val
 /// `clip_dialogs::route`, `menu_dialogs::route`, `media_browser::route`, `graphics_templates::route`,
 /// then the area arms and the engine. `pasted` is the clipboard content a paste fired with.
 pub fn invoke_with_paste(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ctx: &egui::Context,
     id: &str,
     params: Value,
-    pasted: Option<craft::ui::runtime::commands::ClipContent>,
+    pasted: Option<webyt::ui::runtime::commands::ClipContent>,
 ) -> Result<Value, String> {
     route(app, ctx, id, params, pasted)
 }
 
 /// The key a focused text field takes for the Edit command `id`, which [`route`] hands it: Undo, Redo, Cut and
 /// Copy. Select All and Paste have their own routes.
-fn text_field_chord(id: &str) -> Option<craft::keymap::Chord> {
-    use craft::keymap::{Chord, Key, Mods};
+fn text_field_chord(id: &str) -> Option<webyt::keymap::Chord> {
+    use webyt::keymap::{Chord, Key, Mods};
     Some(match id {
         "edit.undo" => Chord::new(Mods::CMD, Key::Z),
         "edit.redo" => Chord::new(Mods { shift: true, ..Mods::CMD }, Key::Z),
@@ -322,7 +322,7 @@ fn text_field_chord(id: &str) -> Option<craft::keymap::Chord> {
 }
 
 /// The selected clips, in selection order, each with its link before a `clip.link`.
-fn selected_links(app: &FilmcraftApp) -> Vec<(ClipId, Option<u64>)> {
+fn selected_links(app: &HopeCutApp) -> Vec<(ClipId, Option<u64>)> {
     let Some(seq) = app.session.active_sequence() else { return Vec::new() };
     app.session.state.selection.iter().map(|c| (*c, seq.find_item(*c).and_then(|(_, i)| i.link))).collect()
 }
@@ -332,7 +332,7 @@ fn selected_links(app: &FilmcraftApp) -> Vec<(ClipId, Option<u64>)> {
 /// with any unlinked clip that was selected too. That is the clip that was clicked (linked
 /// selection adds its partners after it), so the break shows and a drag moves it alone. The
 /// command itself leaves the selection alone, for scripts and agents (`engine.execute`).
-fn keep_one_clip_per_broken_link(app: &mut FilmcraftApp, before: &[(ClipId, Option<u64>)]) {
+fn keep_one_clip_per_broken_link(app: &mut HopeCutApp, before: &[(ClipId, Option<u64>)]) {
     let (mut links, mut keep) = (Vec::new(), Vec::new());
     for (clip, link) in before {
         if let Some(l) = link {
@@ -349,7 +349,7 @@ fn keep_one_clip_per_broken_link(app: &mut FilmcraftApp, before: &[(ClipId, Opti
 /// After an Unlink, make `keep` the clip selection without linked selection (a partner that shares
 /// a group would come back) and without touching the selected captions (replacing the selection
 /// would clear them): deselect the other clips and add any of `keep` not yet selected.
-fn select_clips_exactly(app: &mut FilmcraftApp, keep: &[ClipId]) {
+fn select_clips_exactly(app: &mut HopeCutApp, keep: &[ClipId]) {
     let ids = |v: Vec<ClipId>| v.into_iter().map(|c| c.0).collect::<Vec<_>>();
     let selected = app.session.state.selection.clone();
     let off = ids(selected.iter().copied().filter(|c| !keep.contains(c)).collect());
@@ -370,7 +370,7 @@ fn select_clips_exactly(app: &mut FilmcraftApp, keep: &[ClipId]) {
 }
 
 /// Export owns the transport even if Source had focus before changing workspaces.
-fn export_preview_command<'a>(app: &FilmcraftApp, id: &'a str, params: &Value) -> Option<&'a str> {
+fn export_preview_command<'a>(app: &HopeCutApp, id: &'a str, params: &Value) -> Option<&'a str> {
     if id.starts_with("export.preview.") {
         return Some(id);
     }
@@ -388,12 +388,12 @@ fn export_preview_command<'a>(app: &FilmcraftApp, id: &'a str, params: &Value) -
 }
 
 /// Execute a UI or engine command by id.
-pub fn invoke_command(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: Value) -> Result<Value, String> {
+pub fn invoke_command(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: Value) -> Result<Value, String> {
     route(app, ctx, id, params, None)
 }
 
 /// The generation of the command catalog: it moves with the shortcuts and the interface language.
-pub(crate) fn catalog_generation(app: &FilmcraftApp) -> u64 {
+pub(crate) fn catalog_generation(app: &HopeCutApp) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     app.session.shortcuts.revision().hash(&mut hash);
@@ -407,13 +407,13 @@ pub(crate) fn catalog_generation(app: &FilmcraftApp) -> u64 {
 
 /// The one command catalog: ids, labels, menu paths and kinds from the menu tables, bindings and
 /// scopes from the shortcuts catalog; its revision moves with the shortcuts and the language.
-pub(crate) fn catalog(app: &FilmcraftApp) -> Result<craft::ui::runtime::commands::AppCatalog, craft::ui::runtime::commands::CommandDefError> {
-    use craft::keymap::{CommandDef, CommandRef, Scope};
-    use craft::ui::runtime::commands::{AppCatalog, TypingRule};
+pub(crate) fn catalog(app: &HopeCutApp) -> Result<webyt::ui::runtime::commands::AppCatalog, webyt::ui::runtime::commands::CommandDefError> {
+    use webyt::keymap::{CommandDef, CommandRef, Scope};
+    use webyt::ui::runtime::commands::{AppCatalog, TypingRule};
     let mut defs = app.session.shortcuts.catalog();
     let mut known: std::collections::HashSet<String> = defs.iter().map(|d| d.command.id.clone()).collect();
     let tables = || {
-        let engine = filmcraft_engine::command_specs().iter().map(|c| (c.id, c.menu));
+        let engine = hopecut_pro_engine::command_specs().iter().map(|c| (c.id, c.menu));
         engine.chain(UI_COMMANDS.iter().chain(crate::panels::keyboard::COMMANDS).map(|c| (c.id, c.menu)))
     };
     let paths: std::collections::HashMap<&str, &[&str]> = tables().filter(|(_, menu)| !menu.is_empty()).collect();
@@ -446,7 +446,7 @@ pub(crate) fn catalog(app: &FilmcraftApp) -> Result<craft::ui::runtime::commands
     // them out; without a definition the panel would show the command's id
     let caption_tools = crate::panels::text::CAPTION_GLYPHS.iter().map(|(id, _)| id);
     for &id in crate::panels::lumetri::PANEL_COMMANDS.iter().chain(crate::panels::text::PANEL_COMMANDS).chain(caption_tools) {
-        if let Some(spec) = filmcraft_engine::find_command(id)
+        if let Some(spec) = hopecut_pro_engine::find_command(id)
             && known.insert(id.to_string())
         {
             defs.push(CommandDef::new(CommandRef::new(id), spec.label, Scope::app()));
@@ -476,8 +476,8 @@ pub(crate) fn catalog(app: &FilmcraftApp) -> Result<craft::ui::runtime::commands
     // The monitors' Zoom In keeps Cmd+= alone: the layout reads `+` as `=` too, so Cmd+Plus still zooms a focused
     // monitor, and a focused panel's own Cmd+= (the Timeline's Increase Video Tracks Height) takes Cmd+Plus as it
     // takes Cmd+=. A Cmd+Plus binding of its own outranked that panel's Cmd+= from the monitor last focused (#2253).
-    let zoom_in = craft::keymap::CommandRef::from(craft::ui::canvas::ViewCommands::ZoomIn).id;
-    let cmd_equals = craft::keymap::Binding::new(craft::keymap::Chord::new(craft::keymap::Mods::CMD, craft::keymap::Key::Equals));
+    let zoom_in = webyt::keymap::CommandRef::from(webyt::ui::canvas::ViewCommands::ZoomIn).id;
+    let cmd_equals = webyt::keymap::Binding::new(webyt::keymap::Chord::new(webyt::keymap::Mods::CMD, webyt::keymap::Key::Equals));
     Ok(AppCatalog::new(defs, catalog_generation(app))?.typing_rule(TypingRule::PlainKeysWait).replace_defaults(zoom_in, vec![cmd_equals]))
 }
 
@@ -492,7 +492,7 @@ pub(crate) fn text_keeps_enabled(id: &str, field: bool) -> bool {
 }
 
 /// Whether the command `id` can run now, and its check mark when it is a toggle or a choice.
-pub(crate) fn state_of(app: &FilmcraftApp, id: &str) -> (bool, Option<bool>) {
+pub(crate) fn state_of(app: &HopeCutApp, id: &str) -> (bool, Option<bool>) {
     let st = &app.session.state;
     let timeline = &app.ui.timeline;
     let checked = match id {
@@ -517,7 +517,7 @@ pub(crate) fn state_of(app: &FilmcraftApp, id: &str) -> (bool, Option<bool>) {
         // imported onto Home), with the app's settings and help.
         _ if !app.project_open() && !runs_without_project(id) => false,
         // the one source the Text panel's action, the menu and the control channel read
-        "transcript.generate" => crate::panels::text::transcript::filmcraft_speech_available(app),
+        "transcript.generate" => crate::panels::text::transcript::hopecut_pro_speech_available(app),
         // the clip the Color Grading panel shows, with its grade on: what Export .cube… exports
         "lumetri.exportCube" => crate::panels::lumetri::graded_clip(app).is_some(),
         "file.clearRecent" => !app.session.prefs.general.recent_projects.is_empty(),
@@ -531,7 +531,7 @@ pub(crate) fn state_of(app: &FilmcraftApp, id: &str) -> (bool, Option<bool>) {
             crate::panels::script::history_enabled(app, id).unwrap_or(false)
         }
         "source.insert" | "source.overwrite" if crate::panels::script::example_visible(app) => false,
-        _ if filmcraft_engine::find_command(id).is_some() => app.session.is_enabled(id),
+        _ if hopecut_pro_engine::find_command(id).is_some() => app.session.is_enabled(id),
         _ => true,
     };
     (enabled, checked)
@@ -539,11 +539,11 @@ pub(crate) fn state_of(app: &FilmcraftApp, id: &str) -> (bool, Option<bool>) {
 
 /// The enabled, checked and toggle state of every command, including `mixer.meterInputOnly` and
 /// the Media Browser's commands.
-pub(crate) fn command_states(app: &FilmcraftApp) -> craft::ui::runtime::commands::CommandStates {
-    use craft::keymap::CommandRef;
-    use craft::ui::runtime::commands::{CommandState, CommandStates};
+pub(crate) fn command_states(app: &HopeCutApp) -> webyt::ui::runtime::commands::CommandStates {
+    use webyt::keymap::CommandRef;
+    use webyt::ui::runtime::commands::{CommandState, CommandStates};
     let mut states = CommandStates::new();
-    let ids = filmcraft_engine::command_specs()
+    let ids = hopecut_pro_engine::command_specs()
         .iter()
         .map(|c| c.id)
         .chain(UI_COMMANDS.iter().chain(crate::panels::keyboard::COMMANDS).map(|c| c.id))
@@ -568,7 +568,7 @@ pub(crate) fn command_states(app: &FilmcraftApp) -> craft::ui::runtime::commands
 }
 
 /// The interface language `language`, saved as `pref` (`"system"` for Automatic).
-fn set_language(app: &mut FilmcraftApp, ctx: &egui::Context, code: &str, pref: &str) -> Result<Value, String> {
+fn set_language(app: &mut HopeCutApp, ctx: &egui::Context, code: &str, pref: &str) -> Result<Value, String> {
     // The Taiwan face is selected with the new language, so coverage of the current fonts cannot
     // decide whether it will work. Use the same installation and fallback as Settings. A web font
     // the host can still fetch is not a refusal: `apply_language` requests it.
@@ -605,14 +605,14 @@ fn set_language(app: &mut FilmcraftApp, ctx: &egui::Context, code: &str, pref: &
 }
 
 /// The saved theme name whose theme and mode are `id` in `dark`.
-fn saved_theme(id: &craft::theme::ThemeId, dark: bool) -> Option<&'static str> {
-    let mode = if dark { craft::theme::Mode::Dark } else { craft::theme::Mode::Light };
+fn saved_theme(id: &webyt::theme::ThemeId, dark: bool) -> Option<&'static str> {
+    let mode = if dark { webyt::theme::Mode::Dark } else { webyt::theme::Mode::Light };
     crate::appearance::COLOR_THEMES.iter().map(|(_, saved, _)| *saved).find(|saved| crate::appearance::theme_for(saved) == (id.clone(), mode))
 }
 
 /// The Lined Script's hold on Source (#5364): a take's Play or Record pass, and Help's private example monitor. Gives
 /// the result of a command it ran; `None` leaves the command to `route`, with `params` aimed at Source while a pass runs.
-fn route_script_transport(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &mut Value) -> Option<Result<Value, String>> {
+fn route_script_transport(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &mut Value) -> Option<Result<Value, String>> {
     // A take's Play or Record pass owns Source's transport: Space in the Lined Script stops or restarts that pass.
     if id == "playback.toggle"
         && params.get("monitor").is_none()
@@ -631,7 +631,7 @@ fn route_script_transport(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str,
     }
     let source_target = targets_source(app, params);
     let source_marker =
-        filmcraft_engine::source_monitor::source_command(id) && params.get("target").and_then(Value::as_str).map_or(source_target, |target| target == "source");
+        hopecut_pro_engine::source_monitor::source_command(id) && params.get("target").and_then(Value::as_str).map_or(source_target, |target| target == "source");
     let example_transport = id.starts_with("source.playback.")
         || id == "source.setPlayhead"
         || source_marker
@@ -702,11 +702,11 @@ pub(crate) fn runs_without_project(id: &str) -> bool {
 }
 
 fn route(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ctx: &egui::Context,
     id: &str,
     params: Value,
-    pasted: Option<craft::ui::runtime::commands::ClipContent>,
+    pasted: Option<webyt::ui::runtime::commands::ClipContent>,
 ) -> Result<Value, String> {
     // The menus show a project's commands disabled with no project open; a shortcut or a click that still names one
     // is answered, not run on the empty project in its place. An explicit `engine.execute` runs on it, and the edit
@@ -724,11 +724,11 @@ fn route(
 }
 
 fn route_command(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ctx: &egui::Context,
     id: &str,
     mut params: Value,
-    pasted: Option<craft::ui::runtime::commands::ClipContent>,
+    pasted: Option<webyt::ui::runtime::commands::ClipContent>,
 ) -> Result<Value, String> {
     app.ui.script.sync_project(&app.session.project_instance, &app.session.state.script_tabs);
     app.ui.project_panel.sync_project(&app.session.project_instance);
@@ -745,7 +745,7 @@ fn route_command(
     }
     if id == "script.openPanel" {
         let item = params.get("item").and_then(Value::as_u64).ok_or("script.openPanel needs an item")?;
-        if app.session.project.item(filmcraft_project::ItemId(item)).and_then(|item| item.as_script()).is_none() {
+        if app.session.project.item(hopecut_pro_project::ItemId(item)).and_then(|item| item.as_script()).is_none() {
             return Err("that project item is not a script".into());
         }
         crate::panels::script::activate_tab(app, Some(item));
@@ -755,7 +755,7 @@ fn route_command(
     if id == "script.findInScript" {
         let source =
             params.get("item").and_then(Value::as_u64).or_else(|| app.session.state.project_selection.first().map(|id| id.0)).ok_or("select a project clip")?;
-        return crate::panels::script::find_source(app, filmcraft_project::ItemId(source));
+        return crate::panels::script::find_source(app, hopecut_pro_project::ItemId(source));
     }
     if id == "script.addMarkAtSelection" {
         return crate::panels::script::add_mark_at_selection(app);
@@ -784,8 +784,8 @@ fn route_command(
         && ctx.text_edit_focused()
         && let Some(chord) = text_field_chord(id)
     {
-        let host = craft::ui::runtime::windows::WindowHost::of(ctx);
-        host.key_equivalent(host.key_window(), craft::ui::runtime::windows::KeyEquivalent::Tap(chord));
+        let host = webyt::ui::runtime::windows::WindowHost::of(ctx);
+        host.key_equivalent(host.key_window(), webyt::ui::runtime::windows::KeyEquivalent::Tap(chord));
         ctx.request_repaint();
         return Ok(Value::Null);
     }
@@ -799,7 +799,7 @@ fn route_command(
         // which asks the platform for the clipboard and hands the field its content; a ⌘V press alone carries none.
         // A paste the board gives back with content (no field took it) pastes below.
         if ctx.text_edit_focused() && pasted.is_none() {
-            use craft::ui::runtime::commands::{EditCommands, FireSource, fire};
+            use webyt::ui::runtime::commands::{EditCommands, FireSource, fire};
             if !fire(ctx, EditCommands::Paste, FireSource::Menu) {
                 return Err("the focused field cannot paste now".into());
             }
@@ -816,7 +816,7 @@ fn route_command(
             .as_ref()
             .and_then(|p| p.text.as_deref())
             .map(str::to_owned)
-            .or_else(|| craft::ui::runtime::commands::ClipboardHandle::of(ctx).read_text().ok().flatten());
+            .or_else(|| webyt::ui::runtime::commands::ClipboardHandle::of(ctx).read_text().ok().flatten());
         if let Some(text) = text {
             return crate::panels::script::paste_plain_text(app, &text);
         }
@@ -829,9 +829,9 @@ fn route_command(
     // does: the menu's click and an automation client's invoke reach the field, not the panel
     // behind it.
     if id == "edit.selectAll" && ctx.text_edit_focused() {
-        let host = craft::ui::runtime::windows::WindowHost::of(ctx);
-        let chord = craft::keymap::Chord::new(craft::keymap::Mods::CMD, craft::keymap::Key::A);
-        host.key_equivalent(host.key_window(), craft::ui::runtime::windows::KeyEquivalent::Tap(chord));
+        let host = webyt::ui::runtime::windows::WindowHost::of(ctx);
+        let chord = webyt::keymap::Chord::new(webyt::keymap::Mods::CMD, webyt::keymap::Key::A);
+        host.key_equivalent(host.key_window(), webyt::ui::runtime::windows::KeyEquivalent::Tap(chord));
         ctx.request_repaint();
         return Ok(Value::Null);
     }
@@ -869,7 +869,7 @@ fn route_command(
     // Sequence Settings… answers the settings it would have shown.
     let menu = !app.engine_call;
     if !menu && id == "sequence.settings" && (params.is_null() || params.as_object().is_some_and(|m| m.is_empty())) {
-        filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+        hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
         let seq = app.session.execute("sequence.inspect", json!({})).map_err(|e| e.to_string())?;
         return Ok(json!({"settings": seq["settings"]}));
     }
@@ -890,12 +890,12 @@ fn route_command(
     {
         object.insert("bin".into(), json!(bin));
     }
-    if filmcraft_engine::source_monitor::source_command(id) && targets_source(app, &params) && params.get("target").is_none() {
+    if hopecut_pro_engine::source_monitor::source_command(id) && targets_source(app, &params) && params.get("target").is_none() {
         let object = params.as_object_mut().ok_or("command parameters must be an object")?;
         object.insert("target".into(), json!("source"));
     }
     // The language rows of the framework menu, and the ids scripts have always used
-    let as_command = craft::menu::CommandRef::with_params(id, params.clone());
+    let as_command = webyt::menu::CommandRef::with_params(id, params.clone());
     if let Some(choice) = LanguageChoice::from_command(&as_command) {
         return match choice {
             LanguageChoice::Automatic => {
@@ -1084,7 +1084,7 @@ fn route_command(
         "playhead.stepBack" | "playhead.stepForward" | "playhead.stepBack5" | "playhead.stepForward5" if targets_source(app, &params) => {
             app.stop_source();
             let item = app.session.state.source_item.ok_or("Open a Source clip first")?;
-            let view = filmcraft_engine::clip_ops::source_view(&app.session, item).ok_or("Source clip is unavailable")?;
+            let view = hopecut_pro_engine::clip_ops::source_view(&app.session, item).ok_or("Source clip is unavailable")?;
             let count = if id.ends_with('5') { i64::from(app.session.prefs.playback.step_many_frames) } else { 1 };
             let direction = if id.contains("Back") { -1 } else { 1 };
             let time = if view.rate.frame_duration().0 == 0 {
@@ -1138,13 +1138,13 @@ fn route_command(
             return Ok(json!({"loop": app.playback.looping}));
         }
         "view.zoomIn" | "view.zoomOut" | "view.zoomToSequence" => {
-            use craft::timeline::ui::view::TimeCommand;
+            use webyt::timeline::ui::view::TimeCommand;
             let command = match id {
                 "view.zoomIn" => TimeCommand::ZoomIn,
                 "view.zoomOut" => TimeCommand::ZoomOut,
                 _ => TimeCommand::Fit,
             };
-            let fired = craft::ui::runtime::commands::fire(ctx, command, craft::ui::runtime::commands::FireSource::Menu);
+            let fired = webyt::ui::runtime::commands::fire(ctx, command, webyt::ui::runtime::commands::FireSource::Menu);
             if !fired {
                 return Err("there is no Timeline to zoom".into());
             }
@@ -1246,58 +1246,58 @@ fn route_command(
         "help.shortcuts" | "app.keyboardShortcuts" => return crate::panels::shortcuts::open(app, ctx),
         // File ▸ Export ▸ AAF… / OMF… open their settings dialogs; with a path they export directly.
         "file.exportAaf" | "file.exportOmf" if menu && params.get("path").is_none() => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             return crate::panels::interchange_export::open(app, ctx, id);
         }
         // File ▸ Export ▸ Captions… (and the Text panel's Export captions…) opens the caption export
         // settings (#3365); with a path it exports directly.
         "captions.export" if menu && params.get("path").is_none() => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             return crate::panels::caption_export::open(app, ctx, &params);
         }
         // File ▸ Export ▸ Export Transcript… (and the Transcript tab's button) opens the transcript export settings;
         // with a path it exports directly.
         "transcript.export" if menu && params.get("path").is_none() => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             return crate::panels::transcript_export::open(app, ctx, &params);
         }
         // File ▸ Export ▸ Media… opens the Export mode, like ⌘M (#382); with a path it exports directly.
         "file.exportMedia" if menu && params.get("path").is_none() => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             app.set_mode(Mode::Export);
             return Ok(json!({"mode": "export"}));
         }
         // Audio Gain from the menu or G opens the dialog; with params it applies directly.
         "clip.audioGain" if menu && params.as_object().is_none_or(|m| m.is_empty()) => {
-            filmcraft_engine::find_command("clip.audioGain").map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command("clip.audioGain").map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             return crate::panels::dialogs::open_audio_gain(app, ctx);
         }
         // Colour dialogs from the menus; with params the engine command applies directly.
         "clip.interpretFootage" if menu && params.get("colorSpace").is_none() && params.get("pixelAspect").is_none() => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             return crate::panels::color_dialogs::open_interpret(app, ctx, &params);
         }
         // Remix Properties… from the menu opens the dialog; with params it applies directly.
         "clip.remix.properties" if menu && params.as_object().is_none_or(|m| m.is_empty()) => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             return crate::panels::remix::open(app, ctx);
         }
         // Add Tracks… from the menu opens the dialog (new tracks after the last ones, as Premiere
         // offers); with params it adds the tracks directly.
         "sequence.addTracks" if menu && params.as_object().is_none_or(|m| m.is_empty()) => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             crate::panels::track_dialogs::open_add(app, ctx);
             return Ok(json!({"dialog": "addTracks"}));
         }
         "sequence.deleteTracks" if menu && params.as_object().is_none_or(|m| m.is_empty()) => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             crate::panels::track_dialogs::open_delete(app, ctx);
             return Ok(json!({"dialog": "deleteTracks"}));
         }
         // Sequence Settings… from the menu opens the dialog; with params the engine command applies
         // them directly.
         "sequence.settings" if menu && params.as_object().is_none_or(|m| m.is_empty()) => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             crate::panels::sequence_settings::open(app, ctx);
             return Ok(json!({"dialog": "sequenceSettings"}));
         }
@@ -1308,7 +1308,7 @@ fn route_command(
             return Ok(json!({"dialog": "newSequence"}));
         }
         "sequence.colorSettings" if menu && params.as_object().is_none_or(|m| m.is_empty()) => {
-            filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
+            hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             return crate::panels::color_dialogs::open_sequence(app, ctx);
         }
         // New Bin from menus, shortcuts and the Project panel asks for the name (inline rename);
@@ -1429,13 +1429,13 @@ fn route_command(
 
 // Keep the write outcome for apply_language, which runs when the in-memory preference takes
 // effect in the UI. An unrelated status message is not necessarily about this write.
-fn execute_engine(app: &mut FilmcraftApp, id: &str, params: Value) -> Result<Value, filmcraft_engine::EngineError> {
+fn execute_engine(app: &mut HopeCutApp, id: &str, params: Value) -> Result<Value, hopecut_pro_engine::EngineError> {
     let writes_language = id == "prefs.set" && (params["key"] == "general.interfaceLanguage" || params["values"].get("general.interfaceLanguage").is_some());
     let executed = app.session.execute(id, params);
     if writes_language {
         match &executed {
             Ok(_) => app.hindi_pref_save_error = None,
-            Err(filmcraft_engine::EngineError::Other(error))
+            Err(hopecut_pro_engine::EngineError::Other(error))
                 if app.session.prefs.general.interface_language == "hi"
                     && app.applied_prefs.as_ref().is_none_or(|prefs| prefs.general.interface_language != "hi") =>
             {
@@ -1464,7 +1464,7 @@ fn parks_playhead(id: &str) -> bool {
 }
 
 /// Tell the status bar where a project save went (File ▸ Save, Save As, Save a Copy).
-pub(crate) fn saved_status(app: &mut FilmcraftApp, id: &str, path: &str) {
+pub(crate) fn saved_status(app: &mut HopeCutApp, id: &str, path: &str) {
     match id {
         "file.save" | "file.saveAs" | "file.saveAll" => app.ui.status = tlf!("Project saved to {path}", path),
         "file.saveCopy" => app.ui.status = tlf!("Copy of the project saved to {path}", path),
@@ -1482,14 +1482,14 @@ enum Media {
 /// system clipboard holds text (an empty clipboard sends no paste at all, #199). Put the copied
 /// clip names there, like other editors put their own data on the clipboard, so Ctrl+V pastes the
 /// clips right after a copy.
-fn put_clip_names_on_system_clipboard(app: &FilmcraftApp, ctx: &egui::Context) {
+fn put_clip_names_on_system_clipboard(app: &HopeCutApp, ctx: &egui::Context) {
     let names: Vec<&str> = app.session.state.clipboard.iter().map(|(_, _, c)| c.name.as_str()).collect();
     if names.is_empty() {
         return;
     }
     let text = names.join("\n");
     let text = if text.trim().is_empty() { format!("{} clips", names.len()) } else { text };
-    craft::ui::runtime::commands::ClipboardHandle::of(ctx).put(&[craft::ui::runtime::commands::ClipItem::Text(text.into())]);
+    webyt::ui::runtime::commands::ClipboardHandle::of(ctx).put(&[webyt::ui::runtime::commands::ClipItem::Text(text.into())]);
 }
 
 /// Paste the files or the image on the clipboard: placed on the Timeline when it has focus,
@@ -1500,12 +1500,12 @@ fn put_clip_names_on_system_clipboard(app: &FilmcraftApp, ctx: &egui::Context) {
 /// A Paste key whose command HopeCUT Pro's own clipboard leaves disabled still reaches this in the panels it serves
 /// ([`pastes_system_media`]).
 fn paste_clipboard_media(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ctx: &egui::Context,
     insert: bool,
-    pasted: Option<craft::ui::runtime::commands::ClipContent>,
+    pasted: Option<webyt::ui::runtime::commands::ClipContent>,
 ) -> Option<Result<Value, String>> {
-    let clipboard = craft::ui::runtime::commands::ClipboardHandle::of(ctx);
+    let clipboard = webyt::ui::runtime::commands::ClipboardHandle::of(ctx);
     let media = if let Some(image) = pasted.as_ref().and_then(|p| p.image.as_ref()) {
         match paste_image_media(image) {
             Ok(media) => media,
@@ -1532,7 +1532,7 @@ fn paste_clipboard_media(
     let paths = match media {
         Media::Files(paths) => paths,
         Media::Image { width, height, rgba } => match encode_png(width, height, rgba)
-            .and_then(|png| filmcraft_engine::paste_media::save_pasted_image(&mut app.session, &png).map_err(|e| e.to_string()))
+            .and_then(|png| hopecut_pro_engine::paste_media::save_pasted_image(&mut app.session, &png).map_err(|e| e.to_string()))
         {
             Ok(path) => vec![path],
             Err(e) => return Some(Err(e)),
@@ -1550,7 +1550,7 @@ fn paste_clipboard_media(
 
 /// Whether the command `id` pastes files or an image from the system clipboard in the focused panel, so its key runs
 /// it even while the command is disabled.
-pub(crate) fn pastes_system_media(app: &FilmcraftApp, id: &str) -> bool {
+pub(crate) fn pastes_system_media(app: &HopeCutApp, id: &str) -> bool {
     matches!(id, "edit.paste" | "edit.pasteInsert") && matches!(app.ui.focused, PanelKind::Timeline | PanelKind::Project)
 }
 
@@ -1561,7 +1561,7 @@ const MAX_CLIPBOARD_IMAGE_BYTES: usize = 128 * 1024 * 1024;
 
 /// Explicit navigation reveals the playhead even when its time has not changed (#1188), in the
 /// lane width the Timeline showed last frame.
-fn reveal_playhead(app: &mut FilmcraftApp, ctx: &egui::Context) {
+fn reveal_playhead(app: &mut HopeCutApp, ctx: &egui::Context) {
     let Some(width) = app.tl.rows.first().map(|row| row.rect.right() - row.lane_left) else { return };
     if let Some(start) = app.ui.timeline.time.scroll_to_reveal(app.session.playhead(), width) {
         app.ui.timeline.time.start = start;
@@ -1614,14 +1614,14 @@ pub fn recent_name(path: &str) -> String {
 
 /// Shortcut text for menus in this OS's notation (`⇧⌘K` on macOS, `Ctrl+Shift+K` elsewhere).
 pub fn shortcut_text(s: &str) -> String {
-    use craft::keymap::{Chord, Platform};
+    use webyt::keymap::{Chord, Platform};
     Chord::parse(s).map(|c| c.display(Platform::current())).unwrap_or_else(|_| s.to_string())
 }
 
 /// Frontend-owned commands, registered with the engine's shortcut set so they can be listed,
 /// rebound and resolved alongside engine commands (the `shortcuts.` commands).
-pub fn external_commands() -> Vec<filmcraft_engine::shortcuts::CommandInfo> {
-    use filmcraft_engine::shortcuts::CommandInfo;
+pub fn external_commands() -> Vec<hopecut_pro_engine::shortcuts::CommandInfo> {
+    use hopecut_pro_engine::shortcuts::CommandInfo;
     let mut v: Vec<CommandInfo> =
         UI_COMMANDS.iter().chain(crate::panels::keyboard::COMMANDS).map(|c| CommandInfo::new(c.id, c.label, c.menu, c.shortcut)).collect();
     for p in PanelKind::ALL {
@@ -1664,7 +1664,7 @@ pub fn checked_entry(ui: &mut egui::Ui, label: &str, enabled: bool, checked: Opt
 }
 
 /// A menu tree entry for display / `ui.menu.list`.
-// Kept for readers not yet migrated: menus::MenuItem (HostHooks::menu_changed, apps/filmcraft/src/native_menu.rs); remove when they migrate
+// Kept for readers not yet migrated: menus::MenuItem (HostHooks::menu_changed, apps/hopecut-pro/src/native_menu.rs); remove when they migrate
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct MenuItem {
     pub id: String,

@@ -13,11 +13,11 @@
 //! solo, bypass…), `fxEditor.<fx>.param.<param>` (sliders), `fxEditor.<fx>.xo.thumb.0…2` (crossover
 //! handles), `fxEditor.<fx>.reset`, `fxEditor.<fx>.close`.
 
-use filmcraft_project::{ClipId, EffectInstance, ParamKind, ParamValue, TrackId};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{ClipId, EffectInstance, ParamKind, ParamValue, TrackId};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// What an editor window edits.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -40,8 +40,8 @@ pub fn can_edit_insert(effect: &str) -> bool {
 }
 
 /// The parameters the generic editor shows: numbers, switches and choices.
-fn generic_params(effect: &str) -> impl Iterator<Item = &'static filmcraft_project::ParamDef> {
-    filmcraft_project::find_effect(effect)
+fn generic_params(effect: &str) -> impl Iterator<Item = &'static hopecut_pro_project::ParamDef> {
+    hopecut_pro_project::find_effect(effect)
         .into_iter()
         .flat_map(|d| d.params.iter())
         .filter(|p| matches!(p.kind, ParamKind::Float { .. } | ParamKind::Bool | ParamKind::Choice(_)))
@@ -67,7 +67,7 @@ struct FxView {
 
 struct FxEdit {
     pid: String,
-    event: craft::behavior::EditEvent<f64>,
+    event: webyt::behavior::EditEvent<f64>,
     lane: bool,
     boolean: bool,
     choice: bool,
@@ -76,17 +76,17 @@ struct FxEdit {
 
 struct NodeEdit {
     prefix: String,
-    gain: Option<craft::behavior::EditEvent<f64>>,
+    gain: Option<webyt::behavior::EditEvent<f64>>,
 }
 
-impl craft::ui::dialog::StackDialog for FxEditorDialog {
+impl webyt::ui::dialog::StackDialog for FxEditorDialog {
     type Result = ();
 
-    fn id(&self) -> craft::ui::dialog::DialogId {
-        craft::ui::dialog::dialog_id(("fxEditor", key(&self.target)))
+    fn id(&self) -> webyt::ui::dialog::DialogId {
+        webyt::ui::dialog::dialog_id(("fxEditor", key(&self.target)))
     }
 
-    fn instance(&self) -> Option<craft::ui::dialog::DialogId> {
+    fn instance(&self) -> Option<webyt::ui::dialog::DialogId> {
         Some(self.id())
     }
 
@@ -94,10 +94,10 @@ impl craft::ui::dialog::StackDialog for FxEditorDialog {
         true
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, _stack: &craft::ui::dialog::DialogStack) -> Option<craft::ui::dialog::DialogResult<Self::Result>> {
-        use craft::ui::contract::{Props as _, ShowContainer as _};
-        use craft::ui::dialog::{Dialog, DialogResult};
-        use craft::ui::sections::{DialogRole, FooterButton};
+    fn show(&mut self, ui: &mut egui::Ui, _stack: &webyt::ui::dialog::DialogStack) -> Option<webyt::ui::dialog::DialogResult<Self::Result>> {
+        use webyt::ui::contract::{Props as _, ShowContainer as _};
+        use webyt::ui::dialog::{Dialog, DialogResult};
+        use webyt::ui::sections::{DialogRole, FooterButton};
 
         let view = self.view.as_ref()?;
         let name = view.inst.def().map_or(tl!("Effect"), |def| crate::i18n::t(def.name));
@@ -110,7 +110,7 @@ impl craft::ui::dialog::StackDialog for FxEditorDialog {
             .modeless()
             // A tool window beside the edit, as production's floating editor: opening it leaves the focus where it
             // was, so no value field opens with its text selected.
-            .initial_focus(craft::ui::runtime::focus::Initial::Keep)
+            .initial_focus(webyt::ui::runtime::focus::Initial::Keep)
             .resizable(false)
             .buttons([FooterButton::new(tl!("Close"), DialogRole::Cancel).key("close")])
             .show(ui, |ui, _| match view.inst.effect.as_str() {
@@ -126,16 +126,16 @@ impl craft::ui::dialog::StackDialog for FxEditorDialog {
 
 /// An editor's parameter row on one line, as production's: the parameter's name in the form's label column, then the
 /// slider and its number field.
-fn slider_row<'a>(ui: &mut egui::Ui, label: &str, field: impl Fn() -> craft::ui::form::SliderField<'a>) -> Option<craft::ui::contract::EditResponse<f64>> {
-    use craft::ui::contract::{Show as _, ShowContainer as _};
-    use craft::ui::form::{Field, SliderFieldLayout};
+fn slider_row<'a>(ui: &mut egui::Ui, label: &str, field: impl Fn() -> webyt::ui::form::SliderField<'a>) -> Option<webyt::ui::contract::EditResponse<f64>> {
+    use webyt::ui::contract::{Show as _, ShowContainer as _};
+    use webyt::ui::form::{Field, SliderFieldLayout};
     Field::new(label.to_owned()).show(ui, |ui, _| field().layout(SliderFieldLayout::Inline).show(ui).edit).inner
 }
 
 fn hosted_field(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>, pid: &str, label: &str, log: bool) {
-    use craft::ui::contract::{Bind, Props as _};
-    use craft::ui::form::{FieldDecimals, SliderField};
-    use craft::ui::value_drag::SliderScale;
+    use webyt::ui::contract::{Bind, Props as _};
+    use webyt::ui::form::{FieldDecimals, SliderField};
+    use webyt::ui::value_drag::SliderScale;
     let Some(ParamKind::Float { min, max, unit, decimals, .. }) = view.inst.def().and_then(|def| def.param(pid)).map(|def| &def.kind) else { return };
     let value = view.inst.f64_at(pid, view.mt);
     let field = || {
@@ -157,8 +157,8 @@ fn hosted_field(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>, pid: 
 }
 
 fn hosted_toggle(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>, pid: &str, label: &str) {
-    use craft::ui::buttons::ToggleButton;
-    use craft::ui::contract::{Bind, Props as _, Show as _};
+    use webyt::ui::buttons::ToggleButton;
+    use webyt::ui::contract::{Bind, Props as _, Show as _};
     let value = view.inst.f64_at(pid, view.mt) >= 0.5;
     let key = format!("fxEditor.{}.toggle.{pid}", view.inst.effect);
     let events = ToggleButton::new(label.to_owned(), Bind::given(value)).automation_key(key).show(ui).edit.events;
@@ -173,9 +173,9 @@ fn hosted_toggle(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>, pid:
 }
 
 fn hosted_transfer(ui: &mut egui::Ui, view: &FxView, band: usize, key: String) {
-    use craft::audio::ui::response::{PlotAxis, PlotCurve, ResponsePlot};
-    use craft::ui::contract::{Props as _, Show as _};
-    let dsp = filmcraft_render::audio_fx::configured(&view.inst, view.mt, 48000);
+    use webyt::audio::ui::response::{PlotAxis, PlotCurve, ResponsePlot};
+    use webyt::ui::contract::{Props as _, Show as _};
+    let dsp = hopecut_pro_render::audio_fx::configured(&view.inst, view.mt, 48000);
     let range = -60.0..=0.0;
     let mut plot = ResponsePlot::new(tl!("Transfer curve"), PlotAxis::Linear(range.clone()), range)
         .y_step(12.0)
@@ -192,9 +192,9 @@ fn hosted_transfer(ui: &mut egui::Ui, view: &FxView, band: usize, key: String) {
 }
 
 fn hosted_dynamics(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
-    use craft::ui::contract::{Show as _, ShowContainer as _};
-    use craft::ui::display::Divider;
-    use craft::ui::layout_components::{Row, Stack};
+    use webyt::ui::contract::{Show as _, ShowContainer as _};
+    use webyt::ui::display::Divider;
+    use webyt::ui::layout_components::{Row, Stack};
     Row::new().show(ui, |ui, _| {
         hosted_transfer(ui, view, 0, format!("fxEditor.{}.curve", view.inst.effect));
         Stack::new().show(ui, |ui, _| {
@@ -237,9 +237,9 @@ fn hosted_dynamics(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
 }
 
 fn hosted_multiband(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
-    use craft::ui::contract::{Show as _, ShowContainer as _};
-    use craft::ui::display::Text;
-    use craft::ui::layout_components::{Row, Stack};
+    use webyt::ui::contract::{Show as _, ShowContainer as _};
+    use webyt::ui::display::Text;
+    use webyt::ui::layout_components::{Row, Stack};
     Stack::new().show(ui, |ui, _| {
         hosted_crossovers(ui, view, edits);
         Row::new().show(ui, |ui, _| {
@@ -276,9 +276,9 @@ fn hosted_multiband(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
 }
 
 fn hosted_crossovers(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
-    use craft::behavior::Mixed;
-    use craft::ui::contract::{Bind, Props as _, Show as _};
-    use craft::ui::value_drag::{Order, SliderScale, SpanEnd, SpanFace, SpanInk, Thumb, ThumbRow, ThumbSpan};
+    use webyt::behavior::Mixed;
+    use webyt::ui::contract::{Bind, Props as _, Show as _};
+    use webyt::ui::value_drag::{Order, SliderScale, SpanEnd, SpanFace, SpanInk, Thumb, ThumbRow, ThumbSpan};
 
     let values = std::array::from_fn(|i| view.inst.f64_at(&format!("xo{}", i + 1), view.mt));
     let thumbs = [
@@ -314,22 +314,22 @@ fn hosted_crossovers(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) 
 }
 
 fn hosted_graphic(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
-    use craft::audio::ui::response::{PlotAxis, PlotCurve, ResponsePlot};
-    use craft::behavior::{Axis, EditEvent, Mixed};
-    use craft::ui::buttons::Button;
-    use craft::ui::contract::{Bind, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
-    use craft::ui::display::{Shade, Text};
-    use craft::ui::layout_components::{Row, Stack};
-    use craft::ui::style::TypeRole;
-    use craft::ui::value_drag::{Slider, SliderThumb};
+    use webyt::audio::ui::response::{PlotAxis, PlotCurve, ResponsePlot};
+    use webyt::behavior::{Axis, EditEvent, Mixed};
+    use webyt::ui::buttons::Button;
+    use webyt::ui::contract::{Bind, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
+    use webyt::ui::display::{Shade, Text};
+    use webyt::ui::layout_components::{Row, Stack};
+    use webyt::ui::style::TypeRole;
+    use webyt::ui::value_drag::{Slider, SliderThumb};
 
     let labels: &[&str] = match view.inst.effect.as_str() {
-        "graphic_eq" => &filmcraft_project::effect::GEQ10_LABELS,
-        "graphic_eq_20" => &filmcraft_project::effect::GEQ20_LABELS,
-        _ => &filmcraft_project::effect::GEQ30_LABELS,
+        "graphic_eq" => &hopecut_pro_project::effect::GEQ10_LABELS,
+        "graphic_eq_20" => &hopecut_pro_project::effect::GEQ20_LABELS,
+        _ => &hopecut_pro_project::effect::GEQ30_LABELS,
     };
     let prefix = format!("fxEditor.{}", view.inst.effect);
-    let dsp = filmcraft_render::audio_fx::configured(&view.inst, view.mt, 48000);
+    let dsp = hopecut_pro_render::audio_fx::configured(&view.inst, view.mt, 48000);
     // the response fills the editor's width, as production's
     Stack::new().fill_width().show(ui, |ui, _| {
         // production's response curves are blue: data series 5
@@ -395,16 +395,16 @@ fn hosted_graphic(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
 }
 
 fn hosted_parametric(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
-    use craft::audio::ui::response::{PlotAxis, PlotCurve, PlotKind, PlotNode, ResponsePlot};
-    use craft::behavior::{EditEvent, Mixed};
-    use craft::ui::buttons::ToggleButton;
-    use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-    use craft::ui::form::{FieldDecimals, SliderField};
-    use craft::ui::layout_components::{Row, Stack};
+    use webyt::audio::ui::response::{PlotAxis, PlotCurve, PlotKind, PlotNode, ResponsePlot};
+    use webyt::behavior::{EditEvent, Mixed};
+    use webyt::ui::buttons::ToggleButton;
+    use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::form::{FieldDecimals, SliderField};
+    use webyt::ui::layout_components::{Row, Stack};
 
     let value = |pid: &str| view.inst.f64_at(pid, view.mt);
     let prefix = format!("fxEditor.{}", view.inst.effect);
-    let dsp = filmcraft_render::audio_fx::configured(&view.inst, view.mt, 48000);
+    let dsp = hopecut_pro_render::audio_fx::configured(&view.inst, view.mt, 48000);
     // the response fills the editor's width, as production's
     Stack::new().fill_width().show(ui, |ui, _| {
         let nodes = PEQ_NODES
@@ -518,12 +518,12 @@ fn hosted_parametric(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) 
 }
 
 fn hosted_generic(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
-    use craft::ui::choice::Switch;
-    use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
-    use craft::ui::display::Text;
-    use craft::ui::form::{FieldDecimals, SliderField};
-    use craft::ui::layout_components::{Row, Stack};
-    use craft::ui::pickers::Select;
+    use webyt::ui::choice::Switch;
+    use webyt::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::display::Text;
+    use webyt::ui::form::{FieldDecimals, SliderField};
+    use webyt::ui::layout_components::{Row, Stack};
+    use webyt::ui::pickers::Select;
 
     Stack::new().show(ui, |ui, _| {
         for param in generic_params(&view.inst.effect) {
@@ -585,7 +585,7 @@ fn hosted_generic(ui: &mut egui::Ui, view: &FxView, edits: &mut Vec<FxEdit>) {
 }
 
 /// Open the host's editors that the app holds and close the ones it dropped.
-pub(crate) fn sync(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn sync(app: &mut HopeCutApp, ctx: &egui::Context) {
     super::dialogs::host(ctx).with(|host| {
         for open in host.open_dialogs() {
             let Some(dialog) = host.get_dyn_mut(open.id).and_then(|dialog| dialog.downcast_mut::<FxEditorDialog>()) else {
@@ -607,7 +607,7 @@ pub(crate) fn sync(app: &mut FilmcraftApp, ctx: &egui::Context) {
                 let effect = inst.effect.clone();
                 for param in generic_params(&effect) {
                     if let Some(held) = app.session.previews.live.get(TrackId(strip), &format!("fx.{slot}.{}", param.id)) {
-                        let entry = inst.params.entry(param.id.to_owned()).or_insert_with(|| filmcraft_project::Param::new(param.default.clone()));
+                        let entry = inst.params.entry(param.id.to_owned()).or_insert_with(|| hopecut_pro_project::Param::new(param.default.clone()));
                         entry.keyframes.clear();
                         entry.value = ParamValue::Float(held.value);
                     }
@@ -625,7 +625,7 @@ pub(crate) fn sync(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// Every frame: take the editors' reported edits.
-pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn poll(app: &mut HopeCutApp, ctx: &egui::Context) {
     let edits = super::dialogs::host(ctx).with(|host| {
         let mut edits = Vec::new();
         for open in host.open_dialogs() {
@@ -640,8 +640,8 @@ pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
     }
 }
 
-fn apply(app: &mut FilmcraftApp, target: &FxTarget, edit: FxEdit) {
-    use craft::behavior::{EditEvent, Mixed};
+fn apply(app: &mut HopeCutApp, target: &FxTarget, edit: FxEdit) {
+    use webyt::behavior::{EditEvent, Mixed};
 
     let FxEdit { pid, event, lane, boolean, choice, node } = edit;
     if let Some(node) = node {
@@ -701,8 +701,8 @@ fn apply(app: &mut FilmcraftApp, target: &FxTarget, edit: FxEdit) {
     }
 }
 
-fn apply_node(app: &mut FilmcraftApp, target: &FxTarget, pid: &str, event: &craft::behavior::EditEvent<f64>, node: NodeEdit) {
-    use craft::behavior::{EditEvent, Mixed};
+fn apply_node(app: &mut HopeCutApp, target: &FxTarget, pid: &str, event: &webyt::behavior::EditEvent<f64>, node: NodeEdit) {
+    use webyt::behavior::{EditEvent, Mixed};
 
     fn value(event: &EditEvent<f64>) -> Option<f64> {
         match event {
@@ -781,7 +781,7 @@ fn apply_node(app: &mut FilmcraftApp, target: &FxTarget, pid: &str, event: &craf
 }
 
 /// Open (or raise) the editor for a target.
-pub fn open(_app: &mut FilmcraftApp, ctx: &egui::Context, target: FxTarget) {
+pub fn open(_app: &mut HopeCutApp, ctx: &egui::Context, target: FxTarget) {
     super::dialogs::host(ctx).with(|host| {
         host.open(FxEditorDialog { target, view: None, edits: Vec::new() });
     });
@@ -789,7 +789,7 @@ pub fn open(_app: &mut FilmcraftApp, ctx: &egui::Context, target: FxTarget) {
 
 /// The edited effect instance (current project state), its media time at the playhead, and a
 /// display label.
-fn resolve(app: &FilmcraftApp, target: &FxTarget) -> Option<(EffectInstance, Tick, String)> {
+fn resolve(app: &HopeCutApp, target: &FxTarget) -> Option<(EffectInstance, Tick, String)> {
     let seq = app.session.active_sequence()?;
     let ph = app.session.playhead();
     match target {

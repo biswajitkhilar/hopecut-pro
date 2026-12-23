@@ -1,8 +1,8 @@
 //! Video transitions: combine the outgoing (A) and incoming (B) layers at progress `p` ∈ `[0,1]`.
 //!
-//! Every transition is procedural maths written for FilmCraft (no third-party artwork, no masks
+//! Every transition is procedural maths written for HopeCUT Pro (no third-party artwork, no masks
 //! or textures from other products). The folders follow Premiere 26's Effects panel (see
-//! `filmcraft_project::vtransition`). Shared building blocks:
+//! `hopecut_pro_project::vtransition`). Shared building blocks:
 //!
 //! - `Tx`: the inputs plus typed parameter access (defaults come from the definition, so older
 //!   projects that lack a newer parameter still render).
@@ -21,8 +21,8 @@
 //! Morph Cut morphs with dense optical flow ([`crate::flow`]) but has no face tracking, and the
 //! Smart Tools / Text transitions are procedural stand-ins (no content analysis, no typed text).
 
-use filmcraft_project::{EffectInstance, ParamValue};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{EffectInstance, ParamValue};
+use hopecut_pro_time::Tick;
 use rayon::prelude::*;
 
 use crate::image::Image;
@@ -42,7 +42,7 @@ mod tests;
 
 /// Sample the seeded pattern at the first frame of each hold. The two
 /// moving sources are still decoded at the actual playhead time.
-pub(crate) fn flicker_progress(tr: &filmcraft_project::Transition, t: Tick, frame: Tick) -> f32 {
+pub(crate) fn flicker_progress(tr: &hopecut_pro_project::Transition, t: Tick, frame: Tick) -> f32 {
     let hold = tr.effect.f64_at("hold_frames", Tick::ZERO).round().clamp(1.0, 10.0) as i64;
     let elapsed = (t - tr.start).0;
     if hold <= 1 || frame.0 <= 0 || elapsed <= 0 || elapsed >= tr.duration.0 {
@@ -53,7 +53,7 @@ pub(crate) fn flicker_progress(tr: &filmcraft_project::Transition, t: Tick, fram
 }
 
 /// Only the seeded pattern holds. Endpoints and envelopes follow live time.
-pub(crate) fn apply_timed(tr: &filmcraft_project::Transition, a: &Image, b: &Image, t: Tick, frame: Tick, scale: f32) -> Image {
+pub(crate) fn apply_timed(tr: &hopecut_pro_project::Transition, a: &Image, b: &Image, t: Tick, frame: Tick, scale: f32) -> Image {
     let p = tr.progress(t) as f32;
     let pattern = (tr.effect.effect == "flicker").then(|| flicker_progress(tr, t, frame));
     // Play both clocks backwards and swap inputs so the cut still goes from A to B.
@@ -163,7 +163,7 @@ impl Tx<'_> {
             Some(ParamValue::Color(c)) => c,
             _ => [1.0; 4],
         };
-        let l = |v: f32| filmcraft_color::srgb_to_linear(v.clamp(0.0, 1.0));
+        let l = |v: f32| hopecut_pro_color::srgb_to_linear(v.clamp(0.0, 1.0));
         [l(c[0]), l(c[1]), l(c[2]), 1.0]
     }
     /// The `center` point in working pixels. Fall back per axis after conversion
@@ -171,7 +171,7 @@ impl Tx<'_> {
     pub fn center(&self) -> (f32, f32) {
         let v = match self.value("center") {
             Some(ParamValue::Vec2(v)) => v,
-            _ => filmcraft_geom::Vec2::new(f64::NAN, f64::NAN),
+            _ => hopecut_pro_geom::Vec2::new(f64::NAN, f64::NAN),
         };
         let axis = |value: f64, extent: f32| {
             let px = value as f32 * self.scale;

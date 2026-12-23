@@ -4,15 +4,15 @@ use std::sync::mpsc::Sender;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use filmcraft_engine::Session;
-use filmcraft_project::ItemKind;
-use filmcraft_time::{FrameRate, TICKS_PER_SECOND};
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::control::ControlRequest;
+use hopecut_pro_engine::Session;
+use hopecut_pro_project::ItemKind;
+use hopecut_pro_time::{FrameRate, TICKS_PER_SECOND};
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::control::ControlRequest;
 use serde_json::{Value, json};
 
 struct Driver {
-    harness: Harness<'static, FilmcraftApp>,
+    harness: Harness<'static, HopeCutApp>,
     tx: Sender<ControlRequest>,
     snapshots: Option<std::path::PathBuf>,
 }
@@ -25,7 +25,7 @@ impl Driver {
     fn with_size(size: egui::Vec2) -> Self {
         let mut session = Session::default();
         session.execute("file.openDemoProject", json!({})).expect("demo project");
-        let snapshots = std::env::var_os("FILMCRAFT_UI_SNAPSHOT_DIR").map(std::path::PathBuf::from);
+        let snapshots = std::env::var_os("HOPECUT_PRO_UI_SNAPSHOT_DIR").map(std::path::PathBuf::from);
         let mut builder = crate::support::harness().with_size(size).with_step_dt(1.0 / 60.0).with_max_steps(10_000);
         if snapshots.is_some() {
             builder = builder.wgpu();
@@ -39,9 +39,9 @@ impl Driver {
     /// Keep script, source and bin visible together for the cross-panel editing gestures: the layout of the factory
     /// Script workspace production retired (#5364), installed directly as production's tests do.
     fn arrange_script_panels(&mut self) {
-        use craft::behavior::dock::{Node, SplitSize::Ratio};
-        use craft::behavior::flow::Axis;
-        use filmcraft_ui_egui::dock::{Layout, PanelKind::*};
+        use webyt::behavior::dock::{Node, SplitSize::Ratio};
+        use webyt::behavior::flow::Axis;
+        use hopecut_pro_ui_egui::dock::{Layout, PanelKind::*};
 
         let monitors = Node::split(Axis::Y, Ratio(0.58), Node::tabs(vec![Source, Program, Text], 0), Node::tabs(vec![Project, MediaBrowser], 0));
         let upper = Node::split(Axis::X, Ratio(0.67), Node::tabs(vec![Script], 0), monitors);
@@ -325,7 +325,7 @@ struct SteppingOut {
     started: bool,
 }
 
-impl filmcraft_ui_egui::AudioOut for SteppingOut {
+impl hopecut_pro_ui_egui::AudioOut for SteppingOut {
     fn start(&mut self, _fill: Box<dyn FnMut(&mut [f32], usize) + Send>) -> Result<u32, String> {
         self.played.store(0, std::sync::atomic::Ordering::SeqCst);
         self.started = true;
@@ -528,8 +528,8 @@ fn paste_undo_keeps_preceding_typing_and_native_menu_paste_uses_editor_selection
     driver.ok("ui.key", json!({"key":"End"}));
     driver.ok("ui.type", json!({"text":" typed"}));
     // whether the write landed or was fenced, the paste's lines below say
-    let _ = craft::ui::runtime::commands::ClipboardHandle::of(&driver.harness.ctx)
-        .offer(&[craft::ui::runtime::commands::ClipItem::Text(" A\r\nB".into())])
+    let _ = webyt::ui::runtime::commands::ClipboardHandle::of(&driver.harness.ctx)
+        .offer(&[webyt::ui::runtime::commands::ClipItem::Text(" A\r\nB".into())])
         .unwrap();
     driver.ok("ui.menu.invoke", json!({"id":"edit.paste"}));
     driver.frames(6);
@@ -945,7 +945,7 @@ fn selected_thumbnail_shuttles_independently_for_each_candle() {
 
 #[test]
 fn thumbnail_double_click_opens_displayed_candle_in_source_for_playback() {
-    use filmcraft_ui_egui::dock::PanelKind;
+    use hopecut_pro_ui_egui::dock::PanelKind;
     let mut driver = Driver::new();
     let sources: Vec<_> =
         driver.harness.state().session.project.items.values().filter(|item| matches!(item.kind, ItemKind::Media(_))).map(|item| item.id.0).collect();
@@ -979,19 +979,19 @@ fn thumbnail_double_click_opens_displayed_candle_in_source_for_playback() {
 
     driver.exec("script.addMark", json!({"item":script,"take":first_take,"line":first,"sourceTime":TICKS_PER_SECOND}));
     driver.double_click(&thumbnail);
-    let expected = filmcraft_engine::clip_ops::source_view(&driver.harness.state().session, filmcraft_project::ItemId(sources[0]))
+    let expected = hopecut_pro_engine::clip_ops::source_view(&driver.harness.state().session, hopecut_pro_project::ItemId(sources[0]))
         .unwrap()
         .rate
-        .snap(filmcraft_time::Tick(TICKS_PER_SECOND));
+        .snap(hopecut_pro_time::Tick(TICKS_PER_SECOND));
     assert_eq!(driver.harness.state().session.state.source_playhead, expected, "use the displayed first visible mark");
     driver.exec("script.setThumbnailTime", json!({"item":script,"take":second_take,"time":2*TICKS_PER_SECOND}));
     driver.ok("ui.click", json!({"id":format!("script.take.{second_take}.line.{last}")}));
     let unchanged = driver.exec("script.inspect", json!({"item":script}))["document"].clone();
     driver.double_click(&thumbnail);
-    let expected = filmcraft_engine::clip_ops::source_view(&driver.harness.state().session, filmcraft_project::ItemId(sources[1]))
+    let expected = hopecut_pro_engine::clip_ops::source_view(&driver.harness.state().session, hopecut_pro_project::ItemId(sources[1]))
         .unwrap()
         .rate
-        .snap(filmcraft_time::Tick(2 * TICKS_PER_SECOND));
+        .snap(hopecut_pro_time::Tick(2 * TICKS_PER_SECOND));
     assert_eq!(driver.harness.state().session.state.source_item.map(|id| id.0), Some(sources[1]), "open the take currently displayed in the shared thumbnail");
     assert_eq!(driver.harness.state().session.state.source_playhead, expected);
     assert_eq!(driver.harness.state().ui.focused, PanelKind::Source);
@@ -1130,7 +1130,7 @@ fn rows_select_and_extend_past_both_margins_and_a_drop_uses_that_full_range() {
     let take = added["take"].as_u64().unwrap();
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
-    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.exec("project.view.set", json!({"view":"icon"}));
@@ -1172,7 +1172,7 @@ fn dropped_setup_uses_pointer_x_and_stays_separate_when_thumbnails_overlap() {
     let before = driver.exec("script.inspect", json!({"item":script}))["document"].clone();
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
-    if let Some(bin) = driver.harness.state().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+    if let Some(bin) = driver.harness.state().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.exec("project.view.set", json!({"view":"icon"}));
@@ -1211,7 +1211,7 @@ fn script_scrollbar_spans_the_canvas_and_scrolled_drops_keep_the_pointer_x() {
     }
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
-    if let Some(bin) = driver.harness.state().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+    if let Some(bin) = driver.harness.state().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.exec("project.view.set", json!({"view":"icon"}));
@@ -1330,7 +1330,7 @@ fn dropping_repeated_source_on_script_row_creates_a_new_setup() {
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
     driver.harness.state_mut().ui.script.selected_slate = Some(slate);
-    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.frames(4);
@@ -1360,7 +1360,7 @@ fn dropping_project_clips_beside_script_text_creates_setups_at_the_hovered_lines
         let second = original["document"]["lines"][1]["id"].as_u64().unwrap();
         driver.arrange_script_panels();
         driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
-        if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+        if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
             driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
         }
         driver.exec("project.view.set", json!({"view":view}));
@@ -1396,7 +1396,7 @@ fn script_drop_preview_spans_the_canvas_without_editing_and_escape_cancels() {
     let last = original["document"]["lines"][2]["id"].as_u64().unwrap();
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
-    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.exec("project.view.set", json!({"view":"icon"}));
@@ -1448,7 +1448,7 @@ fn selected_rows_anchor_project_drops_over_other_rows_and_floating_objects() {
     let baseline = driver.exec("script.inspect", json!({"item":script}))["document"].clone();
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
-    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.exec("project.view.set", json!({"view":"icon"}));
@@ -1485,7 +1485,7 @@ fn selected_rows_anchor_project_drops_over_other_rows_and_floating_objects() {
 }
 
 fn deleted_source_candle(driver: &mut Driver) -> (u64, u64, u64, u64, Vec<u64>) {
-    use filmcraft_project::{Label, MediaIdentity};
+    use hopecut_pro_project::{Label, MediaIdentity};
     let mut media = driver.harness.state().session.project.items.values().find_map(|item| item.as_media().cloned()).unwrap();
     media.identity = Some(MediaIdentity { size: 42, fingerprint: 10 });
     let (original, replacement) = {
@@ -1636,7 +1636,7 @@ fn explicit_script_drop_targets_take_precedence_over_the_full_canvas() {
     let (slate, take) = (added["slate"].as_u64().unwrap(), added["take"].as_u64().unwrap());
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
-    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(filmcraft_project::ItemId(replacement)) {
+    if let Some(bin) = driver.harness.state_mut().session.project.root.parent_of(hopecut_pro_project::ItemId(replacement)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.exec("project.view.set", json!({"view":"icon"}));
@@ -1676,7 +1676,7 @@ fn candle_double_click_cues_source_start_or_interpolated_mark_time() {
     driver.double_click(&format!("script.take.{take}.line.{middle}"));
     assert_eq!(driver.harness.state_mut().session.state.source_item.map(|id| id.0), Some(source));
     assert_eq!(driver.harness.state_mut().session.state.source_playhead.0, 0);
-    assert_eq!(driver.harness.state().ui.focused, filmcraft_ui_egui::dock::PanelKind::Source);
+    assert_eq!(driver.harness.state().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::Source);
     driver.ok("ui.key", json!({"key":"Space"}));
     assert!(driver.harness.state().source_playback.clock.playing, "Space after double-click must play Source");
     assert!(!driver.harness.state().playback.playing, "Program must stay stopped");
@@ -1690,19 +1690,19 @@ fn candle_double_click_cues_source_start_or_interpolated_mark_time() {
     driver.ok("ui.click", json!({"id":format!("script.take.{take}.line.{middle}")}));
     assert_eq!(driver.harness.state_mut().session.state.source_playhead.0, 0);
     driver.double_click(&format!("script.take.{take}.line.{middle}"));
-    let expected = filmcraft_engine::clip_ops::source_view(&driver.harness.state_mut().session, filmcraft_project::ItemId(source))
+    let expected = hopecut_pro_engine::clip_ops::source_view(&driver.harness.state_mut().session, hopecut_pro_project::ItemId(source))
         .expect("source view")
         .rate
         // a cue lands the Source monitor's lead-in before the interpolated mark (#5364)
-        .snap(FrameRate::FPS_24.tick_of(48) - filmcraft_time::Tick::from_seconds_f64(0.5));
+        .snap(FrameRate::FPS_24.tick_of(48) - hopecut_pro_time::Tick::from_seconds_f64(0.5));
     assert_eq!(driver.harness.state_mut().session.state.source_playhead, expected);
-    assert_eq!(driver.harness.state().ui.focused, filmcraft_ui_egui::dock::PanelKind::Source);
+    assert_eq!(driver.harness.state().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::Source);
     let unchanged = driver.exec("script.inspect", json!({"item":script}))["document"].clone();
     driver.frames(60);
     driver.ok("ui.click", json!({"id":format!("script.mark.{mark}")}));
-    assert_eq!(driver.harness.state().ui.focused, filmcraft_ui_egui::dock::PanelKind::Script, "single mark clicks keep Script editing focus");
+    assert_eq!(driver.harness.state().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::Script, "single mark clicks keep Script editing focus");
     driver.double_click(&format!("script.mark.{mark}"));
-    assert_eq!(driver.harness.state().ui.focused, filmcraft_ui_egui::dock::PanelKind::Source, "double-clicking a mark also activates Source");
+    assert_eq!(driver.harness.state().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::Source, "double-clicking a mark also activates Source");
     driver.ok("ui.key", json!({"key":"Space"}));
     assert!(driver.harness.state().source_playback.clock.playing);
     assert!(!driver.harness.state().playback.playing);
@@ -1717,12 +1717,12 @@ fn unlinked_candle_double_click_keeps_script_focus_and_existing_source() {
     let (script, slate, take, _, lines) = deleted_source_candle(&mut driver);
     let before = (driver.harness.state().session.state.source_item, driver.harness.state().session.state.source_playhead);
     driver.double_click(&format!("script.take.{take}.line.{}", lines[5]));
-    assert_eq!(driver.harness.state().ui.focused, filmcraft_ui_egui::dock::PanelKind::Script);
+    assert_eq!(driver.harness.state().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::Script);
     assert_eq!((driver.harness.state().session.state.source_item, driver.harness.state().session.state.source_playhead), before);
     assert!(driver.harness.state().ui.status.contains("unlinked"));
     assert_eq!(driver.harness.state().ui.script.item, Some(script));
     driver.double_click(&format!("script.slate.{slate}.thumbnail"));
-    assert_eq!(driver.harness.state().ui.focused, filmcraft_ui_egui::dock::PanelKind::Script);
+    assert_eq!(driver.harness.state().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::Script);
     assert_eq!((driver.harness.state().session.state.source_item, driver.harness.state().session.state.source_playhead), before);
     assert!(driver.harness.state().ui.status.contains("Reattach"));
 }
@@ -1740,7 +1740,7 @@ fn thumbnail_drop_without_selected_rows_adds_one_candle_to_that_setup() {
     let baseline = driver.exec("script.inspect", json!({"item":script}))["document"].clone();
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":script}}));
-    if let Some(bin) = driver.harness.state().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+    if let Some(bin) = driver.harness.state().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.exec("project.view.set", json!({"view":"icon"}));
@@ -1852,7 +1852,7 @@ fn a_refused_enter_split_keeps_the_draft_in_the_editor() {
     driver.arrange_script_panels();
     driver.ok("ui.menu.invoke", json!({"id": "script.openPanel", "params": {"item": script}}));
     driver.harness.state_mut().ui.script.edit_line = Some(first);
-    let draft = "z".repeat(filmcraft_project::ScriptDocument::MAX_LINE_BYTES + 8);
+    let draft = "z".repeat(hopecut_pro_project::ScriptDocument::MAX_LINE_BYTES + 8);
     driver.harness.state_mut().ui.script.edit_text = draft.clone();
     driver.frames(3);
     driver.ok("ui.click", json!({"id": format!("script.line.{first}.edit")}));
@@ -1877,7 +1877,7 @@ fn a_refused_click_away_save_keeps_the_draft_in_the_editor() {
     driver.ok("ui.menu.invoke", json!({"id": "script.openPanel", "params": {"item": script}}));
     driver.double_click(&format!("script.line.{first}"));
     assert_eq!(driver.harness.state().ui.script.edit_line, Some(first));
-    let draft = "y".repeat(filmcraft_project::ScriptDocument::MAX_LINE_BYTES + 8);
+    let draft = "y".repeat(hopecut_pro_project::ScriptDocument::MAX_LINE_BYTES + 8);
     driver.harness.state_mut().ui.script.edit_text = draft.clone();
     driver.frames(2);
     driver.ok("ui.click", json!({"id": "project.search"}));
@@ -2031,7 +2031,7 @@ fn opening_script_panel_preserves_workspace_and_empty_state_has_actions() {
     let item = driver.harness.state_mut().ui.script.item.expect("new script item");
     let created = driver.exec("script.inspect", json!({"item":item}));
     // a new script opens with its editable setup rows above the first line (#5364)
-    assert_eq!(created["document"]["lines"].as_array().unwrap().len(), filmcraft_project::ScriptDocument::LEADING_SETUP_ROWS + 1);
+    assert_eq!(created["document"]["lines"].as_array().unwrap().len(), hopecut_pro_project::ScriptDocument::LEADING_SETUP_ROWS + 1);
     assert!(driver.ok("ui.elements", json!({"prefix":"script.line.add"})).as_array().unwrap().is_empty());
     driver.snapshot("empty-dark");
     assert!(driver.harness.query_by_label("INT. CUTTING ROOM - DAY").is_none());
@@ -2102,7 +2102,7 @@ fn help_edits_and_marks_reset_on_navigation_without_touching_project_history() {
     driver.ok("ui.menu.invoke", json!({"id":"script.openPanel","params":{"item":project_script}}));
     driver.ok("ui.click", json!({"id":"script.help"}));
     driver.ok("ui.click", json!({"id":"script.help.showScript"}));
-    if let Some(bin) = driver.harness.state().session.project.root.parent_of(filmcraft_project::ItemId(source)) {
+    if let Some(bin) = driver.harness.state().session.project.root.parent_of(hopecut_pro_project::ItemId(source)) {
         driver.ok("ui.menu.invoke", json!({"id":"projectPanel.openBin","params":{"bin":bin.0,"how":"inPlace"}}));
     }
     driver.exec("project.view.set", json!({"view":"icon"}));
@@ -2208,7 +2208,7 @@ fn help_section_pasted_into_a_project_script_links_only_the_projects_own_clips()
                 .map(|take| take["source"].clone())
                 .collect();
             assert_eq!(sources, copied, "each pasted take keeps its own source");
-            let linked = |source: &Value| source.as_u64().is_some_and(|id| project.item(filmcraft_project::ItemId(id)).is_some());
+            let linked = |source: &Value| source.as_u64().is_some_and(|id| project.item(hopecut_pro_project::ItemId(id)).is_some());
             assert!(sources.iter().all(linked), "examples that are the project's own clips keep their links: {sources:?}");
         } else {
             assert!(sources.iter().all(Value::is_null), "Help's private example clips arrive unlinked: {sources:?}");

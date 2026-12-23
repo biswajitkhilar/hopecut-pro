@@ -3,7 +3,7 @@
 //! presets keep loading), plus the derived values (output size, rate, bitrate) and the estimated
 //! file size.
 
-use filmcraft_time::{FrameRate, Tick};
+use hopecut_pro_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
 use crate::{ExportSettings, Format};
@@ -21,7 +21,7 @@ pub enum Scaling {
     StretchToFill,
 }
 
-/// Field order of the encoded video. FilmCraft's encoders write progressive frames.
+/// Field order of the encoded video. HopeCUT Pro's encoders write progressive frames.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FieldOrder {
@@ -72,7 +72,7 @@ impl H264Profile {
 }
 
 /// Export ▸ Hardware encoding: whether H.264 may be encoded by the system's hardware video encoder
-/// (VideoToolbox on macOS, NVENC on NVIDIA GPUs on Windows) instead of FilmCraft's own encoder. Off
+/// (VideoToolbox on macOS, NVENC on NVIDIA GPUs on Windows) instead of HopeCUT Pro's own encoder. Off
 /// by default: hardware encoders make different streams, and exports are otherwise byte-identical
 /// from run to run and machine to machine.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,7 +85,7 @@ pub enum HardwareEncoding {
     Auto,
 }
 
-/// Whether the picture of an export may be composited on the GPU (`filmcraft-gpu`'s off-screen
+/// Whether the picture of an export may be composited on the GPU (`hopecut-pro-gpu`'s off-screen
 /// compositor) instead of the CPU reference renderer. Auto = use the GPU when the app registered
 /// a GPU frame renderer and the machine has an adapter; the CPU result is the fallback either
 /// way. On an effects-heavy edit it exports 2.4× (1080p) to 3.2× (4K) faster, and a single plain
@@ -361,12 +361,12 @@ pub enum SampleFormat {
 }
 
 impl SampleFormat {
-    pub(crate) fn shared(self) -> craft_audio::pcm_export::SampleFormat {
+    pub(crate) fn shared(self) -> webyt_audio::pcm_export::SampleFormat {
         match self {
-            Self::Int16 => craft_audio::pcm_export::SampleFormat::Int16,
-            Self::Int24 => craft_audio::pcm_export::SampleFormat::Int24,
-            Self::Int32 => craft_audio::pcm_export::SampleFormat::Int32,
-            Self::Float32 => craft_audio::pcm_export::SampleFormat::Float32,
+            Self::Int16 => webyt_audio::pcm_export::SampleFormat::Int16,
+            Self::Int24 => webyt_audio::pcm_export::SampleFormat::Int24,
+            Self::Int32 => webyt_audio::pcm_export::SampleFormat::Int32,
+            Self::Float32 => webyt_audio::pcm_export::SampleFormat::Float32,
         }
     }
 
@@ -408,7 +408,7 @@ impl SampleFormat {
     /// One mix sample as stored by [`SampleFormat::Float32`]: as it is, NaN as silence and
     /// infinities as the largest finite values.
     pub fn float(s: f32) -> f32 {
-        craft_audio::pcm_export::SampleFormat::float(s)
+        webyt_audio::pcm_export::SampleFormat::float(s)
     }
 }
 
@@ -573,7 +573,7 @@ impl ExportMetadata {
                 .filter(|(_, s)| !s.trim().is_empty())
                 .map(|(k, s)| (k.to_string(), s.trim().to_string()))
                 .collect();
-        v.push(("©too".into(), format!("FilmCraft {}", env!("CARGO_PKG_VERSION"))));
+        v.push(("©too".into(), format!("HopeCUT Pro {}", env!("CARGO_PKG_VERSION"))));
         v
     }
 }
@@ -624,7 +624,7 @@ impl ExportSettings {
         }
         match self.format {
             Format::PngSequence | Format::TiffSequence | Format::TgaSequence | Format::ExrSequence | Format::Gif => true,
-            Format::ProRes => crate::prores_profile(&self.prores_profile).chroma() == craft_video::prores::ChromaFormat::Yuv444,
+            Format::ProRes => crate::prores_profile(&self.prores_profile).chroma() == webyt_video::prores::ChromaFormat::Yuv444,
             _ => false,
         }
     }
@@ -640,7 +640,7 @@ impl ExportSettings {
     pub fn encodes_above_8_bit(&self) -> bool {
         match self.video_format() {
             Format::ProRes | Format::Apv => true,
-            Format::DnxHr => crate::dnx_profile(&self.dnx_profile) == craft_video::dnx::Profile::Hqx,
+            Format::DnxHr => crate::dnx_profile(&self.dnx_profile) == webyt_video::dnx::Profile::Hqx,
             _ => false,
         }
     }
@@ -685,9 +685,9 @@ impl ExportSettings {
     /// nearest one above, 48 kHz above 48 kHz), mono or stereo (5.1 is folded to stereo), and the
     /// Layer III bit rate nearest at or below the setting.
     pub fn mp3_stream(&self, seq_sr: u32) -> (u32, u32, u32) {
-        let rate = craft_audio::mp3::nearest_sample_rate(self.audio.sample_rate.unwrap_or(seq_sr));
+        let rate = webyt_audio::mp3::nearest_sample_rate(self.audio.sample_rate.unwrap_or(seq_sr));
         let channels = if self.audio.channels <= 1 { 1 } else { 2 };
-        let kbps = craft_audio::mp3::nearest_bitrate(rate, self.audio.bitrate_kbps).unwrap_or(128);
+        let kbps = webyt_audio::mp3::nearest_bitrate(rate, self.audio.bitrate_kbps).unwrap_or(128);
         (rate, channels, kbps)
     }
 
@@ -772,9 +772,9 @@ impl ExportSettings {
             }
             Format::Apv => {
                 let bpp = match crate::apv_profile(&self.apv_profile) {
-                    craft_video::apv::Profile::P422_12 => 3.6,
-                    craft_video::apv::Profile::P444_10 => 4.2,
-                    craft_video::apv::Profile::P444_12 | craft_video::apv::Profile::P4444_10 | craft_video::apv::Profile::P4444_12 => 5.0,
+                    webyt_video::apv::Profile::P422_12 => 3.6,
+                    webyt_video::apv::Profile::P444_10 => 4.2,
+                    webyt_video::apv::Profile::P444_12 | webyt_video::apv::Profile::P4444_10 | webyt_video::apv::Profile::P4444_12 => 5.0,
                     _ => 3.0,
                 };
                 px * fps * bpp
@@ -872,7 +872,7 @@ impl ExportSettings {
                     v += &format!(", keyframe every {} frames", r.keyint);
                 }
                 Format::ProRes => {
-                    use craft_video::prores::Profile;
+                    use webyt_video::prores::Profile;
                     v += match crate::prores_profile(&self.prores_profile) {
                         Profile::Proxy => ", ProRes 422 Proxy",
                         Profile::Lt => ", ProRes 422 LT",

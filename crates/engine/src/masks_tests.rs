@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use crate::Session;
-use filmcraft_project::ClipId;
-use filmcraft_time::Tick;
+use hopecut_pro_project::ClipId;
+use hopecut_pro_time::Tick;
 
 fn demo() -> (Session, ClipId) {
     let mut s = Session::default();
@@ -15,7 +15,7 @@ fn demo() -> (Session, ClipId) {
     (s, it.id)
 }
 
-fn px(img: &filmcraft_render::Image, fx: f32, fy: f32) -> [f32; 4] {
+fn px(img: &hopecut_pro_render::Image, fx: f32, fy: f32) -> [f32; 4] {
     img.get(((img.w as f32 * fx) as usize).min(img.w - 1), ((img.h as f32 * fy) as usize).min(img.h - 1))
 }
 
@@ -157,8 +157,8 @@ fn merged_drag_is_one_undo_step_and_project_round_trips() {
     s.undo();
     assert_eq!(s.execute("masks.list", json!({})).unwrap()["masks"][0]["path"], after_first);
     s.execute("masks.set", json!({"mode": "subtract", "trackMethod": "position", "expansion": -4})).unwrap();
-    let bytes = filmcraft_format::encode(&s.project, false);
-    let back = filmcraft_format::decode(&bytes).unwrap().project;
+    let bytes = hopecut_pro_format::encode(&s.project, false);
+    let back = hopecut_pro_format::decode(&bytes).unwrap().project;
     assert_eq!(&back, &*s.project);
     let l = s.execute("masks.list", json!({})).unwrap();
     assert_eq!(l["masks"][0]["mode"], "Subtract");
@@ -171,7 +171,7 @@ fn merged_drag_is_one_undo_step_and_project_round_trips() {
 /// A 320×240 24 fps clip of a textured disc moving under a known similarity motion over a static
 /// textured background.
 struct Moving {
-    info: filmcraft_media::MediaInfo,
+    info: hopecut_pro_media::MediaInfo,
 }
 
 fn texture(u: f64, v: f64) -> f64 {
@@ -185,21 +185,21 @@ fn texture(u: f64, v: f64) -> f64 {
 }
 
 /// Ground-truth pose of the disc at frame `k`: translation, 1.5°/frame rotation, +1 %/frame scale.
-fn truth(k: f64) -> filmcraft_geom::Affine {
-    filmcraft_geom::Affine::motion(
-        filmcraft_geom::Vec2::new(120.0 + 3.0 * k, 110.0 + 1.2 * k),
-        filmcraft_geom::Vec2::new(1.0 + 0.01 * k, 1.0 + 0.01 * k),
+fn truth(k: f64) -> hopecut_pro_geom::Affine {
+    hopecut_pro_geom::Affine::motion(
+        hopecut_pro_geom::Vec2::new(120.0 + 3.0 * k, 110.0 + 1.2 * k),
+        hopecut_pro_geom::Vec2::new(1.0 + 0.01 * k, 1.0 + 0.01 * k),
         1.5 * k,
-        filmcraft_geom::Vec2::ZERO,
+        hopecut_pro_geom::Vec2::ZERO,
     )
 }
 
-impl filmcraft_media::MediaSource for Moving {
-    fn info(&self) -> &filmcraft_media::MediaInfo {
+impl hopecut_pro_media::MediaSource for Moving {
+    fn info(&self) -> &hopecut_pro_media::MediaInfo {
         &self.info
     }
-    fn video_frame(&self, req: filmcraft_media::FrameRequest) -> filmcraft_media::Result<std::sync::Arc<filmcraft_frame::VideoFrame>> {
-        let rate = filmcraft_time::FrameRate::FPS_24;
+    fn video_frame(&self, req: hopecut_pro_media::FrameRequest) -> hopecut_pro_media::Result<std::sync::Arc<hopecut_pro_frame::VideoFrame>> {
+        let rate = hopecut_pro_time::FrameRate::FPS_24;
         let k = rate.frame_at(req.time) as f64;
         let inv = truth(k).inverse().unwrap();
         let (w, h) = (320usize, 240usize);
@@ -208,7 +208,7 @@ impl filmcraft_media::MediaSource for Moving {
             for x in 0..w {
                 let mut acc = 0.0;
                 for (ox, oy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
-                    let p = filmcraft_geom::Vec2::new(x as f64 + ox, y as f64 + oy);
+                    let p = hopecut_pro_geom::Vec2::new(x as f64 + ox, y as f64 + oy);
                     let o = inv.apply(p);
                     acc += if o.length() < 70.0 { texture(o.x + 200.0, o.y + 300.0) } else { 0.25 + 0.1 * texture(p.x * 0.5 + 900.0, p.y * 0.5) };
                 }
@@ -216,30 +216,30 @@ impl filmcraft_media::MediaSource for Moving {
                 px[(y * w + x) * 4..][..4].copy_from_slice(&[v, v, v, 255]);
             }
         }
-        Ok(std::sync::Arc::new(filmcraft_frame::VideoFrame::rgba8(w as u32, h as u32, px)))
+        Ok(std::sync::Arc::new(hopecut_pro_frame::VideoFrame::rgba8(w as u32, h as u32, px)))
     }
-    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<filmcraft_frame::AudioBuffer> {
-        Ok(filmcraft_frame::AudioBuffer::silence(sample_rate, 2, frames))
+    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<hopecut_pro_frame::AudioBuffer> {
+        Ok(hopecut_pro_frame::AudioBuffer::silence(sample_rate, 2, frames))
     }
 }
 
 fn tracking_session() -> (Session, ClipId) {
-    use filmcraft_media::MediaSource;
-    let rate = filmcraft_time::FrameRate::FPS_24;
-    let g = filmcraft_media::generators::GeneratorSource::new(
-        filmcraft_media::Generator::ColorMatte { color: [0.5, 0.5, 0.5, 1.0] },
+    use hopecut_pro_media::MediaSource;
+    let rate = hopecut_pro_time::FrameRate::FPS_24;
+    let g = hopecut_pro_media::generators::GeneratorSource::new(
+        hopecut_pro_media::Generator::ColorMatte { color: [0.5, 0.5, 0.5, 1.0] },
         320,
         240,
         rate,
         rate.tick_of(48),
     );
     let info = g.info().clone();
-    let mut p = filmcraft_project::Project::new("track");
+    let mut p = hopecut_pro_project::Project::new("track");
     let item = p.add_item(
         "moving",
-        filmcraft_project::Label::Iris,
-        filmcraft_project::ItemKind::Media(Box::new(filmcraft_project::MediaClip {
-            media: filmcraft_project::MediaRef::Generator(g.generator.clone()),
+        hopecut_pro_project::Label::Iris,
+        hopecut_pro_project::ItemKind::Media(Box::new(hopecut_pro_project::MediaClip {
+            media: hopecut_pro_project::MediaRef::Generator(g.generator.clone()),
             info: info.clone(),
             interpret: Default::default(),
             mark_in: None,
@@ -253,9 +253,9 @@ fn tracking_session() -> (Session, ClipId) {
         })),
         None,
     );
-    let seq = p.new_sequence("s", filmcraft_project::SequenceSettings { width: 320, height: 240, frame_rate: rate, ..Default::default() }, 1, 0, None);
+    let seq = p.new_sequence("s", hopecut_pro_project::SequenceSettings { width: 320, height: 240, frame_rate: rate, ..Default::default() }, 1, 0, None);
     let ti =
-        p.make_track_item(item, filmcraft_project::TrackKind::Video, Tick::ZERO, filmcraft_time::TimeRange::new(Tick::ZERO, rate.tick_of(48)), rate).unwrap();
+        p.make_track_item(item, hopecut_pro_project::TrackKind::Video, Tick::ZERO, hopecut_pro_time::TimeRange::new(Tick::ZERO, rate.tick_of(48)), rate).unwrap();
     let clip = ti.id;
     p.sequence_mut(seq).unwrap().video_tracks[0].items.push(ti);
     let mut s = Session { project: std::sync::Arc::new(p), ..Default::default() };
@@ -268,16 +268,16 @@ fn tracking_session() -> (Session, ClipId) {
 #[test]
 fn tracking_follows_known_motion_forward_and_backward() {
     let (mut s, _) = tracking_session();
-    let rate = filmcraft_time::FrameRate::FPS_24;
+    let rate = hopecut_pro_time::FrameRate::FPS_24;
     s.set_playhead(rate.tick_of(10));
     // a circle of radius 45 inside the disc at frame 10
-    let c = truth(10.0).apply(filmcraft_geom::Vec2::ZERO);
+    let c = truth(10.0).apply(hopecut_pro_geom::Vec2::ZERO);
     s.execute("masks.add", json!({"effect": "opacity", "shape": "ellipse", "center": [c.x, c.y], "size": [90, 90]})).unwrap();
     let path0 = s.execute("masks.list", json!({})).unwrap()["masks"][0]["path"].clone();
     let p0 = crate::masks::path_from_json(&path0).unwrap();
     // object coordinates of the mask vertices (they ride on the disc)
     let inv10 = truth(10.0).inverse().unwrap();
-    let obj: Vec<filmcraft_geom::Vec2> = p0.vertices.iter().map(|v| inv10.apply(v.p)).collect();
+    let obj: Vec<hopecut_pro_geom::Vec2> = p0.vertices.iter().map(|v| inv10.apply(v.p)).collect();
     let r = s.execute("masks.track", json!({"direction": "forward", "frames": 12, "wait": true})).unwrap();
     assert_eq!(r["frames"], 12, "{r}");
     assert!(s.mask_jobs.is_empty());
@@ -306,7 +306,7 @@ fn tracking_follows_known_motion_forward_and_backward() {
 #[test]
 fn tracking_runs_in_the_background_and_can_be_cancelled() {
     let (mut s, _) = tracking_session();
-    let c = truth(0.0).apply(filmcraft_geom::Vec2::ZERO);
+    let c = truth(0.0).apply(hopecut_pro_geom::Vec2::ZERO);
     s.execute("masks.add", json!({"effect": "opacity", "shape": "ellipse", "center": [c.x, c.y], "size": [90, 90]})).unwrap();
     let r = s.execute("masks.track", json!({"direction": "forward"})).unwrap();
     let job = r["job"].as_u64().unwrap();
@@ -332,10 +332,10 @@ fn tracking_runs_in_the_background_and_can_be_cancelled() {
 #[test]
 fn a_non_stream_report_has_no_encoder() {
     let (mut s, _) = tracking_session();
-    let rate = filmcraft_time::FrameRate::FPS_24;
+    let rate = hopecut_pro_time::FrameRate::FPS_24;
     s.set_playhead(rate.tick_of(10));
     // a circle of radius 45 inside the disc at frame 10
-    let c = truth(10.0).apply(filmcraft_geom::Vec2::ZERO);
+    let c = truth(10.0).apply(hopecut_pro_geom::Vec2::ZERO);
     s.execute("masks.add", json!({"effect": "opacity", "shape": "ellipse", "center": [c.x, c.y], "size": [90, 90]})).unwrap();
     let r = s.execute("masks.track", json!({"direction": "forward", "frames": 2, "wait": true})).unwrap();
     let result = &r["status"]["result"];
@@ -405,7 +405,7 @@ fn rounding_an_animated_mask_rounds_every_keyframe_and_only_the_chosen_corners()
     let m = &s.active_sequence().unwrap().find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "opacity").unwrap().masks[0];
     assert_eq!(m.path.keyframes.len(), 2);
     for k in &m.path.keyframes {
-        let filmcraft_project::ParamValue::Path(p) = &k.value else { panic!("path keyframe") };
+        let hopecut_pro_project::ParamValue::Path(p) = &k.value else { panic!("path keyframe") };
         assert_eq!(p.len(), 6, "both keyframes rounded the same corners");
         assert_eq!(p.vertices.iter().filter(|v| v.is_corner()).count(), 2, "vertices 1 and 3 stay sharp");
     }
@@ -420,8 +420,8 @@ fn rounding_an_animated_mask_rounds_every_keyframe_and_only_the_chosen_corners()
 /// a pen mask's dragged-out curves were committed as corners; #853).
 #[test]
 fn path_json_round_trip_keeps_tangents() {
-    use filmcraft_geom::Vec2;
-    use filmcraft_project::mask::{MaskPath, MaskVertex};
+    use hopecut_pro_geom::Vec2;
+    use hopecut_pro_project::mask::{MaskPath, MaskVertex};
     let path = MaskPath {
         vertices: vec![
             MaskVertex { p: Vec2::new(10.0, 20.0), t_in: Vec2::new(-5.0, 0.0), t_out: Vec2::new(5.0, 0.0) },
@@ -475,7 +475,7 @@ fn move_vertex_moves_a_list_of_vertices_together() {
 fn background_tracking_is_applied_without_a_ui_frame_loop() {
     // headless sessions (CLI, MCP) never call `poll_persistence`: commands alone must apply the job (#3302)
     let (mut s, _) = tracking_session();
-    let c = truth(0.0).apply(filmcraft_geom::Vec2::ZERO);
+    let c = truth(0.0).apply(hopecut_pro_geom::Vec2::ZERO);
     s.execute("masks.add", json!({"effect": "opacity", "shape": "ellipse", "center": [c.x, c.y], "size": [90, 90]})).unwrap();
     let r = s.execute("masks.track", json!({"direction": "forward", "frames": 6})).unwrap();
     let job = r["job"].clone();
@@ -499,7 +499,7 @@ fn background_tracking_is_applied_without_a_ui_frame_loop() {
 fn replacing_the_project_drops_pending_tracking_jobs() {
     // a job started on the old project must not write into the new one
     let (mut s, _) = tracking_session();
-    let c = truth(0.0).apply(filmcraft_geom::Vec2::ZERO);
+    let c = truth(0.0).apply(hopecut_pro_geom::Vec2::ZERO);
     s.execute("masks.add", json!({"effect": "opacity", "shape": "ellipse", "center": [c.x, c.y], "size": [90, 90]})).unwrap();
     let job = s.execute("masks.track", json!({"direction": "forward"})).unwrap()["job"].clone();
     assert_eq!(s.mask_jobs.len(), 1);
@@ -527,16 +527,16 @@ fn replacing_the_project_drops_pending_tracking_jobs() {
 #[test]
 fn every_project_replacing_path_drops_pending_tracking_jobs() {
     // the epoch check covers paths that never call `discard_jobs`: recover (`install_project`), demo, close, template
-    let tpl = std::env::temp_dir().join(format!("filmcraft-mask-epoch-{}.fcproj", std::process::id())).to_string_lossy().to_string();
+    let tpl = std::env::temp_dir().join(format!("hopecut-pro-mask-epoch-{}.fcproj", std::process::id())).to_string_lossy().to_string();
     for path in ["recover", "demo", "close", "template"] {
         let (mut s, _) = tracking_session();
         s.execute("file.saveAsTemplate", json!({"path": tpl})).unwrap();
-        let c = truth(0.0).apply(filmcraft_geom::Vec2::ZERO);
+        let c = truth(0.0).apply(hopecut_pro_geom::Vec2::ZERO);
         s.execute("masks.add", json!({"effect": "opacity", "shape": "ellipse", "center": [c.x, c.y], "size": [90, 90]})).unwrap();
         s.execute("masks.track", json!({"direction": "forward"})).unwrap();
         assert_eq!(s.mask_jobs.len(), 1);
         match path {
-            "recover" => crate::commands::install_project(&mut s, filmcraft_project::Project::new("Recovered"), None, false),
+            "recover" => crate::commands::install_project(&mut s, hopecut_pro_project::Project::new("Recovered"), None, false),
             "demo" => drop(s.execute("file.openDemoProject", json!({"force": true})).unwrap()),
             "close" => drop(s.execute("file.closeProject", json!({"force": true})).unwrap()),
             _ => drop(s.execute("file.newProjectFromTemplate", json!({"template": tpl, "force": true})).unwrap()),
@@ -563,7 +563,7 @@ fn a_subclip_of_a_subclip_draws_a_new_mask_in_its_media_picture() {
     s.execute("file.newSequence", json!({"fps": 25, "width": 640, "height": 360})).unwrap();
     assert_ne!(s.project.source_size(media), Some((640, 360)));
     let rate = s.project.item_rate(media);
-    let mask = |s: &mut Session, item: filmcraft_project::ItemId, track: &str| {
+    let mask = |s: &mut Session, item: hopecut_pro_project::ItemId, track: &str| {
         let p = json!({"item": item.0, "track": track, "audio": false, "time": 0, "sourceIn": rate.tick_of(30).0, "duration": rate.tick_of(20).0});
         let clip = ClipId(s.execute("timeline.place", p).unwrap()["clips"][0].as_u64().unwrap());
         let r = s.execute("masks.add", json!({"clip": clip.0})).unwrap();
@@ -603,7 +603,7 @@ fn splitting_an_animated_closing_curve_preserves_the_path_between_keys_and_undo(
         let (a, b) = (old.segments(), new.segments());
         assert_eq!(b.len(), 5);
         assert_eq!(a[..3], b[..3]);
-        let eval = |[p, q, r, s]: [filmcraft_geom::Vec2; 4], t| filmcraft_project::mask::cubic(p, q, r, s, t);
+        let eval = |[p, q, r, s]: [hopecut_pro_geom::Vec2; 4], t| hopecut_pro_project::mask::cubic(p, q, r, s, t);
         for i in 0..=100 {
             let t = f64::from(i) / 100.0;
             let actual = if t <= 0.25 { eval(b[3], t / 0.25) } else { eval(b[4], (t - 0.25) / 0.75) };

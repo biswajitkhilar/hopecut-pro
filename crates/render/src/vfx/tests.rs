@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use filmcraft_project::{EffectKind, Interpolation, Keyframe, Param, ParamKind, find_effect};
+use hopecut_pro_project::{EffectKind, Interpolation, Keyframe, Param, ParamKind, find_effect};
 
 use super::*;
 
@@ -19,7 +19,7 @@ fn cx() -> FxCtx<'static> {
         project: None,
         env: None,
         frame_rate: 24.0,
-        working: filmcraft_color::WorkingSpace::Rec709,
+        working: hopecut_pro_color::WorkingSpace::Rec709,
     }
 }
 
@@ -303,7 +303,7 @@ fn light_leaks_washes_and_saved_defaults() {
     assert_eq!(max_diff(&start, &run("light_leaks", &effect, &black, &later)), 0.0);
 
     let mut saved = inst("light_leaks");
-    saved.params.remove(filmcraft_project::effect::REFERENCE_LIGHT_LEAKS);
+    saved.params.remove(hopecut_pro_project::effect::REFERENCE_LIGHT_LEAKS);
     set(&mut saved, "c1", ParamValue::Color([1.0, 0.45, 0.1, 1.0]));
     set(&mut saved, "c2", ParamValue::Color([1.0, 0.15, 0.35, 1.0]));
     setf(&mut saved, "intensity", 70.0);
@@ -976,7 +976,7 @@ fn paint_bucket_fills_the_connected_region() {
 
 #[test]
 fn write_on_follows_the_animated_brush() {
-    use filmcraft_project::{Interpolation, Keyframe};
+    use hopecut_pro_project::{Interpolation, Keyframe};
     let img = solid(40, 20, [0.0, 0.0, 0.0]);
     let mut e = inst("write_on");
     let p = e.params.get_mut("brush").unwrap();
@@ -1031,13 +1031,13 @@ fn transform_presets_animate_over_the_clip() {
         fn media_timecode(&self) -> String {
             "00:00:10:00".into()
         }
-        fn sequence_time(&self, display: filmcraft_time::TimeDisplay) -> Option<String> {
-            let r = filmcraft_time::FrameRate::FPS_24;
-            Some(filmcraft_time::format_time(r.tick_of(40), r, false, display, 48_000))
+        fn sequence_time(&self, display: hopecut_pro_time::TimeDisplay) -> Option<String> {
+            let r = hopecut_pro_time::FrameRate::FPS_24;
+            Some(hopecut_pro_time::format_time(r.tick_of(40), r, false, display, 48_000))
         }
-        fn media_time(&self, display: filmcraft_time::TimeDisplay) -> Option<String> {
-            let r = filmcraft_time::FrameRate::FPS_24;
-            Some(filmcraft_time::format_time(r.tick_of(240), r, false, display, 48_000))
+        fn media_time(&self, display: hopecut_pro_time::TimeDisplay) -> Option<String> {
+            let r = hopecut_pro_time::FrameRate::FPS_24;
+            Some(hopecut_pro_time::format_time(r.tick_of(240), r, false, display, 48_000))
         }
         fn file_name(&self) -> String {
             "A001.mov".into()
@@ -1110,10 +1110,10 @@ fn transform_shutter_override_blurs_moving_position() {
     let mut e = inst("transform");
     set(&mut e, "shutter_override", ParamValue::Bool(true));
     setf(&mut e, "shutter_angle", 180.0);
-    let a = Keyframe::new(Tick::ZERO, ParamValue::Vec2(filmcraft_geom::Vec2::new(8.0, 16.0)));
-    let mut b = Keyframe::new(Tick::from_seconds_f64(1.0), ParamValue::Vec2(filmcraft_geom::Vec2::new(40.0, 16.0)));
+    let a = Keyframe::new(Tick::ZERO, ParamValue::Vec2(hopecut_pro_geom::Vec2::new(8.0, 16.0)));
+    let mut b = Keyframe::new(Tick::from_seconds_f64(1.0), ParamValue::Vec2(hopecut_pro_geom::Vec2::new(40.0, 16.0)));
     b.interp = Interpolation::Linear;
-    e.params.insert("position".into(), Param { value: ParamValue::Vec2(filmcraft_geom::Vec2::new(8.0, 16.0)), keyframes: vec![a, b] });
+    e.params.insert("position".into(), Param { value: ParamValue::Vec2(hopecut_pro_geom::Vec2::new(8.0, 16.0)), keyframes: vec![a, b] });
     let img = picture(32, 32);
     let cx = FxCtx { t: Tick::from_seconds_f64(0.5), seconds: 0.5, ..cx() };
     let sharp = {
@@ -1417,7 +1417,7 @@ impl FxEnv for ClipEnv {
 
 fn texture(x: f64, y: f64) -> [f32; 3] {
     let v = 0.5 + 0.45 * fbm(x as f32 / 9.0, y as f32 / 9.0, 0.3, 4.0, 11);
-    let l = filmcraft_color::srgb_to_linear(v.clamp(0.0, 1.0));
+    let l = hopecut_pro_color::srgb_to_linear(v.clamp(0.0, 1.0));
     [l, l, l]
 }
 /// Camera jitter at time t: a few pixels, changing every frame.
@@ -1477,7 +1477,7 @@ fn warp_stabilizer_removes_camera_jitter() {
     clear_stabilizer_cache();
     // the Stabilize button analyses the clip; rendering then reads the cache
     let env0 = mk(0.0);
-    let method = filmcraft_project::TrackMethod::PositionScaleRotation;
+    let method = hopecut_pro_project::TrackMethod::PositionScaleRotation;
     let path = stabilizer_path(&env0, 0.0, method, false).unwrap();
     e.analysis = Some(path.to_analysis(env0.clip_key(), method, false));
     let frames: Vec<(Image, Image)> = [3usize, 9, 15, 21]
@@ -1524,7 +1524,7 @@ fn warp_stabilizer_only_reads_the_analysis_stored_in_the_effect() {
     let _guard = stabilizer_test_lock();
     let (w, h) = (96, 64);
     let mk = |now: f64| ClipEnv { w, h, fps: 24.0, secs: 1.0, now, key: 0x5A17_AB1E, seq: (w as u32, h as u32), pic: shaky };
-    let method = filmcraft_project::TrackMethod::PositionScaleRotation;
+    let method = hopecut_pro_project::TrackMethod::PositionScaleRotation;
     clear_stabilizer_cache();
     // the flag is on but nothing was analysed: the picture is unchanged and no analysis starts
     let mut e = inst("warp_stabilizer");
@@ -1562,7 +1562,7 @@ fn stabilizing_again_analyses_the_clip_again_instead_of_reusing_the_cache() {
     }
     let _guard = stabilizer_test_lock();
     let (w, h) = (96, 64);
-    let method = filmcraft_project::TrackMethod::PositionScaleRotation;
+    let method = hopecut_pro_project::TrackMethod::PositionScaleRotation;
     let old = ClipEnv { w, h, fps: 24.0, secs: 1.0, now: 0.0, key: 0xFEED, seq: (w as u32, h as u32), pic: shaky };
     let new = ClipEnv { pic: calm, ..ClipEnv { w, h, fps: 24.0, secs: 1.0, now: 0.0, key: 0xFEED, seq: (w as u32, h as u32), pic: shaky } };
     clear_stabilizer_cache();
@@ -1579,14 +1579,14 @@ fn warp_stabilizer_ignores_hostile_stored_analyses() {
     let _guard = stabilizer_test_lock();
     let (w, h) = (96, 64);
     let mk = |now: f64| ClipEnv { w, h, fps: 24.0, secs: 1.0, now, key: 0xBAD5, seq: (w as u32, h as u32), pic: shaky };
-    let method = filmcraft_project::TrackMethod::PositionScaleRotation;
+    let method = hopecut_pro_project::TrackMethod::PositionScaleRotation;
     let env = mk(0.2);
     clear_stabilizer_cache();
     let good = stabilizer_path(&env, 0.0, method, false).unwrap().to_analysis(env.clip_key(), method, false);
     let mut e = inst("warp_stabilizer");
     set(&mut e, "stabilize", ParamValue::Bool(true));
     let raw = env.render(0.2, 1.0);
-    let renders = |a: &filmcraft_project::effect::StabilizerAnalysis| {
+    let renders = |a: &hopecut_pro_project::effect::StabilizerAnalysis| {
         let mut e = e.clone();
         e.analysis = Some(a.clone());
         let mut img = raw.clone();
@@ -1595,8 +1595,8 @@ fn warp_stabilizer_ignores_hostile_stored_analyses() {
     };
     assert!(renders(&good), "the untouched analysis is used");
     let n = good.steps.len();
-    let pack = |steps: Vec<[f32; 4]>| filmcraft_project::effect::pack_steps(&steps);
-    let unpacked = filmcraft_project::effect::unpack_steps(&good.steps).unwrap();
+    let pack = |steps: Vec<[f32; 4]>| hopecut_pro_project::effect::pack_steps(&steps);
+    let unpacked = hopecut_pro_project::effect::unpack_steps(&good.steps).unwrap();
     assert_eq!(unpacked.len() + 1, 24, "a second at 24 fps is 24 frames");
     let mut oversized = good.clone();
     oversized.steps = pack(vec![[0.0; 4]; 30_000]);
@@ -1654,7 +1654,7 @@ fn clip_key_ignores_the_timeline_position_but_not_the_source_range() {
 /// time and gives the same steps whatever the block size.
 mod stabilizer_analysis {
     use super::super::temporal::{ANALYSIS_BLOCK, chunked_steps};
-    use filmcraft_geom::Affine;
+    use hopecut_pro_geom::Affine;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// A decoded frame that counts how many exist at once.
@@ -1755,7 +1755,7 @@ fn warp_stabilizer_uses_the_analysis_saved_in_the_project() {
     let _guard = stabilizer_test_lock();
     let (w, h) = (192, 128);
     let mk = |now: f64, key: u64| ClipEnv { w, h, fps: 24.0, secs: 1.0, now, key, seq: (w as u32, h as u32), pic: shaky };
-    let method = filmcraft_project::TrackMethod::PositionScaleRotation;
+    let method = hopecut_pro_project::TrackMethod::PositionScaleRotation;
     let fresh = mk(0.0, 0x5EED);
     clear_stabilizer_cache();
     let path = stabilizer_path(&fresh, 0.0, method, false).unwrap();
@@ -1818,7 +1818,7 @@ fn auto_reframe_follows_the_subject() {
 /// compositor; here it only marks the effect as masked).
 fn masked_reframe() -> EffectInstance {
     let mut ar = inst("auto_reframe");
-    ar.masks.push(filmcraft_project::Mask::new("m", filmcraft_project::MaskPath::rect(0.0, 0.0, 160.0, 90.0)));
+    ar.masks.push(hopecut_pro_project::Mask::new("m", hopecut_pro_project::MaskPath::rect(0.0, 0.0, 160.0, 90.0)));
     ar
 }
 
@@ -1927,10 +1927,10 @@ fn a_masked_auto_reframe_keeps_the_subject_in_the_part_of_the_layer_that_shows()
 mod pipeline {
     use super::*;
     use crate::{RenderOptions, SourceMap, render_sequence};
-    use filmcraft_media::generators::GeneratorSource;
-    use filmcraft_media::{DemoScene, Generator, MediaSource, SharedSource};
-    use filmcraft_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
-    use filmcraft_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
+    use hopecut_pro_media::generators::GeneratorSource;
+    use hopecut_pro_media::{DemoScene, Generator, MediaSource, SharedSource};
+    use hopecut_pro_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
+    use hopecut_pro_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
 
     fn add(p: &mut Project, map: &mut SourceMap, g: GeneratorSource) -> ItemId {
         let info = g.info().clone();
@@ -2036,7 +2036,7 @@ mod pipeline {
         let mut ar = inst("auto_reframe");
         set(&mut ar, "aspect", ParamValue::Choice(s.aspect));
         if s.masked {
-            ar.masks.push(filmcraft_project::Mask::new("m", filmcraft_project::MaskPath::rect(0.0, 0.0, 32.0, 36.0)));
+            ar.masks.push(hopecut_pro_project::Mask::new("m", hopecut_pro_project::MaskPath::rect(0.0, 0.0, 32.0, 36.0)));
         }
         place(&mut p, seq, 0, clip, if s.reframe { vec![ar] } else { vec![] });
         let ti = &mut p.sequence_mut(seq).unwrap().video_tracks[0].items[0];
@@ -2077,7 +2077,7 @@ mod pipeline {
             let clip = add(&mut p, &mut map, GeneratorSource::new(Generator::Demo(DemoScene::OceanSunset), 64, 36, r, Tick(10 * TICKS_PER_SECOND)));
             let seq = p.new_sequence("s", SequenceSettings { width: 36, height: 64, frame_rate: r, ..Default::default() }, 1, 0, None);
             let mut inv = inst("invert");
-            let mut mask = filmcraft_project::Mask::new("m", filmcraft_project::MaskPath::rect(34.0, 14.0, 40.0, 20.0));
+            let mut mask = hopecut_pro_project::Mask::new("m", hopecut_pro_project::MaskPath::rect(34.0, 14.0, 40.0, 20.0));
             mask.feather = Param::new(ParamValue::Float(0.0));
             inv.masks.push(mask);
             place(&mut p, seq, 0, clip, if invert { vec![inst("auto_reframe"), inv] } else { vec![inst("auto_reframe")] });
@@ -2200,11 +2200,11 @@ fn transform_shutter_uses_the_sequence_frame_rate_without_env() {
     let mut e = inst("transform");
     set(&mut e, "shutter_override", ParamValue::Bool(true));
     setf(&mut e, "shutter_angle", 360.0);
-    let mut a = Keyframe::new(Tick::from_seconds_f64(1.0), ParamValue::Vec2(filmcraft_geom::Vec2::new(8.0, 16.0)));
+    let mut a = Keyframe::new(Tick::from_seconds_f64(1.0), ParamValue::Vec2(hopecut_pro_geom::Vec2::new(8.0, 16.0)));
     a.interp = Interpolation::Linear;
-    let mut b = Keyframe::new(Tick::from_seconds_f64(2.0), ParamValue::Vec2(filmcraft_geom::Vec2::new(40.0, 16.0)));
+    let mut b = Keyframe::new(Tick::from_seconds_f64(2.0), ParamValue::Vec2(hopecut_pro_geom::Vec2::new(40.0, 16.0)));
     b.interp = Interpolation::Linear;
-    e.params.insert("position".into(), Param { value: ParamValue::Vec2(filmcraft_geom::Vec2::new(8.0, 16.0)), keyframes: vec![a, b] });
+    e.params.insert("position".into(), Param { value: ParamValue::Vec2(hopecut_pro_geom::Vec2::new(8.0, 16.0)), keyframes: vec![a, b] });
     let img = picture(32, 32);
     let mut off = e.clone();
     set(&mut off, "shutter_override", ParamValue::Bool(false));
@@ -2226,7 +2226,7 @@ fn transform_shutter_uses_the_sequence_frame_rate_without_env() {
 /// minutes and 15 ms for 10 minutes.
 mod stabilizer_corrections_cache {
     use super::super::temporal::{CorrectedCache, StabilizerPath, corrections, cover_scale};
-    use filmcraft_geom::Affine;
+    use hopecut_pro_geom::Affine;
     use std::sync::Arc;
 
     fn path(n: usize, seed: usize) -> Arc<StabilizerPath> {
@@ -2297,7 +2297,7 @@ mod stabilizer_corrections_cache {
 mod hostile_work {
     use super::super::temporal::{StabilizerPath, corrections};
     use super::*;
-    use filmcraft_geom::Affine;
+    use hopecut_pro_geom::Affine;
     use std::time::{Duration, Instant};
 
     fn finishes_quickly(id: &str, e: &EffectInstance, c: &FxCtx) {
@@ -2338,7 +2338,7 @@ mod hostile_work {
 
     #[test]
     fn write_on_with_a_long_off_canvas_path_is_bounded() {
-        use filmcraft_project::{Interpolation, Keyframe};
+        use hopecut_pro_project::{Interpolation, Keyframe};
         let mut e = inst("write_on");
         setf(&mut e, "spacing", 0.001);
         setf(&mut e, "size", 2.0);

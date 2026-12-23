@@ -1,8 +1,8 @@
-//! Conversion between FilmCraft effect values and the shared timeline model.
+//! Conversion between HopeCUT Pro effect values and the shared timeline model.
 
-use craft_timeline::interchange as shared;
-use filmcraft_project as film;
-use filmcraft_time::Tick;
+use webyt_timeline::interchange as shared;
+use hopecut_pro_project as film;
+use hopecut_pro_time::Tick;
 
 fn to_value(value: &film::ParamValue) -> Result<shared::ParamValue, serde_json::Error> {
     Ok(match value {
@@ -19,7 +19,7 @@ fn to_value(value: &film::ParamValue) -> Result<shared::ParamValue, serde_json::
 fn from_value(value: &shared::ParamValue) -> Result<film::ParamValue, serde_json::Error> {
     Ok(match value {
         shared::ParamValue::Float(v) => film::ParamValue::Float(*v),
-        shared::ParamValue::Vec2(v) => film::ParamValue::Vec2(filmcraft_geom::Vec2::new(v.x, v.y)),
+        shared::ParamValue::Vec2(v) => film::ParamValue::Vec2(hopecut_pro_geom::Vec2::new(v.x, v.y)),
         shared::ParamValue::Color(v) => film::ParamValue::Color(*v),
         shared::ParamValue::Bool(v) => film::ParamValue::Bool(*v),
         shared::ParamValue::Choice(v) => film::ParamValue::Choice(*v),
@@ -62,7 +62,7 @@ fn to_effect(effect: &film::EffectInstance) -> Result<shared::EffectInstance, se
                 .iter()
                 .map(|k| {
                     Ok(shared::Keyframe {
-                        time: craft_timeline::time::Tick(k.time.0),
+                        time: webyt_timeline::time::Tick(k.time.0),
                         value: to_value(&k.value)?,
                         interp: to_interp(k.interp),
                         out_influence: k.out_influence,
@@ -73,7 +73,7 @@ fn to_effect(effect: &film::EffectInstance) -> Result<shared::EffectInstance, se
             Ok((name.clone(), shared::Param { value: to_value(&param.value)?, keyframes }))
         })
         .collect::<Result<_, serde_json::Error>>()?;
-    // Shared OTIO emits extension fields after the shared fields; retain FilmCraft's effect-only data.
+    // Shared OTIO emits extension fields after the shared fields; retain HopeCUT Pro's effect-only data.
     let ext = serde_json::json!({"masks": effect.masks, "post_fader": effect.post_fader, "essential": effect.essential, "layer": effect.layer, "analysis": effect.analysis});
     Ok(shared::EffectInstance { effect: effect.effect.clone(), enabled: effect.enabled, params, ext: Some(serde_json::to_string(&ext)?) })
 }
@@ -115,8 +115,8 @@ fn from_effect(effect: &shared::EffectInstance) -> Result<film::EffectInstance, 
 fn to_marker(marker: &film::Marker) -> Result<shared::Marker, serde_json::Error> {
     Ok(shared::Marker {
         id: shared::MarkerId(marker.id.0),
-        start: craft_timeline::time::Tick(marker.start.0),
-        duration: craft_timeline::time::Tick(marker.duration.0),
+        start: webyt_timeline::time::Tick(marker.start.0),
+        duration: webyt_timeline::time::Tick(marker.duration.0),
         name: marker.name.clone(),
         comment: marker.comment.clone(),
         kind: match marker.kind {
@@ -129,7 +129,7 @@ fn to_marker(marker: &film::Marker) -> Result<shared::Marker, serde_json::Error>
         color: shared::Label::from_name(marker.color.name()).unwrap_or(shared::Label::Green),
         url: marker.url.clone(),
         author: marker.author.clone(),
-        ext: Some(serde_json::to_string(&serde_json::json!({"custom_color": marker.custom_color, "filmcraft_marker_id": marker.id.0}))?),
+        ext: Some(serde_json::to_string(&serde_json::json!({"custom_color": marker.custom_color, "hopecut_pro_marker_id": marker.id.0}))?),
     })
 }
 
@@ -162,7 +162,7 @@ fn from_marker(marker: &shared::Marker) -> Result<film::Marker, serde_json::Erro
 }
 
 // The neutral interchange model carries only the settings common to timeline formats.
-// The complete FilmCraft value is retained separately in item metadata by the adapter.
+// The complete HopeCUT Pro value is retained separately in item metadata by the adapter.
 fn to_settings(settings: &film::SequenceSettings) -> shared::SequenceSettings {
     shared::SequenceSettings {
         width: settings.width,
@@ -201,7 +201,7 @@ fn from_channels(channels: shared::AudioChannels) -> film::AudioChannels {
         shared::AudioChannels::Stereo => film::AudioChannels::Stereo,
         shared::AudioChannels::Surround51 => film::AudioChannels::Surround51,
         shared::AudioChannels::Adaptive => film::AudioChannels::Adaptive,
-        // FilmCraft has no 7.1 track layout yet, although craft-fcproj-format's schema 22 already allows one in a
+        // HopeCUT Pro has no 7.1 track layout yet, although craft-fcproj-format's schema 22 already allows one in a
         // project file. Before the shared model learned it, a 7.1 layout was unknown and the track kept the default,
         // Stereo; keep that, and say so in the import report ([`report_surround71`]).
         shared::AudioChannels::Surround71 => film::AudioChannels::Stereo,
@@ -379,8 +379,8 @@ fn from_sequence(seq: &shared::Sequence, ext: &shared::Ext, builder: &mut crate:
     Ok(out)
 }
 
-fn to_generator(g: &filmcraft_media::Generator) -> Result<shared::Generator, serde_json::Error> {
-    use filmcraft_media::Generator as F;
+fn to_generator(g: &hopecut_pro_media::Generator) -> Result<shared::Generator, serde_json::Error> {
+    use hopecut_pro_media::Generator as F;
     Ok(match g {
         F::BarsAndTone => shared::Generator::BarsAndTone,
         F::BlackVideo => shared::Generator::BlackVideo,
@@ -390,8 +390,8 @@ fn to_generator(g: &filmcraft_media::Generator) -> Result<shared::Generator, ser
         _ => shared::Generator::Other { name: g.label(), data: serde_json::to_string(g)? },
     })
 }
-fn from_generator(g: &shared::Generator) -> filmcraft_media::Generator {
-    use filmcraft_media::Generator as F;
+fn from_generator(g: &shared::Generator) -> hopecut_pro_media::Generator {
+    use hopecut_pro_media::Generator as F;
     match g {
         shared::Generator::BarsAndTone => F::BarsAndTone,
         shared::Generator::BlackVideo => F::BlackVideo,
@@ -402,7 +402,7 @@ fn from_generator(g: &shared::Generator) -> filmcraft_media::Generator {
     }
 }
 fn to_media(m: &film::MediaClip) -> Result<shared::MediaClip, serde_json::Error> {
-    use filmcraft_media::MediaKind as F;
+    use hopecut_pro_media::MediaKind as F;
     let info = &m.info;
     let kind = match info.kind {
         F::Movie => shared::MediaKind::Movie,
@@ -456,11 +456,11 @@ fn from_media(m: &shared::MediaClip, ext: &shared::Ext) -> Result<film::MediaCli
     out.info.name = m.info.name.clone();
     out.info.duration = m.info.duration;
     out.info.kind = match m.info.kind {
-        shared::MediaKind::Movie => filmcraft_media::MediaKind::Movie,
-        shared::MediaKind::AudioOnly => filmcraft_media::MediaKind::AudioOnly,
-        shared::MediaKind::Still => filmcraft_media::MediaKind::Still,
-        shared::MediaKind::ImageSequence => filmcraft_media::MediaKind::ImageSequence,
-        shared::MediaKind::Synthetic => filmcraft_media::MediaKind::Synthetic,
+        shared::MediaKind::Movie => hopecut_pro_media::MediaKind::Movie,
+        shared::MediaKind::AudioOnly => hopecut_pro_media::MediaKind::AudioOnly,
+        shared::MediaKind::Still => hopecut_pro_media::MediaKind::Still,
+        shared::MediaKind::ImageSequence => hopecut_pro_media::MediaKind::ImageSequence,
+        shared::MediaKind::Synthetic => hopecut_pro_media::MediaKind::Synthetic,
     };
     if let Some(source) = &m.info.video {
         if out.info.video.is_none() {
@@ -481,7 +481,7 @@ fn from_media(m: &shared::MediaClip, ext: &shared::Ext) -> Result<film::MediaCli
         .iter()
         .enumerate()
         .map(|(index, a)| {
-            let mut out = out.info.audio_streams.get(index).cloned().unwrap_or(filmcraft_media::AudioStreamInfo {
+            let mut out = out.info.audio_streams.get(index).cloned().unwrap_or(hopecut_pro_media::AudioStreamInfo {
                 sample_rate: a.sample_rate,
                 channels: a.channels,
                 codec: String::new(),
@@ -567,7 +567,7 @@ fn to_project(project: &film::Project, root: film::ItemId) -> Result<shared::Pro
     }
     Ok(out)
 }
-/// Warns about the 7.1 audio tracks of `project`: FilmCraft has no 7.1 track, so each becomes a stereo track, the
+/// Warns about the 7.1 audio tracks of `project`: HopeCUT Pro has no 7.1 track, so each becomes a stereo track, the
 /// layout an unknown one got before.
 fn report_surround71(project: &shared::Project, report: &mut crate::Report) {
     let tracks = project
@@ -581,7 +581,7 @@ fn report_surround71(project: &shared::Project, report: &mut crate::Report) {
     if tracks > 0 {
         report.push_n(
             crate::Level::Warning,
-            "FilmCraft has no 7.1 audio track: a 7.1 track was imported as a stereo track.",
+            "HopeCUT Pro has no 7.1 audio track: a 7.1 track was imported as a stereo track.",
             u32::try_from(tracks).unwrap_or(u32::MAX),
         );
     }
@@ -653,8 +653,8 @@ impl shared::Catalog for FilmCatalog {
         film::effect::find_effect_by_name(name).and_then(Self::convert)
     }
     fn generator_by_name(&self, name: &str) -> Option<shared::Generator> {
-        let scene = filmcraft_media::DemoScene::ALL.iter().find(|scene| scene.file_name().eq_ignore_ascii_case(name))?;
-        to_generator(&filmcraft_media::Generator::Demo(*scene)).ok()
+        let scene = hopecut_pro_media::DemoScene::ALL.iter().find(|scene| scene.file_name().eq_ignore_ascii_case(name))?;
+        to_generator(&hopecut_pro_media::Generator::Demo(*scene)).ok()
     }
     fn intrinsic(&self, kind: shared::TrackKind) -> Vec<shared::EffectInstance> {
         let values = match kind {
@@ -671,8 +671,8 @@ fn preserve_legacy_metadata(value: &mut serde_json::Value) {
             if let Some(meta) = map.get_mut("metadata").and_then(|v| v.get_mut("filmcraft")).and_then(serde_json::Value::as_object_mut) {
                 // Keep the old application's object before the shared reader consumes known keys.
                 let mut original = meta.clone();
-                original.remove("filmcraft_legacy_metadata");
-                meta.insert("filmcraft_legacy_metadata".into(), serde_json::Value::Object(original));
+                original.remove("hopecut_pro_legacy_metadata");
+                meta.insert("hopecut_pro_legacy_metadata".into(), serde_json::Value::Object(original));
             }
             for (key, child) in map.iter_mut() {
                 if key != "metadata" {
@@ -715,30 +715,30 @@ fn restore_legacy_output(value: &mut serde_json::Value) {
 }
 fn legacy_or_ext(ext: &shared::Ext) -> Option<serde_json::Value> {
     let outer: serde_json::Value = serde_json::from_str(ext.as_deref()?).ok()?;
-    Some(outer.get("filmcraft_legacy_metadata").cloned().unwrap_or(outer))
+    Some(outer.get("hopecut_pro_legacy_metadata").cloned().unwrap_or(outer))
 }
-fn merge_report(dst: &mut crate::Report, src: craft_timeline::Report) {
+fn merge_report(dst: &mut crate::Report, src: webyt_timeline::Report) {
     for entry in src.entries {
         let level = match entry.level {
-            craft_timeline::Level::Info => crate::Level::Info,
-            craft_timeline::Level::Warning => crate::Level::Warning,
+            webyt_timeline::Level::Info => crate::Level::Info,
+            webyt_timeline::Level::Warning => crate::Level::Warning,
         };
         dst.push_n(level, entry.message, entry.count);
     }
 }
-fn convert_error(e: craft_timeline::Error) -> crate::Error {
+fn convert_error(e: webyt_timeline::Error) -> crate::Error {
     match e {
-        craft_timeline::Error::Parse { format, message } => crate::Error::Parse { format, message },
-        craft_timeline::Error::Empty => crate::Error::Empty,
-        craft_timeline::Error::NoSequence(id) => crate::Error::NoSequence(film::ItemId(id.0)),
-        craft_timeline::Error::Other(message) => crate::Error::Other(message),
+        webyt_timeline::Error::Parse { format, message } => crate::Error::Parse { format, message },
+        webyt_timeline::Error::Empty => crate::Error::Empty,
+        webyt_timeline::Error::NoSequence(id) => crate::Error::NoSequence(film::ItemId(id.0)),
+        webyt_timeline::Error::Other(message) => crate::Error::Other(message),
     }
 }
 fn merge_otio_palette(project: &mut film::Project, meta: Option<&serde_json::Value>, report: &mut crate::Report) {
     use serde_json::Value;
     if let Some(colors) = meta.and_then(|m| m.get("custom_colors")).and_then(Value::as_array) {
         let mut overflow = false;
-        for color in colors.iter().filter_map(Value::as_str).filter_map(filmcraft_project::HexColor::parse) {
+        for color in colors.iter().filter_map(Value::as_str).filter_map(hopecut_pro_project::HexColor::parse) {
             if project.custom_colors.contains(&color) {
                 continue;
             }
@@ -754,7 +754,7 @@ fn merge_otio_palette(project: &mut film::Project, meta: Option<&serde_json::Val
     }
     if let Some(names) = meta.and_then(|m| m.get("custom_color_names")).and_then(Value::as_object) {
         for (key, value) in names {
-            if let (Some(color), Some(name)) = (filmcraft_project::HexColor::parse(key), value.as_str())
+            if let (Some(color), Some(name)) = (hopecut_pro_project::HexColor::parse(key), value.as_str())
                 && project.custom_colors.contains(&color)
                 && name.len() <= 128
                 && !name.chars().any(char::is_control)
@@ -764,8 +764,8 @@ fn merge_otio_palette(project: &mut film::Project, meta: Option<&serde_json::Val
         }
     }
 }
-/// Convert third-party clip controls to the same metadata the shared reader uses for FilmCraft
-/// clips. Keep its time-warp handling and leave richer FilmCraft effects intact.
+/// Convert third-party clip controls to the same metadata the shared reader uses for HopeCUT Pro
+/// clips. Keep its time-warp handling and leave richer HopeCUT Pro effects intact.
 fn normalize_otio_clips(value: &mut serde_json::Value, kind: film::TrackKind, bananav_v1: bool, report: &mut crate::Report) {
     use serde_json::Value;
 
@@ -818,8 +818,8 @@ fn normalize_otio_clip(clip: &mut serde_json::Value, kind: film::TrackKind, bana
         metadata.remove("effects");
     }
 
-    let filmcraft = clip.pointer("/metadata/filmcraft");
-    let own_effects = filmcraft.is_some_and(|m| m.get("effects").is_some());
+    let own_metadata = clip.pointer("/metadata/filmcraft");
+    let own_effects = own_metadata.is_some_and(|m| m.get("effects").is_some());
     let mut effects = None;
     let mut unmatched = Vec::new();
     if !own_effects {
@@ -864,11 +864,11 @@ fn normalize_otio_clip(clip: &mut serde_json::Value, kind: film::TrackKind, bana
         }
     }
 
-    let gain = level.filter(|_| audio && filmcraft.and_then(|m| m.get("gain_db")).and_then(Value::as_f64).is_none());
+    let gain = level.filter(|_| audio && own_metadata.and_then(|m| m.get("gain_db")).and_then(Value::as_f64).is_none());
     if effects.is_none() && gain.is_none() {
         return;
     }
-    let Some(filmcraft) = otio_filmcraft_metadata(clip) else {
+    let Some(own_metadata) = otio_hopecut_pro_metadata(clip) else {
         // The shared reader reports every unsupported effect itself when nothing is written here.
         report.warn("OTIO clip metadata is not an object; the imported effects and level could not be kept");
         return;
@@ -878,11 +878,11 @@ fn normalize_otio_clip(clip: &mut serde_json::Value, kind: film::TrackKind, bana
         for name in unmatched {
             report.warn(format!("OTIO effect \"{name}\" is not supported"));
         }
-        filmcraft.insert("effects".into(), effects);
+        own_metadata.insert("effects".into(), effects);
     }
     if let Some(level) = gain {
         let db = (20.0 * level.log10()).max(film::mixer::FADER_MIN_DB);
-        filmcraft.insert("gain_db".into(), json!(db));
+        own_metadata.insert("gain_db".into(), json!(db));
     }
 }
 
@@ -897,18 +897,18 @@ fn find_effect_of_kind(name: &str, kind: film::effect::EffectKind) -> Option<&'s
 
 /// The clip's `metadata.filmcraft` object. A `null` map or namespace becomes an empty object, as some
 /// exporters write an empty metadata map as null. `None` when either holds another kind of value.
-fn otio_filmcraft_metadata(clip: &mut serde_json::Value) -> Option<&mut serde_json::Map<String, serde_json::Value>> {
+fn otio_hopecut_pro_metadata(clip: &mut serde_json::Value) -> Option<&mut serde_json::Map<String, serde_json::Value>> {
     use serde_json::{Value, json};
 
     let metadata = clip.as_object_mut()?.entry("metadata").or_insert(Value::Null);
     if metadata.is_null() {
         *metadata = json!({});
     }
-    let filmcraft = metadata.as_object_mut()?.entry("filmcraft").or_insert(Value::Null);
-    if filmcraft.is_null() {
-        *filmcraft = json!({});
+    let own_metadata = metadata.as_object_mut()?.entry("filmcraft").or_insert(Value::Null);
+    if own_metadata.is_null() {
+        *own_metadata = json!({});
     }
-    filmcraft.as_object_mut()
+    own_metadata.as_object_mut()
 }
 
 pub(crate) fn import_otio(text: &str, opts: &crate::ImportOptions, report: &mut crate::Report) -> crate::Result<crate::Imported> {
@@ -919,9 +919,9 @@ pub(crate) fn import_otio(text: &str, opts: &crate::ImportOptions, report: &mut 
     drop(value);
     let catalog = FilmCatalog;
     let shared_opts =
-        craft_timeline::ImportOptions { base_dir: opts.base_dir.as_deref(), name: opts.name.as_deref(), catalog: &catalog, namespace: "filmcraft" };
-    let mut shared_report = craft_timeline::Report::default();
-    let result = craft_timeline::otio::import_with_report_limit(&normalized, &shared_opts, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
+        webyt_timeline::ImportOptions { base_dir: opts.base_dir.as_deref(), name: opts.name.as_deref(), catalog: &catalog, namespace: "filmcraft" };
+    let mut shared_report = webyt_timeline::Report::default();
+    let result = webyt_timeline::otio::import_with_report_limit(&normalized, &shared_opts, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
     merge_report(report, shared_report);
     let imported = result.map_err(convert_error)?;
     let mut project = from_project(&imported.project).map_err(|e| crate::Error::Other(e.to_string()))?;
@@ -934,7 +934,7 @@ pub(crate) fn import_otio(text: &str, opts: &crate::ImportOptions, report: &mut 
 pub(crate) fn export_otio(project: &film::Project, seq: film::ItemId, opts: &crate::ExportOptions, report: &mut crate::Report) -> crate::Result<String> {
     let project = to_project(project, seq).map_err(|e| crate::Error::Other(e.to_string()))?;
     let catalog = FilmCatalog;
-    let shared_opts = craft_timeline::ExportOptions {
+    let shared_opts = webyt_timeline::ExportOptions {
         relative_to: opts.relative_to.as_deref(),
         name: opts.name.as_deref(),
         catalog: &catalog,
@@ -942,9 +942,9 @@ pub(crate) fn export_otio(project: &film::Project, seq: film::ItemId, opts: &cra
         xmeml_version: opts.xmeml_version,
         fcpxml_version: Default::default(),
     };
-    let mut shared_report = craft_timeline::Report::default();
+    let mut shared_report = webyt_timeline::Report::default();
     let result =
-        craft_timeline::otio::export_with_report_limit(&project, shared::ItemId(seq.0), &shared_opts, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
+        webyt_timeline::otio::export_with_report_limit(&project, shared::ItemId(seq.0), &shared_opts, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
     merge_report(report, shared_report);
     let text = result.map_err(convert_error)?;
     let mut value: serde_json::Value = serde_json::from_str(&text).map_err(|e| crate::Error::Other(e.to_string()))?;
@@ -953,12 +953,12 @@ pub(crate) fn export_otio(project: &film::Project, seq: film::ItemId, opts: &cra
 }
 
 /// A shared timeline reader's signature (FCPXML, FCP7 XML).
-type SharedImport = fn(&str, &craft_timeline::ImportOptions, &mut craft_timeline::Report, Option<usize>) -> craft_timeline::Result<craft_timeline::Imported>;
+type SharedImport = fn(&str, &webyt_timeline::ImportOptions, &mut webyt_timeline::Report, Option<usize>) -> webyt_timeline::Result<webyt_timeline::Imported>;
 /// A shared timeline writer's signature (FCPXML, FCP7 XML).
 type SharedExport =
-    fn(&shared::Project, shared::ItemId, &craft_timeline::ExportOptions, &mut craft_timeline::Report, Option<usize>) -> craft_timeline::Result<String>;
+    fn(&shared::Project, shared::ItemId, &webyt_timeline::ExportOptions, &mut webyt_timeline::Report, Option<usize>) -> webyt_timeline::Result<String>;
 
-/// Read `text` with a shared timeline reader, keeping its report notes, into FilmCraft's model.
+/// Read `text` with a shared timeline reader, keeping its report notes, into HopeCUT Pro's model.
 fn import_shared(
     text: &str,
     opts: &crate::ImportOptions,
@@ -966,32 +966,32 @@ fn import_shared(
     catalog: &dyn shared::Catalog,
     import: SharedImport,
 ) -> crate::Result<crate::Imported> {
-    let shared_opts = craft_timeline::ImportOptions { base_dir: opts.base_dir.as_deref(), name: opts.name.as_deref(), catalog, namespace: "filmcraft" };
-    let mut shared_report = craft_timeline::Report::default();
+    let shared_opts = webyt_timeline::ImportOptions { base_dir: opts.base_dir.as_deref(), name: opts.name.as_deref(), catalog, namespace: "filmcraft" };
+    let mut shared_report = webyt_timeline::Report::default();
     let result = import(text, &shared_opts, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
     merge_report(report, shared_report);
     into_film(result.map_err(convert_error)?, report)
 }
 
-/// Convert a shared reader's result into FilmCraft's model, reporting what it has no place for.
-fn into_film(imported: craft_timeline::Imported, report: &mut crate::Report) -> crate::Result<crate::Imported> {
+/// Convert a shared reader's result into HopeCUT Pro's model, reporting what it has no place for.
+fn into_film(imported: webyt_timeline::Imported, report: &mut crate::Report) -> crate::Result<crate::Imported> {
     let mut project = from_project(&imported.project).map_err(|e| crate::Error::Other(e.to_string()))?;
     read_reference_signs(&mut project);
     report_surround71(&imported.project, report);
     Ok(crate::Imported { project, sequences: imported.sequences.into_iter().map(|id| film::ItemId(id.0)).collect() })
 }
 
-/// Read a Premiere Pro project (gzip or plain XML bytes) with `craft-prproj` into FilmCraft's model.
+/// Read a Premiere Pro project (gzip or plain XML bytes) with `craft-prproj` into HopeCUT Pro's model.
 pub(crate) fn import_prproj(bytes: &[u8], opts: &crate::ImportOptions, report: &mut crate::Report) -> crate::Result<crate::Imported> {
     let catalog = FilmCatalog;
     let shared_opts =
-        craft_timeline::ImportOptions { base_dir: opts.base_dir.as_deref(), name: opts.name.as_deref(), catalog: &catalog, namespace: "filmcraft" };
-    let mut shared_report = craft_timeline::Report::default();
-    let result = craft_prproj::import_with_report_limit(bytes, &shared_opts, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
+        webyt_timeline::ImportOptions { base_dir: opts.base_dir.as_deref(), name: opts.name.as_deref(), catalog: &catalog, namespace: "filmcraft" };
+    let mut shared_report = webyt_timeline::Report::default();
+    let result = webyt_prproj::import_with_report_limit(bytes, &shared_opts, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
     merge_report(report, shared_report);
     let imported = result.map_err(|e| match e {
-        craft_prproj::Error::Parse { format, message } => crate::Error::Parse { format, message },
-        craft_prproj::Error::Empty => crate::Error::Empty,
+        webyt_prproj::Error::Parse { format, message } => crate::Error::Parse { format, message },
+        webyt_prproj::Error::Empty => crate::Error::Empty,
     })?;
     into_film(imported, report)
 }
@@ -1001,7 +1001,7 @@ fn export_shared(
     project: &film::Project,
     seq: film::ItemId,
     opts: &crate::ExportOptions,
-    fcpxml_version: craft_timeline::FcpxmlVersion,
+    fcpxml_version: webyt_timeline::FcpxmlVersion,
     report: &mut crate::Report,
     export: SharedExport,
 ) -> crate::Result<String> {
@@ -1013,7 +1013,7 @@ fn export_shared(
     let mut project = to_project(project, seq).map_err(|e| crate::Error::Other(e.to_string()))?;
     write_reference_signs(&mut project);
     let catalog = FilmCatalog;
-    let shared_opts = craft_timeline::ExportOptions {
+    let shared_opts = webyt_timeline::ExportOptions {
         relative_to: opts.relative_to.as_deref(),
         name: opts.name.as_deref(),
         catalog: &catalog,
@@ -1021,14 +1021,14 @@ fn export_shared(
         xmeml_version: opts.xmeml_version,
         fcpxml_version,
     };
-    let mut shared_report = craft_timeline::Report::default();
+    let mut shared_report = webyt_timeline::Report::default();
     let result = export(&project, shared::ItemId(seq.0), &shared_opts, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
     merge_report(report, shared_report);
     result.map_err(convert_error)
 }
 
 /// FCP7 XML and FCPXML hold the reference's directions (`film::effect::REFERENCE_SIGN`), as files
-/// from the reference do. An instance saved before FilmCraft took them (no flag) is written with
+/// from the reference do. An instance saved before HopeCUT Pro took them (no flag) is written with
 /// its affected values negated, keyframes included, so the file turns the same way (for Lens
 /// Distortion the strength and decentering also differ, which the export warns about). Such a Lens
 /// Distortion is written with Fill Alpha off, as it renders. The flag
@@ -1085,7 +1085,7 @@ fn read_reference_signs(project: &mut film::Project) {
     }
 }
 
-/// A Convolution Reverb saved before FilmCraft kept the channels apart (no `reference_stereo` flag)
+/// A Convolution Reverb saved before HopeCUT Pro kept the channels apart (no `reference_stereo` flag)
 /// sums its input to mono. These formats have no place for the flag, and their readers keep the
 /// channels apart, so the reverb comes back different. One note covers all of them.
 fn warn_mono_convolution_reverb(project: &film::Project, seq: film::ItemId, report: &mut crate::Report) {
@@ -1095,7 +1095,7 @@ fn warn_mono_convolution_reverb(project: &film::Project, seq: film::ItemId, repo
         })
     });
     if mono {
-        report.warn("A Convolution Reverb in this project sums its input to mono. This format cannot keep that: the file's reader keeps the channels apart. Use a FilmCraft project or OTIO to retain the mono sum.");
+        report.warn("A Convolution Reverb in this project sums its input to mono. This format cannot keep that: the file's reader keeps the channels apart. Use a HopeCUT Pro project or OTIO to retain the mono sum.");
     }
 }
 
@@ -1110,7 +1110,7 @@ fn warn_saved_convolution_room_size(project: &film::Project, seq: film::ItemId, 
         })
     });
     if legacy {
-        report.warn("A saved Convolution Reverb changes the timing of its reflections with Room Size. This format will use the setting for decay. Use a FilmCraft project or OTIO to keep the original timing.");
+        report.warn("A saved Convolution Reverb changes the timing of its reflections with Room Size. This format will use the setting for decay. Use a HopeCUT Pro project or OTIO to keep the original timing.");
     }
 }
 
@@ -1120,7 +1120,7 @@ fn warn_saved_light_leaks(project: &film::Project, seq: film::ItemId, report: &m
         .filter_map(|id| project.sequence(id))
         .any(|q| q.all_tracks().flat_map(|t| &t.items).flat_map(|it| &it.effects).any(|e| e.effect == "light_leaks" && !e.uses_light_leak_washes()));
     if legacy {
-        report.warn("A saved Light Leaks effect will look different when this file is opened. Use a FilmCraft project or OTIO to keep its original look.");
+        report.warn("A saved Light Leaks effect will look different when this file is opened. Use a HopeCUT Pro project or OTIO to keep its original look.");
     }
 }
 
@@ -1134,7 +1134,7 @@ fn warn_saved_fft_curves(project: &film::Project, seq: film::ItemId, report: &mu
         })
     });
     if legacy {
-        report.warn("A saved FFT Filter curve may change when this file is opened. Use a FilmCraft project or OTIO to keep its original sound.");
+        report.warn("A saved FFT Filter curve may change when this file is opened. Use a HopeCUT Pro project or OTIO to keep its original sound.");
     }
 }
 
@@ -1169,7 +1169,7 @@ fn written_sequences(project: &film::Project, root: film::ItemId) -> Vec<film::I
 /// Warn when a connected clip's `lane` is not an `i32`.
 ///
 /// `craft-timeline` still does `attribute("lane").and_then(|l| l.parse::<i32>().ok())` and
-/// `continue`, so those clips vanish with a clean report. #2255 added the warning to FilmCraft's
+/// `continue`, so those clips vanish with a clean report. #2255 added the warning to HopeCUT Pro's
 /// legacy parser, but `import()` goes through this wrapper, and the pin cannot pick up a
 /// craft-libs fix without jumping hundreds of commits. Scan the document here so the
 /// already-landed interchange test, and a lossy import, see the warning.
@@ -1368,7 +1368,7 @@ fn insert_adjust_conform_none(text: &mut String, range: std::ops::Range<usize>) 
 
 /// After the live exporter, write `adjust-conform type="none"` for clips that are not fitted.
 ///
-/// An absent element means fit, so a FilmCraft clip that keeps its native pixels must say `none`
+/// An absent element means fit, so a HopeCUT Pro clip that keeps its native pixels must say `none`
 /// or a later import would scale it into the frame. The pin does not write the element.
 fn write_fcpxml_adjust_conform(project: &film::Project, seq: film::ItemId, text: &mut String) {
     let Some(doc) = parse_fcpxml_doc(text) else {
@@ -1472,10 +1472,10 @@ fn read_fcpxml_toggles(project: &mut film::Project) {
 fn write_fcpxml_with_toggles(
     project: &shared::Project,
     seq: shared::ItemId,
-    opts: &craft_timeline::ExportOptions,
-    report: &mut craft_timeline::Report,
+    opts: &webyt_timeline::ExportOptions,
+    report: &mut webyt_timeline::Report,
     limit: Option<usize>,
-) -> craft_timeline::Result<String> {
+) -> webyt_timeline::Result<String> {
     let mut project = project.clone();
     for item in project.items.values_mut() {
         let shared::ItemKind::Sequence(seq) = &mut item.kind else { continue };
@@ -1493,11 +1493,11 @@ fn write_fcpxml_with_toggles(
             }
         }
     }
-    craft_timeline::fcpxml::export_with_report_limit(&project, seq, opts, report, limit)
+    webyt_timeline::fcpxml::export_with_report_limit(&project, seq, opts, report, limit)
 }
 
 pub(crate) fn import_fcpxml(text: &str, opts: &crate::ImportOptions, report: &mut crate::Report) -> crate::Result<crate::Imported> {
-    let mut imported = import_shared(text, opts, report, &FcpxmlCatalog, craft_timeline::fcpxml::import_with_report_limit)?;
+    let mut imported = import_shared(text, opts, report, &FcpxmlCatalog, webyt_timeline::fcpxml::import_with_report_limit)?;
     read_fcpxml_toggles(&mut imported.project);
     report_unusable_fcpxml_lanes(text, report);
     apply_fcpxml_adjust_conform(text, &mut imported, report);
@@ -1552,7 +1552,7 @@ fn warn_lens_export_loss(project: &film::Project, seq: film::ItemId, fcpxml: boo
     if picture > 0 {
         report.push_n(
             crate::Level::Warning,
-            "A Lens Distortion saved before FilmCraft matched the reference keeps its values in this file, but a file read back bends and decentres by the reference model: the picture differs.",
+            "A Lens Distortion saved before HopeCUT Pro matched the reference keeps its values in this file, but a file read back bends and decentres by the reference model: the picture differs.",
             picture,
         );
     }
@@ -1571,9 +1571,9 @@ fn warn_lens_export_loss(project: &film::Project, seq: film::ItemId, fcpxml: boo
 
 pub(crate) fn export_fcpxml(project: &film::Project, seq: film::ItemId, opts: &crate::ExportOptions, report: &mut crate::Report) -> crate::Result<String> {
     let version = match opts.fcpxml_version {
-        crate::FcpxmlVersion::V1_9 => craft_timeline::FcpxmlVersion::V1_9,
-        crate::FcpxmlVersion::V1_10 => craft_timeline::FcpxmlVersion::V1_10,
-        crate::FcpxmlVersion::V1_11 => craft_timeline::FcpxmlVersion::V1_11,
+        crate::FcpxmlVersion::V1_9 => webyt_timeline::FcpxmlVersion::V1_9,
+        crate::FcpxmlVersion::V1_10 => webyt_timeline::FcpxmlVersion::V1_10,
+        crate::FcpxmlVersion::V1_11 => webyt_timeline::FcpxmlVersion::V1_11,
     };
     warn_lens_export_loss(project, seq, true, report);
     let mut text = export_shared(project, seq, opts, version, report, write_fcpxml_with_toggles)?;
@@ -1582,11 +1582,11 @@ pub(crate) fn export_fcpxml(project: &film::Project, seq: film::ItemId, opts: &c
 }
 
 pub(crate) fn import_fcp7(text: &str, opts: &crate::ImportOptions, report: &mut crate::Report) -> crate::Result<crate::Imported> {
-    import_shared(text, opts, report, &FilmCatalog, craft_timeline::fcp7::import_with_report_limit)
+    import_shared(text, opts, report, &FilmCatalog, webyt_timeline::fcp7::import_with_report_limit)
 }
 pub(crate) fn export_fcp7(project: &film::Project, seq: film::ItemId, opts: &crate::ExportOptions, report: &mut crate::Report) -> crate::Result<String> {
     warn_lens_export_loss(project, seq, false, report);
-    export_shared(project, seq, opts, Default::default(), report, craft_timeline::fcp7::export_with_report_limit)
+    export_shared(project, seq, opts, Default::default(), report, webyt_timeline::fcp7::export_with_report_limit)
 }
 
 #[cfg(test)]
@@ -1703,7 +1703,7 @@ mod tests {
         };
         effect.post_fader = true;
         let mut param = film::Param::new(film::ParamValue::Curve(vec![[0.25, 0.75]]));
-        let mut key = film::Keyframe::new(Tick(123), film::ParamValue::Vec2(filmcraft_geom::Vec2::new(1.0, 2.0)));
+        let mut key = film::Keyframe::new(Tick(123), film::ParamValue::Vec2(hopecut_pro_geom::Vec2::new(1.0, 2.0)));
         key.interp = film::Interpolation::Bezier;
         key.out_influence = 0.6;
         param.keyframes.push(key);
@@ -1741,7 +1741,7 @@ mod tests {
         kind: &str,
         level: serde_json::Value,
         effects: serde_json::Value,
-        filmcraft: serde_json::Value,
+        own_metadata: serde_json::Value,
     ) -> (film::TrackItem, crate::Report) {
         use serde_json::json;
         let doc = json!({
@@ -1750,7 +1750,7 @@ mod tests {
             "tracks": {"OTIO_SCHEMA": "Stack.1", "children": [{
                 "OTIO_SCHEMA": "Track.1", "kind": kind, "children": [{
                     "OTIO_SCHEMA": "Clip.2", "name": "External clip",
-                    "metadata": {"bananav": {"event": {"level": level}}, "filmcraft": filmcraft},
+                    "metadata": {"bananav": {"event": {"level": level}}, "filmcraft": own_metadata},
                     "effects": effects,
                     "source_range": {
                         "OTIO_SCHEMA": "TimeRange.1",
@@ -1917,7 +1917,7 @@ mod tests {
             assert_eq!(times(&report, "could not be kept"), 1);
             assert_eq!(times(&report, "Unknown plugin"), 0);
         }
-        // the same for a FilmCraft namespace that is not an object
+        // the same for a HopeCUT Pro namespace that is not an object
         let mut clip = json!({"OTIO_SCHEMA": "Clip.2", "metadata": {"filmcraft": "text"}, "effects": effects});
         let mut report = crate::Report::default();
         super::normalize_otio_clip(&mut clip, film::TrackKind::Video, false, &mut report);
@@ -1948,7 +1948,7 @@ mod tests {
         let doc = r#"{"OTIO_SCHEMA":"Timeline.1","name":"T","tracks":{"OTIO_SCHEMA":"Stack.1","children":[{"OTIO_SCHEMA":"Track.1","kind":"Video","children":[{"OTIO_SCHEMA":"Clip.2","name":"A","source_range":{"OTIO_SCHEMA":"TimeRange.1","start_time":{"OTIO_SCHEMA":"RationalTime.1","rate":24,"value":12},"duration":{"OTIO_SCHEMA":"RationalTime.1","rate":24,"value":48}},"media_references":{"DEFAULT_MEDIA":{"OTIO_SCHEMA":"ExternalReference.1","target_url":"file:///tmp/a.mov"}},"active_media_reference_key":"DEFAULT_MEDIA"}]}]}}"#;
         let imported = import_otio(doc, &crate::ImportOptions::default(), &mut crate::Report::default()).unwrap();
         let clip = &imported.project.sequence(imported.sequences[0]).unwrap().video_tracks[0].items[0];
-        let rate = filmcraft_time::FrameRate::FPS_24;
+        let rate = hopecut_pro_time::FrameRate::FPS_24;
         assert_eq!(clip.start, Tick::ZERO);
         assert_eq!(clip.duration, rate.tick_of(48));
         assert_eq!(clip.source_in, rate.tick_of(12));
@@ -1968,7 +1968,7 @@ mod tests {
         let doc = r#"<xmeml version="4"><sequence id="s"><name>S</name><rate><timebase>24</timebase></rate><media><video><track><clipitem id="c"><name>A</name><start>0</start><end>48</end><in>12</in><out>60</out><file id="f"><name>a.mov</name><pathurl>file:///tmp/a.mov</pathurl><media><video/></media></file></clipitem></track></video></media></sequence></xmeml>"#;
         let imported = import_fcp7(doc, &crate::ImportOptions::default(), &mut crate::Report::default()).unwrap();
         let clip = &imported.project.sequence(imported.sequences[0]).unwrap().video_tracks[0].items[0];
-        let rate = filmcraft_time::FrameRate::FPS_24;
+        let rate = hopecut_pro_time::FrameRate::FPS_24;
         assert_eq!(clip.start, Tick::ZERO);
         assert_eq!(clip.duration, rate.tick_of(48));
         assert_eq!(clip.source_in, rate.tick_of(12));

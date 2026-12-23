@@ -1,13 +1,13 @@
 //! The Program monitor's eyedropper: it samples the half-scale, effect-off frame.
 
-use craft::color_ui::ui::{EyedropperOptions, EyedropperTool, SampleSize};
-use craft::theme::Srgba;
-use craft_ui::canvas::CanvasTool;
+use webyt::color_ui::ui::{EyedropperOptions, EyedropperTool, SampleSize};
+use webyt::theme::Srgba;
+use webyt_ui::canvas::CanvasTool;
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Rgba, Target};
 use crate::state::Eyedropper;
 
@@ -25,7 +25,7 @@ pub struct EyedropperSession {
     /// A click that came before its frame was ready: the point and the frame it waits for.
     waiting: Arc<Mutex<Option<([f64; 2], FrameKey)>>>,
     /// The effect-off project of the sampling frame asked for, kept while that frame is not ready.
-    snapshot: Option<(FrameKey, Arc<filmcraft_project::Project>)>,
+    snapshot: Option<(FrameKey, Arc<hopecut_pro_project::Project>)>,
     /// The armed clip's effects when the tool was armed: a pick writes only while they are the same, so an effect
     /// that moved into the armed slot is not the one that gets the colour.
     effects: Option<Vec<String>>,
@@ -40,13 +40,13 @@ struct SamplingFrame {
 }
 
 /// The names of the effects on `clip` in the active sequence, in order.
-fn effects_of(app: &FilmcraftApp, clip: u64) -> Option<Vec<String>> {
-    let (_, item) = app.session.active_sequence()?.find_item(filmcraft_project::ClipId(clip))?;
+fn effects_of(app: &HopeCutApp, clip: u64) -> Option<Vec<String>> {
+    let (_, item) = app.session.active_sequence()?.find_item(hopecut_pro_project::ClipId(clip))?;
     Some(item.effects.iter().map(|e| e.effect.clone()).collect())
 }
 
 /// Arm the tool for a colour parameter.
-pub fn arm(app: &mut FilmcraftApp, target: Eyedropper) {
+pub fn arm(app: &mut HopeCutApp, target: Eyedropper) {
     let mut session = EyedropperSession { effects: effects_of(app, target.clip), ..Default::default() };
     let frame = Arc::clone(&session.frame);
     let missing = Arc::clone(&session.missing);
@@ -89,7 +89,7 @@ pub fn arm(app: &mut FilmcraftApp, target: Eyedropper) {
 
 /// The sampling frame's key: the Program frame of `seq` at `frame`, at a revision of its own for the session
 /// revision and the armed effect (a hash, so no two of them share a key).
-fn sampling_key(seq: filmcraft_project::ItemId, frame: i64, revision: u64, armed: &Eyedropper) -> FrameKey {
+fn sampling_key(seq: hopecut_pro_project::ItemId, frame: i64, revision: u64, armed: &Eyedropper) -> FrameKey {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     ("eyedropper", revision, armed.clip, armed.effect).hash(&mut hasher);
@@ -97,7 +97,7 @@ fn sampling_key(seq: filmcraft_project::ItemId, frame: i64, revision: u64, armed
 }
 
 /// Request the sampling frame while the eyedropper is armed, and complete a click that waited for it.
-pub fn prepare(app: &mut FilmcraftApp) {
+pub fn prepare(app: &mut HopeCutApp) {
     if let Ok(mut slot) = app.eyedropper.frame.lock() {
         *slot = None;
     }
@@ -131,7 +131,7 @@ pub fn prepare(app: &mut FilmcraftApp) {
                 let mut project = (*app.session.project).clone();
                 if let Some(effect) = project
                     .sequence_mut(seq)
-                    .and_then(|q| q.find_item_mut(filmcraft_project::ClipId(armed.clip)))
+                    .and_then(|q| q.find_item_mut(hopecut_pro_project::ClipId(armed.clip)))
                     .and_then(|(_, item)| item.effects.get_mut(armed.effect))
                 {
                     effect.enabled = false;
@@ -172,18 +172,18 @@ pub fn prepare(app: &mut FilmcraftApp) {
 }
 
 /// The framework eyedropper tool while armed.
-pub fn tool(app: &mut FilmcraftApp) -> Option<&mut dyn CanvasTool> {
+pub fn tool(app: &mut HopeCutApp) -> Option<&mut dyn CanvasTool> {
     app.eyedropper.tool.as_mut().map(|tool| tool as &mut dyn CanvasTool)
 }
 
 /// Disarm the tool: clear the armed parameter and the session.
-pub fn disarm(app: &mut FilmcraftApp) {
+pub fn disarm(app: &mut HopeCutApp) {
     app.ui.eyedropper = None;
     app.eyedropper = EyedropperSession::default();
 }
 
 /// Clear the armed state and the slot after a pick or a dismissal.
-pub fn finish(app: &mut FilmcraftApp) {
+pub fn finish(app: &mut HopeCutApp) {
     let Some(tool) = app.eyedropper.tool.as_mut() else { return };
     let cancelled = tool.cancelled();
     let pick = tool.take();
@@ -202,7 +202,7 @@ pub fn finish(app: &mut FilmcraftApp) {
 }
 
 /// Write the picked `value` to the armed parameter, while the armed clip still has the effects it had when armed.
-fn apply(app: &mut FilmcraftApp, armed: &Eyedropper, value: [f32; 4]) {
+fn apply(app: &mut HopeCutApp, armed: &Eyedropper, value: [f32; 4]) {
     if app.eyedropper.effects.as_ref().is_some_and(|known| Some(known) != effects_of(app, armed.clip).as_ref()) {
         app.ui.status = tl!("Eyedropper: the clip's effects changed; arm it again").to_string();
         return;
@@ -254,14 +254,14 @@ mod tests {
     #[test]
     fn the_eyedropper_stores_the_colour_it_samples() {
         let v = eyedropper_value([0x1e, 0xb4, 0x3c]);
-        assert_eq!(filmcraft_color::to_hex(v), "#1eb43c");
+        assert_eq!(hopecut_pro_color::to_hex(v), "#1eb43c");
         assert_eq!(v[3], 1.0);
     }
 
     #[test]
     fn sampling_keys_differ_for_every_revision_and_effect() {
         let armed = |effect| crate::state::Eyedropper { clip: 7, effect, param: "color".into(), mask: None };
-        let seq = filmcraft_project::ItemId(3);
+        let seq = hopecut_pro_project::ItemId(3);
         // an XOR of the revision and the effect index made these two the same key
         assert_ne!(sampling_key(seq, 10, 40, &armed(0)), sampling_key(seq, 10, 41, &armed(1)));
         assert_ne!(sampling_key(seq, 10, 40, &armed(0)), sampling_key(seq, 10, 40, &armed(1)));
@@ -271,11 +271,11 @@ mod tests {
     #[test]
     fn the_sampling_request_keeps_the_program_frame_queued() {
         use crate::frames::{FrameKey, FrameServer, Target};
-        use filmcraft_time::Tick;
+        use hopecut_pro_time::Tick;
         // a server with no workers keeps its queue
-        let s = filmcraft_engine::Session::default();
+        let s = hopecut_pro_engine::Session::default();
         let frames = FrameServer::new(s.media.clone(), s.services.clone(), s.previews.clone(), 0);
-        let seq = filmcraft_project::ItemId(3);
+        let seq = hopecut_pro_project::ItemId(3);
         let armed = crate::state::Eyedropper { clip: 7, effect: 2, param: "color".into(), mask: None };
         let program = FrameKey { target: Target::Sequence(seq), frame: 10, size: 500, revision: 40, draft: false };
         frames.request(program, Tick::ZERO, 0.5, &s.project, 0);

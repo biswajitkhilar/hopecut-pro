@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, build, builder, driver, egui_rect, start};
-use filmcraft_engine::Session;
-use filmcraft_ui_egui::{AudioOut, FilmcraftApp};
+use hopecut_pro_engine::Session;
+use hopecut_pro_ui_egui::{AudioOut, HopeCutApp};
 use serde_json::json;
 
 type Fill = Box<dyn FnMut(&mut [f32], usize) + Send>;
@@ -53,7 +53,7 @@ impl Driver {
         session.execute("file.newSequence", json!({"name": "Press", "video": 3, "audio": 3})).expect("sequence");
         session.prefs.audio.scrub_audio = true;
         let (tx, rx) = channel();
-        let mut app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let mut app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         let stops = Arc::new(AtomicUsize::new(0));
         app.audio = Some(Box::new(Out { stops: stops.clone() }));
         let harness = build(builder().with_step_dt(1.0 / 60.0), app);

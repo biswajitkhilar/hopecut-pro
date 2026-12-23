@@ -1,6 +1,6 @@
 # Captions
 
-FilmCraft keeps captions on **caption tracks** in the sequence, shown in their own area above the
+HopeCUT Pro keeps captions on **caption tracks** in the sequence, shown in their own area above the
 video tracks (as Premiere does). Caption tracks are saved in the `.fcproj` (project format
 version 2; version 1 projects open with no caption tracks).
 
@@ -63,7 +63,7 @@ load in (CEA-608 loads two characters a frame). The first caption is then painte
 instead, so its text shows a few frames after that frame rather than up to about a second late; a
 sparse sidecar loads it in the frames before the range.
 
-Details of each format and the SCC encoder are in craft-libs' [`crates/captions/README.md`](https://github.com/storytold/craft-libs/blob/main/crates/captions/README.md); FilmCraft's side (track mapping, burn-in) is in [`crates/captions/README.md`](../crates/captions/README.md).
+Details of each format and the SCC encoder are in craft-libs' [`crates/captions/README.md`](https://github.com/storytold/craft-libs/blob/main/crates/captions/README.md); HopeCUT Pro's side (track mapping, burn-in) is in [`crates/captions/README.md`](../crates/captions/README.md).
 
 ## Editing
 

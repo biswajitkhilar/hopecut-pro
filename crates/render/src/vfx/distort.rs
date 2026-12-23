@@ -1,7 +1,7 @@
 //! Distort and Transform effects (geometry).
 
-use filmcraft_color::{linear_to_srgb, srgb_to_linear};
-use filmcraft_project::EffectInstance;
+use hopecut_pro_color::{linear_to_srgb, srgb_to_linear};
+use hopecut_pro_project::EffectInstance;
 use rayon::prelude::*;
 
 use super::{
@@ -184,7 +184,7 @@ pub fn rotate_3d(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let (ax, ay, az) = ((fv(e, "rot_x", cx) as f64).to_radians(), (fv(e, "rot_y", cx) as f64).to_radians(), (fv(e, "rot_z", cx) as f64).to_radians());
     // As in the reference (#6331), a positive X tilts the top edge away and a positive Y the right
     // edge; instances saved before that keep the opposite tilt.
-    let (ax, ay) = if bv(e, filmcraft_project::effect::REFERENCE_SIGN) { (-ax, -ay) } else { (ax, ay) };
+    let (ax, ay) = if bv(e, hopecut_pro_project::effect::REFERENCE_SIGN) { (-ax, -ay) } else { (ax, ay) };
     let z = fv(e, "z", cx) as f64 * cx.px_scale as f64;
     if ax.abs() < 1e-9 && ay.abs() < 1e-9 && az.abs() < 1e-9 && z.abs() < 1e-9 {
         return;

@@ -1,4 +1,4 @@
-//! Scripted UI tests: the real `FilmcraftApp` runs headless under `egui_kittest` (no window, no
+//! Scripted UI tests: the real `HopeCutApp` runs headless under `egui_kittest` (no window, no
 //! GPU) and is driven through the same JSON control channel that agents use over TCP/MCP
 //! (`docs/control-protocol.md`). Each test opens the demo project, sends control requests
 //! (`engine.execute`, `ui.menu.invoke`, `ui.click`, `ui.inspect`, …) between frames and asserts on
@@ -97,8 +97,8 @@ fn spanish_search_finds_effects_and_presets_with_stable_automation_ids() {
     let mut d = Driver::demo();
     d.ok("ui.menu.invoke", json!({"id": "app.language.spanish"}));
     d.ok("ui.panel.show", json!({"panel": "Effects"}));
-    let es = filmcraft_ui_egui::i18n::code_lang("es").expect("Spanish is offered");
-    let tr = |text: &'static str| -> &'static str { filmcraft_ui_egui::i18n::I18N.t(es, text) };
+    let es = hopecut_pro_ui_egui::i18n::code_lang("es").expect("Spanish is offered");
+    let tr = |text: &'static str| -> &'static str { hopecut_pro_ui_egui::i18n::I18N.t(es, text) };
     d.ok("ui.set", json!({"effectsSearch": tr("Gaussian Blur").to_uppercase()}));
     d.frames(3);
     assert!(d.element_ids("effects.item.").contains(&"effects.item.gaussian_blur".to_string()));
@@ -268,7 +268,7 @@ impl Driver {
 }
 
 /// Renders the Trim Monitor and the Keyboard Shortcuts dialog to PNGs for visual review (needs a
-/// GPU): `cargo test -p filmcraft-ui-egui --test it scripted::screenshots -- --ignored`.
+/// GPU): `cargo test -p hopecut-pro-ui-egui --test it scripted::screenshots -- --ignored`.
 #[test]
 #[ignore]
 fn screenshots() {

@@ -6,12 +6,12 @@
 //! Automation keys are `transcriptExport.format`, `transcriptExport.timecodes`,
 //! `transcriptExport.speakers`, `transcriptExport.ok` and `transcriptExport.cancel`.
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::command_forms::{self, Accepted, FormOwner};
-use craft::host::{Host, PickRequest};
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use filmcraft_engine::transcript_export::Format;
+use webyt::host::{Host, PickRequest};
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use hopecut_pro_engine::transcript_export::Format;
 use serde_json::{Map, Value, json};
 
 fn format_label(format: Format) -> &'static str {
@@ -23,7 +23,7 @@ fn format_label(format: Format) -> &'static str {
 }
 
 /// Open the hosted, automation-visible format form for `transcript.export`.
-pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context, params: &Value) -> Result<Value, String> {
+pub fn open(app: &mut HopeCutApp, ctx: &egui::Context, params: &Value) -> Result<Value, String> {
     let last = &app.ui.transcript_export;
     let format = params
         .get("format")
@@ -51,7 +51,7 @@ pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context, params: &Value) -> Resu
 }
 
 /// `ui.set {"transcriptExport": {"format"?, "timecodes"?, "speakers"?}}`: the choices the form offers next.
-pub(crate) fn set_from_control(app: &mut FilmcraftApp, patch: &Value) -> Result<(), String> {
+pub(crate) fn set_from_control(app: &mut HopeCutApp, patch: &Value) -> Result<(), String> {
     let mut choices = serde_json::to_value(&app.ui.transcript_export).unwrap_or_default();
     crate::control::merge(&mut choices, patch);
     let choices: crate::state::TranscriptExportChoice = serde_json::from_value(choices).map_err(|e| format!("bad `transcriptExport`: {e}"))?;
@@ -68,7 +68,7 @@ struct Owner {
 }
 
 impl FormOwner for Owner {
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let chosen = fields.text("format").and_then(Format::from_name).unwrap_or(Format::Docx);
         let timecodes = fields.bool("timecodes").unwrap_or(false);
@@ -93,7 +93,7 @@ impl FormOwner for Owner {
             return Accepted::Close;
         }
         // an agent can open another project or sequence while the panel is up
-        let opened = |app: &FilmcraftApp| (app.session.document_epoch, app.session.state.active_sequence);
+        let opened = |app: &HopeCutApp| (app.session.document_epoch, app.session.state.active_sequence);
         let asked = opened(app);
         app.pick_ui(request, move |app, picked| {
             let Some(path) = picked.first_path().map(|p| p.to_string_lossy().into_owned()) else { return };
@@ -107,7 +107,7 @@ impl FormOwner for Owner {
     }
 }
 
-fn export(app: &mut FilmcraftApp, answered: &str, chosen: Format, mut params: Map<String, Value>) {
+fn export(app: &mut HopeCutApp, answered: &str, chosen: Format, mut params: Map<String, Value>) {
     let (path, format) = destination(answered, chosen);
     if path != answered {
         match app.session.services.file_size(&path) {

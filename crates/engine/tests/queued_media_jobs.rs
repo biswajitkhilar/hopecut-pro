@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use filmcraft_engine::Session;
+use hopecut_pro_engine::Session;
 use serde_json::{Value, json};
 
 static STARTED: AtomicUsize = AtomicUsize::new(0);
@@ -31,8 +31,8 @@ fn wait_for(s: &mut Session, ids: &[u64], limit: Duration) -> Vec<Value> {
 
 #[test]
 fn background_jobs_never_start_more_threads_than_cores() {
-    filmcraft_export::register_background_thread_start(count);
-    let dir = filmcraft_testkit::workspace_root().join("target").join("export-tests").join(format!("engine-queued-{}", std::process::id()));
+    hopecut_pro_export::register_background_thread_start(count);
+    let dir = hopecut_pro_testkit::workspace_root().join("target").join("export-tests").join(format!("engine-queued-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::default();

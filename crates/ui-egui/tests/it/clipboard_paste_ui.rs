@@ -1,14 +1,14 @@
-//! Paste files and images from the system clipboard (#611): the real `FilmcraftApp` under
+//! Paste files and images from the system clipboard (#611): the real `HopeCutApp` under
 //! `egui_kittest`, with a shared in-memory desktop clipboard.
 
 use std::sync::{Arc, Mutex, mpsc::channel};
 
 use crate::support::{Drive, builder, demo_session, driver, start};
-use craft::platform::clipboard::{Clipboard, ClipboardBackend, ClipboardError, ClipboardImage, Flavor, MemoryClipboard, URI_LIST};
-use craft::ui::runtime::commands::ClipboardHandle;
-use craft::window::system::NoWindows;
-use filmcraft_ui_egui::{
-    FilmcraftApp,
+use webyt::platform::clipboard::{Clipboard, ClipboardBackend, ClipboardError, ClipboardImage, Flavor, MemoryClipboard, URI_LIST};
+use webyt::ui::runtime::commands::ClipboardHandle;
+use webyt::window::system::NoWindows;
+use hopecut_pro_ui_egui::{
+    HopeCutApp,
     framework::{HostServices, install_headless_with},
 };
 use serde_json::json;
@@ -46,7 +46,7 @@ driver! {
 impl Driver {
     /// The demo project saved (in name) in a fresh folder, so pasted images are written there.
     fn demo(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("filmcraft-clipboard-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hopecut-pro-clipboard-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut session = demo_session();
@@ -56,7 +56,7 @@ impl Driver {
         let services = HostServices { clipboard: Clipboard::new(SharedClipboard(clipboard.clone())), ..HostServices::headless() };
         let harness = builder().build_eframe(move |cc| {
             install_headless_with(&cc.egui_ctx, Arc::new(NoWindows), services);
-            FilmcraftApp::new(session, &cc.egui_ctx).with_control(rx)
+            HopeCutApp::new(session, &cc.egui_ctx).with_control(rx)
         });
         start(Driver { harness, tx, dir, clipboard })
     }
@@ -203,7 +203,7 @@ fn paste_image_event_writes_straight_alpha_rgba() {
     assert_eq!(decoded.get_pixel(1, 1).0, [255, 0, 0, 128]);
 }
 
-/// With nothing but clips copied in FilmCraft, Ctrl+V pastes the clips as before, also when the
+/// With nothing but clips copied in HopeCUT Pro, Ctrl+V pastes the clips as before, also when the
 /// system clipboard holds no text at all. A plain V press and release (the Selection tool) pastes
 /// nothing and doesn't read the clipboard.
 #[test]

@@ -1,6 +1,6 @@
 [package]
-name = "filmcraft-engine"
-description = "FilmCraft engine façade: session, command registry, history, media pool"
+name = "hopecut-pro-engine"
+description = "HopeCUT Pro engine façade: session, command registry, history, media pool"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,49 +12,49 @@ workspace = true
 [features]
 default = []
 # Speech-to-text with Whisper (candle, CPU). Off by default and in wasm builds.
-whisper = ["craft-asr/candle"]
+whisper = ["webyt-asr/candle"]
 # Speech-model downloads over HTTPS.
-speech-download = ["craft-asr/download"]
+speech-download = ["webyt-asr/download"]
 # Natural voices for Text to Speech: Kokoro-82M on candle (CPU) and their download.
-neural-voices = ["filmcraft-tts/kokoro", "filmcraft-tts/download", "speech-download"]
+neural-voices = ["hopecut-pro-tts/kokoro", "hopecut-pro-tts/download", "speech-download"]
 # Rotoscope (SAM 2.1 Large on ONNX Runtime, DirectML first + CPU fallback) and its model
 # download. Off by default and in wasm builds, like neural-voices.
-roto = ["filmcraft-roto/ort", "filmcraft-roto/download"]
+roto = ["hopecut-pro-roto/ort", "hopecut-pro-roto/download"]
 
 [dependencies]
 # `control`: the agent settings saved in the preferences (`integrations`); no UI and no network, every target.
-craft = { workspace = true, features = ["keymap", "control"] }
-filmcraft-time = { workspace = true }
-filmcraft-geom = { workspace = true }
-filmcraft-color = { workspace = true }
-filmcraft-frame = { workspace = true }
-filmcraft-media = { workspace = true }
-craft-media = { workspace = true, features = ["mxf", "serde"] }
-filmcraft-codecs = { workspace = true }
-filmcraft-project = { workspace = true }
-filmcraft-edit = { workspace = true }
-filmcraft-render = { workspace = true }
-filmcraft-scopes = { workspace = true }
-filmcraft-text = { workspace = true }
-filmcraft-audio-dsp = { workspace = true }
-filmcraft-export = { workspace = true }
-filmcraft-format = { workspace = true }
-filmcraft-interchange = { workspace = true }
-filmcraft-captions = { workspace = true }
-craft-asr = { workspace = true }
-filmcraft-tts = { workspace = true }
-filmcraft-roto = { workspace = true }
+webyt = { workspace = true, features = ["keymap", "control"] }
+hopecut-pro-time = { workspace = true }
+hopecut-pro-geom = { workspace = true }
+hopecut-pro-color = { workspace = true }
+hopecut-pro-frame = { workspace = true }
+hopecut-pro-media = { workspace = true }
+webyt-media = { workspace = true, features = ["mxf", "serde"] }
+hopecut-pro-codecs = { workspace = true }
+hopecut-pro-project = { workspace = true }
+hopecut-pro-edit = { workspace = true }
+hopecut-pro-render = { workspace = true }
+hopecut-pro-scopes = { workspace = true }
+hopecut-pro-text = { workspace = true }
+hopecut-pro-audio-dsp = { workspace = true }
+hopecut-pro-export = { workspace = true }
+hopecut-pro-format = { workspace = true }
+hopecut-pro-interchange = { workspace = true }
+hopecut-pro-captions = { workspace = true }
+webyt-asr = { workspace = true }
+hopecut-pro-tts = { workspace = true }
+hopecut-pro-roto = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 roxmltree = { workspace = true }
 chrono = { workspace = true }
-craft-docpath = { workspace = true }
-craft-docx = { workspace = true }
-craft-wordmodel = { workspace = true }
-craft-xml = { workspace = true }
-craft-zip = { workspace = true }
+webyt-docpath = { workspace = true }
+webyt-docx = { workspace = true }
+webyt-wordmodel = { workspace = true }
+webyt-xml = { workspace = true }
+webyt-zip = { workspace = true }
 web-time = "1"
 image = { version = "0.25", default-features = false, features = ["png", "gif"] }
 
@@ -62,11 +62,11 @@ image = { version = "0.25", default-features = false, features = ["png", "gif"] 
 dirs = "7"
 
 [dev-dependencies]
-filmcraft-testkit = { workspace = true }
+hopecut-pro-testkit = { workspace = true }
 tempfile = "3"
-filmcraft-audio-dsp = { workspace = true, features = ["test-util"] }
+hopecut-pro-audio-dsp = { workspace = true, features = ["test-util"] }
 rayon = { workspace = true }
-filmcraft-dng = { workspace = true, features = ["writer"] }
-filmcraft-isobmff = { workspace = true }
+hopecut-pro-dng = { workspace = true, features = ["writer"] }
+hopecut-pro-isobmff = { workspace = true }
 # Matroska files with a Dolby Vision configuration for the Dolby Vision tests
-filmcraft-matroska = { workspace = true }
+hopecut-pro-matroska = { workspace = true }

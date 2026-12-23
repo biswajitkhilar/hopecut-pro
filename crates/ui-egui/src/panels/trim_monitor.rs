@@ -1,21 +1,21 @@
 //! Hosts the two pictures and controls for the selected trim edit points.
 
-use craft::timeline::TrimKind as MonitorKind;
-use craft::timeline::ui::{DragEvent, TrimButton, TrimMonitor, TrimPicture, TrimSide};
+use webyt::timeline::TrimKind as MonitorKind;
+use webyt::timeline::ui::{DragEvent, TrimButton, TrimMonitor, TrimPicture, TrimSide};
 use egui::{Rect, TextureId, Vec2, vec2};
-use filmcraft_time::{Tick, TimeDisplay, format_time};
+use hopecut_pro_time::{Tick, TimeDisplay, format_time};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Target};
 
 /// True when J/K/L/Space should drive trim mode instead of normal playback.
-pub fn trim_mode(app: &FilmcraftApp) -> bool {
+pub fn trim_mode(app: &HopeCutApp) -> bool {
     !app.session.state.edit_points.is_empty() && app.ui.focused != crate::dock::PanelKind::Source
 }
 
 /// Advance dynamic trimming / loop playback to a monotonic host time.
-pub fn advance_at(app: &mut FilmcraftApp, clock: f64) {
+pub fn advance_at(app: &mut HopeCutApp, clock: f64) {
     if !app.session.trim_play.active() {
         return;
     }
@@ -25,7 +25,7 @@ pub fn advance_at(app: &mut FilmcraftApp, clock: f64) {
 }
 
 /// Route a transport command in trim mode (J/K/L/Space/Shift+K). `None` = not handled.
-pub fn route_transport(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str) -> Option<Result<Value, String>> {
+pub fn route_transport(app: &mut HopeCutApp, ctx: &egui::Context, id: &str) -> Option<Result<Value, String>> {
     let _ = ctx;
     let clock = app.now();
     let trimming = trim_mode(app);
@@ -47,8 +47,8 @@ const VIEW_OUTGOING: u32 = 1;
 const VIEW_INCOMING: u32 = 2;
 
 /// Request one side in its own frame-server view; a nearby frame stands in while decoding.
-pub(crate) fn picture(app: &mut FilmcraftApp, ctx: &egui::Context, display_size: Vec2, side: &Value, tex_name: &str, view: u32) -> Option<(TextureId, Vec2)> {
-    let item = filmcraft_project::ItemId(side["item"].as_u64().unwrap_or(0));
+pub(crate) fn picture(app: &mut HopeCutApp, ctx: &egui::Context, display_size: Vec2, side: &Value, tex_name: &str, view: u32) -> Option<(TextureId, Vec2)> {
+    let item = hopecut_pro_project::ItemId(side["item"].as_u64().unwrap_or(0));
     // a subclip shows the picture and frames of the media its chain of subclips ends in
     let size = app.session.project.source_size(item).unwrap_or((0, 0));
     if size.0 == 0 || size.1 == 0 || !side["video"].as_bool().unwrap_or(false) {
@@ -79,8 +79,8 @@ pub(crate) fn shift_text(frames: i64) -> String {
 }
 
 /// Show the trim monitor in the Program monitor's rectangle.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
-    let info = filmcraft_engine::trim::monitor_info(&app.session);
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
+    let info = hopecut_pro_engine::trim::monitor_info(&app.session);
     let Some(seq) = app.session.active_sequence() else { return };
     let (rate, df, display) = (seq.settings.frame_rate, seq.settings.drop_frame, seq.settings.display);
     // A gap's side is a black box of the sequence's frame, as production draws it.
@@ -185,8 +185,8 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     }
 }
 
-fn drag_trim(app: &mut FilmcraftApp, which: &str, frames: i64) {
-    use filmcraft_engine::trim::{TrimKind, sides};
+fn drag_trim(app: &mut HopeCutApp, which: &str, frames: i64) {
+    use hopecut_pro_engine::trim::{TrimKind, sides};
     let Some(seq) = app.session.active_sequence() else { return };
     let Some(ep) = app.session.state.edit_points.first().copied() else { return };
     let (out_c, in_c) = sides(seq, &ep);

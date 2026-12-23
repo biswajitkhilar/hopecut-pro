@@ -28,7 +28,7 @@ pub struct Interpretation {
     pub invert_alpha: bool,
     /// Color Management ▸ override the colour space detected from the file's metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color_space: Option<filmcraft_color::ColorSpace>,
+    pub color_space: Option<hopecut_pro_color::ColorSpace>,
     /// Modify ▸ Audio Channels: how the source channels map to the audio clips made when the item
     /// is edited into a sequence. None = one stereo clip of the first two channels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -36,7 +36,7 @@ pub struct Interpretation {
     /// Clip ▸ Source Settings… for camera raw footage (DNG stills, CinemaDNG folders and MXF):
     /// how the raw pictures are developed. None = as the file says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub raw: Option<filmcraft_media::raw::RawSettings>,
+    pub raw: Option<hopecut_pro_media::raw::RawSettings>,
 }
 
 /// Modify ▸ Audio Channels: the clip channel format and, per audio clip, the source channels it
@@ -86,7 +86,7 @@ pub struct MediaClip {
     /// checks a candidate against it. None for generators and projects from older builds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identity: Option<MediaIdentity>,
-    /// The item's record of its original: the last read FilmCraft made of its file, whole (at
+    /// The item's record of its original: the last read HopeCUT Pro made of its file, whole (at
     /// import, a relink, the media watcher reading a changed file again, and, for an item with a
     /// proxy, opening the project where its record no longer describes the file). None for
     /// generators, and for projects from older builds until a read of this build.
@@ -449,11 +449,11 @@ impl ProjectItem {
     pub fn type_label(&self) -> &'static str {
         match &self.kind {
             ItemKind::Media(m) => match m.info.kind {
-                filmcraft_media::MediaKind::Movie => "Movie",
-                filmcraft_media::MediaKind::AudioOnly => "Audio",
-                filmcraft_media::MediaKind::Still => "Still Image",
-                filmcraft_media::MediaKind::ImageSequence => "Image Sequence",
-                filmcraft_media::MediaKind::Synthetic => "Synthetic",
+                hopecut_pro_media::MediaKind::Movie => "Movie",
+                hopecut_pro_media::MediaKind::AudioOnly => "Audio",
+                hopecut_pro_media::MediaKind::Still => "Still Image",
+                hopecut_pro_media::MediaKind::ImageSequence => "Image Sequence",
+                hopecut_pro_media::MediaKind::Synthetic => "Synthetic",
             },
             ItemKind::Sequence(s) if s.multicam.is_some() => "Multi-Camera Source Sequence",
             ItemKind::Sequence(s) if s.merged.is_some() => "Merged Clip",

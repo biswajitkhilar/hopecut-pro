@@ -1,6 +1,6 @@
 //! Playing a selected candle and timing its rows against the Source monitor.
 
-use super::{FilmcraftApp, ItemId, PanelKind, Value, document, json, practice, recovery, take_by_id};
+use super::{HopeCutApp, ItemId, PanelKind, Value, document, json, practice, recovery, take_by_id};
 use crate::menus::invoke_command;
 
 /// A Play or Record pass: the take it plays, its source and the Source run it started.
@@ -24,7 +24,7 @@ impl Screening {
 }
 
 /// The pass still running: Source plays the run it started, on its source, and its take still plays that source.
-pub(crate) fn active_screening(app: &FilmcraftApp) -> Option<Screening> {
+pub(crate) fn active_screening(app: &HopeCutApp) -> Option<Screening> {
     let pass = app.ui.script.screening?;
     // A Help take plays in Help's private Source monitor.
     let monitor = practice::visible_source(app);
@@ -40,7 +40,7 @@ pub(crate) fn active_screening(app: &FilmcraftApp) -> Option<Screening> {
 
 /// `script.playTake` and `script.recordMarks`: start the selected take's pass, switch a running one between playing and
 /// recording, or stop it; a pass on another candle hands over to the selected one.
-pub(crate) fn toggle_screening(app: &mut FilmcraftApp, ctx: &egui::Context, recording: bool) -> Result<Value, String> {
+pub(crate) fn toggle_screening(app: &mut HopeCutApp, ctx: &egui::Context, recording: bool) -> Result<Value, String> {
     let selected = app.ui.script.selected_take;
     if active_screening(app).is_some_and(|pass| selected != Some(pass.take)) {
         // Play or Record on a different candle hands the pass over to that take.

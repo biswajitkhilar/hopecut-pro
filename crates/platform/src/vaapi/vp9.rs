@@ -5,8 +5,8 @@
 
 use std::collections::BTreeSet;
 
-use filmcraft_bitstream::BitReader;
-use filmcraft_codecs::{CodecError, DecodedFrame, Result};
+use hopecut_pro_bitstream::BitReader;
+use hopecut_pro_codecs::{CodecError, DecodedFrame, Result};
 
 use super::Accel;
 use super::ffi::{self, VAPictureParameterBufferVP9, VASegmentParameterVP9, VASliceParameterBufferVP9, VASurfaceID};
@@ -864,7 +864,7 @@ pub(crate) mod tests {
     /// An intra-only (non-shown) frame with `width`x`height`, a zero loop filter, lossless
     /// quantization, no segmentation, one tile and a one-byte compressed header.
     fn intra_only_sample(profile: u8, ten_bit: bool, width: u32, height: u32) -> Vec<u8> {
-        use filmcraft_bitstream::BitWriter;
+        use hopecut_pro_bitstream::BitWriter;
         let mut w = BitWriter::new();
         w.write_bits(2, 2); // frame marker
         w.write_bit(false); // profile low bit
@@ -928,7 +928,7 @@ pub(crate) mod tests {
 
     #[test]
     fn vp9_context_index_is_ignored_on_independent_frames() {
-        use filmcraft_bitstream::BitWriter;
+        use hopecut_pro_bitstream::BitWriter;
         // Every header codes context index 3; only a plain inter frame may use it.
         let parse = |key: bool, intra_only: bool, error_resilient: bool| {
             let mut w = BitWriter::new();
@@ -984,7 +984,7 @@ pub(crate) mod tests {
 
     #[test]
     fn vp9_colour_config_reserved_bit_must_be_zero() {
-        use filmcraft_bitstream::BitWriter;
+        use hopecut_pro_bitstream::BitWriter;
         // Profiles 1 and 3 code a reserved bit after the subsampling flags (6.2.2), in both
         // the RGB and the YUV colour configurations; a set bit is not valid VP9.
         let colour_config = |reserved: bool, rgb: bool, profile: u8| {
@@ -1023,7 +1023,7 @@ pub(crate) mod tests {
 
     #[test]
     fn vp9_profile_3_reserved_bit_must_be_zero() {
-        use filmcraft_bitstream::BitWriter;
+        use hopecut_pro_bitstream::BitWriter;
         // Profile 3 codes a reserved bit after the profile bits (6.2.1).
         let header = |reserved: bool| {
             let mut w = BitWriter::new();

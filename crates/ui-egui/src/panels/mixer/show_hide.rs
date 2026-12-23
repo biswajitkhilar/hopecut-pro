@@ -1,17 +1,17 @@
 //! The Show/Hide Tracks popover of the Audio Track Mixer: it hangs from the mixer's menu button, and each tick shows or
 //! hides a strip at once.
 
-use craft::ui::buttons::Button;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::layout_components::Row;
-use craft::ui::popover::Popover;
+use webyt::ui::buttons::Button;
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::layout_components::Row;
+use webyt::ui::popover::Popover;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Shows the mixer and opens its track visibility popover.
-pub(crate) fn open(app: &mut FilmcraftApp) -> Value {
+pub(crate) fn open(app: &mut HopeCutApp) -> Value {
     app.show_panel(crate::dock::PanelKind::AudioTrackMixer);
     app.ui.mixer_show_hide_open = true;
     // `dialog` as the command replied before it became a popover, for clients that read it
@@ -19,7 +19,7 @@ pub(crate) fn open(app: &mut FilmcraftApp) -> Value {
 }
 
 /// The popover, hanging from `opener` (the mixer's menu button) while it is open.
-pub(crate) fn popover(app: &mut FilmcraftApp, ui: &mut egui::Ui, opener: &egui::Response) {
+pub(crate) fn popover(app: &mut HopeCutApp, ui: &mut egui::Ui, opener: &egui::Response) {
     if !app.ui.mixer_show_hide_open {
         return;
     }
@@ -30,7 +30,7 @@ pub(crate) fn popover(app: &mut FilmcraftApp, ui: &mut egui::Ui, opener: &egui::
             seq.audio_tracks
                 .iter()
                 .chain(&seq.submix_tracks)
-                .map(|track| (track.id.0, filmcraft_engine::mixer::strip_label(seq, track.id), track.name.clone()))
+                .map(|track| (track.id.0, hopecut_pro_engine::mixer::strip_label(seq, track.id), track.name.clone()))
                 .collect()
         })
         .unwrap_or_default();

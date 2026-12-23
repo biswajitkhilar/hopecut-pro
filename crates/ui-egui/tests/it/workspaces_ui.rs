@@ -3,15 +3,15 @@
 //! it, rename and delete in the Edit Workspaces dialog, and the saved workspaces (and the one in use)
 //! surviving a restart through `workspaces.json` in the data directory.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write
 //! `workspaces-*.png`.
 
 use std::path::{Path, PathBuf};
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, save_snapshot, with_snapshots};
-use filmcraft_engine::Session;
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::dock::PanelKind;
+use hopecut_pro_engine::Session;
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::dock::PanelKind;
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -60,7 +60,7 @@ impl Driver {
 }
 
 fn data_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("filmcraft-workspaces-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("hopecut-pro-workspaces-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -403,7 +403,7 @@ fn closing_before_the_first_frame_keeps_the_remembered_layout() {
 
     let mut session = Session::default();
     session.prefs_path = Some(data.join("preferences.json"));
-    FilmcraftApp::new(session, &egui::Context::default()).remember_layout();
+    HopeCutApp::new(session, &egui::Context::default()).remember_layout();
     assert_eq!(saved_file(&data), before);
     let _ = std::fs::remove_dir_all(&data);
 }
@@ -519,7 +519,7 @@ fn the_header_workspace_menu_saves_resets_and_opens_the_dialogs() {
 /// on a built-in writes an override that `workspaces.json` holds as a saved entry named like it.
 #[test]
 fn an_until_saved_edit_survives_a_switch_only_when_saved() {
-    use filmcraft_ui_egui::dock::{WorkspacePrefs, builtin_set};
+    use hopecut_pro_ui_egui::dock::{WorkspacePrefs, builtin_set};
     let data = data_dir("until-saved");
     let mut d = Driver::launch(&data);
     d.ok("ui.panel.close", json!({"panel": "Metadata"}));
@@ -572,7 +572,7 @@ fn an_unreadable_saved_workspace_survives_the_app_saving() {
 /// (`captions-and-graphics`) opens as itself, with its own remembered layout.
 #[test]
 fn a_saved_name_like_a_builtin_id_opens_its_own_workspace() {
-    use filmcraft_ui_egui::dock::{SavedWorkspace, WorkspacePrefs, builtin_set, workspace};
+    use hopecut_pro_ui_egui::dock::{SavedWorkspace, WorkspacePrefs, builtin_set, workspace};
     let name = "captions-and-graphics";
     let own = SavedWorkspace::new(name, &workspace("Editing")).unwrap();
     let prefs = WorkspacePrefs { saved: vec![own.clone()], current: name.into(), last: Some(own), ..WorkspacePrefs::default() };

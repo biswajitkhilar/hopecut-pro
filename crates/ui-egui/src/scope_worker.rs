@@ -55,7 +55,7 @@ impl ScopeWorker {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let sh = shared.clone();
-            if let Err(e) = std::thread::Builder::new().name("filmcraft-scopes".into()).spawn(move || run(&sh)) {
+            if let Err(e) = std::thread::Builder::new().name("hopecut-pro-scopes".into()).spawn(move || run(&sh)) {
                 log::error!("scopes: no worker thread ({e}); scopes are computed in the UI pass");
             }
         }
@@ -239,7 +239,7 @@ mod tests {
         let ctx = egui::Context::default();
         w.submit(&ctx, "sig", 1, || Some(Arc::new(std::thread::current().name().map(str::to_string)) as Done));
         let d = wait(&w, "sig", 1).expect("result");
-        assert_eq!(d.downcast_ref::<Option<String>>(), Some(&Some("filmcraft-scopes".to_string())));
+        assert_eq!(d.downcast_ref::<Option<String>>(), Some(&Some("hopecut-pro-scopes".to_string())));
     }
 
     #[test]

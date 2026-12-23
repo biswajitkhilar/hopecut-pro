@@ -1,6 +1,6 @@
 # Transcripts and text-based editing
 
-FilmCraft's Text panel ▸ **Transcript** tab shows the dialogue of the open sequence as text. Select
+HopeCUT Pro's Text panel ▸ **Transcript** tab shows the dialogue of the open sequence as text. Select
 words to mark In/Out, then extract or lift them; remove filler words and long pauses in one step;
 turn the transcript into captions. Every action is an engine command (`transcript.*`), so the CLI,
 the control channel and MCP agents can do the same.
@@ -11,7 +11,7 @@ the control channel and MCP agents can do the same.
   schema v9). It lists **words** with media-time bounds (`Tick`s), an optional speaker index and a
   confidence, plus the speaker names and the language. Because the times are media time, the
   transcript stays valid however the clip is trimmed, moved, sped up or reused.
-- The **sequence transcript** is derived, never stored (`filmcraft_edit::transcript::sequence_words`):
+- The **sequence transcript** is derived, never stored (`hopecut_pro_edit::transcript::sequence_words`):
   audio tracks are read top first; a word is heard through the first enabled clip whose range
   covers the word's midpoint (duplicates of the same dialogue on lower tracks read once); disabled,
   reversed and frame-hold clips contribute nothing. A clip of a subclip reads the transcript of the
@@ -79,10 +79,10 @@ the word and starts the next one after the pause, and silence at the edges is tr
 what `transcript.removePauses` and the extract / lift cuts see. Speakers are labelled by
 clustering per-chunk MFCC statistics (`craft_asr::transcribe::diarize`); no model is involved.
 
-Both are **features**: on by default in the `filmcraft` and `filmcraft-cli` apps, so release
+Both are **features**: on by default in the `hopecut-pro` and `hopecut-pro-cli` apps, so release
 builds can transcribe (G19), off by default in the library crates and never built for the web:
 
-- `whisper` (on `filmcraft-engine`, and the `filmcraft` / `filmcraft-cli` apps, where it is on by
+- `whisper` (on `hopecut-pro-engine`, and the `hopecut-pro` / `hopecut-pro-cli` apps, where it is on by
   default and also enables downloads; craft-asr's `candle`): candle inference.
   `--no-default-features` builds the apps without it.
 - `speech-download` (on the engine; craft-asr's `download`): HTTPS model downloads through
@@ -126,20 +126,20 @@ craft-asr's downloader, whose connect, response and read timeouts stop a stalled
 an error instead of hanging. Agents call `transcript.models`, `transcript.downloadModel` and
 `transcript.removeModel` themselves (`wait` defaults to true).
 
-**Licences (G19).** FilmCraft discloses the terms each publisher states and links them; the
+**Licences (G19).** HopeCUT Pro discloses the terms each publisher states and links them; the
 person reads them and decides. OpenAI states MIT for the Whisper code and weights; the safetensors
 files in OpenAI's Hugging Face repositories are labelled Apache-2.0. The notice and
 `transcript.models` (`licences`) list both. The inference code is ours on candle (MIT OR
 Apache-2.0), and nothing model-derived is shipped in the app.
 
 The catalogue is craft-asr's (`craft_asr::transcribe::models`); the licence labels are an interim
-FilmCraft table (`crates/engine/src/speech_models.rs`) until craft-asr carries them. The
+HopeCUT Pro table (`crates/engine/src/speech_models.rs`) until craft-asr carries them. The
 upgrade is the shared AI layer in storytold/craft-ai-integrations: a person chooses a speech model
 once under `audio.transcribe`, downloads go through its guarded resolver, and model folders are
 shared between Craft apps.
 
 Models are downloaded into
-`<data dir>/models/<id>/` (see `filmcraft_engine::autosave::default_data_dir`), each file pinned to a
+`<data dir>/models/<id>/` (see `hopecut_pro_engine::autosave::default_data_dir`), each file pinned to a
 revision of OpenAI's Hugging Face repositories and checked against its SHA-256:
 
 | Id | Languages | Licence |

@@ -1,16 +1,16 @@
 //! The `PropertyRows` rows of the Effect Controls panel.
 
-use craft::timeline::ui::RowEvent;
-use craft::timeline::ui::{NavigatorState, PropertyRowInfo, PropertyRowsOutput, RowKey, RowKind};
-use craft::ui::contract::CollectionEvent;
-use filmcraft_project::{ClipId, ParamValue, TrackItem, TrackKind};
-use filmcraft_time::Tick;
+use webyt::timeline::ui::RowEvent;
+use webyt::timeline::ui::{NavigatorState, PropertyRowInfo, PropertyRowsOutput, RowKey, RowKind};
+use webyt::ui::contract::CollectionEvent;
+use hopecut_pro_project::{ClipId, ParamValue, TrackItem, TrackKind};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 use std::hash::{Hash, Hasher};
 
 use super::ParamAt;
 use super::keys::LaneKeys;
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// What a row's cells show.
 #[derive(Clone, Debug, Hash, PartialEq)]
@@ -54,7 +54,7 @@ pub(crate) struct RowsBuild {
 }
 
 /// Adds the group row of every effect of `it` and the rows of its parameters to `b`.
-pub(crate) fn effect_rows(app: &mut FilmcraftApp, b: &mut RowsBuild, clip: ClipId, it: &TrackItem, mt: Tick) {
+pub(crate) fn effect_rows(app: &mut HopeCutApp, b: &mut RowsBuild, clip: ClipId, it: &TrackItem, mt: Tick) {
     let mut order: Vec<usize> = (0..it.effects.len()).collect();
     order.sort_by_key(|i| !it.effects[*i].def().is_some_and(|d| d.intrinsic));
     let mut after_fixed = false;
@@ -123,7 +123,7 @@ fn group_key(clip: ClipId, idx: usize, group: &str) -> String {
 }
 
 /// Keep the visible property name first, including when the group heading has scrolled away.
-pub(super) fn param_label(pd: &filmcraft_project::ParamDef) -> String {
+pub(super) fn param_label(pd: &hopecut_pro_project::ParamDef) -> String {
     let label = crate::i18n::t(pd.label);
     match pd.group {
         Some(group) => format!("{label} ({})", crate::i18n::t(group)),
@@ -132,7 +132,7 @@ pub(super) fn param_label(pd: &filmcraft_project::ParamDef) -> String {
 }
 
 /// Adds the row of parameter `at` to `b`.
-pub(crate) fn param_row(app: &mut FilmcraftApp, b: &mut RowsBuild, at: ParamAt<'_>, mt: Tick) {
+pub(crate) fn param_row(app: &mut HopeCutApp, b: &mut RowsBuild, at: ParamAt<'_>, mt: Tick) {
     let ParamAt { clip, it, idx, e, mask, pd } = at;
     let param = match mask {
         Some(m) => e.masks.get(m).and_then(|m| m.param(pd.id)),
@@ -156,7 +156,7 @@ pub(crate) fn param_row(app: &mut FilmcraftApp, b: &mut RowsBuild, at: ParamAt<'
     )
     .depth(if pd.group.is_some() { 2 } else { 1 })
     .enabled(enabled)
-    .bounds(craft::timeline::time::TimeRange::new(craft::timeline::time::Tick(it.start.0), craft::timeline::time::Tick(it.duration.0)))
+    .bounds(webyt::timeline::time::TimeRange::new(webyt::timeline::time::Tick(it.start.0), webyt::timeline::time::Tick(it.duration.0)))
     .automation_key(format!("effectControls.{}.{pkey}", e.effect));
     b.infos.push(row);
     b.content.push(content);
@@ -182,9 +182,9 @@ pub(crate) fn graph_key(clip: ClipId, idx: usize, pid: &str) -> String {
 }
 
 /// Shows the control for opening an effect's custom editor.
-pub(crate) fn custom_setup_row(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, idx: usize, effect: &str) {
-    use craft::ui::buttons::Button;
-    use craft::ui::contract::{Props as _, Show as _};
+pub(crate) fn custom_setup_row(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, idx: usize, effect: &str) {
+    use webyt::ui::buttons::Button;
+    use webyt::ui::contract::{Props as _, Show as _};
 
     if Button::new(tl!("Edit…")).automation_key(format!("effectControls.effect.{effect}.edit")).show(ui).clicked() {
         crate::panels::audio_fx_editor::open(app, ui.ctx(), crate::panels::audio_fx_editor::FxTarget::Clip { clip: clip.0, index: idx });
@@ -192,9 +192,9 @@ pub(crate) fn custom_setup_row(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: 
 }
 
 /// Shows the menu requested for an effect group in the collection.
-pub(crate) fn effect_menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, out: &PropertyRowsOutput, build: &RowsBuild) {
-    use craft::ui::contract::{Props as _, Show as _, ShowContainer as _};
-    use craft::ui::menu::{Menu, MenuItem};
+pub(crate) fn effect_menu(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, out: &PropertyRowsOutput, build: &RowsBuild) {
+    use webyt::ui::contract::{Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::menu::{Menu, MenuItem};
 
     let Some(request) = &out.items.menu else { return };
     let Some(pos) = build.infos.iter().position(|row| row.key == request.key) else { return };
@@ -256,7 +256,7 @@ pub(crate) fn effect_menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipI
 }
 
 /// Runs the row events of `out` (twirl, gate, stopwatch, navigator, reset) on `clip`.
-pub(crate) fn handle_events(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, out: &PropertyRowsOutput, build: &RowsBuild) {
+pub(crate) fn handle_events(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, out: &PropertyRowsOutput, build: &RowsBuild) {
     effect_menu(app, ui, clip, it, out, build);
     let mt = super::effect_time_now(it, app.session.playhead());
     for event in &out.items.events {
@@ -303,7 +303,7 @@ pub(crate) fn handle_events(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: Cli
                     None
                 }
                 RowEvent::Pressed => {
-                    let selected = app.session.state.selected_mask == Some(filmcraft_engine::masks::MaskSel { clip, effect: *effect, mask: *mask });
+                    let selected = app.session.state.selected_mask == Some(hopecut_pro_engine::masks::MaskSel { clip, effect: *effect, mask: *mask });
                     Some(("masks.select", if selected { json!({"none": true}) } else { json!({"clip": clip.0, "effect": effect, "mask": mask}) }))
                 }
                 _ => None,
@@ -355,25 +355,25 @@ mod tests {
 
     #[test]
     fn old_vr_gradients_keep_inactive_points_visible_and_protect_their_keys() {
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         session.execute("file.openDemoProject", json!({})).unwrap();
         let seq = session.state.active_sequence.unwrap();
         let clip = session.active_sequence().unwrap().video_tracks[0].items[0].id;
         let item = std::sync::Arc::make_mut(&mut session.project).sequence_mut(seq).unwrap().find_item_mut(clip).unwrap().1;
-        let mut old = filmcraft_project::find_effect("vr_color_gradients").unwrap().instance();
+        let mut old = hopecut_pro_project::find_effect("vr_color_gradients").unwrap().instance();
         let start = item.start;
         let mid = item.effect_time_at(start + Tick::from_seconds_f64(0.5));
         old.params.remove("point_count");
-        for ids in &filmcraft_project::effect::VR_GRADIENT_POINTS[3..] {
+        for ids in &hopecut_pro_project::effect::VR_GRADIENT_POINTS[3..] {
             for &id in ids {
                 old.params.remove(id);
             }
         }
         item.effects = vec![old];
         session.execute("timeline.select", json!({"clips": [clip.0]})).unwrap();
-        let mut app = FilmcraftApp::new(session, &egui::Context::default());
+        let mut app = HopeCutApp::new(session, &egui::Context::default());
         app.ui.focused = crate::dock::PanelKind::EffectControls;
-        let enabled = |app: &mut FilmcraftApp, id: &str| {
+        let enabled = |app: &mut HopeCutApp, id: &str| {
             let (_, item, _) = super::super::selected_clips(app).remove(0);
             let mut rows = RowsBuild::default();
             effect_rows(app, &mut rows, clip, &item, Tick::ZERO);
@@ -384,7 +384,7 @@ mod tests {
         assert!(enabled(&mut app, "c3"));
         assert!(!enabled(&mut app, "p4_lon"));
         assert!(app.session.active_sequence().unwrap().find_item(clip).unwrap().1.effects[0].param("point_count").is_none());
-        let count = |app: &mut FilmcraftApp, value: &str| {
+        let count = |app: &mut HopeCutApp, value: &str| {
             app.session.execute("effects.setParam", json!({"clip":clip.0,"effect":0,"param":"point_count","value":value})).unwrap();
         };
         count(&mut app, "8");
@@ -393,7 +393,7 @@ mod tests {
             let params = json!({"clip":clip.0,"effect":0,"param":"p4_lon","value":value,"keyframe":true,"time":time.0});
             app.session.execute("effects.setParam", params).unwrap();
         }
-        let midpoint = |app: &FilmcraftApp| app.session.active_sequence().unwrap().find_item(clip).unwrap().1.effects[0].f64_at("p4_lon", mid);
+        let midpoint = |app: &HopeCutApp| app.session.active_sequence().unwrap().find_item(clip).unwrap().1.effects[0].f64_at("p4_lon", mid);
         count(&mut app, "1");
         assert!(!enabled(&mut app, "p8_lon"));
         assert!(!enabled(&mut app, "c2"));
@@ -417,13 +417,13 @@ mod tests {
 
     #[test]
     fn folding_one_group_keeps_every_other_property_and_its_row_key() {
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         session.execute("file.openDemoProject", json!({})).unwrap();
         let mut item = session.active_sequence().unwrap().video_tracks[0].items[0].clone();
-        let mut app = FilmcraftApp::new(session, &egui::Context::default());
-        for def in filmcraft_project::effect_defs().iter().filter(|d| d.params.iter().any(|p| p.group.is_some())) {
+        let mut app = HopeCutApp::new(session, &egui::Context::default());
+        for def in hopecut_pro_project::effect_defs().iter().filter(|d| d.params.iter().any(|p| p.group.is_some())) {
             item.effects = vec![def.instance()];
-            let build = |app: &mut FilmcraftApp| {
+            let build = |app: &mut HopeCutApp| {
                 let mut rows = RowsBuild::default();
                 effect_rows(app, &mut rows, item.id, &item, Tick::ZERO);
                 rows

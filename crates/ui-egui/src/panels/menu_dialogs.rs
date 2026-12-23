@@ -1,16 +1,16 @@
 //! Hosted forms for menu commands.
 
-use craft::ui::contract::{Bind, Props as _, Show as _};
-use craft::ui::display::{Divider, Shade, Text};
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::value_drag::SliderScale;
-use filmcraft_engine::panels::LOG_FIELDS;
-use filmcraft_project::{FindOp, Label, find::COLUMNS};
+use webyt::ui::contract::{Bind, Props as _, Show as _};
+use webyt::ui::display::{Divider, Shade, Text};
+use webyt::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::env::UnitKind;
+use webyt::ui::value_drag::SliderScale;
+use hopecut_pro_engine::panels::LOG_FIELDS;
+use hopecut_pro_project::{FindOp, Label, find::COLUMNS};
 use serde_json::{Value, json};
 
 use super::command_forms::{self, Accepted, FormOwner};
-use crate::{FilmcraftApp, dock::PanelKind};
+use crate::{HopeCutApp, dock::PanelKind};
 
 /// Dialog title, automation prefix and OK button text of a command's dialog.
 pub(crate) fn meta(command: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -61,7 +61,7 @@ fn dialog_command(id: &str) -> Option<&'static str> {
 }
 
 /// Open a menu dialog for an invocation without parameters.
-pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value, dialogs: bool) -> Option<Result<Value, String>> {
+pub fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value, dialogs: bool) -> Option<Result<Value, String>> {
     let bin = if id == "file.newColorMatte" { super::project::bin_only(params) } else { None };
     if !dialogs || !(params.as_object().is_none_or(|m| m.is_empty()) || bin.is_some()) {
         return None;
@@ -105,7 +105,7 @@ pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Val
                 continue;
             }
             if k == "color" {
-                let c = v.as_str().and_then(filmcraft_color::parse_hex).unwrap_or([0.0, 0.0, 0.0, 1.0]);
+                let c = v.as_str().and_then(hopecut_pro_color::parse_hex).unwrap_or([0.0, 0.0, 0.0, 1.0]);
                 fields.set(k, FieldValue::Color([c[0], c[1], c[2]]));
             } else if let Ok(value) = serde_json::from_value::<FieldValue>(v.clone()) {
                 fields.set(k, value);
@@ -131,7 +131,7 @@ pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Val
     Some(command_forms::open(app, ctx, form, Box::new(MenuForm { command: cmd, carried: values })))
 }
 
-fn defaults(app: &mut FilmcraftApp, cmd: &str, bin: Option<Option<u64>>) -> Result<(Value, Value), String> {
+fn defaults(app: &mut HopeCutApp, cmd: &str, bin: Option<Option<u64>>) -> Result<(Value, Value), String> {
     let shown_bin = bin.unwrap_or_else(|| super::project::shown_bin(app));
     let colors = if cmd == "edit.find" { marker_colors(app) } else { vec![] };
     let s = &mut app.session;
@@ -160,7 +160,7 @@ fn defaults(app: &mut FilmcraftApp, cmd: &str, bin: Option<Option<u64>>) -> Resu
             if let Some(it) = s.state.project_selection.first().copied().and_then(|i| s.project.item(i)) {
                 p["item"] = json!(it.id.0);
                 p["mediaName"] = json!(it.name);
-                for (k, key) in filmcraft_engine::project_tools::OFFLINE_FIELDS {
+                for (k, key) in hopecut_pro_engine::project_tools::OFFLINE_FIELDS {
                     p[k] = json!(it.metadata.get(key).cloned().unwrap_or_default());
                 }
             }
@@ -182,7 +182,7 @@ fn defaults(app: &mut FilmcraftApp, cmd: &str, bin: Option<Option<u64>>) -> Resu
                 .map(|id| {
                     s.project
                         .item(*id)
-                        .filter(|it| matches!(it.kind, filmcraft_project::ItemKind::Media(_) | filmcraft_project::ItemKind::Subclip { .. }))
+                        .filter(|it| matches!(it.kind, hopecut_pro_project::ItemKind::Media(_) | hopecut_pro_project::ItemKind::Subclip { .. }))
                         .ok_or_else(|| tl!("Select only media clips or subclips in Project.").to_string())
                 })
                 .collect::<Result<Vec<_>, _>>()?;
@@ -220,8 +220,8 @@ fn defaults(app: &mut FilmcraftApp, cmd: &str, bin: Option<Option<u64>>) -> Resu
         "project.matteColor" => {
             let matte = match s.state.project_selection.as_slice() {
                 [id] => s.project.item(*id).and_then(|it| match &it.kind {
-                    filmcraft_engine::project::ItemKind::Media(m) => match &m.media {
-                        filmcraft_engine::project::MediaRef::Generator(filmcraft_media::Generator::ColorMatte { color }) => Some((it.id, *color)),
+                    hopecut_pro_engine::project::ItemKind::Media(m) => match &m.media {
+                        hopecut_pro_engine::project::MediaRef::Generator(hopecut_pro_media::Generator::ColorMatte { color }) => Some((it.id, *color)),
                         _ => None,
                     },
                     _ => None,
@@ -229,7 +229,7 @@ fn defaults(app: &mut FilmcraftApp, cmd: &str, bin: Option<Option<u64>>) -> Resu
                 _ => None,
             };
             let (id, color) = matte.ok_or("select one Color Matte")?;
-            (json!({"item":id.0,"color":filmcraft_color::to_hex(color)}), Value::Null)
+            (json!({"item":id.0,"color":hopecut_pro_color::to_hex(color)}), Value::Null)
         }
         _ => (json!({}), Value::Null),
     })
@@ -284,7 +284,7 @@ fn source_settings_rows(info: &Value) -> Vec<Param> {
         choice("demosaic", tl!("Demosaic"), &[("high", tl!("High (gradient-corrected)")), ("fast", tl!("Fast (bilinear)"))], true),
         Param::read_only_text("outputNote", "", tl!("Output color space: scene-linear Rec. 709")).full_width(),
         Param::custom("reset", "", move |ui, fields, _| {
-            let out = craft::ui::buttons::Button::new(tl!("Reset to As Shot")).automation_key("sourceSettings.reset").show(ui);
+            let out = webyt::ui::buttons::Button::new(tl!("Reset to As Shot")).automation_key("sourceSettings.reset").show(ui);
             if out.clicks > 0 {
                 fields.set("whiteBalance", "asShot");
                 fields.set("exposure", 0.0);
@@ -304,10 +304,10 @@ fn source_settings_rows(info: &Value) -> Vec<Param> {
 }
 
 /// The project's custom metadata columns, which Find and Create Search Bin search beside the built-in ones (#2535).
-fn custom_columns(s: &filmcraft_engine::Session) -> Value {
-    let custom: Vec<String> = filmcraft_engine::project_panel::all_columns(&s.project)
+fn custom_columns(s: &hopecut_pro_engine::Session) -> Value {
+    let custom: Vec<String> = hopecut_pro_engine::project_panel::all_columns(&s.project)
         .into_iter()
-        .filter(|c| !filmcraft_engine::project_panel::BUILTIN_COLUMNS.contains(&c.as_str()))
+        .filter(|c| !hopecut_pro_engine::project_panel::BUILTIN_COLUMNS.contains(&c.as_str()))
         .collect();
     json!({ "columns": custom })
 }
@@ -472,7 +472,7 @@ fn params_for(cmd: &str, info: &Value, fields: &DialogFields) -> Vec<Param> {
             let c = fields.color("color").unwrap_or([0.0; 3]);
             let mut rows = vec![
                 Param::new("color", tl!("Color"), ParamKind::color(Some(c))),
-                Param::read_only_text("hex", "", filmcraft_color::to_hex([c[0], c[1], c[2], 1.0])).beside_previous(),
+                Param::read_only_text("hex", "", hopecut_pro_color::to_hex([c[0], c[1], c[2], 1.0])).beside_previous(),
             ];
             if cmd == "file.newColorMatte" {
                 rows.extend([
@@ -491,9 +491,9 @@ fn params_for(cmd: &str, info: &Value, fields: &DialogFields) -> Vec<Param> {
 
 /// The Find dialog's marker colour choices, as `[value, label]` pairs: any colour, the presets, the project palette,
 /// then up to 64 more custom colours that markers use without being in the palette (a full palette doesn't hide them).
-fn marker_colors(app: &FilmcraftApp) -> Vec<(String, String)> {
+fn marker_colors(app: &HopeCutApp) -> Vec<(String, String)> {
     let palette = super::custom_colors::available(app);
-    let used = filmcraft_project::find::markers::custom_colors(&app.session.project, &palette, 64);
+    let used = hopecut_pro_project::find::markers::custom_colors(&app.session.project, &palette, 64);
     let mut out: Vec<(String, String)> = vec![(String::new(), tl!("Any Color").into())];
     // the value is the colour's stable name; the label is translated, as in the marker menu
     out.extend(Label::ALL.iter().map(|c| (c.name().to_string(), crate::i18n::I18N.t(crate::i18n::lang(), c.name()).to_string())));
@@ -507,7 +507,7 @@ struct MenuForm {
 }
 
 /// Runs the command; `Ok(Some(status))` keeps the dialog open with that status line (Find), `Ok(None)` closes it.
-fn run(app: &mut FilmcraftApp, command: &str, mut p: Value) -> Result<Option<String>, String> {
+fn run(app: &mut HopeCutApp, command: &str, mut p: Value) -> Result<Option<String>, String> {
     if command == "markers.addFlashCue" && p["name"].as_str().is_some_and(str::is_empty) {
         p.as_object_mut().map(|m| m.remove("name"));
     }
@@ -548,7 +548,7 @@ fn run(app: &mut FilmcraftApp, command: &str, mut p: Value) -> Result<Option<Str
 }
 
 impl FormOwner for MenuForm {
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let mut p = serde_json::to_value(fields).unwrap_or_else(|_| json!({}));
         if self.command == "clip.editMetadata" {
@@ -601,7 +601,7 @@ impl FormOwner for MenuForm {
             };
         }
         if let Some(color) = fields.color("color") {
-            p["color"] = json!(filmcraft_color::to_hex([color[0], color[1], color[2], 1.0]));
+            p["color"] = json!(hopecut_pro_color::to_hex([color[0], color[1], color[2], 1.0]));
         }
         for key in ["item", "items", "bin"] {
             if let Some(v) = self.carried.get(key) {

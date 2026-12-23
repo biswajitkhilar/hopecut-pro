@@ -13,16 +13,16 @@
 //! `export.captions.warning` and `export.captions.burn` when the selected range would omit captions,
 //! `export.preview.seek` (integer `frame`), `export.preview.toggle|first|last|stepBack|stepForward`,
 //! `export.preview.scrub`, `export.preview.timecode`, `export.scaling`, `export.summary`, `export.estimate`, `export.sendToQueue`, `export.button`.
-use filmcraft_engine::export::presets::{DEFAULT_PRESET, preset_key};
-use filmcraft_engine::export::{
+use hopecut_pro_engine::export::presets::{DEFAULT_PRESET, preset_key};
+use hopecut_pro_engine::export::{
     AudioCodec, BitrateMode, ExportSettings, ExrCompression, FieldOrder, Format, GpuRendering, H264Profile, HardwareEncoding, Multiplexer, MxfVideoCodec,
     Placement, SampleFormat, Scaling, TextOverlay, UncompressedPixelFormat, builtin_presets, format_bytes,
 };
-use filmcraft_engine::time::{FrameRate, Tick};
+use hopecut_pro_engine::time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Target};
 
 pub(crate) mod presets;
@@ -78,27 +78,27 @@ pub struct ExportUi {
     pub range_for: Option<(u64, Option<i64>, Option<i64>)>,
     /// The Export page's render queue selection.
     #[serde(skip)]
-    pub queue_selection: craft::behavior::Selection<craft::timeline::ui::RenderItemId>,
+    pub queue_selection: webyt::behavior::Selection<webyt::timeline::ui::RenderItemId>,
     /// The open Preset Manager's dialog id.
     #[serde(skip)]
     pub(super) manager_dialog: Option<egui::Id>,
     /// The preset picker's state.
     #[serde(skip)]
-    picker: craft::ui::patterns::presets::PresetState<craft::ui::patterns::presets::PresetKey<settings::PresetCopy>>,
+    picker: webyt::ui::patterns::presets::PresetState<webyt::ui::patterns::presets::PresetKey<settings::PresetCopy>>,
 }
 /// A text value that cannot be committed blank.
 #[derive(Clone)]
 pub(super) struct NonBlank;
 
-impl craft::behavior::Codec for NonBlank {
+impl webyt::behavior::Codec for NonBlank {
     type Value = String;
 
     fn format(&self, value: &String) -> String {
         value.clone()
     }
 
-    fn parse(&self, text: &str, _start: &String) -> Result<String, craft::behavior::NotAValue> {
-        if text.trim().is_empty() { Err(craft::behavior::NotAValue) } else { Ok(text.to_owned()) }
+    fn parse(&self, text: &str, _start: &String) -> Result<String, webyt::behavior::NotAValue> {
+        if text.trim().is_empty() { Err(webyt::behavior::NotAValue) } else { Ok(text.to_owned()) }
     }
 
     fn applies_as_typed(&self, text: &str) -> bool {
@@ -118,7 +118,7 @@ impl ExportUi {
 
 impl Default for ExportUi {
     fn default() -> Self {
-        let preset = filmcraft_engine::export::presets::find_builtin(DEFAULT_PRESET).map(|p| p.settings).unwrap_or_default();
+        let preset = hopecut_pro_engine::export::presets::find_builtin(DEFAULT_PRESET).map(|p| p.settings).unwrap_or_default();
         ExportUi {
             preset: DEFAULT_PRESET.into(),
             settings: preset,
@@ -150,7 +150,7 @@ fn settings_json(s: &ExportSettings) -> Value {
 }
 
 /// Apply a preset by name (from the engine's library).
-pub fn apply_preset(app: &mut FilmcraftApp, name: &str) -> bool {
+pub fn apply_preset(app: &mut HopeCutApp, name: &str) -> bool {
     match app.session.export_presets.find(name) {
         Some(p) => {
             app.ui.export.settings = p.settings;
@@ -167,19 +167,19 @@ pub fn apply_preset(app: &mut FilmcraftApp, name: &str) -> bool {
 /// The name that will be used on disk, shared by the path and the settings preview.
 fn output_file_name(ex: &ExportUi) -> String {
     // The user picks the folder in Location; the name must stay one component.
-    let name = filmcraft_engine::export_tools::file_safe(&ex.file_name);
+    let name = hopecut_pro_engine::export_tools::file_safe(&ex.file_name);
     format!("{name}.{}", ex.settings.extension())
 }
 
 /// Full output path of the current settings.
 pub fn output_path(ex: &ExportUi) -> String {
-    let dir = filmcraft_engine::export_tools::expand_home(ex.location.trim());
+    let dir = hopecut_pro_engine::export_tools::expand_home(ex.location.trim());
     let file = output_file_name(ex);
     if dir.is_empty() { file } else { std::path::Path::new(&dir).join(file).to_string_lossy().to_string() }
 }
 
 /// Engine params for the current settings (`file.exportMedia` / `export.queue.add`).
-pub fn export_params(app: &FilmcraftApp) -> Value {
+pub fn export_params(app: &HopeCutApp) -> Value {
     let ex = &app.ui.export;
     let mut p = json!({"path": output_path(ex), "settings": settings_json(&ex.settings), "range": ex.range});
     if ex.range == "custom" {
@@ -189,25 +189,25 @@ pub fn export_params(app: &FilmcraftApp) -> Value {
     p
 }
 
-/// [`filmcraft_engine::export_tools::default_export_dir`], worked out again only when the
+/// [`hopecut_pro_engine::export_tools::default_export_dir`], worked out again only when the
 /// preference or the project path changes (it can stat `~/Movies`, and this runs every frame).
-pub(crate) fn default_dir(app: &mut FilmcraftApp) -> std::path::PathBuf {
+pub(crate) fn default_dir(app: &mut HopeCutApp) -> std::path::PathBuf {
     let key = (app.session.prefs.general.default_output_folder.clone(), app.session.path.clone());
     if let Some((cached, dir)) = &app.ui.export.default_dir
         && *cached == key
     {
         return dir.clone();
     }
-    let dir = filmcraft_engine::export_tools::default_export_dir(&app.session);
+    let dir = hopecut_pro_engine::export_tools::default_export_dir(&app.session);
     app.ui.export.default_dir = Some((key, dir.clone()));
     dir
 }
 
-fn sync_sequence(app: &mut FilmcraftApp) {
+fn sync_sequence(app: &mut HopeCutApp) {
     let Some(seq) = app.session.state.active_sequence else { return };
     if app.ui.export.for_sequence != Some(seq.0) || app.ui.export.file_name.is_empty() {
         app.ui.export.file_name =
-            filmcraft_engine::export_tools::file_safe(&app.session.project.item(seq).map(|i| i.name.clone()).unwrap_or_else(|| "Sequence".into()));
+            hopecut_pro_engine::export_tools::file_safe(&app.session.project.item(seq).map(|i| i.name.clone()).unwrap_or_else(|| "Sequence".into()));
         app.ui.export.for_sequence = Some(seq.0);
     }
     if app.ui.export.location_uses_default || app.ui.export.location.trim().is_empty() {
@@ -225,23 +225,23 @@ fn sync_sequence(app: &mut FilmcraftApp) {
 }
 
 /// Export and Quick Export wait for the queue: two encodes at once would compete for the machine.
-pub(super) fn is_export_busy(app: &FilmcraftApp) -> bool {
+pub(super) fn is_export_busy(app: &HopeCutApp) -> bool {
     crate::jobs::running_export(app).is_some() || app.session.export_queue.is_active()
 }
 
 /// The settings, the range and Send to Queue lock only while an Export runs (#2670). A queued
 /// item keeps its own copy of the settings and the project, so more can be queued while the queue
 /// encodes (#4040).
-pub(super) fn are_settings_locked(app: &FilmcraftApp) -> bool {
+pub(super) fn are_settings_locked(app: &HopeCutApp) -> bool {
     crate::jobs::running_export(app).is_some()
 }
 
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    use craft::behavior::ColumnWidth;
-    use craft::ui::contract::{Gap, Pad, Props as _, Show as _, ShowContainer as _};
-    use craft::ui::layout_components::{Grid, Stack};
-    use craft::ui::sections::Panel;
-    use craft::ui::style::SurfaceKind;
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    use webyt::behavior::ColumnWidth;
+    use webyt::ui::contract::{Gap, Pad, Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::layout_components::{Grid, Stack};
+    use webyt::ui::sections::Panel;
+    use webyt::ui::style::SurfaceKind;
 
     let sequence = app.session.state.active_sequence;
     if sequence.is_some() {
@@ -253,8 +253,8 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     // In a narrow window the sidebar stays a dock column wide, as production's fixed sidebar did, so its queue
     // buttons keep their labels.
     let sidebar = {
-        let env = craft::ui::runtime::env::Env::of(ui);
-        craft::ui::contract::LeastWidth::DockColumn.points(craft::ui::style::StyleCx::of_env(ui.ctx(), &env).tokens)
+        let env = webyt::ui::runtime::env::Env::of(ui);
+        webyt::ui::contract::LeastWidth::DockColumn.points(webyt::ui::style::StyleCx::of_env(ui.ctx(), &env).tokens)
     };
     // In a narrow window the settings form gives way, cut at its pane's edge, and the preview keeps its column, as
     // production's did.

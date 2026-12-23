@@ -1,20 +1,20 @@
 # Agents
 
-FilmCraft is built to be driven by AI agents, and largely built by them. Part 1 covers using
-FilmCraft from an agent. Part 2 covers developing FilmCraft as an agent.
+HopeCUT Pro is built to be driven by AI agents, and largely built by them. Part 1 covers using
+HopeCUT Pro from an agent. Part 2 covers developing HopeCUT Pro as an agent.
 
-# Part 1: driving FilmCraft
+# Part 1: driving HopeCUT Pro
 
 ## 1. MCP server
 
-`filmcraft-cli mcp` serves MCP on stdio. You don't run it yourself: your MCP client starts it as a
+`hopecut-pro-cli mcp` serves MCP on stdio. You don't run it yourself: your MCP client starts it as a
 command, so you register the command and its arguments with the client once. It has these modes:
 
 | Mode | Command | What it drives |
 |---|---|---|
-| Live | `filmcraft-cli mcp` | the open FilmCraft window while agents are on in FilmCraft; while they are on and FilmCraft is closed, `--when-closed` opens it, works without a window or answers an error; while they are off, a session without a window |
-| Headless | `filmcraft-cli mcp --headless`, `--demo` or `--project p.fcproj` | an in-process engine session, no window |
-| Bridge (deprecated) | `filmcraft-cli mcp --bridge 127.0.0.1:9886` | the running desktop app started with `filmcraft --control 9886`; still works for now, prints a deprecation line |
+| Live | `hopecut-pro-cli mcp` | the open HopeCUT Pro window while agents are on in HopeCUT Pro; while they are on and HopeCUT Pro is closed, `--when-closed` opens it, works without a window or answers an error; while they are off, a session without a window |
+| Headless | `hopecut-pro-cli mcp --headless`, `--demo` or `--project p.fcproj` | an in-process engine session, no window |
+| Bridge (deprecated) | `hopecut-pro-cli mcp --bridge 127.0.0.1:9886` | the running desktop app started with `hopecut-pro --control 9886`; still works for now, prints a deprecation line |
 
 `--data-dir DIR` names the data folder (user presets; in live mode also where the app publishes its
 connection and keeps Settings). Any other option is rejected (exit 2): there are no folder-confinement
@@ -22,106 +22,106 @@ flags such as `--automation-read-root` yet, so the server can read and write whe
 
 ### Setting up an MCP client
 
-**Get the CLI.** From the root of a FilmCraft checkout:
+**Get the CLI.** From the root of a HopeCUT Pro checkout:
 
 ```sh
-cargo install --path apps/filmcraft-cli --locked    # installs filmcraft-cli into ~/.cargo/bin
+cargo install --path apps/hopecut-pro-cli --locked    # installs hopecut-pro-cli into ~/.cargo/bin
 ```
 
-or use a release build's `filmcraft-cli` (`cargo build --release -p filmcraft-cli` puts it in
+or use a release build's `hopecut-pro-cli` (`cargo build --release -p hopecut-pro-cli` puts it in
 `target/release/`). Without a checkout, use the CLI an installed release ships: see
 [From an installed release](#from-an-installed-release) for where it is (on macOS it is the separate
-`filmcraft-cli-<version>-macos-<arch>.zip` release asset, not part of the `.app`). Register it by its
+`hopecut-pro-cli-<version>-macos-<arch>.zip` release asset, not part of the `.app`). Register it by its
 **absolute path**: an MCP client does not always start commands with your shell's `PATH`.
 
-**The open window.** The client starts plain `filmcraft-cli mcp`; its configuration holds no port
+**The open window.** The client starts plain `hopecut-pro-cli mcp`; its configuration holds no port
 and no token.
 
-1. Turn on agents in FilmCraft: Settings › AI Integrations › *Let AI agents use this window* (off by
+1. Turn on agents in HopeCUT Pro: Settings › AI Integrations › *Let AI agents use this window* (off by
    default; Allow Agent Control stays on), then select **OK** to save it. The open app then serves
    its agent link (below) at once, without a restart, and the page says the port agents can connect
-   on. With the suite's `AI-MCP` flag the ArtCraft Launcher's switch lets agents in instead
-   (below). A Nightly FilmCraft can't take agents in its window; use `mcp --headless` with it. A
-   FilmCraft started with `--control` (or with `FILMCRAFT_CONTROL_PORT` set) serves only that channel
-   and publishes no connection file, so plain `mcp` can't find it: start FilmCraft without
-   `--control` and with `FILMCRAFT_CONTROL_PORT` unset, or use the bridge (below). Control Port picks the port;
+   on. With the suite's `AI-MCP` flag the WebYT Launcher's switch lets agents in instead
+   (below). A Nightly HopeCUT Pro can't take agents in its window; use `mcp --headless` with it. A
+   HopeCUT Pro started with `--control` (or with `HOPECUT_PRO_CONTROL_PORT` set) serves only that channel
+   and publishes no connection file, so plain `mcp` can't find it: start HopeCUT Pro without
+   `--control` and with `HOPECUT_PRO_CONTROL_PORT` unset, or use the bridge (below). Control Port picks the port;
    0 is any free one, published for `mcp` to find.
 2. Register the command with your MCP client, for example:
 
    ```json
-   { "mcpServers": { "filmcraft": { "command": "/abs/path/to/filmcraft-cli", "args": ["mcp"] } } }
+   { "mcpServers": { "hopecut-pro": { "command": "/abs/path/to/hopecut-pro-cli", "args": ["mcp"] } } }
    ```
 
-3. Use FilmCraft as usual. Each tool call finds the window by itself through
-   `agent-connection.json`, so FilmCraft may start, quit or move to another port while the client
-   stays connected. What happens while FilmCraft is closed: `--when-closed` (below). A session that
-   went headless (FilmCraft closed and the closed-app choice set to work without a window, or agents
+3. Use HopeCUT Pro as usual. Each tool call finds the window by itself through
+   `agent-connection.json`, so HopeCUT Pro may start, quit or move to another port while the client
+   stays connected. What happens while HopeCUT Pro is closed: `--when-closed` (below). A session that
+   went headless (HopeCUT Pro closed and the closed-app choice set to work without a window, or agents
    off) stays headless after the window opens: restart the MCP server in your client to reach the
    window.
 
-`filmcraft --control 9886` with `mcp --bridge 127.0.0.1:9886` and the same `FILMCRAFT_CONTROL_TOKEN`
+`hopecut-pro --control 9886` with `mcp --bridge 127.0.0.1:9886` and the same `HOPECUT_PRO_CONTROL_TOKEN`
 on both sides ([control-protocol.md](control-protocol.md#desktop-control-channel)) still works for
 now; it is deprecated.
 
-**Without a window.** The client starts `filmcraft-cli mcp --headless` (or `--demo`, or
-`--project /abs/path/p.fcproj`): an engine session of its own, no FilmCraft window needed.
+**Without a window.** The client starts `hopecut-pro-cli mcp --headless` (or `--demo`, or
+`--project /abs/path/p.fcproj`): an engine session of its own, no HopeCUT Pro window needed.
 
 ```json
-{ "mcpServers": { "filmcraft-headless": { "command": "/abs/path/to/filmcraft-cli", "args": ["mcp", "--headless"] } } }
+{ "mcpServers": { "hopecut-pro-headless": { "command": "/abs/path/to/hopecut-pro-cli", "args": ["mcp", "--headless"] } } }
 ```
 
 Headless `mcp` is **not confined to folders yet**: it reads and writes wherever your user account
 can, and `--automation-read-root` / `--automation-write-root` don't exist yet
-([#4289](https://github.com/storytold/filmcraft/pull/4289)). Run it only for agents you trust with
+([#4289](https://github.com/biswajitkhilar/hopecut-pro/pull/4289)). Run it only for agents you trust with
 those files.
 
 ### Agents in the open window
 
-- Who lets agents in: FilmCraft's own Settings › AI Integrations › *Let AI agents use this window*
+- Who lets agents in: HopeCUT Pro's own Settings › AI Integrations › *Let AI agents use this window*
   (`integrations.connectAgents`, off by default, also in a preferences file saved before it existed;
   a saved Control Port alone doesn't turn it on). Allow Agent Control off keeps agents out either way. With the
-  suite's `AI-MCP` flag, the ArtCraft Launcher's switch decides instead (its Settings › AI agents ›
+  suite's `AI-MCP` flag, the WebYT Launcher's switch decides instead (its Settings › AI agents ›
   *Let AI agents use Craft apps*, which also writes the MCP client entries); the page then also
   shows the agent folders and the closed-app choice.
-  On macOS, leave the `AI-MCP` flag off and use FilmCraft's own setting for now: the launcher lists
+  On macOS, leave the `AI-MCP` flag off and use HopeCUT Pro's own setting for now: the launcher lists
   no apps there today ([craft-launcher#1653](https://github.com/storytold/craft-launcher/issues/1653)),
   so with the flag on the open window never takes agents. Turn the flag on once a launcher with the
   fix ([craft-launcher#1697](https://github.com/storytold/craft-launcher/pull/1697)) is released.
-- While agents may use FilmCraft, the open app serves its control channel on `127.0.0.1` for agents
+- While agents may use HopeCUT Pro, the open app serves its control channel on `127.0.0.1` for agents
   (Settings › AI Integrations › Control Port; 0 picks a free port) with a token kept in its data folder (`agent-token`,
   owner-only), and publishes the port, its process id and the token file in `agent-connection.json`
   beside it. When agents are turned off, the server stops and the file goes, without a restart.
-  `filmcraft --control` manages its own server for the whole run instead.
-- `filmcraft-cli mcp` reads that file on every tool call, so the app may start, quit or change port
+  `hopecut-pro --control` manages its own server for the whole run instead.
+- `hopecut-pro-cli mcp` reads that file on every tool call, so the app may start, quit or change port
   while the MCP client stays connected. It signs in with the challenge handshake: the app first
   proves it holds the token, and the token never crosses the wire.
-- While agents may use FilmCraft but it is closed, Settings › AI Integrations › When FilmCraft Is
-  Closed decides (`--when-closed launch|headless|error` overrides it): open FilmCraft and wait for it,
+- While agents may use HopeCUT Pro but it is closed, Settings › AI Integrations › When HopeCUT Pro Is
+  Closed decides (`--when-closed launch|headless|error` overrides it): open HopeCUT Pro and wait for it,
   work without a window, or answer with an error that says to open it. A session that went headless
   stays headless, so the project doesn't move under the agent.
-- `agent_folders` tells the agent where to put files for FilmCraft and where it saves:
-  Settings › AI Integrations' folders, else `Documents/ArtCraft/Agents/FilmCraft`. FilmCraft does not
+- `agent_folders` tells the agent where to put files for HopeCUT Pro and where it saves:
+  Settings › AI Integrations' folders, else `Documents/WebYT/Agents/HopeCUT Pro`. HopeCUT Pro does not
   hold agents to them yet (`"confined": false`); the folder lock is
-  [#4289](https://github.com/storytold/filmcraft/pull/4289).
+  [#4289](https://github.com/biswajitkhilar/hopecut-pro/pull/4289).
 - Only the person changes Settings › AI Integrations: `prefs.set` and `prefs.reset` refuse the
   `integrations` keys, `ui.set` refuses them in the Settings dialog's draft, and the dialog's OK
   puts back values that control input (`ui.click`, `ui.type`, `ui.key`) changed, so an agent can't
   turn itself on or widen its own folders.
 
-**Developing FilmCraft.** The repository's `.mcp.json` registers both servers (`filmcraft` = bridge,
-`filmcraft-headless` = demo). Both point at `target/release/filmcraft-cli`, so build it first:
+**Developing HopeCUT Pro.** The repository's `.mcp.json` registers both servers (`hopecut-pro` = bridge,
+`hopecut-pro-headless` = demo). Both point at `target/release/hopecut-pro-cli`, so build it first:
 
 ```sh
-cargo build --release -p filmcraft-cli -p filmcraft
-export FILMCRAFT_CONTROL_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-./target/release/filmcraft --control 9886 &      # only for the bridge server
+cargo build --release -p hopecut-pro-cli -p hopecut-pro
+export HOPECUT_PRO_CONTROL_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+./target/release/hopecut-pro --control 9886 &      # only for the bridge server
 claude                                           # approve the project MCP servers when asked
 ```
 
 To register the server by hand, or for another MCP client, use the absolute binary path:
 
 ```sh
-claude mcp add filmcraft-headless -- /abs/path/filmcraft/target/release/filmcraft-cli mcp --demo
+claude mcp add hopecut-pro-headless -- /abs/path/hopecut-pro/target/release/hopecut-pro-cli mcp --demo
 ```
 
 ### Effect parameter replies
@@ -149,21 +149,21 @@ new keys start as linear. Use `effects.setInterpolation` with `interpolation` to
 
 ### From an installed release
 
-The release packages ship `filmcraft-cli` alongside the desktop app, so no build is needed:
+The release packages ship `hopecut-pro-cli` alongside the desktop app, so no build is needed:
 
 | Install | CLI |
 |---|---|
-| Windows (MSI) | `%LOCALAPPDATA%\Programs\ArtCraft\FilmCraft\filmcraft-cli.exe` by default (`C:\Program Files\ArtCraft\FilmCraft\filmcraft-cli.exe` for an all-users install, under `Program Files (x86)` instead for the 32-bit build, or wherever you installed it otherwise), not on `PATH` |
-| Linux (deb, rpm) | `/usr/bin/filmcraft-cli` |
-| macOS | `/Applications/FilmCraft.app/Contents/MacOS/filmcraft-cli` (inside the app, wherever you put it), or the separate `filmcraft-cli-<version>-macos-<arch>.zip` release asset for use without the app |
+| Windows (MSI) | `%LOCALAPPDATA%\Programs\WebYT\HopeCUT Pro\hopecut-pro-cli.exe` by default (`C:\Program Files\WebYT\HopeCUT Pro\hopecut-pro-cli.exe` for an all-users install, under `Program Files (x86)` instead for the 32-bit build, or wherever you installed it otherwise), not on `PATH` |
+| Linux (deb, rpm) | `/usr/bin/hopecut-pro-cli` |
+| macOS | `/Applications/HopeCUT Pro.app/Contents/MacOS/hopecut-pro-cli` (inside the app, wherever you put it), or the separate `hopecut-pro-cli-<version>-macos-<arch>.zip` release asset for use without the app |
 
 ```sh
 # Windows (PowerShell), default install folder
-claude mcp add filmcraft -- "$env:LOCALAPPDATA\Programs\ArtCraft\FilmCraft\filmcraft-cli.exe" mcp
+claude mcp add hopecut-pro -- "$env:LOCALAPPDATA\Programs\WebYT\HopeCUT Pro\hopecut-pro-cli.exe" mcp
 # Linux, or macOS with the CLI unzipped onto PATH
-claude mcp add filmcraft -- filmcraft-cli mcp
+claude mcp add hopecut-pro -- hopecut-pro-cli mcp
 # macOS, the CLI inside the app
-claude mcp add filmcraft -- /Applications/FilmCraft.app/Contents/MacOS/filmcraft-cli mcp
+claude mcp add hopecut-pro -- /Applications/HopeCUT Pro.app/Contents/MacOS/hopecut-pro-cli mcp
 ```
 
 ### Tools
@@ -198,11 +198,11 @@ and markers that touch that window; every track is still listed.
 ### Conventions
 
 The server follows a few conventions that make it predictable for agents. They are not
-FilmCraft-specific: the sibling craft apps' MCP servers can follow the same ones, so an agent that has
+HopeCUT Pro-specific: the sibling craft apps' MCP servers can follow the same ones, so an agent that has
 driven one app can drive the others.
 
 - **Core tools.** `command_list`, `command_run`, `command_batch`, `doc_inspect` and `render_preview`
-  work in both modes. The FilmCraft tools above stay as they are.
+  work in both modes. The HopeCUT Pro tools above stay as they are.
 - **Titles and annotations.** Every tool has a `title` and the four MCP hints (`readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`), so a client can let the read-only tools
   (lists, inspects, renders, screenshots) run without asking and ask before edits. When you add a
@@ -213,8 +213,8 @@ driven one app can drive the others.
 - **Errors.** A failing command is an `isError` result with the engine's message. A line that is not
   JSON gets a `-32700` parse error (id `null`) and the server keeps serving. A command that panics is
   reported as `internal error: …`, and the session stays usable.
-- **Resources.** `filmcraft://document` (the project tree and active sequence, as `doc_inspect`) and
-  `filmcraft://commands` (the command catalog, as `command_list`), both `application/json`. For MCP
+- **Resources.** `hopecut-pro://document` (the project tree and active sequence, as `doc_inspect`) and
+  `hopecut-pro://commands` (the command catalog, as `command_list`), both `application/json`. For MCP
   2026-07-28 clients such as current Claude Code, list and read results carry the `ttlMs` and
   `cacheScope` hints that revision requires.
 
@@ -249,26 +249,26 @@ progress and stop it:
   name the first still as `path`, the name `file.import` takes for the sequence, and the two commands
   add `lastPath`, the last still, and `basePath`, the name the stills are numbered from (a cancelled
   long export's clean-up removes only the stills numbered from `basePath` with the digits of
-  `lastPath`, up to it). `filmcraft-cli export` prints the first and the last.
+  `lastPath`, up to it). `hopecut-pro-cli export` prints the first and the last.
 - `file.exportMedia`, `export.quick`, `export.resolve` and `export.queue.add` also return `warnings` (an array of
   strings, empty when none). If the default or explicitly selected In/Out range covers one
   sequence frame and at least one mark is set, the warning suggests `range: "entire"` (#3364).
   The export still succeeds, including with `wait: true` over MCP or the bridge. Explicit custom,
   work-area and entire-sequence ranges are unchanged and do not warn. Queue additions collect
-  warnings from the newly added ranges. `filmcraft-cli export` (including `--queue`)
+  warnings from the newly added ranges. `hopecut-pro-cli export` (including `--queue`)
   also prints the warning on stderr and suggests `--range entire`; the warning does not change
   the exit status. Frame counts here use the sequence rate, even when the export rate differs.
 - A finished export's `result` (`file.exportMedia` with `wait: true`, its job in `jobs.list`, each
   finished item of `export.queue.list` and `export.queue.add`) names the video encoder that ran in `encoder`: `"NVENC"` or `"VideoToolbox"`, or `"software"` for
-  FilmCraft's own (absent for audio, image sequences and GIF). `hardwareEncoding: "auto"` asks for
+  HopeCUT Pro's own (absent for audio, image sequences and GIF). `hardwareEncoding: "auto"` asks for
   a hardware encoder but does not promise one: when it declines the export (two-pass VBR, HDR, MXF,
   no driver…) the software encoder runs, and `result.warnings` says so with the reason when there is
   one, e.g. `hardware encoding declined (NVENC: two-pass VBR); the software H.264 encoder ran`. The
   app logs the same line as a warning and shows it in Events after the job's "Finished" line, and
-  `filmcraft-cli export` (with or without `--queue`) prints it on stderr.
+  `hopecut-pro-cli export` (with or without `--queue`) prints it on stderr.
 - Bridge mode works the same way: the export runs as an app job (the app stays responsive and shows
   "Exporting… NN%" in its status bar) and the call returns when it is written, however long it
-  takes. `filmcraft-cli --bridge … exec file.exportMedia … wait=true` blocks the same way.
+  takes. `hopecut-pro-cli --bridge … exec file.exportMedia … wait=true` blocks the same way.
 
 ### Export a Project bin
 
@@ -280,10 +280,10 @@ effects and linked audio. Select the resulting items in the Project panel and ch
 Right-click the bin, or focus it and press **Shift+F10**, then choose **Send to Export Queue**.
 The batch uses the current Export mode settings and Location. If no Location is set, it uses
 the default export directory. Each media clip, subclip or nonempty sequence in the bin or its
-sub-bins gets its own output name. FilmCraft uses the item's range and adds a suffix if the
+sub-bins gets its own output name. HopeCUT Pro uses the item's range and adds a suffix if the
 name is already in use. Video formats require picture and audio-only formats require sound.
 Open **Export** and choose **Start Queue** to render the jobs. If a file appears at a queued
-destination before FilmCraft writes it, the job reports a conflict. **Retry** picks another
+destination before HopeCUT Pro writes it, the job reports a conflict. **Retry** picks another
 name when the old destination is occupied. A job that fails or is cancelled removes the caption
 sidecar it wrote (in the browser, a sidecar already offered as a download cannot be recalled).
 Choose another destination for any individual queue export whose output would overlap a queued
@@ -303,13 +303,13 @@ with its `name` when the item still exists. Unrenderable and empty bins return a
 `sourceItem` is the item's ID in the Project tree and `sequence` is the ID used in the export snapshot.
 
 ```sh
-filmcraft-cli --project cuts.fcproj exec export.queue.addBin bin=14 path=renders preset="Apple ProRes 422 HQ" start=true wait=true
+hopecut-pro-cli --project cuts.fcproj exec export.queue.addBin bin=14 path=renders preset="Apple ProRes 422 HQ" start=true wait=true
 ```
 
 ## 2. Control channel
 
-`filmcraft --control 9886` (or `FILMCRAFT_CONTROL_PORT=9886`) listens on `127.0.0.1` only. Send one
-JSON request per line and get one JSON reply per line. Set a fresh `FILMCRAFT_CONTROL_TOKEN` for the
+`hopecut-pro --control 9886` (or `HOPECUT_PRO_CONTROL_PORT=9886`) listens on `127.0.0.1` only. Send one
+JSON request per line and get one JSON reply per line. Set a fresh `HOPECUT_PRO_CONTROL_TOKEN` for the
 desktop session as above; the CLI / MCP bridge must inherit the same variable. Raw requests must
 send it in an `auth` request once per connection (replace the placeholder below). If the listener could not
 start (port already bound, missing token), `ui.inspect` reports it under `control`; a bridge that
@@ -317,7 +317,7 @@ reaches another program's server names that instead of a parse error. Full setup
 [control-protocol.md](control-protocol.md).
 
 ```jsonc
-{"id":0,"method":"auth","params":{"token":"<FILMCRAFT_CONTROL_TOKEN>"}}
+{"id":0,"method":"auth","params":{"token":"<HOPECUT_PRO_CONTROL_TOKEN>"}}
 {"id":1,"method":"engine.commands"}
 {"id":2,"method":"engine.execute","params":{"command":"file.openDemoProject"}}
 {"id":3,"method":"engine.execute","params":{"command":"playhead.set","params":{"seconds":2}}}
@@ -338,7 +338,7 @@ s = socket.create_connection(("127.0.0.1", 9886)); f = s.makefile("rw")
 def call(method, **params):
     f.write(json.dumps({"id": 1, "method": method, "params": params}) + "\n"); f.flush()
     return json.loads(f.readline())
-call("auth", token=os.environ["FILMCRAFT_CONTROL_TOKEN"])
+call("auth", token=os.environ["HOPECUT_PRO_CONTROL_TOKEN"])
 print(call("engine.execute", command="sequence.inspect"))
 ```
 
@@ -383,32 +383,32 @@ Notes:
 - `timeline.move` takes linked partners along while Linked Selection is on: moving a picture
   clip moves its sound by the same offset (pass `"linked": false` to move only the listed clips).
   It returns `{"moved": [ids]}`, every clip that moved.
-- Without a window, `filmcraft-cli run script.jsonl` (lines of `{"id":"…","params":{…}}`) runs the
+- Without a window, `hopecut-pro-cli run script.jsonl` (lines of `{"id":"…","params":{…}}`) runs the
   same commands headlessly. See §2b for the rest of the CLI.
 
 ## 2b. Command-line interface
 
 Every command is also one shell call away. Options go anywhere; output is JSON; exit status is 0 on
-success, 1 when a command fails and 2 on a usage error. `filmcraft-cli help`, `filmcraft-cli --help`
-and `filmcraft-cli -h` print the reference and exit successfully.
-If the reader of stdout closes the pipe early (`filmcraft-cli commands | head`), the CLI drops the rest
+success, 1 when a command fails and 2 on a usage error. `hopecut-pro-cli help`, `hopecut-pro-cli --help`
+and `hopecut-pro-cli -h` print the reference and exit successfully.
+If the reader of stdout closes the pipe early (`hopecut-pro-cli commands | head`), the CLI drops the rest
 of its output but still finishes the work, saves included, and the exit status still reports
 failures; any other stdout write error is reported and makes the status 1.
 
 ```sh
-filmcraft-cli commands razor                     # find ids (add --json for machine output)
-filmcraft-cli describe timeline.razor            # one command: menu, shortcut, params, enabled now
-filmcraft-cli --demo inspect sequence            # project / sequence as JSON
-filmcraft-cli --project p.fcproj --save exec timeline.razor seconds=3.5
-filmcraft-cli --project p.fcproj exec effects.apply '{"effect":"Gaussian Blur"}'
-filmcraft-cli --project p.fcproj exec markers.exportCsv path=review.csv
-filmcraft-cli --project p.fcproj --save import a.mov b.wav
-filmcraft-cli --project p.fcproj export out.mp4  # format from the extension; waits for the job
-filmcraft-cli --project p.fcproj export out --preset "YouTube 1080p Full HD" --start 0 --end 10
-filmcraft-cli export --list-presets prores       # built-in + user presets (--data-dir for another library)
-filmcraft-cli --project p.fcproj exec export.queue.add preset="Apple ProRes 422 HQ" path=renders/ start=true wait=true
-echo '{"id":"file.newBin","params":{"name":"Selects"}}' | filmcraft-cli --project p.fcproj --save run -
-filmcraft-cli --bridge 127.0.0.1:9886 exec window.workspace.color   # the running app
+hopecut-pro-cli commands razor                     # find ids (add --json for machine output)
+hopecut-pro-cli describe timeline.razor            # one command: menu, shortcut, params, enabled now
+hopecut-pro-cli --demo inspect sequence            # project / sequence as JSON
+hopecut-pro-cli --project p.fcproj --save exec timeline.razor seconds=3.5
+hopecut-pro-cli --project p.fcproj exec effects.apply '{"effect":"Gaussian Blur"}'
+hopecut-pro-cli --project p.fcproj exec markers.exportCsv path=review.csv
+hopecut-pro-cli --project p.fcproj --save import a.mov b.wav
+hopecut-pro-cli --project p.fcproj export out.mp4  # format from the extension; waits for the job
+hopecut-pro-cli --project p.fcproj export out --preset "YouTube 1080p Full HD" --start 0 --end 10
+hopecut-pro-cli export --list-presets prores       # built-in + user presets (--data-dir for another library)
+hopecut-pro-cli --project p.fcproj exec export.queue.add preset="Apple ProRes 422 HQ" path=renders/ start=true wait=true
+echo '{"id":"file.newBin","params":{"name":"Selects"}}' | hopecut-pro-cli --project p.fcproj --save run -
+hopecut-pro-cli --bridge 127.0.0.1:9886 exec window.workspace.color   # the running app
 ```
 
 `key=value` values are parsed as JSON when they can be (`3.5`, `true`, `[1,2]`), otherwise taken as
@@ -461,16 +461,16 @@ failed write reports an error. The menu opens the normal save dialog; cancelling
 
 For any UI change, look at the result:
 
-1. `cargo run --release -p filmcraft -- --control 9886`
+1. `cargo run --release -p hopecut-pro -- --control 9886`
 2. Drive the feature through the control channel or the MCP bridge: commands, then clicks and drags
    by automation id.
 3. Assert on `ui.inspect`, `ui.elements` and `sequence.inspect`.
 4. Take `ui.screenshot` (the whole window and the panel you changed) and open the PNG.
 
-Screenshots you commit must follow [standards/clean-room.md](https://github.com/storytold/craft-contrib/blob/main/standards/clean-room.md): FilmCraft only, openly licensed
+Screenshots you commit must follow [standards/clean-room.md](https://github.com/storytold/craft-contrib/blob/main/standards/clean-room.md): HopeCUT Pro only, openly licensed
 media, sidecar and `ATTRIBUTION.md` entry.
 
-# Part 2: developing FilmCraft
+# Part 2: developing HopeCUT Pro
 
 ## 4. Orientation, in this order
 
@@ -603,7 +603,7 @@ report URL loss. Imported addresses are checked again before opening.
 `colors.addCustom {color:"#RRGGBB"}` saves a reusable project-local marker/clip swatch (maximum 64). Duplicate colors are no-ops. Palette additions are independently undoable from marker edits.
 Interchange imports fill missing names on existing swatches while preserving target names,
 even when the palette is full. Formats that cannot retain the saved palette warn about its
-loss even if none of its colors are assigned; FilmCraft projects and OTIO retain it.
+loss even if none of its colors are assigned; HopeCUT Pro projects and OTIO retain it.
 An OTIO collection unions its timelines' saved palettes in encounter order, preserving the
 first valid name and filling missing names for retained colors. Empty later palettes do
 not clear earlier colors. Colors beyond the project's 64-entry limit produce a warning.

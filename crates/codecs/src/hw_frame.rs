@@ -5,13 +5,13 @@
 //! reports them (read from the bitstream the same way), random-access samples, and in-band changes
 //! of the stream's parameters.
 
-use filmcraft_color::{ColorAssumed, ColorInfo, Primaries, Transfer};
-use filmcraft_isobmff::{CodecConfig, SampleEntry, VpcConfig};
+use hopecut_pro_color::{ColorAssumed, ColorInfo, Primaries, Transfer};
+use hopecut_pro_isobmff::{CodecConfig, SampleEntry, VpcConfig};
 
 use crate::video::primaries_from_code;
 use crate::{CodecError, Result};
 
-pub(crate) const VP8_COLOR: ColorInfo = ColorInfo { matrix: filmcraft_color::Matrix::Bt601, ..ColorInfo::REC709 };
+pub(crate) const VP8_COLOR: ColorInfo = ColorInfo { matrix: hopecut_pro_color::Matrix::Bt601, ..ColorInfo::REC709 };
 
 /// The frame-coded codecs hardware decoders take besides H.264 / HEVC.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,14 +105,14 @@ pub(crate) fn sequence_header(data: &[u8]) -> Option<&[u8]> {
 
 /// What an AV1 sequence header fixes about the pictures: profile, maximum size and the colour
 /// configuration (bit depth, chroma format, colour description). `None` when it does not parse.
-fn av1_format(seq: &[u8]) -> Option<(u8, u32, u32, craft_video::av1::decode::ColorConfig)> {
-    let h = craft_video::av1::decode::SequenceHeader::parse(seq).ok()?;
+fn av1_format(seq: &[u8]) -> Option<(u8, u32, u32, webyt_video::av1::decode::ColorConfig)> {
+    let h = webyt_video::av1::decode::SequenceHeader::parse(seq).ok()?;
     Some((h.profile, h.max_frame_width, h.max_frame_height, h.color))
 }
 
 /// The colour `vpcC` describes before the first key frame (and which values it leaves to the
-/// defaults): `None` when it signals nothing FilmCraft knows, so no made-up hint is sent.
-fn vp9_entry_color(size: (u32, u32), c: &filmcraft_isobmff::VpcConfig) -> (Option<ColorInfo>, ColorAssumed) {
+/// defaults): `None` when it signals nothing HopeCUT Pro knows, so no made-up hint is sent.
+fn vp9_entry_color(size: (u32, u32), c: &hopecut_pro_isobmff::VpcConfig) -> (Option<ColorInfo>, ColorAssumed) {
     let codes = crate::stream_color::ColorCodes {
         primaries: c.colour_primaries,
         transfer: c.transfer_characteristics,
@@ -127,8 +127,8 @@ fn vp9_entry_color(size: (u32, u32), c: &filmcraft_isobmff::VpcConfig) -> (Optio
 /// VP9 colour as our decoder reports it: `color_space` and range from the bitstream, transfer and
 /// primaries from the container when it says. (Shared with `Vp9Decoder`.)
 pub(crate) fn vp9_color(width: u32, height: u32, color_space: u8, full_range: bool, transfer: Option<Transfer>, primaries: Option<Primaries>) -> ColorInfo {
-    use filmcraft_color::{Matrix, Range};
-    let mut color = ColorInfo { matrix: filmcraft_frame::default_matrix(width, height), ..ColorInfo::REC709 };
+    use hopecut_pro_color::{Matrix, Range};
+    let mut color = ColorInfo { matrix: hopecut_pro_frame::default_matrix(width, height), ..ColorInfo::REC709 };
     // color_space (7.2.2): 1 BT.601, 2 BT.709, 3 SMPTE-170, 4 SMPTE-240, 5 BT.2020, 7 sRGB.
     match color_space {
         1 | 3 => color.matrix = Matrix::Bt601,
@@ -154,7 +154,7 @@ pub(crate) fn vp9_color(width: u32, height: u32, color_space: u8, full_range: bo
 /// AV1 colour as our decoder reports it. (Shared with `Av1Decoder`.)
 pub(crate) fn av1_color(width: u32, height: u32, matrix_coefficients: u8, transfer: u8, primaries: u8, full_range: bool) -> ColorInfo {
     let mut color = ColorInfo::REC709;
-    color.matrix = crate::stream_color::matrix_from_code(matrix_coefficients).unwrap_or_else(|| filmcraft_frame::default_matrix(width, height));
+    color.matrix = crate::stream_color::matrix_from_code(matrix_coefficients).unwrap_or_else(|| hopecut_pro_frame::default_matrix(width, height));
     if let Some(t) = Transfer::from_code(transfer) {
         color.transfer = t;
     }
@@ -166,7 +166,7 @@ pub(crate) fn av1_color(width: u32, height: u32, matrix_coefficients: u8, transf
         _ => Primaries::Bt709,
     };
     if full_range {
-        color.range = filmcraft_color::Range::Full;
+        color.range = hopecut_pro_color::Range::Full;
     }
     color
 }
@@ -241,9 +241,9 @@ impl FrameStreamInfo {
         }
     }
 
-    fn from_av1(c: &filmcraft_isobmff::Av1Config, entry_size: (u32, u32)) -> Result<Self> {
+    fn from_av1(c: &hopecut_pro_isobmff::Av1Config, entry_size: (u32, u32)) -> Result<Self> {
         let seq = sequence_header(&c.config_obus).ok_or_else(|| CodecError::Decode("av1C has no sequence header".into()))?;
-        let h = craft_video::av1::decode::SequenceHeader::parse(seq).map_err(|e| CodecError::Decode(e.to_string()))?;
+        let h = webyt_video::av1::decode::SequenceHeader::parse(seq).map_err(|e| CodecError::Decode(e.to_string()))?;
         let size = (h.max_frame_width, h.max_frame_height);
         if entry_size != (0, 0) && entry_size != size {
             // the sample entry and the sequence header disagree: leave the stream to our decoder
@@ -304,7 +304,7 @@ impl FrameStreamInfo {
             Some(code) if vpc_subsampling(code) == Some(self.subsampling) => code,
             _ => vpc_subsampling_code(self.subsampling),
         };
-        cfg.full_range = self.color.is_some_and(|c| c.range == filmcraft_color::Range::Full);
+        cfg.full_range = self.color.is_some_and(|c| c.range == hopecut_pro_color::Range::Full);
         Some(cfg)
     }
 
@@ -339,9 +339,9 @@ impl FrameStreamInfo {
     /// first frame is a shown key frame): the software decoders' own test.
     pub fn is_random_access(&self, sample: &[u8]) -> bool {
         match self.codec {
-            FrameCodec::Vp8 => craft_video::vp8::is_keyframe(sample),
-            FrameCodec::Vp9 => craft_video::vp9::decode::is_keyframe(sample),
-            FrameCodec::Av1 => craft_video::av1::decode::is_key_frame_unit(sample),
+            FrameCodec::Vp8 => webyt_video::vp8::is_keyframe(sample),
+            FrameCodec::Vp9 => webyt_video::vp9::decode::is_keyframe(sample),
+            FrameCodec::Av1 => webyt_video::av1::decode::is_key_frame_unit(sample),
         }
     }
 
@@ -350,11 +350,11 @@ impl FrameStreamInfo {
     pub fn picture_params(&self, sample: &[u8]) -> Option<PictureParams> {
         match self.codec {
             FrameCodec::Vp8 => {
-                let k = craft_video::vp8::keyframe_info(sample)?;
+                let k = webyt_video::vp8::keyframe_info(sample)?;
                 Some(PictureParams { profile: 0, size: (k.width, k.height), bit_depth: 8, subsampling: (1, 1), color: VP8_COLOR })
             }
             FrameCodec::Vp9 => {
-                let k = craft_video::vp9::decode::keyframe_info(sample)?;
+                let k = webyt_video::vp9::decode::keyframe_info(sample)?;
                 let color = vp9_color(k.width, k.height, k.color.color_space, k.color.full_range, self.transfer, self.primaries);
                 Some(PictureParams {
                     profile: k.profile,
@@ -366,7 +366,7 @@ impl FrameStreamInfo {
             }
             FrameCodec::Av1 => {
                 let seq = sequence_header(sample)?;
-                let h = craft_video::av1::decode::SequenceHeader::parse(seq).ok()?;
+                let h = webyt_video::av1::decode::SequenceHeader::parse(seq).ok()?;
                 let cc = &h.color;
                 let size = (h.max_frame_width, h.max_frame_height);
                 let color = av1_color(size.0, size.1, cc.matrix_coefficients, cc.transfer_characteristics, cc.color_primaries, cc.color_range);
@@ -383,7 +383,7 @@ impl FrameStreamInfo {
         if self.codec != FrameCodec::Vp9 {
             return false;
         }
-        let Some(k) = craft_video::vp9::decode::keyframe_info(sample) else {
+        let Some(k) = webyt_video::vp9::decode::keyframe_info(sample) else {
             return false;
         };
         self.profile = k.profile;
@@ -431,7 +431,7 @@ mod tests {
     const IN_BAND: [u8; 14] = [0x0a, 0x0c, 0x02, 0x00, 0x00, 0x2d, 0x6a, 0x67, 0xfd, 0x9e, 0x35, 0x7c, 0xe0, 0x20];
 
     fn info() -> FrameStreamInfo {
-        let c = filmcraft_isobmff::Av1Config {
+        let c = hopecut_pro_isobmff::Av1Config {
             seq_profile: 0,
             seq_level_idx_0: 0,
             seq_tier_0: false,
@@ -447,13 +447,13 @@ mod tests {
         FrameStreamInfo::from_av1(&c, (0, 0)).unwrap()
     }
 
-    fn vp9_entry(c: filmcraft_isobmff::VpcConfig) -> filmcraft_isobmff::SampleEntry {
-        filmcraft_isobmff::SampleEntry::video(filmcraft_isobmff::FourCc(*b"vp09"), CodecConfig::Vp9(c), 640, 360)
+    fn vp9_entry(c: hopecut_pro_isobmff::VpcConfig) -> hopecut_pro_isobmff::SampleEntry {
+        hopecut_pro_isobmff::SampleEntry::video(hopecut_pro_isobmff::FourCc(*b"vp09"), CodecConfig::Vp9(c), 640, 360)
     }
 
     #[test]
     fn vp9_colour_comes_from_vpc_c_before_the_first_key_frame() {
-        let full = filmcraft_isobmff::VpcConfig {
+        let full = hopecut_pro_isobmff::VpcConfig {
             profile: 0,
             bit_depth: 8,
             chroma_subsampling: 1,
@@ -467,20 +467,20 @@ mod tests {
         assert_eq!(
             i.color,
             Some(ColorInfo {
-                matrix: filmcraft_color::Matrix::Bt2020Ncl,
+                matrix: hopecut_pro_color::Matrix::Bt2020Ncl,
                 transfer: Transfer::Pq,
                 primaries: Primaries::Bt2020,
-                range: filmcraft_color::Range::Full
+                range: hopecut_pro_color::Range::Full
             })
         );
         assert_eq!(i.color_assumed, ColorAssumed::default());
         // only the transfer: the matrix and primaries stay defaults and are marked assumed
-        let partial = filmcraft_isobmff::VpcConfig { transfer_characteristics: 16, ..Default::default() };
+        let partial = hopecut_pro_isobmff::VpcConfig { transfer_characteristics: 16, ..Default::default() };
         let i = FrameStreamInfo::from_entry(&vp9_entry(partial)).unwrap().unwrap();
         assert_eq!(i.color.map(|c| c.transfer), Some(Transfer::Pq));
         assert!(i.color_assumed.matrix && i.color_assumed.primaries);
         // nothing signalled: no colour at all, rather than a made-up BT.709 one
-        let i = FrameStreamInfo::from_entry(&vp9_entry(filmcraft_isobmff::VpcConfig::default())).unwrap().unwrap();
+        let i = FrameStreamInfo::from_entry(&vp9_entry(hopecut_pro_isobmff::VpcConfig::default())).unwrap().unwrap();
         assert_eq!(i.color, None);
     }
 
@@ -519,7 +519,7 @@ mod tests {
 
     #[test]
     fn vp8_entry_and_key_frame_parameters() {
-        let vp08 = filmcraft_isobmff::FourCc(*b"vp08");
+        let vp08 = hopecut_pro_isobmff::FourCc(*b"vp08");
         let entry = SampleEntry::video(vp08, CodecConfig::Unknown { fourcc: vp08, raw: Vec::new() }, 640, 480);
         let i = FrameStreamInfo::from_entry(&entry).unwrap().unwrap();
         assert_eq!((i.codec, i.profile, i.bit_depth, i.subsampling, i.size), (FrameCodec::Vp8, 0, 8, (1, 1), (640, 480)));
@@ -540,7 +540,7 @@ mod tests {
 
     /// A VP9 sample entry whose `vpcC` carries `chroma_subsampling`.
     fn vp9_info(chroma_subsampling: u8) -> FrameStreamInfo {
-        let record = filmcraft_isobmff::VpcConfig {
+        let record = hopecut_pro_isobmff::VpcConfig {
             profile: 0,
             level: 0,
             bit_depth: 8,
@@ -552,8 +552,8 @@ mod tests {
             codec_init: Vec::new(),
         };
         // through the wire form, as a demuxer reads it
-        let parsed = filmcraft_isobmff::VpcConfig::parse(&record.to_bytes()).unwrap();
-        let entry = SampleEntry::video(filmcraft_isobmff::FourCc(*b"vp09"), CodecConfig::Vp9(parsed), 1920, 1080);
+        let parsed = hopecut_pro_isobmff::VpcConfig::parse(&record.to_bytes()).unwrap();
+        let entry = SampleEntry::video(hopecut_pro_isobmff::FourCc(*b"vp09"), CodecConfig::Vp9(parsed), 1920, 1080);
         FrameStreamInfo::from_entry(&entry).unwrap().unwrap()
     }
 
@@ -566,7 +566,7 @@ mod tests {
             info.subsampling = (1, 1);
             let record = info.vpc_config().unwrap();
             assert_eq!(record.chroma_subsampling, code, "vpcC {code} kept its 4:2:0 siting");
-            assert_eq!(filmcraft_isobmff::VpcConfig::parse(&record.to_bytes()).unwrap().chroma_subsampling, code);
+            assert_eq!(hopecut_pro_isobmff::VpcConfig::parse(&record.to_bytes()).unwrap().chroma_subsampling, code);
         }
         // a record that disagrees with the picture is replaced by the plain 4:2:0 default
         let mut info = vp9_info(2);
@@ -644,12 +644,12 @@ mod tests {
     }
 
     fn vp8_entry(width: u16, height: u16) -> SampleEntry {
-        let fourcc = filmcraft_isobmff::FourCc(*b"vp08");
+        let fourcc = hopecut_pro_isobmff::FourCc(*b"vp08");
         SampleEntry {
             format: fourcc,
             data_reference_index: 1,
             codec: CodecConfig::Unknown { fourcc, raw: Vec::new() },
-            video: Some(filmcraft_isobmff::VideoParams { width, height, ..Default::default() }),
+            video: Some(hopecut_pro_isobmff::VideoParams { width, height, ..Default::default() }),
             audio: None,
             bitrate: None,
         }

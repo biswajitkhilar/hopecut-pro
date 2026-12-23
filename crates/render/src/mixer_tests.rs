@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource};
-use filmcraft_project::mixer::{LANE_MUTE, LANE_PAN, LANE_VOLUME, send_lane};
-use filmcraft_project::{
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource};
+use hopecut_pro_project::mixer::{LANE_MUTE, LANE_PAN, LANE_VOLUME, send_lane};
+use hopecut_pro_project::{
     AudioChannels, AutomationMode, ItemId, ItemKind, Keyframe, Label, MediaClip, MediaRef, ParamValue, Project, SequenceSettings, TrackKind, TrackSend,
     Transition, TransitionId,
 };
-use filmcraft_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use hopecut_pro_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 
 use crate::mixer::{LiveMix, balance, graph_latency, mix_graph, pan_law_mono};
 use crate::{SourceMap, mixer};
@@ -35,13 +35,13 @@ fn audio_clips_from_one_container_mix_distinct_streams() {
         fn info(&self) -> &MediaInfo {
             &self.0
         }
-        fn video_frame(&self, _: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+        fn video_frame(&self, _: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
             Err(MediaError::NoStream("video"))
         }
-        fn audio(&self, start: i64, frames: usize, sr: u32) -> filmcraft_media::Result<AudioBuffer> {
+        fn audio(&self, start: i64, frames: usize, sr: u32) -> hopecut_pro_media::Result<AudioBuffer> {
             self.audio_stream(0, start, frames, sr)
         }
-        fn audio_stream(&self, stream: usize, _start: i64, frames: usize, sr: u32) -> filmcraft_media::Result<AudioBuffer> {
+        fn audio_stream(&self, stream: usize, _start: i64, frames: usize, sr: u32) -> hopecut_pro_media::Result<AudioBuffer> {
             let v = match stream {
                 0 => 0.25,
                 1 => -0.125,
@@ -178,7 +178,7 @@ fn fresh_gain_ranges_match_the_settled_mix() {
         for track in [false, true] {
             for automated in [false, true] {
                 let mut r = Rig::new(&[dc]);
-                let mut effect = filmcraft_project::find_effect(id).unwrap().instance();
+                let mut effect = hopecut_pro_project::find_effect(id).unwrap().instance();
                 let gain = effect.param_mut(param).unwrap();
                 if automated {
                     gain.keyframes = vec![kf(0, 0.0), kf(SR / 2, -18.0)];
@@ -211,7 +211,7 @@ fn effect_and_pan_automation_on_the_block_grid() {
     let mut r = Rig::new(&[dc]);
     {
         let t = r.track(0);
-        let mut amp = filmcraft_project::find_effect("amplify").unwrap().instance();
+        let mut amp = hopecut_pro_project::find_effect("amplify").unwrap().instance();
         let g = amp.param_mut("gain").unwrap();
         g.keyframes = vec![kf(0, 0.0), kf(4800, 6.0)];
         t.effects.push(amp);
@@ -333,7 +333,7 @@ fn impulse(i: i64, _: usize) -> f32 {
 fn latency_compensation_aligns_paths() {
     // A1 goes through a look-ahead limiter (latency), A2 is dry; both carry the same impulse.
     let mut r = Rig::new(&[impulse, impulse]);
-    let mut lim = filmcraft_project::find_effect("hard_limiter").unwrap().instance();
+    let mut lim = hopecut_pro_project::find_effect("hard_limiter").unwrap().instance();
     lim.param_mut("max").unwrap().value = ParamValue::Float(0.0);
     r.track(0).effects.push(lim.clone());
     let lat = graph_latency(r.p.sequence(r.seq).unwrap());
@@ -352,7 +352,7 @@ fn latency_compensation_aligns_paths() {
     assert!(close(peak.1, 0.75, 2e-3), "{}", peak.1);
     // automation is evaluated at content time: a volume step on A1 at the impulse applies to it
     r.track(0).lane_mut(LANE_VOLUME).unwrap().keyframes = vec![kf(0, 0.0), kf(9_999, 0.0), kf(10_000, -96.0)];
-    r.track(0).lane_mut(LANE_VOLUME).unwrap().keyframes[1].interp = filmcraft_project::Interpolation::Hold;
+    r.track(0).lane_mut(LANE_VOLUME).unwrap().keyframes[1].interp = hopecut_pro_project::Interpolation::Hold;
     let [l, _] = r.mix(9_000, 2_000);
     assert!(close(l[1000], 0.5, 2e-3), "A1 silenced exactly at its content sample: {}", l[1000]);
 }
@@ -474,7 +474,7 @@ fn audio_transition_on_a_cut_crossfades_through_the_handles() {
     let sec = |s: f64| Tick::from_seconds_f64(s);
     let a = r.p.make_track_item(a_src, TrackKind::Audio, Tick::ZERO, TimeRange::new(Tick::ZERO, sec(1.0)), FrameRate::FPS_24).unwrap();
     let b = r.p.make_track_item(b_src, TrackKind::Audio, sec(1.0), TimeRange::new(sec(2.0), sec(1.0)), FrameRate::FPS_24).unwrap();
-    let effect = filmcraft_project::vtransition::find_transition("constant_gain", filmcraft_project::EffectKind::AudioTransition).unwrap().instance();
+    let effect = hopecut_pro_project::vtransition::find_transition("constant_gain", hopecut_pro_project::EffectKind::AudioTransition).unwrap().instance();
     let tr = Transition {
         id: TransitionId(1),
         effect,
@@ -520,7 +520,7 @@ fn mix_all(r: &Rig, start: i64, n: usize) -> Vec<Vec<f32>> {
 
 #[test]
 fn stereo_and_mono_tracks_into_a_51_mix_use_the_51_panner() {
-    use filmcraft_project::mixer::{LANE_PAN51_CENTER, LANE_PAN51_LFE, LANE_PAN51_X, LANE_PAN51_Y};
+    use hopecut_pro_project::mixer::{LANE_PAN51_CENTER, LANE_PAN51_LFE, LANE_PAN51_X, LANE_PAN51_Y};
     let mut r = Rig::new(&[chan_dc]);
     set_master_51(&mut r);
     // stereo track at the default puck (front centre): L → L, R → R, nothing else
@@ -584,8 +584,8 @@ fn a_51_track_passes_through_a_51_mix_and_folds_into_stereo() {
         0,
         256,
         &r.map,
-        filmcraft_audio_dsp::channels::Layout::Stereo,
-        filmcraft_audio_dsp::channels::Mixdown::Front,
+        hopecut_pro_audio_dsp::channels::Layout::Stereo,
+        hopecut_pro_audio_dsp::channels::Mixdown::Front,
     );
     assert!(close(front.channels[0][9], 0.1 + k * 0.3, 1e-6));
     // meters: one per channel of the strip
@@ -623,7 +623,7 @@ fn stereo_track_through_a_51_submix_into_a_stereo_mix() {
     r.track(0).mixer.output = Some(sub);
     // puck hard left at the front: source L on L, source R at front centre (C); folded into stereo
     // L = L + k·C, R = k·C
-    r.track(0).set_lane_static(filmcraft_project::mixer::LANE_PAN51_X, -100.0);
+    r.track(0).set_lane_static(hopecut_pro_project::mixer::LANE_PAN51_X, -100.0);
     let st = mix_all(&r, 0, 128);
     let k = std::f32::consts::FRAC_1_SQRT_2;
     assert!(close(st[0][50], 0.1 + k * 0.2, 1e-6) && close(st[1][50], k * 0.2, 1e-6), "{} {}", st[0][50], st[1][50]);
@@ -631,7 +631,7 @@ fn stereo_track_through_a_51_submix_into_a_stereo_mix() {
 
 #[test]
 fn pan51_automation_is_block_invariant() {
-    use filmcraft_project::mixer::LANE_PAN51_X;
+    use hopecut_pro_project::mixer::LANE_PAN51_X;
     let mut r = Rig::new(&[noise]);
     set_master_51(&mut r);
     let p = r.track(0).lane_mut(LANE_PAN51_X).unwrap();
@@ -692,10 +692,10 @@ impl MediaSource for Tone {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, _: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, _: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
         Err(MediaError::Unsupported("audio only".into()))
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         let ch: Vec<f32> = (0..frames).map(|i| self.at((start + i as i64) as f64 / sample_rate as f64)).collect();
         Ok(AudioBuffer { sample_rate, channels: vec![ch.clone(), ch] })
     }
@@ -809,12 +809,12 @@ fn a_nest_trimmed_in_starts_later_in_its_sequence() {
 #[test]
 fn a_graph_with_absurd_latency_is_refused_not_allocated() {
     let mut r = Rig::new(&[impulse]);
-    let mut lim = filmcraft_project::find_effect("hard_limiter").unwrap().instance();
+    let mut lim = hopecut_pro_project::find_effect("hard_limiter").unwrap().instance();
     lim.param_mut("max").unwrap().value = ParamValue::Float(0.0);
     // a chain of submixes, each through its own look-ahead limiter
     let chain: Vec<_> = (0..600).map(|i| r.add_submix(&format!("S{i}"))).collect();
     for (i, id) in chain.iter().enumerate() {
-        for _ in 0..filmcraft_project::mixer::MAX_INSERTS {
+        for _ in 0..hopecut_pro_project::mixer::MAX_INSERTS {
             r.submix(*id).effects.push(lim.clone());
         }
         r.submix(*id).mixer.output = chain.get(i + 1).copied();
@@ -833,11 +833,11 @@ fn a_graph_with_absurd_latency_is_refused_not_allocated() {
 fn a_refused_51_graph_returns_six_channels_of_silence() {
     let mut r = Rig::new(&[dc]);
     set_master_51(&mut r);
-    let mut lim = filmcraft_project::find_effect("hard_limiter").unwrap().instance();
+    let mut lim = hopecut_pro_project::find_effect("hard_limiter").unwrap().instance();
     lim.param_mut("max").unwrap().value = ParamValue::Float(0.0);
     let chain: Vec<_> = (0..600).map(|i| r.add_submix(&format!("S{i}"))).collect();
     for (i, id) in chain.iter().enumerate() {
-        for _ in 0..filmcraft_project::mixer::MAX_INSERTS {
+        for _ in 0..hopecut_pro_project::mixer::MAX_INSERTS {
             r.submix(*id).effects.push(lim.clone());
         }
         r.submix(*id).mixer.output = chain.get(i + 1).copied();
@@ -960,10 +960,10 @@ fn noise_source(f: impl Fn(usize, i64) -> f32, m0: i64, len: usize) -> Option<Au
 
 /// A 2 s clip at timeline 1 s of source from 3 s on, at `speed` (reversed with `reverse`), with
 /// Maintain Audio Pitch. `id` keys its chains: each test uses its own ids.
-fn stretched_clip(id: u64, speed: f64, reverse: bool) -> filmcraft_project::TrackItem {
+fn stretched_clip(id: u64, speed: f64, reverse: bool) -> hopecut_pro_project::TrackItem {
     let (p, outer, _) = tone_at_speed(speed, reverse, true);
     let mut item = p.sequence(outer).unwrap().audio_tracks[0].items[0].clone();
-    item.id = filmcraft_project::ClipId(id);
+    item.id = hopecut_pro_project::ClipId(id);
     item.start = Tick(TICKS_PER_SECOND);
     item.duration = Tick(2 * TICKS_PER_SECOND);
     item.source_in = Tick(3 * TICKS_PER_SECOND);
@@ -971,7 +971,7 @@ fn stretched_clip(id: u64, speed: f64, reverse: bool) -> filmcraft_project::Trac
 }
 
 /// Timeline samples `[a0, a0 + total)` of `item` read with `stretch::read` in blocks of `block`.
-fn stretched(item: &filmcraft_project::TrackItem, src: &dyn Fn(i64, usize) -> Option<AudioBuffer>, a0: i64, total: usize, block: usize) -> Vec<Vec<f32>> {
+fn stretched(item: &hopecut_pro_project::TrackItem, src: &dyn Fn(i64, usize) -> Option<AudioBuffer>, a0: i64, total: usize, block: usize) -> Vec<Vec<f32>> {
     let mut out = vec![Vec::new(), Vec::new()];
     let mut at = a0;
     while ((at - a0) as usize) < total {
@@ -1046,7 +1046,7 @@ fn a_stretched_clip_aligns_on_the_channels_it_plays() {
     let mut mono = stretched_clip(0x1684_0500, 1.5, false);
     mono.source_channels = vec![0];
     let mut other = mono.clone();
-    other.id = filmcraft_project::ClipId(0x1684_0501);
+    other.id = hopecut_pro_project::ClipId(0x1684_0501);
     let quiet = |m0: i64, len: usize| noise_source(|c, s| if c == 0 { noise_at(0, s) } else { 0.0 }, m0, len);
     let ltc = |m0: i64, len: usize| noise_source(|c, s| if c == 0 { noise_at(0, s) } else { 0.9 * noise_at(1, s).signum() }, m0, len);
     let a = stretched(&mono, &quiet, 60_000, 20_000, 1024);

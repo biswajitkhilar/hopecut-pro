@@ -7,14 +7,14 @@
 
 use std::collections::BTreeMap;
 
-use craft::host::{PickRequest, Picked};
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::open::{OpenRequest, request_open};
+use webyt::host::{PickRequest, Picked};
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::open::{OpenRequest, request_open};
 use serde_json::json;
 
-use crate::FilmcraftApp;
-use filmcraft_engine::presets::EffectPreset;
+use crate::HopeCutApp;
+use hopecut_pro_engine::presets::EffectPreset;
 
 /// One node of the Presets bin: sub-folders and preset indices, built from the `" ▸ "` separator
 /// in preset names (Premiere bin paths arrive that way from `.prfpset` files).
@@ -51,9 +51,9 @@ fn has_builtin(node: &PresetNode, presets: &[EffectPreset]) -> bool {
 }
 
 /// Visible rows below the Presets folder, in tree order.
-pub(super) fn preset_rows(app: &FilmcraftApp, filter: &str) -> Vec<super::effects::Row> {
+pub(super) fn preset_rows(app: &HopeCutApp, filter: &str) -> Vec<super::effects::Row> {
     use super::effects::{Row, RowKind};
-    fn append(rows: &mut Vec<Row>, node: &PresetNode, presets: &[EffectPreset], app: &FilmcraftApp, filter: &str, prefix: &str, depth: usize) {
+    fn append(rows: &mut Vec<Row>, node: &PresetNode, presets: &[EffectPreset], app: &HopeCutApp, filter: &str, prefix: &str, depth: usize) {
         for (name, child) in &node.folders {
             let path = if prefix.is_empty() { name.clone() } else { format!("{prefix} ▸ {name}") };
             let key = format!("Presets/{path}");
@@ -89,7 +89,7 @@ pub(super) fn preset_rows(app: &FilmcraftApp, filter: &str) -> Vec<super::effect
 }
 
 /// Run a Presets-bin action.
-pub fn run(app: &mut FilmcraftApp, ctx: &egui::Context, cmd: &str, name: &str) {
+pub fn run(app: &mut HopeCutApp, ctx: &egui::Context, cmd: &str, name: &str) {
     match cmd {
         "presets.apply" => {
             if let Err(e) = app.session.execute(cmd, json!({"preset": name})) {
@@ -178,7 +178,7 @@ pub fn run(app: &mut FilmcraftApp, ctx: &egui::Context, cmd: &str, name: &str) {
 }
 
 /// Open the Save Preset dialog for effects of a clip.
-pub fn open_save(app: &mut FilmcraftApp, ctx: &egui::Context, clip: u64, effects: Vec<usize>, name: &str) {
+pub fn open_save(app: &mut HopeCutApp, ctx: &egui::Context, clip: u64, effects: Vec<usize>, name: &str) {
     let fields = DialogFields::from_pairs([("name", name), ("keyframes", "scale"), ("description", "")]);
     let form = HostedParamDialog::command(ctx, "savePreset", fields, |fields| {
         let enabled = fields.text("name").is_some_and(|name| !name.trim().is_empty());
@@ -212,7 +212,7 @@ struct SaveOwner {
 }
 
 impl super::command_forms::FormOwner for SaveOwner {
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> super::command_forms::Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> super::command_forms::Accepted {
         let fields = &result.fields;
         let name = fields.text("name").unwrap_or_default().trim();
         match app.session.execute(

@@ -1,4 +1,4 @@
-//! The FilmCraft engine façade.
+//! The HopeCUT Pro engine façade.
 //!
 //! Every user-visible action is a command with a stable id (`sequence.addEdit`,
 //! `timeline.trim`, `markers.markIn`…) and JSON parameters, dispatched through
@@ -88,17 +88,17 @@ pub mod voiceover;
 
 use std::sync::Arc;
 
-use filmcraft_edit::EditCtx;
-use filmcraft_project::{ClipId, ItemId, Project, Sequence, Track, TrackId, TrackItem, TrackKind};
-use filmcraft_time::{FrameRate, Tick, TimeRange};
+use hopecut_pro_edit::EditCtx;
+use hopecut_pro_project::{ClipId, ItemId, Project, Sequence, Track, TrackId, TrackItem, TrackKind};
+use hopecut_pro_time::{FrameRate, Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub use commands::{CommandSpec, command_specs, find as find_command};
-pub use filmcraft_export as export;
-pub use filmcraft_project as project;
-pub use filmcraft_render as render;
-pub use filmcraft_time as time;
+pub use hopecut_pro_export as export;
+pub use hopecut_pro_project as project;
+pub use hopecut_pro_render as render;
+pub use hopecut_pro_time as time;
 pub use media_pool::MediaPool;
 
 /// The OS temp folder; `/tmp` on wasm32, where `std::env::temp_dir()` panics ("no filesystem on
@@ -142,7 +142,7 @@ pub fn private_temp_dir() -> std::io::Result<std::path::PathBuf> {
     let mut last = None;
     for _ in 0..16 {
         let nonce = std::collections::hash_map::RandomState::new().build_hasher().finish();
-        let path = temp_dir().join(format!("FilmCraft-{nonce:016x}"));
+        let path = temp_dir().join(format!("HopeCUT Pro-{nonce:016x}"));
         if cfg!(target_arch = "wasm32") {
             *cached = Some((path.clone(), None));
             return Ok(path);
@@ -179,9 +179,9 @@ pub enum EngineError {
     #[error("no active sequence")]
     NoSequence,
     #[error("edit failed: {0}")]
-    Edit(#[from] filmcraft_edit::EditError),
+    Edit(#[from] hopecut_pro_edit::EditError),
     #[error("media: {0}")]
-    Media(#[from] filmcraft_media::MediaError),
+    Media(#[from] hopecut_pro_media::MediaError),
     /// A project with unsaved changes would be closed, or would be replaced and they cannot be kept (a copy
     /// could not be written, or there is nowhere to write one): the caller may pass `force: true` to discard them (#3621).
     #[error("{0}")]
@@ -250,11 +250,11 @@ pub trait Services: Send + Sync {
     /// when it is missing). `None` where the host keeps no modification times: in the browser a
     /// file only says it is there, so a look at it can never show it unchanged. The default looks
     /// at the file system's own record of the file natively.
-    fn file_stamp(&self, path: &str) -> std::io::Result<Option<filmcraft_project::FileStamp>> {
+    fn file_stamp(&self, path: &str) -> std::io::Result<Option<hopecut_pro_project::FileStamp>> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let meta = std::fs::metadata(path)?;
-            Ok(meta.modified().ok().map(|t| filmcraft_project::FileStamp::new(meta.len(), t)))
+            Ok(meta.modified().ok().map(|t| hopecut_pro_project::FileStamp::new(meta.len(), t)))
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -269,7 +269,7 @@ pub trait Services: Send + Sync {
     }
     /// A random-access reader for a media file, so containers are opened without reading the
     /// whole file (web: `Blob` range reads). `None`: the host has none; media are read whole.
-    fn reader(&self, _path: &str) -> Option<std::io::Result<filmcraft_media::SharedReader>> {
+    fn reader(&self, _path: &str) -> Option<std::io::Result<hopecut_pro_media::SharedReader>> {
         None
     }
     /// File names in a directory (image sequence detection). `None`: the host cannot list
@@ -279,7 +279,7 @@ pub trait Services: Send + Sync {
     }
     /// A loader the media pool keeps for reading files later (image sequence frames on demand).
     /// `None`: the frames are read when the sequence is opened.
-    fn file_loader(&self) -> Option<filmcraft_media::sequence::FrameLoader> {
+    fn file_loader(&self) -> Option<hopecut_pro_media::sequence::FrameLoader> {
         None
     }
     /// Exports are encoded in memory and handed to [`Services::write_file`] (hosts without a
@@ -316,18 +316,18 @@ pub trait Services: Send + Sync {
 pub struct FsServices;
 impl Services for FsServices {
     fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
-        filmcraft_media::reader::read_regular_file(std::path::Path::new(path))
+        hopecut_pro_media::reader::read_regular_file(std::path::Path::new(path))
     }
     fn read_file_bounded(&self, path: &str, max: u64) -> std::io::Result<Vec<u8>> {
-        filmcraft_media::reader::read_regular_file_bounded(std::path::Path::new(path), max)
+        hopecut_pro_media::reader::read_regular_file_bounded(std::path::Path::new(path), max)
     }
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
         // Atomic + durable: temp file in the same directory, fsync, rename, fsync the directory.
-        filmcraft_format::atomic_write(std::path::Path::new(path), data)
+        hopecut_pro_format::atomic_write(std::path::Path::new(path), data)
     }
     fn write_file_with(&self, path: &str, fill: &mut dyn FnMut(&mut dyn std::io::Write) -> std::io::Result<()>) -> std::io::Result<()> {
         // Streamed into the same atomic temp file, so a failure leaves the old file in place.
-        filmcraft_format::atomic_write_with(std::path::Path::new(path), |file| {
+        hopecut_pro_format::atomic_write_with(std::path::Path::new(path), |file| {
             let mut out = std::io::BufWriter::new(file);
             fill(&mut out)?;
             std::io::Write::flush(&mut out)
@@ -362,13 +362,13 @@ impl Services for FsServices {
         let dir = if dir.is_empty() { "." } else { dir };
         Some(std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect()))
     }
-    fn file_loader(&self) -> Option<filmcraft_media::sequence::FrameLoader> {
-        Some(std::sync::Arc::new(|p: &str| filmcraft_media::reader::read_regular_file(std::path::Path::new(p))))
+    fn file_loader(&self) -> Option<hopecut_pro_media::sequence::FrameLoader> {
+        Some(std::sync::Arc::new(|p: &str| hopecut_pro_media::reader::read_regular_file(std::path::Path::new(p))))
     }
     /// Media are read in place from the open file: a clip costs its index, not its size.
     #[cfg(any(unix, windows))]
-    fn reader(&self, path: &str) -> Option<std::io::Result<filmcraft_media::SharedReader>> {
-        Some(filmcraft_media::reader::FileReader::open(std::path::Path::new(path)).map(|r| std::sync::Arc::new(r) as filmcraft_media::SharedReader))
+    fn reader(&self, path: &str) -> Option<std::io::Result<hopecut_pro_media::SharedReader>> {
+        Some(hopecut_pro_media::reader::FileReader::open(std::path::Path::new(path)).map(|r| std::sync::Arc::new(r) as hopecut_pro_media::SharedReader))
     }
     fn list_entries(&self, dir: &str) -> Option<std::io::Result<Vec<media_browser::DirEntry>>> {
         Some(media_browser::std_list_entries(dir))
@@ -402,7 +402,7 @@ impl Services for FsServices {
 fn publish_new(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
     match std::fs::symlink_metadata(path) {
         Ok(_) => Err(std::io::ErrorKind::AlreadyExists.into()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => filmcraft_format::atomic_write_new(path, data),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => hopecut_pro_format::atomic_write_new(path, data),
         Err(e) => Err(e),
     }
 }
@@ -502,14 +502,14 @@ pub struct EffectSel {
 
 impl EffectSel {
     /// The selection of `effects[index]` of `clip`.
-    pub fn of(clip: ClipId, effects: &[filmcraft_project::EffectInstance], index: usize) -> Option<Self> {
+    pub fn of(clip: ClipId, effects: &[hopecut_pro_project::EffectInstance], index: usize) -> Option<Self> {
         let id = &effects.get(index)?.effect;
         let instance = effects.iter().take(index).filter(|e| &e.effect == id).count();
         Some(Self { clip, effect: id.clone(), instance })
     }
 
     /// Where the selected effect is in the clip's `effects`.
-    pub fn index(&self, effects: &[filmcraft_project::EffectInstance]) -> Option<usize> {
+    pub fn index(&self, effects: &[hopecut_pro_project::EffectInstance]) -> Option<usize> {
         effects.iter().enumerate().filter(|(_, e)| e.effect == self.effect).nth(self.instance).map(|(i, _)| i)
     }
 }
@@ -540,17 +540,17 @@ pub struct EditorState {
     pub sequences_as_clips: bool,
     /// Lined Script tab identities, independent of document edits.
     #[serde(default)]
-    pub script_tabs: filmcraft_project::ScriptTabsView,
+    pub script_tabs: hopecut_pro_project::ScriptTabsView,
     /// Open sequences (timeline tabs), in tab order.
     pub open_sequences: Vec<ItemId>,
     /// How each sequence is shown in the Timeline panel (zoom, scroll, track heights): every
     /// sequence keeps its own. The frontend writes the active sequence's view here as it changes
     /// and takes a sequence's view from here when it becomes the active one.
     #[serde(default)]
-    pub timeline_views: std::collections::BTreeMap<ItemId, filmcraft_project::SequenceView>,
+    pub timeline_views: std::collections::BTreeMap<ItemId, hopecut_pro_project::SequenceView>,
     /// Timeline clipboard (serialized track items with their relative track index).
     #[serde(skip)]
-    pub clipboard: Vec<(TrackKind, usize, filmcraft_project::TrackItem)>,
+    pub clipboard: Vec<(TrackKind, usize, hopecut_pro_project::TrackItem)>,
     /// Goes up with every copy or cut that replaces the clipboard, so a window can tell that one came while it was open.
     #[serde(skip)]
     pub clipboard_copies: u64,
@@ -572,7 +572,7 @@ pub struct EditorState {
     /// Selected transitions (clicked in the Timeline): Effect Controls shows one, Delete removes
     /// them. Selecting clips clears it and selecting transitions clears the clip selection.
     #[serde(default)]
-    pub transition_selection: Vec<filmcraft_project::TransitionId>,
+    pub transition_selection: Vec<hopecut_pro_project::TransitionId>,
     /// The selected gap (#648, #668): empty time on one track, clicked in the Timeline, from the
     /// end of a clip (or the sequence start) up to the next clip. Delete, Backspace and Ripple
     /// Delete close it. Selecting clips, transitions or edit points clears it, and so does an edit
@@ -601,7 +601,7 @@ pub struct EditorState {
     /// Audio Clip Mixer automation mode per audio track (track id → mode; missing = Read):
     /// Latch / Touch / Write record the clip Volume and Panner moves as clip keyframes.
     #[serde(default)]
-    pub clip_mixer_modes: std::collections::BTreeMap<u64, filmcraft_project::AutomationMode>,
+    pub clip_mixer_modes: std::collections::BTreeMap<u64, hopecut_pro_project::AutomationMode>,
     /// Sequence ▸ Selection Follows Playhead: moving the playhead selects the clips under it on
     /// targeted tracks.
     #[serde(default)]
@@ -621,22 +621,22 @@ pub struct EditorState {
     pub copy_paste_sequence_markers: bool,
     /// Marker colours hidden in the Markers panel (Show All Marker Colors clears this).
     #[serde(default)]
-    pub hidden_marker_colors: Vec<filmcraft_project::Label>,
+    pub hidden_marker_colors: Vec<hopecut_pro_project::Label>,
     #[serde(default)]
-    pub hidden_custom_marker_colors: Vec<filmcraft_project::HexColor>,
+    pub hidden_custom_marker_colors: Vec<hopecut_pro_project::HexColor>,
     /// Sequence markers copied with the clipboard clips (start relative to the copied range).
     #[serde(skip)]
-    pub clipboard_markers: Vec<filmcraft_project::Marker>,
+    pub clipboard_markers: Vec<hopecut_pro_project::Marker>,
     /// Transitions copied with the clipboard clips (#3450): those whose every clip is copied, with
     /// their track kind and relative track index (start relative to the copied range, `from`/`to`
     /// still the copied clips' original ids).
     #[serde(skip)]
-    pub clipboard_transitions: Vec<(TrackKind, usize, filmcraft_project::Transition)>,
+    pub clipboard_transitions: Vec<(TrackKind, usize, hopecut_pro_project::Transition)>,
     /// Captions copied from the Timeline, with their caption track's index (starts relative to the
     /// copied range). Copying clips empties it and copying captions empties `clipboard`, so Paste
     /// places whichever was copied last.
     #[serde(skip)]
-    pub caption_clipboard: Vec<(usize, filmcraft_project::Caption)>,
+    pub caption_clipboard: Vec<(usize, hopecut_pro_project::Caption)>,
     /// The last Edit ▸ Find… (Find Next continues it).
     #[serde(default)]
     pub find: Option<project_tools::FindState>,
@@ -712,7 +712,7 @@ pub struct Session {
     /// Voice-over recording: the input device and the take in progress.
     pub voiceover: voiceover::VoiceOver,
     /// The last `tts.preview` result, for the host to play (Text to Speech ▸ Preview).
-    pub tts_preview: Option<Arc<filmcraft_tts::Audio>>,
+    pub tts_preview: Option<Arc<hopecut_pro_tts::Audio>>,
     /// Synthesized narrations (`tts.render` fills it from a background job).
     pub tts_cache: narration::SynthCache,
     /// Dynamic (J/K/L) trimming and trim-mode loop playback in progress.
@@ -749,7 +749,7 @@ pub struct Session {
     /// User-saved caption track styles, persisted in the data directory.
     pub caption_style_presets: captions::CaptionStyleLibrary,
     /// Caption style copied for use on another track in this session.
-    pub caption_style_clipboard: Option<filmcraft_project::CaptionStyle>,
+    pub caption_style_clipboard: Option<hopecut_pro_project::CaptionStyle>,
     /// Export presets (built-in + the user's, persisted in the data directory) and favourites.
     pub export_presets: export_tools::ExportPresetLibrary,
     /// Cached graphics template library, invalidated when its directory changes.
@@ -762,7 +762,7 @@ pub struct Session {
     pub stepped: Vec<SteppedJob>,
     /// Speech recogniser for `transcript.generate` (None = the Whisper model named by the command,
     /// feature `whisper`). Hosts and tests install one here.
-    pub transcriber: Option<Arc<dyn craft_asr::transcribe::Transcriber>>,
+    pub transcriber: Option<Arc<dyn webyt_asr::transcribe::Transcriber>>,
     /// Physical memory currently available for long-recording planning, when the host can report it.
     pub memory_probe: Option<fn() -> Option<u64>>,
     /// The Events panel log: failed commands, job results, auto-save errors, messages.
@@ -785,10 +785,10 @@ pub struct Session {
 /// An export advanced a batch at a time on the host's thread ([`Session::pump_jobs`]).
 pub struct SteppedJob {
     pub job: u64,
-    pub exporter: filmcraft_export::Exporter,
+    pub exporter: hopecut_pro_export::Exporter,
     pub provider: media_pool::PoolProvider,
-    pub progress: Arc<filmcraft_export::Progress>,
-    pub result: Arc<std::sync::Mutex<Option<std::result::Result<filmcraft_export::Report, String>>>>,
+    pub progress: Arc<hopecut_pro_export::Progress>,
+    pub result: Arc<std::sync::Mutex<Option<std::result::Result<hopecut_pro_export::Report, String>>>>,
 }
 
 /// What a background job is, so readers need not parse its label.
@@ -816,8 +816,8 @@ pub struct Job {
     pub label: String,
     /// What the job is; job records are not saved.
     pub kind: JobKind,
-    pub progress: Arc<filmcraft_export::Progress>,
-    pub result: Arc<std::sync::Mutex<Option<std::result::Result<filmcraft_export::Report, String>>>>,
+    pub progress: Arc<hopecut_pro_export::Progress>,
+    pub result: Arc<std::sync::Mutex<Option<std::result::Result<hopecut_pro_export::Report, String>>>>,
 }
 
 impl Job {
@@ -904,7 +904,7 @@ impl Session {
             prefs_path: None,
             persistence: None,
             snapshot_dirs: Vec::new(),
-            loaded_schema: filmcraft_format::SCHEMA_VERSION,
+            loaded_schema: hopecut_pro_format::SCHEMA_VERSION,
             previews: Arc::new(previews::PreviewStore::temp()),
             mixrec: Default::default(),
             mcrec: Default::default(),
@@ -950,9 +950,9 @@ impl Session {
         let t0 = web_time::Instant::now();
         while let Some(j) = self.stepped.first_mut() {
             match j.exporter.step(&j.provider, &j.progress) {
-                Ok(filmcraft_export::Step::Progress) => {}
-                Ok(filmcraft_export::Step::Pending) => return true,
-                Ok(filmcraft_export::Step::Done(r)) => {
+                Ok(hopecut_pro_export::Step::Progress) => {}
+                Ok(hopecut_pro_export::Step::Pending) => return true,
+                Ok(hopecut_pro_export::Step::Done(r)) => {
                     *j.result.lock().unwrap_or_else(|e| e.into_inner()) = Some(Ok(r));
                     self.stepped.remove(0);
                 }
@@ -1121,7 +1121,7 @@ impl Session {
         self.demo_epoch == Some(self.document_epoch) && self.path.is_none()
     }
 
-    /// Import the files a launch was asked to open (`filmcraft clip.mp4`). Opening a file just to look at
+    /// Import the files a launch was asked to open (`hopecut-pro clip.mp4`). Opening a file just to look at
     /// it is not an edit: a fresh project (the demo or an empty one, with no file of its own) that was
     /// clean stays clean, so closing the window right away does not ask to save. A project opened from a
     /// file, or one with unsaved changes, stays modified: the import is not on disk.
@@ -1294,9 +1294,9 @@ impl Session {
     }
 
     /// What is open, to store beside the project when it is saved.
-    pub fn project_view(&self) -> filmcraft_project::ProjectView {
+    pub fn project_view(&self) -> hopecut_pro_project::ProjectView {
         let is_seq = |id: &ItemId| self.project.sequence(*id).is_some();
-        filmcraft_project::ProjectView {
+        hopecut_pro_project::ProjectView {
             script_tabs: self.state.script_tabs.clone().checked(&self.project),
             open_sequences: self.state.open_sequences.iter().copied().filter(is_seq).collect(),
             active_sequence: self.state.active_sequence.filter(is_seq),
@@ -1310,7 +1310,7 @@ impl Session {
     /// and numbers are brought into range (a playhead also lands on a frame of its sequence). A
     /// view without any open sequence leaves the project on its first sequence: a project saved
     /// by a session that never showed one (a script, the CLI) should not open on an empty Timeline.
-    pub fn restore_project_view(&mut self, view: filmcraft_project::ProjectView) {
+    pub fn restore_project_view(&mut self, view: hopecut_pro_project::ProjectView) {
         self.state.script_tabs = view.script_tabs.checked(&self.project);
         if !self.prefs.timeline.restore_open_sequences {
             return;
@@ -1329,7 +1329,7 @@ impl Session {
             view.sequences.into_iter().filter(|(id, _)| self.project.sequence(*id).is_some()).filter_map(|(id, v)| Some((id, v.checked()?))).collect();
         for (id, t) in view.playheads {
             if let Some(seq) = self.project.sequence(id) {
-                let t = t.clamp(Tick::ZERO, filmcraft_project::ProjectView::MAX_PLAYHEAD);
+                let t = t.clamp(Tick::ZERO, hopecut_pro_project::ProjectView::MAX_PLAYHEAD);
                 self.state.playheads.insert(id, seq.settings.frame_rate.snap(t));
             }
         }
@@ -1349,17 +1349,17 @@ impl Session {
     }
 
     /// Every edit passes through here too: a transition whose clip the edit removed, or whose two
-    /// clips it moved apart, goes away (`filmcraft_edit::remove_orphan_transitions`), whichever
+    /// clips it moved apart, goes away (`hopecut_pro_edit::remove_orphan_transitions`), whichever
     /// command made the edit. Sequences the edit did not touch are left as they are (the edit
     /// cloned only what it changed, so this costs nothing for them).
     fn drop_orphan_transitions(&self, edited: &mut Project) {
         for (id, it) in &mut edited.items {
-            let filmcraft_project::ItemKind::Sequence(q) = &mut it.kind else { continue };
-            if matches!(self.project.items.get(id).map(|o| &o.kind), Some(filmcraft_project::ItemKind::Sequence(o)) if Arc::ptr_eq(o, q)) {
+            let hopecut_pro_project::ItemKind::Sequence(q) = &mut it.kind else { continue };
+            if matches!(self.project.items.get(id).map(|o| &o.kind), Some(hopecut_pro_project::ItemKind::Sequence(o)) if Arc::ptr_eq(o, q)) {
                 continue;
             }
             for t in Arc::make_mut(q).all_tracks_mut() {
-                filmcraft_edit::remove_orphan_transitions(t);
+                hopecut_pro_edit::remove_orphan_transitions(t);
             }
         }
     }
@@ -1702,7 +1702,7 @@ impl Session {
     /// into it or next to it, its track went, another sequence became the active one).
     fn drop_stale_gap(&mut self) {
         if let Some(g) = self.state.gap_selection
-            && !self.active_sequence().and_then(|q| q.track(g.track)).is_some_and(|tr| filmcraft_edit::through::track_gaps(tr).contains(&g.range))
+            && !self.active_sequence().and_then(|q| q.track(g.track)).is_some_and(|tr| hopecut_pro_edit::through::track_gaps(tr).contains(&g.range))
         {
             self.state.gap_selection = None;
         }
@@ -1800,54 +1800,54 @@ impl Session {
     }
 
     /// The media source for an item (creating it on first use).
-    pub fn source(&self, item: ItemId) -> Option<filmcraft_media::SharedSource> {
+    pub fn source(&self, item: ItemId) -> Option<hopecut_pro_media::SharedSource> {
         self.media.source_for(&self.project, item, &*self.services)
     }
 
     /// [`Self::source`], with the identity of the file supplying its audio, from that one lookup.
-    pub fn source_and_audio_path(&self, item: ItemId) -> Option<(filmcraft_media::SharedSource, String)> {
+    pub fn source_and_audio_path(&self, item: ItemId) -> Option<(hopecut_pro_media::SharedSource, String)> {
         self.media.source_and_audio_path(&self.project, item, &*self.services)
     }
 
     /// Render the active sequence at the playhead in its working colour space (HDR values kept;
     /// for scopes and analysis).
-    pub fn render_program_working(&self, scale: f32) -> Option<filmcraft_render::Image> {
+    pub fn render_program_working(&self, scale: f32) -> Option<hopecut_pro_render::Image> {
         let seq = self.renderable_sequence(scale).ok()?;
         let provider = self.media.provider(self.project.clone(), self.services.clone());
-        let opts = filmcraft_render::RenderOptions { scale, working_output: true, ..Default::default() };
-        Some(filmcraft_render::render_sequence(&self.project, seq, self.playhead(), opts, &provider))
+        let opts = hopecut_pro_render::RenderOptions { scale, working_output: true, ..Default::default() };
+        Some(hopecut_pro_render::render_sequence(&self.project, seq, self.playhead(), opts, &provider))
     }
 
     /// Render the active sequence at the playhead (CPU reference path).
-    pub fn render_program(&self, scale: f32) -> Option<filmcraft_render::Image> {
+    pub fn render_program(&self, scale: f32) -> Option<hopecut_pro_render::Image> {
         self.render_program_at(scale, self.playhead())
     }
 
     /// Render the active sequence at `t` (snapped to its frame, as the playhead would be) without
     /// moving the playhead (CPU reference path). `None` when there is no sequence or the frame
     /// cannot be rendered at `scale`; [`Session::try_render_program_at`] says why.
-    pub fn render_program_at(&self, scale: f32, t: Tick) -> Option<filmcraft_render::Image> {
+    pub fn render_program_at(&self, scale: f32, t: Tick) -> Option<hopecut_pro_render::Image> {
         self.try_render_program_at(scale, t).ok()
     }
 
     /// [`Session::render_program_at`], with the reason when nothing can be rendered.
-    pub fn try_render_program_at(&self, scale: f32, t: Tick) -> Result<filmcraft_render::Image> {
+    pub fn try_render_program_at(&self, scale: f32, t: Tick) -> Result<hopecut_pro_render::Image> {
         self.render_program_with(scale, t, &self.media.provider(self.project.clone(), self.services.clone()))
     }
 
     /// [`Session::try_render_program_at`], also naming the offline items the frame drew the slate
     /// for (#1054).
-    pub fn try_render_program_with_offline_at(&self, scale: f32, t: Tick) -> Result<(filmcraft_render::Image, Vec<media_pool::OfflineMedia>)> {
+    pub fn try_render_program_with_offline_at(&self, scale: f32, t: Tick) -> Result<(hopecut_pro_render::Image, Vec<media_pool::OfflineMedia>)> {
         let provider = self.media.provider(self.project.clone(), self.services.clone()).recording();
         let img = self.render_program_with(scale, t, &provider)?;
         Ok((img, provider.offline_used()))
     }
 
-    fn render_program_with(&self, scale: f32, t: Tick, provider: &dyn filmcraft_render::SourceProvider) -> Result<filmcraft_render::Image> {
+    fn render_program_with(&self, scale: f32, t: Tick, provider: &dyn hopecut_pro_render::SourceProvider) -> Result<hopecut_pro_render::Image> {
         let seq = self.renderable_sequence(scale)?;
         let t = self.sequence_rate().snap(t.max(Tick::ZERO));
-        let opts = filmcraft_render::RenderOptions { scale, captions: true, ..Default::default() };
-        Ok(filmcraft_render::render_sequence(&self.project, seq, t, opts, provider))
+        let opts = hopecut_pro_render::RenderOptions { scale, captions: true, ..Default::default() };
+        Ok(hopecut_pro_render::render_sequence(&self.project, seq, t, opts, provider))
     }
 
     /// The active sequence, if a frame of it at `scale` is within the image size limits.
@@ -1857,10 +1857,10 @@ impl Session {
         if !scale.is_finite() || scale <= 0.0 {
             return Err(EngineError::Other(format!("render scale {scale} must be finite and positive")));
         }
-        let (w, h) = filmcraft_render::output_size(seq, scale);
+        let (w, h) = hopecut_pro_render::output_size(seq, scale);
         let size = u32::try_from(w).ok().zip(u32::try_from(h).ok());
         let Some((w, h)) = size else { return Err(EngineError::Other("the requested render frame exceeds the image size limits".into())) };
-        filmcraft_project::validate_frame_size(w, h).map_err(|e| EngineError::Other(format!("cannot render a {w}x{h} frame: {e}")))?;
+        hopecut_pro_project::validate_frame_size(w, h).map_err(|e| EngineError::Other(format!("cannot render a {w}x{h} frame: {e}")))?;
         Ok(id)
     }
 }
@@ -1869,7 +1869,7 @@ impl Session {
 /// In point, everything else at 0.
 pub fn media_start(p: &Project, id: ItemId) -> Tick {
     match p.item(id).map(|i| &i.kind) {
-        Some(filmcraft_project::ItemKind::Subclip { range, restrict_trims: true, .. }) => range.start,
+        Some(hopecut_pro_project::ItemKind::Subclip { range, restrict_trims: true, .. }) => range.start,
         _ => Tick::ZERO,
     }
 }
@@ -1882,18 +1882,18 @@ pub fn media_duration(p: &Project, _pool: &MediaPool, id: ItemId) -> Option<Tick
     for _ in 0..=MAX_SUBCLIP_CHAIN {
         let it = p.item(id)?;
         return match &it.kind {
-            filmcraft_project::ItemKind::Media(m) => match m.info.kind {
-                filmcraft_media::MediaKind::Still | filmcraft_media::MediaKind::Synthetic => None,
+            hopecut_pro_project::ItemKind::Media(m) => match m.info.kind {
+                hopecut_pro_media::MediaKind::Still | hopecut_pro_media::MediaKind::Synthetic => None,
                 _ => Some(m.info.duration),
             },
-            filmcraft_project::ItemKind::Sequence(s) => Some(s.duration()),
+            hopecut_pro_project::ItemKind::Sequence(s) => Some(s.duration()),
             // a subclip that restricts trims ends at its Out point; otherwise its parent's media is the limit
-            filmcraft_project::ItemKind::Subclip { range, restrict_trims: true, .. } => Some(range.end()),
-            filmcraft_project::ItemKind::Subclip { parent, .. } => {
+            hopecut_pro_project::ItemKind::Subclip { range, restrict_trims: true, .. } => Some(range.end()),
+            hopecut_pro_project::ItemKind::Subclip { parent, .. } => {
                 id = *parent;
                 continue;
             }
-            filmcraft_project::ItemKind::AdjustmentLayer { .. } | filmcraft_project::ItemKind::Graphic { .. } | filmcraft_project::ItemKind::Script(_) => None,
+            hopecut_pro_project::ItemKind::AdjustmentLayer { .. } | hopecut_pro_project::ItemKind::Graphic { .. } | hopecut_pro_project::ItemKind::Script(_) => None,
         };
     }
     None

@@ -2,7 +2,7 @@
 //! dialog.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver};
-use filmcraft_engine::project::ItemKind;
+use hopecut_pro_engine::project::ItemKind;
 use serde_json::json;
 
 driver! {
@@ -18,7 +18,7 @@ impl Driver {
     fn new() -> Self {
         Self::open(demo_session(), builder().with_step_dt(1.0 / 60.0))
     }
-    fn v1(&mut self, i: usize) -> filmcraft_engine::project::TrackItem {
+    fn v1(&mut self, i: usize) -> hopecut_pro_engine::project::TrackItem {
         self.app().session.active_sequence().unwrap().video_tracks[0].items[i].clone()
     }
 }

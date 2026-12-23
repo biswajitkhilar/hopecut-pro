@@ -1,0 +1,80 @@
+[package]
+name = "hopecut-pro-web"
+description = "HopeCUT Pro in the browser (wasm32): eframe web runner, WebGPU/WebGL2, Blob media, OPFS, WebAudio, WebCodecs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Everything is wasm32-only: on other targets this crate is empty (so `cargo test --workspace`
+# and clippy stay cheap). Build with `cargo xtask web` (see docs/web.md).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+hopecut-pro-engine = { workspace = true }
+# The host messages (storytold/craft-libs): one contract and one bridge for the web builds.
+# The page command API (storytold/craft-libs#413): the request plumbing behind window.hopecutPro.
+webyt = { workspace = true, features = ["automation", "platform-browser", "web-api", "web-host", "font-catalog"] }
+hopecut-pro-ui-egui = { workspace = true, default-features = false }
+hopecut-pro-media = { workspace = true }
+hopecut-pro-codecs = { workspace = true }
+hopecut-pro-frame = { workspace = true }
+hopecut-pro-color = { workspace = true }
+hopecut-pro-isobmff = { workspace = true }
+hopecut-pro-format = { workspace = true }
+hopecut-pro-text = { workspace = true }
+hopecut-pro-time = { workspace = true }
+egui = { workspace = true }
+eframe = { workspace = true, features = ["default_fonts", "wgpu"] }
+serde_json = { workspace = true }
+log = { workspace = true }
+wasm-bindgen = "=0.2.129"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-time = "1"
+web-sys = { version = "0.3", features = [
+    "AbortController",
+    "AbortSignal",
+    "AudioContext",
+    "AudioContextOptions",
+    "AudioContextState",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioWorklet",
+    "AudioWorkletNode",
+    "AudioWorkletNodeOptions",
+    "BaseAudioContext",
+    "Blob",
+    "BlobPropertyBag",
+    "CustomEvent",
+    "CustomEventInit",
+    "Document",
+    "Element",
+    "Event",
+    "EventTarget",
+    "File",
+    "FileList",
+    "FileSystemDirectoryHandle",
+    "FileSystemFileHandle",
+    "FileSystemGetDirectoryOptions",
+    "FileSystemGetFileOptions",
+    "FileSystemWritableFileStream",
+    "HtmlCanvasElement",
+    "ImageData",
+    "Location",
+    "MessageEvent",
+    "MessagePort",
+    "Navigator",
+    "OffscreenCanvas",
+    "OffscreenCanvasRenderingContext2d",
+    "RequestInit",
+    "Response",
+    "StorageManager",
+    "UrlSearchParams",
+    "Window",
+    "WritableStream",
+] }

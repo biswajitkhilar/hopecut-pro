@@ -1,14 +1,14 @@
-# filmcraft-cfb
+# hopecut-pro-cfb
 
 Compatibility facade for [craft-cfb](https://github.com/storytold/craft-libs/tree/7f3fdc0dfebd03f33a241f91f916e9a78d3e5c93/crates/cfb),
 the shared Compound File Binary reader/writer used for AAF. All format implementation now lives
-in craft-libs; this crate retains the `filmcraft_cfb` import path for consumers. AAF object mapping
-remains in `filmcraft-interchange`. The public round-trip/hostile-input and writer-scale tests
+in craft-libs; this crate retains the `hopecut_pro_cfb` import path for consumers. AAF object mapping
+remains in `hopecut-pro-interchange`. The public round-trip/hostile-input and writer-scale tests
 remain here and now exercise the shared implementation. The private sector-span arithmetic test
 is upstream with the implementation.
 
 The shared reader additionally defaults to a 1 GiB per-stream and 1,048,576 directory-entry limit;
-FilmCraft does not disable those safeguards. The shared crate is std-only and forbids unsafe code.
+HopeCUT Pro does not disable those safeguards. The shared crate is std-only and forbids unsafe code.
 
 ## Specification
 
@@ -20,7 +20,7 @@ FilmCraft does not disable those safeguards. The shared crate is std-only and fo
 
 ```rust
 let bytes = std::fs::read("sequence.aaf")?;
-let cf = filmcraft_cfb::CompoundFile::open(&bytes)?;
+let cf = hopecut_pro_cfb::CompoundFile::open(&bytes)?;
 let header = cf.find("Header-2")?;                      // a storage
 println!("{:02x?}", cf.entries[header].clsid);          // its class id
 let props = cf.read_path("Header-2/properties")?;       // a stream
@@ -37,9 +37,9 @@ for &child in &cf.entries[header].children { /* sorted siblings */ }
 ## Writing
 
 ```rust
-let mut w = filmcraft_cfb::Writer::new(filmcraft_cfb::Version::V4);
-w.set_clsid(filmcraft_cfb::Writer::ROOT, root_class);
-let h = w.storage(filmcraft_cfb::Writer::ROOT, "Header-2", header_class)?;
+let mut w = hopecut_pro_cfb::Writer::new(hopecut_pro_cfb::Version::V4);
+w.set_clsid(hopecut_pro_cfb::Writer::ROOT, root_class);
+let h = w.storage(hopecut_pro_cfb::Writer::ROOT, "Header-2", header_class)?;
 w.stream(h, "properties", bytes)?;
 let file: Vec<u8> = w.finish();
 ```

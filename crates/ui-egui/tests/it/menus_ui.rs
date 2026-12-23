@@ -8,9 +8,9 @@ use std::sync::mpsc::channel;
 use std::{cell::RefCell, rc::Rc};
 
 use crate::support::{Drive, Launch, build, builder, demo_session, disclosure_click, driver, start};
-use filmcraft_engine::autosave::Preferences;
-use filmcraft_engine::project::ItemId;
-use filmcraft_ui_egui::FilmcraftApp;
+use hopecut_pro_engine::autosave::Preferences;
+use hopecut_pro_engine::project::ItemId;
+use hopecut_pro_ui_egui::HopeCutApp;
 use serde_json::{Value, json};
 
 driver! {
@@ -22,7 +22,7 @@ impl Driver {
     fn new() -> Self {
         let s = demo_session();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(s, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(s, &egui::Context::default()).with_control(rx);
         let harness = build(builder(), app);
         start(Driver { harness, tx })
     }
@@ -48,8 +48,8 @@ impl Driver {
 
 #[test]
 fn native_menu_gate_follows_text_focus() {
-    use craft::keymap::{Key, Mods};
-    use craft::menu::{Backend, Chord, CommandRef, Dispatch, Event, MenuBar, NativeMenu};
+    use webyt::keymap::{Key, Mods};
+    use webyt::menu::{Backend, Chord, CommandRef, Dispatch, Event, MenuBar, NativeMenu};
 
     #[derive(Default)]
     struct Fake {
@@ -131,9 +131,9 @@ fn menu_items_toggles_and_help() {
     // Reveal Log Files writes this session's log and reveals it
     let r = d.ok("ui.menu.invoke", json!({"id": "help.revealLogFiles"}));
     let path = r["path"].as_str().unwrap().to_string();
-    let opened = craft::ui::runtime::frame::take_output(&d.harness.ctx).opened;
+    let opened = webyt::ui::runtime::frame::take_output(&d.harness.ctx).opened;
     assert!(std::fs::read_to_string(&path).unwrap().contains("\"os\""));
-    assert!(opened.iter().any(|request| matches!(request, craft::ui::runtime::open::OpenRequest::Reveal(p) if p == std::path::Path::new(&path))));
+    assert!(opened.iter().any(|request| matches!(request, webyt::ui::runtime::open::OpenRequest::Reveal(p) if p == std::path::Path::new(&path))));
     let _ = std::fs::remove_file(&path);
     // Import from Media Browser needs a Media Browser selection
     assert_eq!(d.call("ui.menu.invoke", json!({"id": "file.importFromMediaBrowser"}))["ok"], false);
@@ -235,7 +235,7 @@ fn import_image_sequence_from_the_file_menu_and_media_browser() {
     assert_eq!(r["imageSequences"][0]["frames"], 5);
     let id = ItemId(r["items"][0].as_u64().unwrap());
     let kind = d.app().session.project.item(id).unwrap().as_media().unwrap().info.kind;
-    assert_eq!(kind, filmcraft_media::MediaKind::ImageSequence);
+    assert_eq!(kind, hopecut_pro_media::MediaKind::ImageSequence);
     // Media Browser ▸ Import as Image Sequence (the selection, from frame 3)
     d.exec("mediaBrowser.select", json!({"paths": [paths[2]]}));
     let r = d.ok("ui.menu.invoke", json!({"id": "file.importFromMediaBrowser", "params": {"imageSequence": true}}));
@@ -334,7 +334,7 @@ fn find_dialog_and_search_bins() {
     d.exec("project.select", json!({"items": []}));
     d.frames(2);
     let project = &d.app().session.project;
-    let listed = project.items.values().filter(|item| filmcraft_engine::project_panel::listed(project, item)).count();
+    let listed = project.items.values().filter(|item| hopecut_pro_engine::project_panel::listed(project, item)).count();
     let count = format!("{listed} items");
     let painted: Vec<String> = crate::support::painted_texts(&d.harness).iter().map(|shape| shape.galley.text().to_owned()).collect();
     assert!(painted.contains(&count), "the search bin adds nothing to the count line, which reads {count}");
@@ -361,7 +361,7 @@ fn project_settings_video_display_updates_the_timeline() {
     d.exec("edit.undo", json!({}));
     d.frames(3);
     assert_eq!(d.find_element("timeline.timecode").unwrap()["value"], before);
-    assert_eq!(d.app().session.project.settings.video_display, filmcraft_time::TimeDisplay::Timecode);
+    assert_eq!(d.app().session.project.settings.video_display, hopecut_pro_time::TimeDisplay::Timecode);
 }
 
 #[test]
@@ -429,7 +429,7 @@ fn project_settings_dialog() {
     }
     d.ok(
         "ui.dialog.set",
-        json!({"dialog": "top", "fields": [{"field": "titleSafe.horizontal", "value": 15.0}, {"field": "titleSafe.vertical", "value": 12.0}, {"field": "renderer", "value": filmcraft_engine::project_tools::RENDERER_SOFTWARE}, {"field": "scratch.captured", "value": "/tmp/fc-captured"}]}),
+        json!({"dialog": "top", "fields": [{"field": "titleSafe.horizontal", "value": 15.0}, {"field": "titleSafe.vertical", "value": 12.0}, {"field": "renderer", "value": hopecut_pro_engine::project_tools::RENDERER_SOFTWARE}, {"field": "scratch.captured", "value": "/tmp/fc-captured"}]}),
     );
     // a refused scratch path changes nothing: the dialog stays open and the general settings are as they were
     let before = d.app().session.project.settings.title_safe;
@@ -444,7 +444,7 @@ fn project_settings_dialog() {
     assert!(!d.dialog_open());
     let st = d.app().session.project.settings.clone();
     assert_eq!(st.title_safe, (15.0, 12.0));
-    assert_eq!(st.renderer, filmcraft_engine::project_tools::RENDERER_SOFTWARE);
+    assert_eq!(st.renderer, hopecut_pro_engine::project_tools::RENDERER_SOFTWARE);
     assert_eq!(st.scratch.captured.as_deref(), Some("/tmp/fc-captured"));
 }
 
@@ -455,8 +455,8 @@ fn project_settings_dialog() {
 fn color_matte_dialog_picks_and_changes_the_color() {
     let mut d = Driver::new();
     let matte_color = |d: &mut Driver, id: u64| match &d.app().session.project.item(ItemId(id)).unwrap().kind {
-        filmcraft_engine::project::ItemKind::Media(m) => match &m.media {
-            filmcraft_engine::project::MediaRef::Generator(filmcraft_media::Generator::ColorMatte { color }) => filmcraft_color::to_hex(*color),
+        hopecut_pro_engine::project::ItemKind::Media(m) => match &m.media {
+            hopecut_pro_engine::project::MediaRef::Generator(hopecut_pro_media::Generator::ColorMatte { color }) => hopecut_pro_color::to_hex(*color),
             g => panic!("not a matte: {g:?}"),
         },
         _ => panic!("not media"),
@@ -489,8 +489,8 @@ fn color_matte_dialog_picks_and_changes_the_color() {
 
 /// A 24 × 16 RGGB DNG of a flat grey (12-bit, lossless JPEG): camera raw footage.
 fn dng() -> Vec<u8> {
-    use filmcraft_dng::tiff::tags;
-    use filmcraft_dng::writer::{Compression, Options, Value, write};
+    use hopecut_pro_dng::tiff::tags;
+    use hopecut_pro_dng::writer::{Compression, Options, Value, write};
     let o = Options {
         width: 24,
         height: 16,
@@ -508,7 +508,7 @@ fn dng() -> Vec<u8> {
 #[test]
 fn source_settings_dialog_for_camera_raw() {
     let mut d = Driver::new();
-    let dir = std::env::temp_dir().join(format!("filmcraft-source-settings-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-source-settings-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("A001_C001_still.dng");
     std::fs::write(&path, dng()).unwrap();
@@ -531,8 +531,8 @@ fn source_settings_dialog_for_camera_raw() {
     d.click("sourceSettings.ok");
     assert!(!d.dialog_open());
     let raw = d.app().session.project.item(ItemId(id)).unwrap().as_media().unwrap().interpret.raw.unwrap();
-    assert_eq!(raw.white_balance, filmcraft_dng::WhiteBalance::Custom { temperature: 4000.0, tint: 5.0 });
-    assert_eq!((raw.exposure, raw.demosaic), (1.0, filmcraft_dng::DemosaicQuality::Fast));
+    assert_eq!(raw.white_balance, hopecut_pro_dng::WhiteBalance::Custom { temperature: 4000.0, tint: 5.0 });
+    assert_eq!((raw.exposure, raw.demosaic), (1.0, hopecut_pro_dng::DemosaicQuality::Fast));
     assert_eq!(d.app().session.history.undo.len(), undo + 1);
     // reopened, the dialog shows the item's settings; Reset to As Shot + OK develops as the file says
     d.menu("clip.sourceSettings");
@@ -584,9 +584,9 @@ fn reveal_in_finder_opens_an_imported_clip() {
     d.exec("project.select", json!({"items": [item]}));
     assert!(d.app().session.is_enabled("file.reveal"));
     let r = d.ok("ui.menu.invoke", json!({"id": "file.reveal"}));
-    let opened = craft::ui::runtime::frame::take_output(&d.harness.ctx).opened;
+    let opened = webyt::ui::runtime::frame::take_output(&d.harness.ctx).opened;
     assert_eq!(r["paths"][0], path.to_string_lossy().as_ref());
-    assert!(opened.iter().any(|request| matches!(request, craft::ui::runtime::open::OpenRequest::Reveal(p) if *p == path)));
+    assert!(opened.iter().any(|request| matches!(request, webyt::ui::runtime::open::OpenRequest::Reveal(p) if *p == path)));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -715,7 +715,7 @@ fn edit_commands_reach_a_focused_text_field() {
     d.click("project.search");
     d.ok("ui.type", json!({"text": "abc"}));
     d.frames(2);
-    d.app().ui.focused = filmcraft_ui_egui::dock::PanelKind::Timeline;
+    d.app().ui.focused = hopecut_pro_ui_egui::dock::PanelKind::Timeline;
     d.ok("ui.menu.invoke", json!({"id": "edit.copy", "params": {}}));
     d.frames(2);
     assert!(d.app().session.state.clipboard.is_empty(), "Copy took the field's text, not the clip");
@@ -747,7 +747,7 @@ fn the_export_tab_and_progress_button_stop_playback() {
         assert!(d.app().playback.playing, "the premise: Program plays");
         d.click(control);
         d.frames(2);
-        assert_eq!(d.app().ui.mode, filmcraft_ui_egui::state::Mode::Export, "{control} enters Export");
+        assert_eq!(d.app().ui.mode, hopecut_pro_ui_egui::state::Mode::Export, "{control} enters Export");
         assert!(!d.app().playback.playing && !d.app().source_playback.clock.playing, "{control} stopped playback");
     }
 }
@@ -756,7 +756,7 @@ fn the_export_tab_and_progress_button_stop_playback() {
 /// does, while the colour it searches for stays the stable name the command takes.
 #[test]
 fn find_dialog_marker_colors_are_translated_and_search_by_their_stable_name() {
-    use filmcraft_ui_egui::i18n::{I18N, code_lang};
+    use hopecut_pro_ui_egui::i18n::{I18N, code_lang};
     let mut d = Driver::new();
     let german = code_lang("de").unwrap_or_else(|| panic!("de is offered"));
     let cerulean = I18N.t(german, "Cerulean").to_owned();

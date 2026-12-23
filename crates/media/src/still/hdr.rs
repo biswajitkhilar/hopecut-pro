@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
-use filmcraft_color::{ColorInfo, Transfer};
-use filmcraft_frame::VideoFrame;
-use filmcraft_time::FrameRate;
+use hopecut_pro_color::{ColorInfo, Transfer};
+use hopecut_pro_frame::VideoFrame;
+use hopecut_pro_time::FrameRate;
 use image::metadata::Orientation;
 
 use super::{DEFAULT_STILL_DURATION, StillSource};
@@ -30,7 +30,7 @@ const LINEAR_709: ColorInfo = ColorInfo { transfer: Transfer::Linear, ..ColorInf
 
 /// Whether `b` starts like a Radiance picture.
 pub fn sniff(b: &[u8]) -> bool {
-    craft_hdr::sniff(b)
+    webyt_hdr::sniff(b)
 }
 
 fn err(name: &str, what: &str) -> MediaError {
@@ -68,14 +68,14 @@ pub fn still(name: &str, bytes: &[u8]) -> Result<StillSource> {
     Ok(StillSource { info, frame: Arc::new(frame), orientation: Orientation::NoTransforms })
 }
 
-/// Decode through the shared codec, retaining FilmCraft's image and scratch limits.
+/// Decode through the shared codec, retaining HopeCUT Pro's image and scratch limits.
 pub fn decode(name: &str, b: &[u8]) -> Result<VideoFrame> {
-    let mut limits = craft_hdr::Limits::default();
+    let mut limits = webyt_hdr::Limits::default();
     limits.max_pixels = MAX_PIXELS;
     limits.max_axis = MAX_AXIS as u32;
     limits.max_header = MAX_HEADER;
-    let picture = craft_hdr::decode_rgba(b, &limits).map_err(|error| match error {
-        craft_hdr::Error::LimitExceeded("axis length" | "pixel count") => err(name, "picture size out of range"),
+    let picture = webyt_hdr::decode_rgba(b, &limits).map_err(|error| match error {
+        webyt_hdr::Error::LimitExceeded("axis length" | "pixel count") => err(name, "picture size out of range"),
         other => err(name, &other.to_string()),
     })?;
     let mut frame = VideoFrame::rgba_f32(picture.width, picture.height, picture.rgba);
@@ -84,7 +84,7 @@ pub fn decode(name: &str, b: &[u8]) -> Result<VideoFrame> {
 }
 
 #[cfg(test)]
-use craft_hdr::rgbe_to_linear as rgbe;
+use webyt_hdr::rgbe_to_linear as rgbe;
 
 #[cfg(test)]
 mod tests;

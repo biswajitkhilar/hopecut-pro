@@ -1,12 +1,12 @@
 //! Text layer type and styling options.
 
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use filmcraft_project::EffectInstance;
-use filmcraft_time::Tick;
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use hopecut_pro_project::EffectInstance;
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::command_forms::{self, Accepted, FormOwner};
 
 use crate::panels::graphics::session;
@@ -19,7 +19,7 @@ struct TextPropsForm {
 }
 
 impl FormOwner for TextPropsForm {
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let kind = fields.text("type").unwrap_or(self.kind_was);
         // only a changed type: vertical text, always point text, refuses even its own type
@@ -40,7 +40,7 @@ impl FormOwner for TextPropsForm {
 }
 
 /// Open the text properties for a graphic layer at the playhead.
-pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context, clip: u64, layer: usize, e: &EffectInstance, mt: Tick) {
+pub(crate) fn open(app: &mut HopeCutApp, ctx: &egui::Context, clip: u64, layer: usize, e: &EffectInstance, mt: Tick) {
     let value = |id: &str| e.params.get(id).map(|p| p.value_at(mt)).or_else(|| e.def().and_then(|d| d.param(id)).map(|d| d.default.clone()));
     let vertical = value("vertical").and_then(|v| v.as_bool()).unwrap_or(false);
     let paragraph = value("box_width").and_then(|v| v.as_f64()).unwrap_or(0.0) > 0.0 && !vertical;

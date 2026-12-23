@@ -13,23 +13,23 @@
 
 use std::sync::Arc;
 
-use filmcraft_color::{ColorInfo, Range};
-use filmcraft_frame::{AudioBuffer, Chroma, PixelData, VideoFrame};
-use filmcraft_media::{FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
-use filmcraft_time::{FrameRate, Tick};
+use hopecut_pro_color::{ColorInfo, Range};
+use hopecut_pro_frame::{AudioBuffer, Chroma, PixelData, VideoFrame};
+use hopecut_pro_media::{FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
+use hopecut_pro_time::{FrameRate, Tick};
 
 use crate::CodecError;
 
-pub use craft_y4m::sniff;
+pub use webyt_y4m::sniff;
 
-fn chroma(c: craft_y4m::Chroma) -> Chroma {
+fn chroma(c: webyt_y4m::Chroma) -> Chroma {
     match c {
-        craft_y4m::Chroma::C420 => Chroma::C420,
-        craft_y4m::Chroma::C422 => Chroma::C422,
-        craft_y4m::Chroma::C444 => Chroma::C444,
+        webyt_y4m::Chroma::C420 => Chroma::C420,
+        webyt_y4m::Chroma::C422 => Chroma::C422,
+        webyt_y4m::Chroma::C444 => Chroma::C444,
     }
 }
-fn layout_label(layout: craft_y4m::Layout) -> String {
+fn layout_label(layout: webyt_y4m::Layout) -> String {
     let sub = match (layout.chroma, layout.alpha) {
         (None, _) => "Monochrome",
         (Some(_), true) => "YUVA 4:4:4:4",
@@ -40,23 +40,23 @@ fn layout_label(layout: craft_y4m::Layout) -> String {
 
 pub struct Y4mSource {
     info: MediaInfo,
-    reader: filmcraft_media::SharedReader,
-    stream: craft_y4m::Stream,
+    reader: hopecut_pro_media::SharedReader,
+    stream: webyt_y4m::Stream,
     rate: FrameRate,
 }
 
 impl Y4mSource {
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
-        Self::open_reader(name, Arc::new(filmcraft_media::reader::MemReader(bytes)))
+        Self::open_reader(name, Arc::new(hopecut_pro_media::reader::MemReader(bytes)))
     }
 
-    pub fn open_reader(name: &str, reader: filmcraft_media::SharedReader) -> crate::Result<Self> {
+    pub fn open_reader(name: &str, reader: hopecut_pro_media::SharedReader) -> crate::Result<Self> {
         let len = reader.len();
-        let stream = craft_y4m::Stream::open(len, |at, n| filmcraft_media::reader::read_range(&*reader, at, n).ok(), &craft_y4m::Limits::default()).map_err(
+        let stream = webyt_y4m::Stream::open(len, |at, n| hopecut_pro_media::reader::read_range(&*reader, at, n).ok(), &webyt_y4m::Limits::default()).map_err(
             |e| match e {
-                craft_y4m::Error::UnsupportedColourSpace(c) => CodecError::Unsupported(format!("{name}: Y4M colour space {c}")),
-                craft_y4m::Error::LimitExceeded(_) => CodecError::Unsupported(format!("{name}: Y4M frames larger than 268 million pixels")),
-                craft_y4m::Error::Malformed(m) => CodecError::Container(format!("{name}: Y4M: {m}")),
+                webyt_y4m::Error::UnsupportedColourSpace(c) => CodecError::Unsupported(format!("{name}: Y4M colour space {c}")),
+                webyt_y4m::Error::LimitExceeded(_) => CodecError::Unsupported(format!("{name}: Y4M frames larger than 268 million pixels")),
+                webyt_y4m::Error::Malformed(m) => CodecError::Container(format!("{name}: Y4M: {m}")),
             },
         )?;
         let hinfo = &stream.header;
@@ -66,7 +66,7 @@ impl Y4mSource {
         let layout = hinfo.layout;
         let full = hinfo.full_range;
         let frame_bytes = stream.frame_bytes;
-        let color = ColorInfo { matrix: filmcraft_frame::default_matrix(w, h), range: if full { Range::Full } else { Range::Limited }, ..ColorInfo::REC709 };
+        let color = ColorInfo { matrix: hopecut_pro_frame::default_matrix(w, h), range: if full { Range::Full } else { Range::Limited }, ..ColorInfo::REC709 };
         let duration = Tick::from_rational(stream.frames.len() as i64, rate.den, rate.num);
         let bitrate = (frame_bytes as u64 * 8).checked_mul(rate.num as u64).map(|b| b / rate.den as u64);
         let info = MediaInfo {
@@ -84,7 +84,7 @@ impl Y4mSource {
                 has_alpha: layout.alpha,
                 bitrate,
                 hdr: None,
-                color_assumed: Some(filmcraft_color::ColorAssumed::ALL),
+                color_assumed: Some(hopecut_pro_color::ColorAssumed::ALL),
                 dolby_vision: None,
                 dolby_vision_switches: false,
             }),
@@ -101,11 +101,11 @@ impl Y4mSource {
         let (Some(&at), Some(v)) = (self.stream.frames.get(idx), self.info.video.as_ref()) else {
             return Err(CodecError::Container("Y4M: frame index out of range".into()));
         };
-        let data = filmcraft_media::reader::read_range(&*self.reader, at, self.stream.frame_bytes).map_err(|e| CodecError::Container(e.to_string()))?;
+        let data = hopecut_pro_media::reader::read_range(&*self.reader, at, self.stream.frame_bytes).map_err(|e| CodecError::Container(e.to_string()))?;
         let header = &self.stream.header;
         let layout = header.layout;
         let (luma, chroma_samples, alpha) = header.plane_samples();
-        let grey = header.chroma_samples(craft_y4m::Chroma::C420);
+        let grey = header.chroma_samples(webyt_y4m::Chroma::C420);
         let pixels = if layout.bits == 8 {
             let plane = |i: usize, n: usize| Arc::new(data.get(i..i + n).map(<[u8]>::to_vec).unwrap_or_else(|| vec![0; n]));
             let (y, cb, cr) = match layout.chroma {
@@ -117,7 +117,7 @@ impl Y4mSource {
         } else {
             let plane = |i: usize, n: usize| {
                 Arc::new(match data.get(i * 2..(i + n) * 2) {
-                    Some(b) => craft_y4m::samples_u16(b, layout.bits),
+                    Some(b) => webyt_y4m::samples_u16(b, layout.bits),
                     None => vec![0; n],
                 })
             };
@@ -162,7 +162,7 @@ pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, Media
     Some(Y4mSource::open(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
 }
 
-pub fn reader_opener(name: &str, head: &[u8], reader: &filmcraft_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
+pub fn reader_opener(name: &str, head: &[u8], reader: &hopecut_pro_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
     if !sniff(head) {
         return None;
     }
@@ -186,15 +186,15 @@ mod tests {
 
     #[test]
     fn colour_space_names() {
-        let l = |c: Option<craft_y4m::Chroma>, bits, alpha| Some(craft_y4m::Layout { chroma: c, bits, alpha });
-        assert_eq!(craft_y4m::Layout::parse("420jpeg"), l(Some(craft_y4m::Chroma::C420), 8, false));
-        assert_eq!(craft_y4m::Layout::parse("420p10"), l(Some(craft_y4m::Chroma::C420), 10, false));
-        assert_eq!(craft_y4m::Layout::parse("422p12"), l(Some(craft_y4m::Chroma::C422), 12, false));
-        assert_eq!(craft_y4m::Layout::parse("444alpha"), l(Some(craft_y4m::Chroma::C444), 8, true));
-        assert_eq!(craft_y4m::Layout::parse("mono"), l(None, 8, false));
-        assert_eq!(craft_y4m::Layout::parse("mono16"), l(None, 16, false));
+        let l = |c: Option<webyt_y4m::Chroma>, bits, alpha| Some(webyt_y4m::Layout { chroma: c, bits, alpha });
+        assert_eq!(webyt_y4m::Layout::parse("420jpeg"), l(Some(webyt_y4m::Chroma::C420), 8, false));
+        assert_eq!(webyt_y4m::Layout::parse("420p10"), l(Some(webyt_y4m::Chroma::C420), 10, false));
+        assert_eq!(webyt_y4m::Layout::parse("422p12"), l(Some(webyt_y4m::Chroma::C422), 12, false));
+        assert_eq!(webyt_y4m::Layout::parse("444alpha"), l(Some(webyt_y4m::Chroma::C444), 8, true));
+        assert_eq!(webyt_y4m::Layout::parse("mono"), l(None, 8, false));
+        assert_eq!(webyt_y4m::Layout::parse("mono16"), l(None, 16, false));
         for bad in ["411", "420p", "420p7", "420p17", "mono10p12", "444alphap10", "", "p10"] {
-            assert_eq!(craft_y4m::Layout::parse(bad), None, "{bad}");
+            assert_eq!(webyt_y4m::Layout::parse(bad), None, "{bad}");
         }
     }
 }

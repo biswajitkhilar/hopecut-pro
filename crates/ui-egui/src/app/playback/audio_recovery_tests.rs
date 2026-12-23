@@ -1,6 +1,6 @@
 use super::*;
 use crate::{AudioOut, shuttle_mix_rate};
-use filmcraft_engine::Session;
+use hopecut_pro_engine::Session;
 use serde_json::json;
 use std::sync::{
     Arc,
@@ -20,7 +20,7 @@ impl AudioOut for Device {
     fn channels(&self) -> usize {
         2
     }
-    fn configure(&mut self, hardware: &filmcraft_engine::settings::AudioHardwarePrefs, _: Option<u32>) {
+    fn configure(&mut self, hardware: &hopecut_pro_engine::settings::AudioHardwarePrefs, _: Option<u32>) {
         self.ready = hardware.default_output == "available";
     }
     fn start(&mut self, _: Box<dyn FnMut(&mut [f32], usize) + Send>) -> Result<u32, String> {
@@ -50,7 +50,7 @@ fn shuttle_speeds_keep_audio_enabled() {
 
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width":16,"height":16})).unwrap();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let starts = Arc::new(AtomicUsize::new(0));
     app.audio = Some(Box::new(Device { ready: true, starts: starts.clone(), reading: Some(0) }));
     app.play(2.0);
@@ -66,7 +66,7 @@ fn shuttle_speeds_keep_audio_enabled() {
 fn reverse_shuttle_playback_starts_audio() {
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width":16,"height":16})).unwrap();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let starts = Arc::new(AtomicUsize::new(0));
     app.audio = Some(Box::new(Device { ready: true, starts: starts.clone(), reading: Some(0) }));
     app.play(-1.0);
@@ -82,7 +82,7 @@ fn reverse_shuttle_playback_starts_audio() {
 fn stopping_reverse_and_resuming_forward_restarts_audio() {
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width":16,"height":16})).unwrap();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let starts = Arc::new(AtomicUsize::new(0));
     app.audio = Some(Box::new(Device { ready: true, starts: starts.clone(), reading: Some(0) }));
     app.play(-1.0);
@@ -143,10 +143,10 @@ fn maintain_pitch_shuttling_controls_the_samples_sent_to_the_device() {
     session.execute("file.newSequence", json!({"width":16,"height":16})).unwrap();
     let inter: Vec<f32> =
         (0..48_000 * 8).flat_map(|i| [440.0, 660.0].map(|hz| (0.2 * (std::f64::consts::TAU * hz * i as f64 / 48_000.0).sin()) as f32)).collect();
-    let bytes: Arc<[u8]> = filmcraft_engine::previews::write_wav_f32(&inter, 48_000).into();
-    let item = filmcraft_engine::commands::import_bytes(&mut session, "/shuttle-tone.wav", bytes, None).unwrap();
+    let bytes: Arc<[u8]> = hopecut_pro_engine::previews::write_wav_f32(&inter, 48_000).into();
+    let item = hopecut_pro_engine::commands::import_bytes(&mut session, "/shuttle-tone.wav", bytes, None).unwrap();
     session.execute("timeline.place", json!({"item":item.0,"audioTrack":"A1","seconds":0.0})).unwrap();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let samples = Arc::new(Mutex::new(Vec::new()));
     app.audio = Some(Box::new(Capture(samples.clone())));
     let mut normal = None;
@@ -182,7 +182,7 @@ fn changing_pitch_preference_restarts_audio_at_the_current_playhead() {
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width":16,"height":16})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let starts = Arc::new(AtomicUsize::new(0));
     app.audio = Some(Box::new(Device { ready: true, starts: starts.clone(), reading: Some(0) }));
     app.session.prefs.audio_hardware.default_output = "available".into();
@@ -217,7 +217,7 @@ fn changing_hardware_recovers_wall_clock_playback_without_rewinding() {
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width":16,"height":16})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let starts = Arc::new(AtomicUsize::new(0));
     app.audio = Some(Box::new(Device { ready: false, starts: starts.clone(), reading: Some(0) }));
     app.apply_prefs(&ctx);
@@ -241,14 +241,14 @@ fn playhead_set_during_playback_continues_from_the_new_position() {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &ctx);
+    let mut app = HopeCutApp::new(session, &ctx);
     let starts = Arc::new(AtomicUsize::new(0));
     // a device that never consumes: the audio clock holds the playhead at its anchor
     app.audio = Some(Box::new(Device { ready: true, starts: starts.clone(), reading: Some(0) }));
     app.play(1.0);
     app.end_preroll(0.0);
     assert!(app.playback.audio_clock);
-    let run = |time: f64, app: &mut FilmcraftApp| {
+    let run = |time: f64, app: &mut HopeCutApp| {
         let mut out = ctx.run_ui(egui::RawInput { time: Some(time), ..Default::default() }, |ui| app.advance_playback(ui.ctx()));
         out.textures_delta.clear();
     };
@@ -276,7 +276,7 @@ fn playhead_set_backward_during_playback_moves_the_shown_playhead() {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &ctx);
+    let mut app = HopeCutApp::new(session, &ctx);
     let starts = Arc::new(AtomicUsize::new(0));
     // a device that never consumes: the audio clock holds the playhead at its anchor
     app.audio = Some(Box::new(Device { ready: true, starts: starts.clone(), reading: Some(0) }));
@@ -285,7 +285,7 @@ fn playhead_set_backward_during_playback_moves_the_shown_playhead() {
     app.play(1.0);
     app.end_preroll(0.0);
     assert!(app.playback.audio_clock);
-    let run = |time: f64, app: &mut FilmcraftApp| {
+    let run = |time: f64, app: &mut HopeCutApp| {
         let mut out = ctx.run_ui(egui::RawInput { time: Some(time), ..Default::default() }, |ui| app.advance_playback(ui.ctx()));
         out.textures_delta.clear();
     };
@@ -318,7 +318,7 @@ fn playhead_set_on_a_hidden_tick_reanchors_on_the_playback_clock() {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &ctx);
+    let mut app = HopeCutApp::new(session, &ctx);
     app.play(1.0);
     app.end_preroll(0.0);
     assert!(!app.playback.audio_clock, "no audio output: the wall clock drives playback");
@@ -344,7 +344,7 @@ fn reanchoring_audio_clock_resets_stall_watchdog() {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &ctx);
+    let mut app = HopeCutApp::new(session, &ctx);
     app.audio = Some(Box::new(Device { ready: true, starts: Arc::new(AtomicUsize::new(0)), reading: Some(0) }));
     app.play(1.0);
     app.end_preroll(0.0);
@@ -371,7 +371,7 @@ fn a_failed_device_clock_resumes_from_the_displayed_frame() {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     app.audio = Some(Box::new(Device { ready: true, starts: Arc::new(AtomicUsize::new(0)), reading: None }));
     let displayed = app.session.sequence_rate().tick_of(48);
     app.session.set_playhead(displayed);
@@ -416,7 +416,7 @@ fn a_restarted_stream_keeps_the_device_clock_and_the_sound() {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     app.audio = Some(Box::new(Restartable { reading: None }));
     app.playback.playing = true;
     app.playback.audio_clock = true;
@@ -461,7 +461,7 @@ fn a_lost_output_is_reopened_and_the_sound_returns() {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let starts = Arc::new(AtomicUsize::new(0));
     let ticking = Arc::new(AtomicBool::new(true));
     app.audio = Some(Box::new(Reviving { starts: starts.clone(), opens: Arc::new(AtomicBool::new(true)), ticking: ticking.clone() }));
@@ -490,7 +490,7 @@ fn a_device_that_appears_mid_playback_starts_sounding() {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let starts = Arc::new(AtomicUsize::new(0));
     let opens = Arc::new(AtomicBool::new(false));
     app.audio = Some(Box::new(Reviving { starts: starts.clone(), opens: opens.clone(), ticking: Arc::new(AtomicBool::new(true)) }));
@@ -513,7 +513,7 @@ fn a_device_that_appears_mid_playback_starts_sounding() {
 fn only_a_running_transport_has_something_to_stop() {
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width": 16, "height": 16})).unwrap();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     assert!(!app.transport_running(), "nothing runs in a new project");
     app.playback.playing = true;
     assert!(app.transport_running(), "Program playback runs a transport");
@@ -537,13 +537,13 @@ fn only_a_running_transport_has_something_to_stop() {
     app.session.mcrec.seq = Some(seq);
     assert!(app.transport_running(), "a multicam pass runs one");
     app.session.mcrec.seq = None;
-    app.session.voiceover.rec = Some(filmcraft_engine::voiceover::Recording {
+    app.session.voiceover.rec = Some(hopecut_pro_engine::voiceover::Recording {
         seq,
-        track: filmcraft_project::TrackId(0),
-        record_start: filmcraft_time::Tick::ZERO,
-        capture_start: filmcraft_time::Tick::ZERO,
+        track: hopecut_pro_project::TrackId(0),
+        record_start: hopecut_pro_time::Tick::ZERO,
+        capture_start: hopecut_pro_time::Tick::ZERO,
         punch_out: None,
-        format: filmcraft_engine::voiceover::InputFormat { sample_rate: 48_000, channels: 1 },
+        format: hopecut_pro_engine::voiceover::InputFormat { sample_rate: 48_000, channels: 1 },
         channel: 0,
         epoch: app.session.document_epoch,
     });
@@ -564,7 +564,7 @@ fn a_scrub_stops_a_text_to_speech_preview_but_not_an_idle_output() {
         fn channels(&self) -> usize {
             2
         }
-        fn configure(&mut self, _: &filmcraft_engine::settings::AudioHardwarePrefs, _: Option<u32>) {}
+        fn configure(&mut self, _: &hopecut_pro_engine::settings::AudioHardwarePrefs, _: Option<u32>) {}
         fn start(&mut self, _: Box<dyn FnMut(&mut [f32], usize) + Send>) -> Result<u32, String> {
             Ok(48000)
         }
@@ -577,8 +577,8 @@ fn a_scrub_stops_a_text_to_speech_preview_but_not_an_idle_output() {
     }
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width":16,"height":16})).unwrap();
-    session.tts_preview = Some(Arc::new(filmcraft_tts::Audio { samples: vec![0.0; 4800], sample_rate: 48_000 }));
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    session.tts_preview = Some(Arc::new(hopecut_pro_tts::Audio { samples: vec![0.0; 4800], sample_rate: 48_000 }));
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let stops = Arc::new(AtomicUsize::new(0));
     app.audio = Some(Box::new(Counting(stops.clone())));
     app.stop_for_scrub();
@@ -613,7 +613,7 @@ impl crate::scrub::ScrubOut for RecordingScrubOut {
     fn release(&mut self) {
         self.0.events.lock().unwrap().push("scrub release");
     }
-    fn configure(&mut self, _: &filmcraft_engine::settings::AudioHardwarePrefs, document_rate: Option<u32>) {
+    fn configure(&mut self, _: &hopecut_pro_engine::settings::AudioHardwarePrefs, document_rate: Option<u32>) {
         self.0.rates.lock().unwrap().push(document_rate);
     }
 }
@@ -646,7 +646,7 @@ fn the_scrub_output_follows_the_sequence_sample_rate() {
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width": 16, "height": 16})).unwrap();
     let ctx = egui::Context::default();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     let log = ScrubLog::default();
     app.scrub_out = Some(Box::new(RecordingScrubOut(log.clone())));
     app.apply_prefs(&ctx);
@@ -666,14 +666,14 @@ fn the_scrub_output_follows_the_sequence_sample_rate() {
 fn playback_gives_the_scrub_device_back_before_it_opens_its_stream() {
     let mut session = Session::default();
     session.execute("file.newSequence", json!({"width": 16, "height": 16})).unwrap();
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     app.session.prefs.audio.scrub_audio = true;
     let log = ScrubLog::default();
     app.scrub_out = Some(Box::new(RecordingScrubOut(log.clone())));
     app.audio = Some(Box::new(LoggedDevice(log.events.clone())));
     // A scrub: the playhead moves under a held button, and a grain plays on the scrub output.
     app.scrub_tick(0.0, true, false);
-    app.session.set_playhead(filmcraft_time::Tick::from_seconds_f64(2.0));
+    app.session.set_playhead(hopecut_pro_time::Tick::from_seconds_f64(2.0));
     assert!(app.scrub_tick(0.02, true, false), "the scrub stream is open");
     app.play(1.0);
     app.end_preroll(0.0);

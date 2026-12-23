@@ -1,26 +1,26 @@
 //! Headless UI tests of the Slip Monitor: with the Slip tool (Y), dragging a clip turns the
 //! Program monitor into the four-up slip view (previous clip's Out, the new In and Out, the next
 //! clip's In) that follows the pointer frame by frame, shows the decoded frames, and commits on
-//! release exactly what it showed; Escape drops it. The real `FilmcraftApp` under `egui_kittest`
+//! release exactly what it showed; Escape drops it. The real `HopeCutApp` under `egui_kittest`
 //! with the demo project, the pointer moving a few pixels per frame as a mouse does.
 
 use crate::support::{Drive, Launch, builder, driver};
 use egui::{Pos2, pos2};
-use filmcraft_engine::Session;
-use filmcraft_project::{ClipId, ItemId, TrackItem};
-use filmcraft_time::Tick;
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::state::Tool;
+use hopecut_pro_engine::Session;
+use hopecut_pro_project::{ClipId, ItemId, TrackItem};
+use hopecut_pro_time::Tick;
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::state::Tool;
 use serde_json::{Value, json};
 
 driver!(Driver);
 
 impl Driver {
-    fn app(&self) -> &FilmcraftApp {
+    fn app(&self) -> &HopeCutApp {
         self.harness.state()
     }
 
-    fn app_mut(&mut self) -> &mut FilmcraftApp {
+    fn app_mut(&mut self) -> &mut HopeCutApp {
         self.harness.state_mut()
     }
 
@@ -134,7 +134,7 @@ fn dragging_with_the_slip_tool_shows_the_four_up_and_follows_the_pointer() {
     let mut d = Driver::demo_snap_off();
     let (clip, at) = d.middle_clip();
     let before = d.clip(clip);
-    let partners = filmcraft_engine::commands::with_links(&d.app().session, &[clip]);
+    let partners = hopecut_pro_engine::commands::with_links(&d.app().session, &[clip]);
     let partners_before: Vec<TrackItem> = partners.iter().map(|c| d.clip(*c)).collect();
     let undo0 = d.app().session.history.undo.len();
     d.key(egui::Key::Y);
@@ -290,7 +290,7 @@ fn a_fast_slip_keeps_one_decode_per_picture_waiting() {
     // Isolate the drag from startup jobs. With no workers, even a fast machine
     // must replace obsolete requests instead of draining them between moves.
     let s = &d.app().session;
-    let frames = filmcraft_ui_egui::frames::FrameServer::new(s.media.clone(), s.services.clone(), s.previews.clone(), 0);
+    let frames = hopecut_pro_ui_egui::frames::FrameServer::new(s.media.clone(), s.services.clone(), s.previews.clone(), 0);
     d.app_mut().frames = std::sync::Arc::new(frames);
     // big jumps every frame: each refresh asks for new In and Out frames
     let mut most = 0;
@@ -335,7 +335,7 @@ fn movie_4k(codec: &str, gop: u32) -> Option<std::path::PathBuf> {
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("slip_4k_{}_g{gop}.mp4", if codec == "libx265" { "hevc" } else { "h264" }));
     if !path.exists() {
-        let ffmpeg = std::env::var_os("FILMCRAFT_FFMPEG").unwrap_or_else(|| "ffmpeg".into());
+        let ffmpeg = std::env::var_os("HOPECUT_PRO_FFMPEG").unwrap_or_else(|| "ffmpeg".into());
         let ok = std::process::Command::new(ffmpeg)
             .args([
                 "-loglevel",
@@ -365,7 +365,7 @@ fn movie_4k(codec: &str, gop: u32) -> Option<std::path::PathBuf> {
 /// pointer slips a clip fast (decoding is off the UI thread, so it stays a display refresh),
 /// the frame jobs waiting, and how long after the pointer stops the exact In and Out frames are
 /// on screen. Prints the numbers:
-/// `cargo test --release -p filmcraft-ui-egui --test it slip_monitor_ui::perf_ -- --ignored --nocapture`
+/// `cargo test --release -p hopecut-pro-ui-egui --test it slip_monitor_ui::perf_ -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn perf_slip_monitor_4k_long_gop() {
@@ -442,7 +442,7 @@ fn a_restricted_subclip_slip_is_measured_against_its_own_bounds() {
     let mut s = crate::support::demo_session();
     s.execute("file.newSequence", json!({"name": "Sub", "fps": 23.976})).unwrap();
     let ocean = s.project.items.values().find(|i| i.name == "Ocean_Sunset.mp4").map(|i| i.id).expect("the demo's ocean clip");
-    let rate = filmcraft_time::FrameRate::FPS_23_976;
+    let rate = hopecut_pro_time::FrameRate::FPS_23_976;
     s.execute("source.open", json!({"item": ocean.0})).unwrap();
     s.execute("project.setMarks", json!({"item": ocean.0, "in": rate.tick_of(24).0, "out": rate.tick_of(71).0})).unwrap();
     let sub = ItemId(s.execute("clip.makeSubclip", json!({})).unwrap()["item"].as_u64().unwrap());
@@ -452,9 +452,9 @@ fn a_restricted_subclip_slip_is_measured_against_its_own_bounds() {
     // six frames of the subclip's media spare at each end
     s.execute("timeline.trim", json!({"clip": clip.0, "edge": "in", "mode": "regular", "deltaFrames": 6})).unwrap();
     s.execute("timeline.trim", json!({"clip": clip.0, "edge": "out", "mode": "regular", "deltaFrames": -6})).unwrap();
-    let app = FilmcraftApp::new(s, &egui::Context::default());
+    let app = HopeCutApp::new(s, &egui::Context::default());
     for frames in [3, -3] {
-        let shown = filmcraft_ui_egui::panels::slip_monitor::preview(&app, clip, rate.tick_of(frames)).expect("a preview");
+        let shown = hopecut_pro_ui_egui::panels::slip_monitor::preview(&app, clip, rate.tick_of(frames)).expect("a preview");
         assert_eq!(shown["offsetFrames"].as_i64().map(i64::abs), Some(3), "the whole slip applies: {shown}");
         assert_eq!(shown["atLimit"], json!(false), "a slip of {frames} frames leaves media to spare: {shown}");
     }

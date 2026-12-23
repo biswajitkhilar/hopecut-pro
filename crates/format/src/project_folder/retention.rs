@@ -9,7 +9,7 @@
 //! is held for moments, and whatever was saved since then keeps its records.
 use super::revisions::{self, Revision};
 use super::{MANIFEST_LIMIT, Manifest, ROOT, check_manifest, digest, invalid, read_member, read_records, recovery};
-use filmcraft_project::{Bin, BinEntry, Project};
+use hopecut_pro_project::{Bin, BinEntry, Project};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
@@ -461,7 +461,7 @@ pub fn configure_retention(folder: &Path, expected: &str, previous: RetentionPol
 mod tests {
     use super::super::{FolderSnapshot, history, pack};
     use super::*;
-    use filmcraft_project::ProjectView;
+    use hopecut_pro_project::ProjectView;
 
     #[test]
     fn a_record_saved_again_after_its_version_was_retired_is_spared() {

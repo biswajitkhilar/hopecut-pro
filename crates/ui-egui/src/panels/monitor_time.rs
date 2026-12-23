@@ -1,28 +1,28 @@
 //! The time strip and the waveform under a monitor.
 
-use craft::timeline::{
+use webyt::timeline::{
     FollowMode, TimeView,
     ui::{DragEvent, MarkerEdit, MarkerStrip, RangeGrab, RulerLook, RulerWithMarkers, TimelineRuler, TimelineView, WaveData, WaveformStrip},
 };
-use craft::ui::contract::overlay::Anchor;
-use craft::ui::contract::{Bind, Gap, Props as _, Show as _, ShowContainer as _};
-use craft::ui::layout_components::Stack;
-use craft::ui::menu::Menu;
-use filmcraft_engine::{
+use webyt::ui::contract::overlay::Anchor;
+use webyt::ui::contract::{Bind, Gap, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::layout_components::Stack;
+use webyt::ui::menu::Menu;
+use hopecut_pro_engine::{
     clip_ops::source_view,
     source_monitor::{RangeEdge, adjust_range},
 };
-use filmcraft_time::{FrameRate, Tick};
+use hopecut_pro_time::{FrameRate, Tick};
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::{
     monitor::{self, Which},
     monitor_view, source_drag,
 };
 
 /// Ticks in one sample at 48 kHz.
-pub(crate) const TICKS_PER_SAMPLE_48K: f64 = filmcraft_time::TICKS_PER_SECOND as f64 / 48_000.0;
+pub(crate) const TICKS_PER_SAMPLE_48K: f64 = hopecut_pro_time::TICKS_PER_SECOND as f64 / 48_000.0;
 
 /// What the strip and the waveform of a monitor show: the strip's origin, end, rate, format and marks.
 #[derive(Clone, Copy, Debug)]
@@ -36,7 +36,7 @@ pub(crate) struct StripCtx {
     /// The frame rate the strip counts in.
     pub rate: FrameRate,
     /// How the strip shows times.
-    pub format: craft::timeline::TimeFormat,
+    pub format: webyt::timeline::TimeFormat,
     /// The In mark.
     pub mark_in: Option<Tick>,
     /// The Out mark.
@@ -44,7 +44,7 @@ pub(crate) struct StripCtx {
 }
 
 /// The time strip of `which`.
-pub(crate) fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, ctx: &StripCtx) {
+pub(crate) fn strip(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which, ctx: &StripCtx) {
     let item = if which == Which::Source { app.session.state.source_item } else { app.session.state.active_sequence };
     if monitor::runtime(app, which).range.is_some_and(|d| Some(d.item) != item.map(|i| i.0) || d.revision != app.session.revision) {
         monitor::runtime_mut(app, which).range = None;
@@ -53,8 +53,8 @@ pub(crate) fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, ctx
     let markers = owner.and_then(|o| o.details(app)).map(|(_, _, _, m)| m).unwrap_or_default();
     let shown: Vec<_> = markers
         .iter()
-        .map(|m| craft::timeline::Marker {
-            id: craft::timeline::MarkerId(m.id.0),
+        .map(|m| webyt::timeline::Marker {
+            id: webyt::timeline::MarkerId(m.id.0),
             start: m.start,
             duration: m.duration,
             name: m.name.clone(),
@@ -143,7 +143,7 @@ pub(crate) fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, ctx
             }
         }
         if let Some(id) = output.context {
-            let anchor = match craft::ui::runtime::pointer::hover_point_in(ui.ctx(), output.response.rect) {
+            let anchor = match webyt::ui::runtime::pointer::hover_point_in(ui.ctx(), output.response.rect) {
                 Some(point) => Anchor::Point(point),
                 None => Anchor::Rect(output.response.rect),
             };
@@ -157,7 +157,7 @@ pub(crate) fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, ctx
                 let shown = Menu::context(tl!("Marker menu"), &output.response)
                     .anchor(anchor)
                     .open(Bind::bound(&mut open))
-                    .show(ui, |ui, _| craft::menu::context::rows(ui, &nodes));
+                    .show(ui, |ui, _| webyt::menu::context::rows(ui, &nodes));
                 if shown.output.closed.is_some() {
                     open = false;
                 }
@@ -172,7 +172,7 @@ pub(crate) fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, ctx
 }
 
 /// Stops `which`'s transport and moves its playhead to `time`.
-fn seek(app: &mut FilmcraftApp, which: Which, time: Tick) {
+fn seek(app: &mut HopeCutApp, which: Which, time: Tick) {
     if which == Which::Source {
         app.stop_source();
     } else {
@@ -185,7 +185,7 @@ fn seek(app: &mut FilmcraftApp, which: Which, time: Tick) {
 }
 
 /// The waveform of `which`.
-pub(crate) fn waveform(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, ctx: &StripCtx) {
+pub(crate) fn waveform(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which, ctx: &StripCtx) {
     let item = if which == Which::Source { app.session.state.source_item } else { app.session.state.active_sequence };
     let peaks = item.and_then(|item| super::timeline::request_peaks(app, ui.ctx(), item, 0));
     let data = match peaks.as_deref().filter(|_| which != Which::Source || !app.holds.source_waveform_pending) {
@@ -196,7 +196,7 @@ pub(crate) fn waveform(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, 
         Some(pairs) if pairs.is_empty() => WaveData::Silent,
         // The peaks are of the whole media from its start: a restricted subclip's strip starts at the subclip's start,
         // in the media's time, so its buckets still start at zero.
-        Some(pairs) => WaveData::buckets(pairs, 256.0 * TICKS_PER_SAMPLE_48K / filmcraft_time::TICKS_PER_SECOND as f64, Tick::ZERO),
+        Some(pairs) => WaveData::buckets(pairs, 256.0 * TICKS_PER_SAMPLE_48K / hopecut_pro_time::TICKS_PER_SECOND as f64, Tick::ZERO),
     };
     let (mut view, _) = time_view(app, ui, which, ctx, ui.available_width().max(1.0));
     let mut playhead = ctx.time;
@@ -229,12 +229,12 @@ pub(crate) fn waveform(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, 
     }
 }
 
-fn time_view(app: &FilmcraftApp, ui: &egui::Ui, which: Which, ctx: &StripCtx, width: f32) -> (TimeView, bool) {
+fn time_view(app: &HopeCutApp, ui: &egui::Ui, which: Which, ctx: &StripCtx, width: f32) -> (TimeView, bool) {
     let zoom = monitor_view::view(app, which).time_zoom;
     if zoom.is_none() {
         // The strip's own fit (`TimelineView::fit_origin`), so the view it is handed is the one it keeps: an empty
         // sequence's zero span would otherwise ask for a zoom the strip corrects, and writes back, every pass.
-        let tokens = &craft::ui::runtime::env::Env::of(ui).tokens;
+        let tokens = &webyt::ui::runtime::env::Env::of(ui).tokens;
         return (TimelineView::origin_fit(tokens, ctx.origin, ctx.end, width), true);
     }
     let [a, b] = zoom.filter(|[a, b]| a.is_finite() && b.is_finite() && a < b).map(|[a, b]| [a.clamp(0.0, 1.0), b.clamp(0.0, 1.0)]).unwrap_or([0.0, 1.0]);
@@ -243,7 +243,7 @@ fn time_view(app: &FilmcraftApp, ui: &egui::Ui, which: Which, ctx: &StripCtx, wi
     (TimeView::new(start, f64::from(width) / ((b - a).max(0.000_001) * span)), false)
 }
 
-fn save_view(app: &mut FilmcraftApp, which: Which, ctx: &StripCtx, width: f32, view: TimeView, fitted: bool) {
+fn save_view(app: &mut HopeCutApp, which: Which, ctx: &StripCtx, width: f32, view: TimeView, fitted: bool) {
     let span = (ctx.end - ctx.origin).seconds();
     if fitted || span <= 0.0 || !view.points_per_second.is_finite() || view.points_per_second <= 0.0 {
         monitor_view::view_mut(app, which).time_zoom = None;
@@ -258,11 +258,11 @@ fn save_view(app: &mut FilmcraftApp, which: Which, ctx: &StripCtx, width: f32, v
 }
 
 fn range_event(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     which: Which,
     ctx: &StripCtx,
-    item: Option<filmcraft_project::ItemId>,
-    event: DragEvent<craft::timeline::ui::InOutDrag>,
+    item: Option<hopecut_pro_project::ItemId>,
+    event: DragEvent<webyt::timeline::ui::InOutDrag>,
 ) {
     let Some(item) = item else {
         monitor::runtime_mut(app, which).range = None;
@@ -272,7 +272,7 @@ fn range_event(
         monitor::runtime_mut(app, which).range = None;
         return;
     };
-    let bounds = filmcraft_time::TimeRange::from_bounds(view.start, view.end);
+    let bounds = hopecut_pro_time::TimeRange::from_bounds(view.start, view.end);
     let original = view.selected_range();
     let enabled = view.subclip.is_none() && view.start.0 >= 0 && view.end > view.start;
     let commit = matches!(&event, DragEvent::Commit(_));

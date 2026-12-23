@@ -6,11 +6,11 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 
 use crate::support::{Drive, builder, driver, save_snapshot, start, with_snapshots};
-use craft::host::{Picked, ScriptedFiles};
-use craft::window::system::NoWindows;
-use filmcraft_engine::Session;
-use filmcraft_ui_egui::{
-    FilmcraftApp,
+use webyt::host::{Picked, ScriptedFiles};
+use webyt::window::system::NoWindows;
+use hopecut_pro_engine::Session;
+use hopecut_pro_ui_egui::{
+    HopeCutApp,
     framework::{self, HostServices},
 };
 use serde_json::json;
@@ -34,7 +34,7 @@ impl Driver {
         let files = Arc::new(files);
         let host_files = files.clone();
         let typed = Arc::<Mutex<Option<String>>>::default();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         let harness = with_snapshots(builder()).build_eframe(move |cc| {
             framework::install_headless_with(&cc.egui_ctx, Arc::new(NoWindows), HostServices { files: host_files, ..HostServices::headless() });
             app

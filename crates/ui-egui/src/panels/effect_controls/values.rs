@@ -1,23 +1,23 @@
 //! The value cells of an Effect Controls row.
 
-use craft::behavior::{EditEvent, EditEvents, IconId};
-use craft::color_ui::ui::{ColorPopover, PickedColor};
-use craft::font_manager::{Catalog, picker::FontPicker};
-use craft::theme::Srgba;
-use craft::ui::buttons::ToggleButton;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Entry, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
-use craft::ui::display::Text;
-use craft::ui::form::Field;
-use craft::ui::layout_components::Row;
-use craft::ui::pickers::Select;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::text::{FieldLook, NumberField, NumberFit, TextField};
-use filmcraft_project::{ClipId, ParamDef, ParamKind, ParamValue, TransitionId};
+use webyt::behavior::{EditEvent, EditEvents, IconId};
+use webyt::color_ui::ui::{ColorPopover, PickedColor};
+use webyt::font_manager::{Catalog, picker::FontPicker};
+use webyt::theme::Srgba;
+use webyt::ui::buttons::ToggleButton;
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::{Bind, Entry, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
+use webyt::ui::display::Text;
+use webyt::ui::form::Field;
+use webyt::ui::layout_components::Row;
+use webyt::ui::pickers::Select;
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::runtime::env::UnitKind;
+use webyt::ui::text::{FieldLook, NumberField, NumberFit, TextField};
+use hopecut_pro_project::{ClipId, ParamDef, ParamKind, ParamValue, TransitionId};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// What a value cell edits: a parameter of an effect (or of one of its masks), or of a transition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +43,7 @@ pub(crate) enum ParamTarget {
 }
 
 /// The value cell for `pd` showing `value`.
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, target: &ParamTarget, pd: &ParamDef, value: &ParamValue) {
+pub(crate) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, target: &ParamTarget, pd: &ParamDef, value: &ParamValue) {
     let effect = match target {
         ParamTarget::Effect { clip, idx, .. } => {
             app.session.active_sequence().and_then(|s| s.find_item(*clip)).and_then(|(_, it)| it.effects.get(*idx)).map(|e| {
@@ -69,7 +69,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, target: &ParamTarg
     };
     let label = super::rows::param_label(pd);
     let text_key = match target {
-        ParamTarget::Effect { idx, .. } if effect.as_ref().is_some_and(|(name, _)| name == filmcraft_project::graphic::TEXT_LAYER) => {
+        ParamTarget::Effect { idx, .. } if effect.as_ref().is_some_and(|(name, _)| name == hopecut_pro_project::graphic::TEXT_LAYER) => {
             format!("effectControls.text.{idx}.{}", pd.id)
         }
         _ => key.clone(),
@@ -157,10 +157,10 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, target: &ParamTarg
             let entries: Vec<_> =
                 options.iter().enumerate().map(|(i, name)| Entry::new(i as u32, crate::i18n::t(name).to_owned()).key(format!("option.{i}"))).collect();
             let events = Select::new(label, Bind::given(*v), &entries)
-                .look(craft::ui::pickers::SelectLook::Fitted)
+                .look(webyt::ui::pickers::SelectLook::Fitted)
                 .sizing(Sizing::Content)
                 // A small box, as production's, that stands inside the property row.
-                .size(craft::theme::ControlSize::Sm)
+                .size(webyt::theme::ControlSize::Sm)
                 .automation_key(key)
                 .show(ui)
                 .events;
@@ -218,17 +218,17 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, target: &ParamTarg
             }
         }
         (ParamKind::Text, ParamValue::Text(current))
-            if effect.as_ref().is_some_and(|(name, _)| name == filmcraft_project::graphic::TEXT_LAYER) && pd.id == "font" =>
+            if effect.as_ref().is_some_and(|(name, _)| name == hopecut_pro_project::graphic::TEXT_LAYER) && pd.id == "font" =>
         {
             let mut shown = current.clone();
             let output = FontPicker::new(label, Bind::bound(&mut shown), Catalog::global()).automation_key(text_key).show(ui);
             apply(app, target, pd.id, output.edit.events.map(|v| json!(v)), json!(current));
         }
         (ParamKind::Text, ParamValue::Text(current))
-            if effect.as_ref().is_some_and(|(name, _)| name == filmcraft_project::graphic::TEXT_LAYER) && pd.id == "font_style" =>
+            if effect.as_ref().is_some_and(|(name, _)| name == hopecut_pro_project::graphic::TEXT_LAYER) && pd.id == "font_style" =>
         {
             let family = effect.as_ref().and_then(|(_, family)| family.as_deref()).unwrap_or("");
-            let mut styles: Vec<String> = filmcraft_text::families().into_iter().find(|(name, _)| name == family).map(|(_, styles)| styles).unwrap_or_default();
+            let mut styles: Vec<String> = hopecut_pro_text::families().into_iter().find(|(name, _)| name == family).map(|(_, styles)| styles).unwrap_or_default();
             for extra in ["Bold", "Italic", "Bold Italic"] {
                 if !styles.iter().any(|s| s == extra) {
                     styles.push(extra.to_owned());
@@ -236,10 +236,10 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, target: &ParamTarg
             }
             let entries: Vec<_> = styles.into_iter().map(|style| Entry::new(style.clone(), style.clone()).key(format!("option.{style}"))).collect();
             let events = Select::new(label, Bind::given(current.clone()), &entries)
-                .look(craft::ui::pickers::SelectLook::Fitted)
+                .look(webyt::ui::pickers::SelectLook::Fitted)
                 .sizing(Sizing::Content)
                 // A small box, as production's, that stands inside the property row.
-                .size(craft::theme::ControlSize::Sm)
+                .size(webyt::theme::ControlSize::Sm)
                 .automation_key(text_key)
                 .show(ui)
                 .events;
@@ -250,10 +250,10 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, target: &ParamTarg
             let selected = crate::panels::lumetri::LutPick::Lut(current.clone());
             // Fitted to the choice it shows, as the other menus of the rows, so the row keeps its name beside it.
             let events = Select::new(label, Bind::given(selected), &entries)
-                .look(craft::ui::pickers::SelectLook::Fitted)
+                .look(webyt::ui::pickers::SelectLook::Fitted)
                 .sizing(Sizing::Content)
                 // A small box, as production's, that stands inside the property row.
-                .size(craft::theme::ControlSize::Sm)
+                .size(webyt::theme::ControlSize::Sm)
                 .automation_key(key)
                 .show(ui)
                 .events;
@@ -286,7 +286,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, target: &ParamTarg
     }
 }
 
-fn apply(app: &mut FilmcraftApp, target: &ParamTarget, param: &str, events: EditEvents<Value>, before: Value) {
+fn apply(app: &mut HopeCutApp, target: &ParamTarget, param: &str, events: EditEvents<Value>, before: Value) {
     let (command, key) = match target {
         ParamTarget::Effect { clip, idx, .. } => ("effects.setParam", format!("param:{}:{idx}:{param}", clip.0)),
         ParamTarget::Transition { id, .. } => ("sequence.setTransition", format!("transition:{}", id.0)),
@@ -309,16 +309,16 @@ fn apply(app: &mut FilmcraftApp, target: &ParamTarget, param: &str, events: Edit
     }
 }
 
-fn browse_lut(app: &mut FilmcraftApp, target: &ParamTarget, pd: &ParamDef) {
+fn browse_lut(app: &mut HopeCutApp, target: &ParamTarget, pd: &ParamDef) {
     let ParamTarget::Effect { clip, idx, mask } = *target else { return };
     let (param, label) = (pd.id.to_owned(), pd.label);
     // The picker answers on a later pass: the LUT goes to slot `idx` only while the clip still has the effects it had
     // when the picker opened, so an effect that moved into the slot meanwhile is not the one that gets it.
-    let effects_of = move |app: &FilmcraftApp| {
+    let effects_of = move |app: &HopeCutApp| {
         app.session.active_sequence().and_then(|q| q.find_item(clip)).map(|(_, it)| it.effects.iter().map(|e| e.effect.clone()).collect::<Vec<_>>())
     };
     let opened = effects_of(app);
-    app.pick_ui(craft::host::PickRequest::open("lut").filter(tl!("LUT"), &["cube", "3dl"]), move |app, picked| {
+    app.pick_ui(webyt::host::PickRequest::open("lut").filter(tl!("LUT"), &["cube", "3dl"]), move |app, picked| {
         let Some(path) = picked.first_path() else { return };
         if opened.is_none() || effects_of(app) != opened {
             app.ui.status = tl!("The clip's effects changed while the LUT was chosen; the LUT was not set.").to_string();

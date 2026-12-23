@@ -146,7 +146,7 @@ pub fn custom_colors(p: &Project, skip: &[HexColor], limit: usize) -> Vec<HexCol
 mod tests {
     use super::*;
     use crate::{MarkerId, SequenceSettings};
-    use filmcraft_time::Tick;
+    use hopecut_pro_time::Tick;
 
     fn marker(id: u64, color: [u8; 3]) -> Marker {
         Marker {

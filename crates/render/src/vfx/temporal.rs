@@ -12,8 +12,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use filmcraft_project::effect::StabilizerAnalysis;
-use filmcraft_project::{EffectInstance, TrackMethod};
+use hopecut_pro_project::effect::StabilizerAnalysis;
+use hopecut_pro_project::{EffectInstance, TrackMethod};
 use rayon::prelude::*;
 
 use super::{Affine, FxCtx, FxEnv, Image, Vec2, affine_warp, bv, chv, fv, luma, offv, over};
@@ -114,7 +114,7 @@ pub(crate) fn combine_echoes(layers: &[(Image, f32)], op: u32) -> Image {
 // ------------------------------------------------------------------ analysis helpers
 
 fn gray_of(img: &Image) -> Gray {
-    let px = img.px.par_chunks(4).map(|p| filmcraft_color::linear_to_srgb(luma([p[0], p[1], p[2]]).clamp(0.0, 1.0))).collect();
+    let px = img.px.par_chunks(4).map(|p| hopecut_pro_color::linear_to_srgb(luma([p[0], p[1], p[2]]).clamp(0.0, 1.0))).collect();
     Gray::new(img.w, img.h, px)
 }
 
@@ -158,7 +158,7 @@ pub fn auto_reframe(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     // the aspect of the window, in layer pixels, and the frame's size there when a masked Auto
     // Reframe's layer is smaller than it (the cover skips those; an unmasked one it declines to
     // scale keeps its own zoom)
-    let masked = e.masks.iter().any(|m| m.mode != filmcraft_project::MaskMode::None);
+    let masked = e.masks.iter().any(|m| m.mode != hopecut_pro_project::MaskMode::None);
     let (r, frame) = match (chv(e, "aspect"), cx.env) {
         (0, Some(env)) => {
             // the frame's, as the layer sees it: the box around the frame mapped back into the
@@ -259,17 +259,17 @@ pub struct StabilizerPath {
 impl StabilizerPath {
     /// The project-storable form of this analysis. `clip` is the [`FxEnv::clip_key`] of the clip it
     /// was taken from; the analysis is only used again while that still matches.
-    pub fn to_analysis(&self, clip: u64, method: TrackMethod, detailed: bool) -> filmcraft_project::effect::StabilizerAnalysis {
+    pub fn to_analysis(&self, clip: u64, method: TrackMethod, detailed: bool) -> hopecut_pro_project::effect::StabilizerAnalysis {
         let packed: Vec<[f32; 4]> = self.steps.iter().map(|m| decompose(m).map(|v| v as f32)).collect();
-        let steps = filmcraft_project::effect::pack_steps(&packed);
-        filmcraft_project::effect::StabilizerAnalysis {
+        let steps = hopecut_pro_project::effect::pack_steps(&packed);
+        hopecut_pro_project::effect::StabilizerAnalysis {
             clip,
             fps: self.fps,
             width: self.w.min(u32::MAX as usize) as u32,
             height: self.h.min(u32::MAX as usize) as u32,
             method,
             detailed,
-            identity: filmcraft_project::effect::steps_identity(&steps),
+            identity: hopecut_pro_project::effect::steps_identity(&steps),
             steps,
         }
     }
@@ -338,7 +338,7 @@ pub(super) fn chunked_steps_with<T: Send + Sync>(
         let end = (next + block).min(n);
         // The cancellation flag lives on the coordinator's thread: carry it into every pool
         // worker so a seek already running there can stop with the job.
-        let context = filmcraft_media::cancel::Context::current();
+        let context = hopecut_pro_media::cancel::Context::current();
         let fresh: Vec<Option<T>> = (next..end)
             .into_par_iter()
             .map(|k| {
@@ -417,7 +417,7 @@ fn usable_steps(a: &StabilizerAnalysis, clip_key: u64, method: TrackMethod, deta
     if a.steps.len() > MAX_STEPS_TEXT {
         return None;
     }
-    let packed = filmcraft_project::effect::unpack_steps(&a.steps)?;
+    let packed = hopecut_pro_project::effect::unpack_steps(&a.steps)?;
     if packed.len() + 1 > MAX_ANALYSIS_FRAMES || (packed.len() + 1).abs_diff(analysis_frames(clip_seconds, a.fps)) > 1 {
         return None;
     }
@@ -474,7 +474,7 @@ fn packed_identity(a: &StabilizerAnalysis) -> u64 {
     // packed (the identity field then no longer describes it). Long ones are memoised: that is
     // where rehashing hundreds of kilobytes per frame was measured.
     if steps.len() <= 8 * 1024 {
-        return filmcraft_project::effect::steps_identity(steps);
+        return hopecut_pro_project::effect::steps_identity(steps);
     }
     let k = (steps.as_ptr() as usize, steps.len(), word(steps.as_bytes()), word(&steps.as_bytes()[steps.len().saturating_sub(8)..]));
     if let Ok(m) = identity_memo().lock()
@@ -482,7 +482,7 @@ fn packed_identity(a: &StabilizerAnalysis) -> u64 {
     {
         return *h;
     }
-    let h = filmcraft_project::effect::steps_identity(steps);
+    let h = hopecut_pro_project::effect::steps_identity(steps);
     if let Ok(mut m) = identity_memo().lock() {
         if m.len() > 128 {
             m.clear();
@@ -560,11 +560,11 @@ pub fn stabilizer_path_with(
             let region = [Vec2::new(m, m), Vec2::new(w as f64 - m, m), Vec2::new(w as f64 - m, h as f64 - m), Vec2::new(m, h as f64 - m)];
             track_step(a, b, &region, method).map(|s| s.transform).unwrap_or(Affine::IDENTITY)
         },
-        filmcraft_media::cancel::cancelled,
+        hopecut_pro_media::cancel::cancelled,
         on_frame,
     )?;
     // A stop that arrived during the last block still has to win: do not publish its path.
-    if filmcraft_media::cancel::cancelled() {
+    if hopecut_pro_media::cancel::cancelled() {
         return None;
     }
     let path = Arc::new(StabilizerPath { w, h, steps, fps });

@@ -88,8 +88,8 @@ if (-not $haveCert -and -not $haveAzure) {
 }
 
 $script:SignTool = Find-SignTool
-$common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'HopeCut Pro', '/du', 'https://github.com/biswajitkhilar/hopecut-pro')
-$tmp = Join-Path ([IO.Path]::GetTempPath()) "filmcraft-sign-$([IO.Path]::GetRandomFileName())"
+$common = @('sign', '/v', '/fd', 'SHA256', '/td', 'SHA256', '/d', 'HopeCUT Pro', '/du', 'https://github.com/biswajitkhilar/hopecut-pro')
+$tmp = Join-Path ([IO.Path]::GetTempPath()) "hopecut-pro-sign-$([IO.Path]::GetRandomFileName())"
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $expectedSignerThumbprint = $null
 

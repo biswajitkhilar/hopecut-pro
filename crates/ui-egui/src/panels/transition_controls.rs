@@ -11,35 +11,35 @@
 //! `effectControls.divider`; the popup's keys begin with `timeline.transitionSettings`, and the duration form uses `transitionDuration.value`, `.ok` and
 //! `.cancel`.
 
-use craft::behavior::Axis;
-use craft::behavior::dock::SplitSize;
-use craft::behavior::{EditEvent, IconId, Mixed};
-use craft::timeline::{
+use webyt::behavior::Axis;
+use webyt::behavior::dock::SplitSize;
+use webyt::behavior::{EditEvent, IconId, Mixed};
+use webyt::timeline::{
     ClipId as TimelineClipId, ClipInfo, FollowMode, TimeFormat, TimeRange, TimeView, TrackId as TimelineTrackId,
     ui::{
         ClipFill, Overlay, PressView, TimecodeField, TimelineRuler, TimelineView, TransitionEdit, TransitionEnds, TransitionFace, TransitionInfo,
         TransitionKind, TransitionLane,
     },
 };
-use craft::ui::buttons::{Button, IconButton};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::overlay::Anchor;
-use craft::ui::contract::{Bind, Entry, LabelScheme, LeastWidth, Outcome as _, Props as _, Scroll, Show as _, ShowContainer as _, SizeLimits, Sizing};
-use craft::ui::display::{Divider, Shade, Text};
-use craft::ui::docking::{DockSizes, SourceKind, SplitArea, SplitFramesCx, tree::FrameRules};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::Stack;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamResult};
-use craft::ui::pickers::Select;
-use craft::ui::popover::Popover;
-use craft::ui::style::TypeRole;
+use webyt::ui::buttons::{Button, IconButton};
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::overlay::Anchor;
+use webyt::ui::contract::{Bind, Entry, LabelScheme, LeastWidth, Outcome as _, Props as _, Scroll, Show as _, ShowContainer as _, SizeLimits, Sizing};
+use webyt::ui::display::{Divider, Shade, Text};
+use webyt::ui::docking::{DockSizes, SourceKind, SplitArea, SplitFramesCx, tree::FrameRules};
+use webyt::ui::form::{Field, FieldGroup};
+use webyt::ui::layout_components::Stack;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamResult};
+use webyt::ui::pickers::Select;
+use webyt::ui::popover::Popover;
+use webyt::ui::style::TypeRole;
 use egui::Rect;
-use filmcraft_edit::transitions::{self as trn, Alignment};
-use filmcraft_project::{ParamValue, Transition, TransitionId};
-use filmcraft_time::Tick;
+use hopecut_pro_edit::transitions::{self as trn, Alignment};
+use hopecut_pro_project::{ParamValue, Transition, TransitionId};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 // the same sizes as the clip view's (`effect_controls.rs`), so the two look alike
 const MIN_LIST_W: f32 = 260.0;
@@ -49,7 +49,7 @@ const BAR_H: f32 = 18.0;
 
 /// The selected transition, when it still exists, with its alignment and how many frames it may
 /// last at most (the clips it joins).
-fn lookup(app: &FilmcraftApp, id: TransitionId) -> Option<(Transition, Alignment, i64)> {
+fn lookup(app: &HopeCutApp, id: TransitionId) -> Option<(Transition, Alignment, i64)> {
     let seq = app.session.active_sequence()?;
     let rate = seq.settings.frame_rate.sane();
     seq.all_tracks().find_map(|tr| {
@@ -60,12 +60,12 @@ fn lookup(app: &FilmcraftApp, id: TransitionId) -> Option<(Transition, Alignment
     })
 }
 /// The first selected transition that still exists.
-pub fn selected(app: &FilmcraftApp) -> Option<TransitionId> {
+pub fn selected(app: &HopeCutApp) -> Option<TransitionId> {
     app.session.state.transition_selection.iter().copied().find(|id| lookup(app, *id).is_some())
 }
 
 /// Effect Controls for a selected transition.
-pub fn effect_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId) {
+pub fn effect_controls(app: &mut HopeCutApp, ui: &mut egui::Ui, id: TransitionId) {
     let Some(_) = lookup(app, id) else {
         Text::new(tl!("(no clip selected)")).shade(Shade::Faint).show(ui);
         return;
@@ -107,11 +107,11 @@ pub fn effect_controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: Transition
 }
 
 /// The settings form, a panel's pad in from the panel's edges as production's stood.
-fn settings(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId) {
-    Stack::new().pad(craft::ui::contract::Pad::Regular).fill().show(ui, |ui, _| settings_form(app, ui, id));
+fn settings(app: &mut HopeCutApp, ui: &mut egui::Ui, id: TransitionId) {
+    Stack::new().pad(webyt::ui::contract::Pad::Regular).fill().show(ui, |ui, _| settings_form(app, ui, id));
 }
 
-fn settings_form(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId) {
+fn settings_form(app: &mut HopeCutApp, ui: &mut egui::Ui, id: TransitionId) {
     let Some((x, ..)) = lookup(app, id) else { return };
     let seq_name = app.session.state.active_sequence.and_then(|i| app.session.project.item(i)).map(|i| i.name.clone()).unwrap_or_default();
     Text::new(format!("{seq_name} · {}", name_of(&x))).shade(Shade::Muted).show(ui);
@@ -144,7 +144,7 @@ fn mosaic_row(x: &Transition, param: &str) -> bool {
     }
 }
 
-fn tile_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, x: &Transition, key: &str) {
+fn tile_actions(app: &mut HopeCutApp, ui: &mut egui::Ui, x: &Transition, key: &str) {
     use std::hash::{BuildHasher, RandomState};
     let mut set = |params| {
         if let Err(error) = app.session.execute("sequence.setTransition", json!({"transition": x.id.0, "params": params})) {
@@ -174,7 +174,7 @@ fn name_of(x: &Transition) -> String {
 }
 
 /// The popup a right-click on a transition in the Timeline opens at `anchor`: its settings. Whether it stays open.
-pub(super) fn popup(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId, anchor: &Anchor) -> bool {
+pub(super) fn popup(app: &mut HopeCutApp, ui: &mut egui::Ui, id: TransitionId, anchor: &Anchor) -> bool {
     let Some((x, ..)) = lookup(app, id) else { return false };
     let mut open = true;
     let popover = Popover::new(tl!("Transition settings"), Bind::bound(&mut open))
@@ -193,8 +193,8 @@ pub(super) fn popup(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId,
 }
 
 /// The settings of transition `id`, each applied as it changes, with the automation keys under `key`.
-fn fields(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId, key: &'static str) {
-    use filmcraft_project::{
+fn fields(app: &mut HopeCutApp, ui: &mut egui::Ui, id: TransitionId, key: &'static str) {
+    use hopecut_pro_project::{
         ParamValue::{Bool, Choice},
         vtransition::{STRETCH_CUSTOM, cube_field, plateau_lift, plateau_step_field, repeated_roll},
     };
@@ -296,7 +296,7 @@ fn fields(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId, key: &'st
             {
                 let x = if (p.x as f32).is_finite() { p.x } else { center[0] };
                 let y = if (p.y as f32).is_finite() { p.y } else { center[1] };
-                midpoint = ParamValue::Vec2(filmcraft_geom::Vec2::new(x, y));
+                midpoint = ParamValue::Vec2(hopecut_pro_geom::Vec2::new(x, y));
                 &midpoint
             } else {
                 value
@@ -327,7 +327,7 @@ fn fields(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId, key: &'st
                     super::effect_controls::values::show(app, ui, &target, pd, value);
                 });
             };
-            if disabled || (iris && pd.id == "angle" && x.effect.f64_at("roundness", filmcraft_time::Tick::ZERO) >= 100.0) {
+            if disabled || (iris && pd.id == "angle" && x.effect.f64_at("roundness", hopecut_pro_time::Tick::ZERO) >= 100.0) {
                 ui.add_enabled_ui(false, draw);
             } else {
                 draw(ui);
@@ -351,7 +351,7 @@ fn fields(app: &mut FilmcraftApp, ui: &mut egui::Ui, id: TransitionId, key: &'st
     }
 }
 
-fn clip_info(track: u64, item: &filmcraft_project::TrackItem) -> ClipInfo<'_> {
+fn clip_info(track: u64, item: &hopecut_pro_project::TrackItem) -> ClipInfo<'_> {
     ClipInfo {
         id: TimelineClipId(item.id.0),
         track: TimelineTrackId(track),
@@ -365,7 +365,7 @@ fn clip_info(track: u64, item: &filmcraft_project::TrackItem) -> ClipInfo<'_> {
 }
 
 /// The selected transition's ruler and A/B lane share one time axis.
-fn timeline(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, id: TransitionId) {
+fn timeline(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect, id: TransitionId) {
     let Some(seq) = app.session.active_sequence() else { return };
     let Some(track) = seq.all_tracks().find(|tr| tr.transitions.iter().any(|x| x.id == id)) else { return };
     let Some(x) = track.transitions.iter().find(|x| x.id == id) else { return };
@@ -380,14 +380,14 @@ fn timeline(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, id: Transitio
         _ => TransitionEnds::Both,
     };
     let kind =
-        if x.effect.def().is_some_and(|d| d.kind == filmcraft_project::EffectKind::AudioTransition) { TransitionKind::Audio } else { TransitionKind::Video };
+        if x.effect.def().is_some_and(|d| d.kind == hopecut_pro_project::EffectKind::AudioTransition) { TransitionKind::Audio } else { TransitionKind::Video };
     let name = x.effect.def().map_or(x.effect.effect.as_str(), |d| d.name);
     let (left, right) = (x.from, x.to);
     let roll = match (left, right) {
         (Some(a), Some(b)) => {
             // the roll stays within the clips the transition joins, so their reach bounds the probe
-            let low = filmcraft_engine::commands::roll_delta(&app.session, a, b, lo - cut).unwrap_or(Tick::ZERO);
-            let high = filmcraft_engine::commands::roll_delta(&app.session, a, b, hi - cut).unwrap_or(Tick::ZERO);
+            let low = hopecut_pro_engine::commands::roll_delta(&app.session, a, b, lo - cut).unwrap_or(Tick::ZERO);
+            let high = hopecut_pro_engine::commands::roll_delta(&app.session, a, b, hi - cut).unwrap_or(Tick::ZERO);
             TimeRange::from_bounds(cut + low, cut + high)
         }
         _ => TimeRange::from_bounds(cut, cut),
@@ -461,7 +461,7 @@ fn timeline(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, id: Transitio
 }
 
 /// Double-click a transition in the Timeline: Set Transition Duration.
-pub fn open_duration(app: &mut FilmcraftApp, ctx: &egui::Context, id: TransitionId) {
+pub fn open_duration(app: &mut HopeCutApp, ctx: &egui::Context, id: TransitionId) {
     let Some((x, _, max_frames)) = lookup(app, id) else { return };
     let Some(seq) = app.session.active_sequence() else { return };
     let rate = seq.settings.frame_rate.sane();
@@ -495,7 +495,7 @@ struct DurationOwner {
 }
 
 impl crate::panels::command_forms::FormOwner for DurationOwner {
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> crate::panels::command_forms::Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> crate::panels::command_forms::Accepted {
         use crate::panels::command_forms::Accepted;
         let Some((transition, _, max_frames)) = lookup(app, self.id) else { return Accepted::Close };
         let Some(seq) = app.session.active_sequence() else { return Accepted::Close };

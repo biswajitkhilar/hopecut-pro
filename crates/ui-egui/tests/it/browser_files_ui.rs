@@ -8,12 +8,12 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 
 use crate::support::{Drive, builder, driver, start};
-use craft::host::{FileHandle, ScriptedFiles, Wake};
-use craft::platform::open::{FileIntake, Intake};
-use craft::window::system::NoWindows;
-use filmcraft_engine::{Services, Session};
-use filmcraft_ui_egui::{
-    FilmcraftApp,
+use webyt::host::{FileHandle, ScriptedFiles, Wake};
+use webyt::platform::open::{FileIntake, Intake};
+use webyt::window::system::NoWindows;
+use hopecut_pro_engine::{Services, Session};
+use hopecut_pro_ui_egui::{
+    HopeCutApp,
     control::ControlRequest,
     framework::{self, HostServices},
     state::Mode,
@@ -45,7 +45,7 @@ impl Driver {
         session.execute("file.newSequence", json!({"name": "Mix", "audio": 2, "video": 1})).unwrap();
         let (tx, rx) = channel();
         let (intake, sender) = FileIntake::new(Wake::new(|| {}));
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx).with_intake(sender);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx).with_intake(sender);
         let files = Arc::new(ScriptedFiles::held().in_browser());
         let host_files = files.clone();
         let harness = builder().build_eframe(move |cc| {
@@ -56,7 +56,7 @@ impl Driver {
     }
 
     /// Answers the open pick with one browser-held file, and returns what reached the intake.
-    fn answer_with_handle(&mut self, name: &str, key: u64) -> Vec<craft::platform::open::DroppedFile> {
+    fn answer_with_handle(&mut self, name: &str, key: u64) -> Vec<webyt::platform::open::DroppedFile> {
         assert!(self.files.answer_handles(vec![FileHandle { name: name.into(), size: 1, key }]).is_some(), "a pick is open");
         for _ in 0..10 {
             self.frames(1);
@@ -161,7 +161,7 @@ fn import_offers_every_document_the_importer_reads() {
     d.ok("ui.menu.invoke", json!({"id": "file.import"}));
     d.frames(2);
     let offered = d.files.requests()[0].filters[0].extensions.clone();
-    for ext in filmcraft_engine::interchange::EXTENSIONS.into_iter().chain(["fcproj", "srt", "mp4"]) {
+    for ext in hopecut_pro_engine::interchange::EXTENSIONS.into_iter().chain(["fcproj", "srt", "mp4"]) {
         assert!(offered.iter().any(|o| o == ext), "{ext}: {offered:?}");
     }
     assert!(offered.iter().any(|o| o == "prproj"));

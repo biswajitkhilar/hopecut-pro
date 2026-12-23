@@ -1,10 +1,10 @@
-use craft::platform::open::{Intake, same_file};
-use craft::ui::runtime::windows::{WindowAction, WindowHost};
-use filmcraft_engine::project::ItemId;
+use webyt::platform::open::{Intake, same_file};
+use webyt::ui::runtime::windows::{WindowAction, WindowHost};
+use hopecut_pro_engine::project::ItemId;
 
-use super::{FilmcraftApp, json, panels, state::Mode};
+use super::{HopeCutApp, json, panels, state::Mode};
 
-impl FilmcraftApp {
+impl HopeCutApp {
     /// Act on what the OS asked of the app since the last pass: files to open (a Finder double-click, Open With, a drop
     /// on the Dock icon) and Quit (from the Dock, or logging out), which asks about unsaved changes as Cmd+Q does.
     pub(super) fn logic_os_requests(&mut self, ctx: &egui::Context) {
@@ -96,7 +96,7 @@ impl FilmcraftApp {
             intake.dropped(
                 by_reference
                     .into_iter()
-                    .map(|file| craft::platform::open::DroppedFile { path: None, name: file.name, bytes: None, handle: file.handle })
+                    .map(|file| webyt::platform::open::DroppedFile { path: None, name: file.name, bytes: None, handle: file.handle })
                     .collect(),
             );
         }

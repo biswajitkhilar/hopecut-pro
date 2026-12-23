@@ -1,7 +1,7 @@
 //! Only the editor's already-open folder is a recovery source.
 use crate::{EngineError, Result, Session};
-use filmcraft_format::project_folder as storage;
-use filmcraft_project::{BinEntry, ItemId};
+use hopecut_pro_format::project_folder as storage;
+use hopecut_pro_project::{BinEntry, ItemId};
 use serde_json::{Value, json};
 use std::{path::Path, sync::atomic::Ordering};
 
@@ -83,7 +83,7 @@ impl Session {
         let job = crate::Job::new(id, "Clean up bin backups".into(), crate::JobKind::Other);
         let worker = job.clone();
         let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), move || run_cleanup(&worker, &dir, &token));
-        std::thread::Builder::new().name("filmcraft-backup-cleanup".into()).spawn(run).map_err(error)?;
+        std::thread::Builder::new().name("hopecut-pro-backup-cleanup".into()).spawn(run).map_err(error)?;
         self.jobs.push(job);
         Ok(json!({"job":id}))
     }

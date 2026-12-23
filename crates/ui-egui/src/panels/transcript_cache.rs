@@ -3,10 +3,10 @@
 use std::ops::Range;
 use std::sync::{Arc, Weak};
 
-use filmcraft_edit::transcript::{SeqWord, WordLookup, paragraphs, search};
-use filmcraft_engine::Session;
-use filmcraft_project::{ItemId, Project};
-use filmcraft_time::Tick;
+use hopecut_pro_edit::transcript::{SeqWord, WordLookup, paragraphs, search};
+use hopecut_pro_engine::Session;
+use hopecut_pro_project::{ItemId, Project};
+use hopecut_pro_time::Tick;
 
 #[derive(Default)]
 pub(crate) struct Content {
@@ -39,7 +39,7 @@ impl TranscriptCache {
         let view = session.state.active_sequence;
         let project = Arc::downgrade(&session.project);
         if !self.project.ptr_eq(&project) || self.view != view {
-            let words = filmcraft_engine::transcript::sequence_words(session);
+            let words = hopecut_pro_engine::transcript::sequence_words(session);
             let paragraphs = paragraphs(&words, Tick::from_seconds_f64(1.5));
             let word_lookup = WordLookup::new(words);
             self.content = Arc::new(Content { paragraphs, word_lookup });

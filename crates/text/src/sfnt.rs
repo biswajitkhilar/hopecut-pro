@@ -1,5 +1,5 @@
-//! SFNT face metadata discovery for FilmCraft fonts.
-pub use craft::font_catalog::sfnt::{FaceNames, read_faces, read_faces_bytes};
+//! SFNT face metadata discovery for HopeCUT Pro fonts.
+pub use webyt::font_catalog::sfnt::{FaceNames, read_faces, read_faces_bytes};
 
 #[cfg(test)]
 mod tests {

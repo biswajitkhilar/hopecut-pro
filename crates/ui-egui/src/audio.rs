@@ -43,20 +43,20 @@ pub(crate) fn shuttle_mix_rate(device_rate: u32, speed: f64) -> Option<u32> {
 /// The program mix that playback plays: `mix(device_frame, interleaved, channels)` renders the
 /// active sequence at device rate `sr` from `device_frame`, with the live project snapshot (edits
 /// made while playing are heard), Output Mapping, the 5.1 mixdown and voice-over cues.
-pub fn playback_mix(session: &Session, seq_id: filmcraft_project::ItemId, sr: u32) -> impl FnMut(i64, &mut [f32], usize) + Send + 'static {
+pub fn playback_mix(session: &Session, seq_id: hopecut_pro_project::ItemId, sr: u32) -> impl FnMut(i64, &mut [f32], usize) + Send + 'static {
     // Desktop Program playback resolves and decodes on its mix-ahead worker. Web mixes in
     // the output callback, where switching to a cold source could open a file.
     playback_mix_with_sources(session, seq_id, sr, !cfg!(target_arch = "wasm32"))
 }
 
 /// Scrubbing mixes directly in the output callback and keeps its startup sources.
-pub(super) fn scrub_mix(session: &Session, seq_id: filmcraft_project::ItemId, sr: u32) -> impl FnMut(i64, &mut [f32], usize) + Send + 'static {
+pub(super) fn scrub_mix(session: &Session, seq_id: hopecut_pro_project::ItemId, sr: u32) -> impl FnMut(i64, &mut [f32], usize) + Send + 'static {
     playback_mix_with_sources(session, seq_id, sr, false)
 }
 
 fn playback_mix_with_sources(
     session: &Session,
-    seq_id: filmcraft_project::ItemId,
+    seq_id: hopecut_pro_project::ItemId,
     sr: u32,
     update_sources: bool,
 ) -> impl FnMut(i64, &mut [f32], usize) + Send + 'static {
@@ -66,7 +66,7 @@ fn playback_mix_with_sources(
     // Settings ▸ Audio Hardware ▸ Output Mapping
     let map = [session.prefs.audio_hardware.map_left, session.prefs.audio_hardware.map_right];
     // Preferences ▸ Audio ▸ 5.1 Mixdown Type: how a 5.1 Mix plays on a stereo device
-    let mixdown = filmcraft_audio_dsp::channels::Mixdown::from_id(&session.prefs.audio.mixdown_type).unwrap_or_default();
+    let mixdown = hopecut_pro_audio_dsp::channels::Mixdown::from_id(&session.prefs.audio.mixdown_type).unwrap_or_default();
     let cues = panels::voiceover::cues(session, sr);
     previews.live.publish_project(project.clone());
     let mut resampler = None;
@@ -85,25 +85,25 @@ fn playback_mix_with_sources(
         let n = buf.len() / ch.max(1);
         let seq_sr = seq.settings.sample_rate;
         // a 5.1 Mix plays as six channels (L, R, C, LFE, Ls, Rs) on a device with at least six
-        use filmcraft_audio_dsp::channels::Layout;
-        let layout = if ch >= 6 && seq.settings.audio_master == filmcraft_project::AudioChannels::Surround51 { Layout::Surround51 } else { Layout::Stereo };
+        use hopecut_pro_audio_dsp::channels::Layout;
+        let layout = if ch >= 6 && seq.settings.audio_master == hopecut_pro_project::AudioChannels::Surround51 { Layout::Surround51 } else { Layout::Stereo };
         let mix = if seq_sr == sr {
-            previews.mix_layout(&project, seq_id, cursor, n, &provider, filmcraft_engine::previews::MixOutput { layout, mixdown })
+            previews.mix_layout(&project, seq_id, cursor, n, &provider, hopecut_pro_engine::previews::MixOutput { layout, mixdown })
         } else {
             // Mix at the sequence rate as one continuous stream, interpolated to the device rate
             // (started afresh when the rate or the channel layout changes while playing).
             let key = (seq_sr, layout);
             if resampler.as_ref().is_none_or(|(k, _)| *k != key) {
-                resampler = Some((key, filmcraft_audio_dsp::resample::StreamResampler::new(seq_sr, sr)));
+                resampler = Some((key, hopecut_pro_audio_dsp::resample::StreamResampler::new(seq_sr, sr)));
             }
             let Some((_, r)) = resampler.as_mut() else {
                 buf.fill(0.0);
                 return;
             };
             let channels = r.process(cursor, n, |s0, m| {
-                previews.mix_layout(&project, seq_id, s0, m, &provider, filmcraft_engine::previews::MixOutput { layout, mixdown }).channels
+                previews.mix_layout(&project, seq_id, s0, m, &provider, hopecut_pro_engine::previews::MixOutput { layout, mixdown }).channels
             });
-            filmcraft_frame::AudioBuffer { sample_rate: sr, channels }
+            hopecut_pro_frame::AudioBuffer { sample_rate: sr, channels }
         };
         if layout == Layout::Surround51 {
             buf.fill(0.0);
@@ -113,7 +113,7 @@ fn playback_mix_with_sources(
                 }
             }
         } else {
-            filmcraft_engine::settings::map_output(&mix.channels[0], &mix.channels[1.min(mix.channels.len() - 1)], buf, ch, map);
+            hopecut_pro_engine::settings::map_output(&mix.channels[0], &mix.channels[1.min(mix.channels.len() - 1)], buf, ch, map);
         }
         panels::voiceover::mix_cues(buf, ch, cursor, &cues);
     }
@@ -125,9 +125,9 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use filmcraft_engine::Services;
-    use filmcraft_media::wav::write_wav16;
-    use filmcraft_project::ItemId;
+    use hopecut_pro_engine::Services;
+    use hopecut_pro_media::wav::write_wav16;
+    use hopecut_pro_project::ItemId;
     use serde_json::json;
 
     use super::{Session, playback_mix};
@@ -168,7 +168,7 @@ mod tests {
             opens: AtomicUsize::new(0),
         });
         let mut session = Session::new(files.clone());
-        let item = filmcraft_engine::commands::import_bytes(&mut session, ORIGINAL, files.original.clone().into(), None).unwrap();
+        let item = hopecut_pro_engine::commands::import_bytes(&mut session, ORIGINAL, files.original.clone().into(), None).unwrap();
         session.execute("file.newSequence", json!({"fromItem": item.0, "video": 1, "audio": 1})).unwrap();
         let seq_id = session.state.active_sequence.unwrap();
         assert_eq!(session.active_sequence().unwrap().settings.sample_rate, RATE);

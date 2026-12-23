@@ -13,12 +13,12 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use filmcraft_media::Generator;
-use filmcraft_project::{
+use hopecut_pro_media::Generator;
+use hopecut_pro_project::{
     ItemId, ItemKind, Label, Marker, MarkerId, MarkerKind, ParamValue, Project, Sequence, Track, TrackItem, TrackKind, Transition, TransitionAlign,
     TransitionId, find_effect,
 };
-use filmcraft_time::{FrameRate, Tick, fields_to_frames};
+use hopecut_pro_time::{FrameRate, Tick, fields_to_frames};
 
 use crate::common::{
     Builder, MediaSpec, empty_sequence, file_name, file_stem, frames_round, generator_of, item_path, on_frame, overwrite, relative_path, resolve_path,
@@ -35,15 +35,15 @@ pub(crate) fn looks_like_edl(text: &str) -> bool {
 // Parsing
 // ---------------------------------------------------------------------------------------------
 
-use craft_timeline::edl::{self as shared_edl, Channel as Ch, Edl as Parsed, Event, Line, Timecode as Tc, Transition as Trans};
+use webyt_timeline::edl::{self as shared_edl, Channel as Ch, Edl as Parsed, Event, Line, Timecode as Tc, Transition as Trans};
 
 fn parse(text: &str, report: &mut Report) -> Parsed {
-    let mut shared_report = craft_timeline::Report::default();
+    let mut shared_report = webyt_timeline::Report::default();
     let parsed = shared_edl::parse_with_report_limit(text, &mut shared_report, Some(crate::MAX_REPORT_ENTRIES));
     for entry in shared_report.entries {
         let level = match entry.level {
-            craft_timeline::Level::Info => crate::Level::Info,
-            craft_timeline::Level::Warning => crate::Level::Warning,
+            webyt_timeline::Level::Info => crate::Level::Info,
+            webyt_timeline::Level::Warning => crate::Level::Warning,
         };
         for _ in 0..entry.count {
             report.push(level, entry.message.clone());
@@ -151,7 +151,7 @@ impl Ctx<'_> {
     }
 
     /// Put an item for `line` on each of its channels (overwrite). Returns (track, clip) per channel.
-    fn lay(&mut self, line: &Line, spot: Spot, video_base: usize) -> Vec<(TrackKind, usize, filmcraft_project::ClipId)> {
+    fn lay(&mut self, line: &Line, spot: Spot, video_base: usize) -> Vec<(TrackKind, usize, hopecut_pro_project::ClipId)> {
         let Spot { item, name, start, dur, src_in, m2 } = spot;
         let mut out = Vec::new();
         let link = if line.chans.len() > 1 { Some(self.b.link_id()) } else { None };
@@ -215,7 +215,7 @@ pub(crate) fn import(text: &str, opts: &ImportOptions, report: &mut Report) -> R
         let c = &ctx;
         parsed.events.iter().flat_map(|e| e.lines.iter().map(move |l| c.frames(l.tcs[2], e.df))).min().unwrap_or(0)
     };
-    let (_, h, _, _, _) = filmcraft_time::frames_to_fields(first_rec, rate, ctx.seq.settings.drop_frame);
+    let (_, h, _, _, _) = hopecut_pro_time::frames_to_fields(first_rec, rate, ctx.seq.settings.drop_frame);
     ctx.start_tc = fields_to_frames(h, 0, 0, 0, rate, ctx.seq.settings.drop_frame).min(first_rec);
     ctx.seq.start_timecode = ctx.start_tc;
     if source_tc_warning(&parsed) {
@@ -390,10 +390,10 @@ fn lay_cut(ctx: &mut Ctx, ev: &Event, l: &Line, video_base: usize, df: bool, m2:
     ctx.lay(l, Spot { item, name: &name, start: t0, dur: t1 - t0, src_in: src, m2: *m2 }, video_base);
 }
 
-fn transition_for(t: Trans, effect_name: Option<&str>, audio: bool, report: &mut Report) -> filmcraft_project::EffectInstance {
+fn transition_for(t: Trans, effect_name: Option<&str>, audio: bool, report: &mut Report) -> hopecut_pro_project::EffectInstance {
     if let Some(n) = effect_name {
         let effect = transition_effect(n, audio, report);
-        if audio && effect.def().is_some_and(|d| d.kind != filmcraft_project::EffectKind::AudioTransition) {
+        if audio && effect.def().is_some_and(|d| d.kind != hopecut_pro_project::EffectKind::AudioTransition) {
             report.warn(format!("transition \"{n}\" is not an audio transition; imported as Constant Power"));
             return find_effect("constant_power").map(|d| d.instance()).unwrap_or(effect);
         }
@@ -409,7 +409,7 @@ fn transition_for(t: Trans, effect_name: Option<&str>, audio: bool, report: &mut
             match code {
                 1 => {}
                 2 => {
-                    e.params.insert("direction".into(), filmcraft_project::Param::new(ParamValue::Choice(0)));
+                    e.params.insert("direction".into(), hopecut_pro_project::Param::new(ParamValue::Choice(0)));
                 }
                 c => report.warn(format!("SMPTE wipe code {c:03} imported as a plain Wipe")),
             }
@@ -829,7 +829,7 @@ pub(crate) fn export(p: &Project, seq_id: ItemId, opts: &ExportOptions, report: 
         let lines: Vec<_> = ev
             .lines
             .iter()
-            .map(|l| craft_timeline::edl::OutLine {
+            .map(|l| webyt_timeline::edl::OutLine {
                 reel: l.reel.clone(),
                 chan: l.chan.clone(),
                 trans: l.trans.clone(),
@@ -847,9 +847,9 @@ pub(crate) fn export(p: &Project, seq_id: ItemId, opts: &ExportOptions, report: 
             locators.push((x.rec_frames(m.start), color_word(m.color).to_string(), m.name.clone()));
             mi += 1;
         }
-        shared_events.push(craft_timeline::edl::OutEvent { lines, m2, comments: ev.comments.clone(), locators });
+        shared_events.push(webyt_timeline::edl::OutEvent { lines, m2, comments: ev.comments.clone(), locators });
     }
-    Ok(shared_edl::write(&craft_timeline::edl::OutHeader { title, rate, drop_frame: df, reel_len: opts.edl.reel_len }, &shared_events))
+    Ok(shared_edl::write(&webyt_timeline::edl::OutHeader { title, rate, drop_frame: df, reel_len: opts.edl.reel_len }, &shared_events))
 }
 
 /// Source frame for a line position (BL lines are plain frame counts from 0).
@@ -861,7 +861,7 @@ fn src_tc(x: &Exp, l: &OutLine, t: Tick) -> i64 {
 }
 
 /// EDL transition code and effect name.
-fn edl_transition(e: &filmcraft_project::EffectInstance, report: &mut Report) -> (String, String) {
+fn edl_transition(e: &hopecut_pro_project::EffectInstance, report: &mut Report) -> (String, String) {
     let name = transition_name(e).to_ascii_uppercase();
     match e.effect.as_str() {
         "cross_dissolve" | "constant_power" | "constant_gain" | "exponential_fade" | "film_dissolve" | "additive_dissolve" | "non_additive_dissolve" => {
@@ -982,7 +982,7 @@ AUD 2\n\
         assert!(shared_edl::parse_tc("01;00;00;02").unwrap().df);
     }
     #[test]
-    fn shared_parser_preserves_filmcraft_diagnostic_budget() {
+    fn shared_parser_preserves_hopecut_pro_diagnostic_budget() {
         let text = (0..crate::MAX_REPORT_ENTRIES + 10).map(|i| format!("unrecognized-{i}\n")).collect::<String>();
         let mut report = Report::default();
         let _ = parse(&text, &mut report);

@@ -1,10 +1,10 @@
-use super::{CUSTOM, FilmcraftApp, Value, json};
-use craft::behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection};
-use craft::theme::TypeRole;
-use craft::timeline::ui::{RenderItemId, RenderQueueEvent, RenderQueueItem, RenderQueueList, RenderStatus};
-use craft::ui::contract::{Bind, Props as _, SelectMode, Show as _, ShowCollection as _};
-use craft::ui::display::Text;
-use craft::ui::list::{List, ListRow};
+use super::{CUSTOM, HopeCutApp, Value, json};
+use webyt::behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection};
+use webyt::theme::TypeRole;
+use webyt::timeline::ui::{RenderItemId, RenderQueueEvent, RenderQueueItem, RenderQueueList, RenderStatus};
+use webyt::ui::contract::{Bind, Props as _, SelectMode, Show as _, ShowCollection as _};
+use webyt::ui::display::Text;
+use webyt::ui::list::{List, ListRow};
 
 struct Destination;
 impl DisplayOrder<u8> for Destination {
@@ -17,7 +17,7 @@ impl DisplayOrder<u8> for Destination {
 }
 impl ItemSource<u8> for Destination {}
 
-pub(super) fn queue_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(super) fn queue_column(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     Text::new(tl!("Destinations")).role(TypeRole::BodyStrong).show(ui);
     let mut selected = Selection::single(0u8);
     List::new(tl!("Destinations"))

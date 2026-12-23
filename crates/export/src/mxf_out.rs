@@ -1,18 +1,18 @@
 //! MXF output of the stepped exporter: OP1a (one file, frame-wrapped picture + one PCM track) or
 //! OP-Atom (Avid style: the picture in `path`, one mono PCM file per audio channel next to it,
-//! `<stem>_A1.mxf`, `<stem>_A2.mxf`, …), written with [`craft_media::mxf::MxfWriter`].
+//! `<stem>_A1.mxf`, `<stem>_A2.mxf`, …), written with [`webyt_media::mxf::MxfWriter`].
 
-use craft_media::mxf::{
+use webyt_media::mxf::{
     CodedKind, ColorSpace, FrameInfo, MxfWriter, PackageIds, Pattern, PictureCoding, PictureDesc, Rational, SoundDesc, StartTimecode, Timestamp, WriterConfig,
 };
-use filmcraft_time::FrameRate;
+use hopecut_pro_time::FrameRate;
 
 use crate::{ColorSignal, EncodedPacket, ExportError, ExportSettings, Format, H264Profile, Out, Result};
 
-/// The identification set FilmCraft's MXF files carry (company, product, version).
+/// The identification set HopeCUT Pro's MXF files carry (company, product, version).
 fn named(cfg: &mut WriterConfig) {
-    cfg.company = "FilmCraft".into();
-    cfg.product = "FilmCraft".into();
+    cfg.company = "WebYT".into();
+    cfg.product = "HopeCUT Pro".into();
     cfg.version = env!("CARGO_PKG_VERSION").into();
 }
 
@@ -39,7 +39,7 @@ fn io(e: std::io::Error) -> ExportError {
 fn picture(settings: &ExportSettings, w: u32, h: u32) -> PictureDesc {
     let coding = match settings.video_format() {
         Format::ProRes => {
-            use craft_video::prores::Profile;
+            use webyt_video::prores::Profile;
             PictureCoding::ProRes {
                 profile: match crate::prores_profile(&settings.prores_profile) {
                     Profile::Proxy => 1,
@@ -139,7 +139,7 @@ impl MxfMux {
                         rate,
                         PackageIds {
                             material: ids.material,
-                            file: craft_media::mxf::Umid::from_seed(format!("file:{seed}:A{}", k + 1).as_bytes()),
+                            file: webyt_media::mxf::Umid::from_seed(format!("file:{seed}:A{}", k + 1).as_bytes()),
                             material_name: ids.material_name.clone(),
                             file_name: format!("{} A{}", s.name, k + 1),
                         },
@@ -215,12 +215,12 @@ impl MxfMux {
         if self.atom {
             for (k, (_, w)) in self.audio.iter_mut().enumerate() {
                 if let Some(c) = planar.get(k) {
-                    w.push_sound(0, &craft_media::mxf::encode_pcm(std::slice::from_ref(c), self.bits)).map_err(io)?;
+                    w.push_sound(0, &webyt_media::mxf::encode_pcm(std::slice::from_ref(c), self.bits)).map_err(io)?;
                 }
             }
             Ok(())
         } else {
-            self.video.push_sound(0, &craft_media::mxf::encode_pcm(planar, self.bits)).map_err(io)
+            self.video.push_sound(0, &webyt_media::mxf::encode_pcm(planar, self.bits)).map_err(io)
         }
     }
 

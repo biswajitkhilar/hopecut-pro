@@ -19,15 +19,15 @@
 //! `mixer.showHideTracks` and `mixer.meterInputOnly`; the popover hanging from it has a `mixer.showHide.<A1|S1>`
 //! control per strip.
 
-use filmcraft_engine::mixer::strip_label;
-use filmcraft_project::mixer::{
+use hopecut_pro_engine::mixer::strip_label;
+use hopecut_pro_project::mixer::{
     FADER_MAX_DB, FADER_MIN_DB, LANE_MUTE, LANE_PAN, LANE_PAN51_CENTER, LANE_PAN51_LFE, LANE_PAN51_X, LANE_PAN51_Y, LANE_VOLUME, MASTER_STRIP,
 };
-use filmcraft_project::{AutomationMode, InputMap, Sequence, Track, TrackId};
-use filmcraft_time::format_time;
+use hopecut_pro_project::{AutomationMode, InputMap, Sequence, Track, TrackId};
+use hopecut_pro_time::format_time;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 pub(crate) mod show_hide;
 
@@ -37,7 +37,7 @@ pub(crate) mod show_hide;
 const TAPER: [(f64, f64); 10] =
     [(-96.0, 0.0), (-60.0, 0.05), (-40.0, 0.14), (-30.0, 0.24), (-20.0, 0.38), (-12.0, 0.52), (-6.0, 0.64), (0.0, 0.76), (6.0, 0.88), (15.0, 1.0)];
 /// The fader law as the framework's slider scale.
-pub(crate) const FADER_SCALE: craft::ui::value_drag::SliderScale = craft::ui::value_drag::SliderScale::Table(&TAPER);
+pub(crate) const FADER_SCALE: webyt::ui::value_drag::SliderScale = webyt::ui::value_drag::SliderScale::Table(&TAPER);
 /// The fader's range in dB.
 pub(crate) const FADER_RANGE: std::ops::RangeInclusive<f64> = std::ops::RangeInclusive::new(FADER_MIN_DB, FADER_MAX_DB);
 /// Labels on the fader scale.
@@ -48,8 +48,8 @@ const FADER_THIN_MARKS: [f64; 5] = [15.0, 0.0, -12.0, -30.0, -96.0];
 const METER_SCALE_STEPS: [f32; 2] = [6.0, 18.0];
 
 /// The meter bridge's dB scale.
-fn meter_scale() -> craft::audio::ui::meter::MeterScale {
-    use craft::audio::ui::meter::{MeterScale, ScaleSide};
+fn meter_scale() -> webyt::audio::ui::meter::MeterScale {
+    use webyt::audio::ui::meter::{MeterScale, ScaleSide};
     MeterScale { range: -60.0..=0.0, steps: &METER_SCALE_STEPS, side: ScaleSide::End }
 }
 
@@ -62,15 +62,15 @@ fn db_text(db: f64) -> String {
 }
 
 /// The volume fader of a track's strip: its scale headed by its unit.
-fn fader<'a>(label: &'static str, value: f64, key: String) -> craft::audio::ui::controls::Fader<'a> {
+fn fader<'a>(label: &'static str, value: f64, key: String) -> webyt::audio::ui::controls::Fader<'a> {
     bare_fader(label, value, key).unit("dB".into())
 }
 
 /// The volume fader of a strip, its scale with no unit over it: a clip's, as production's Clip Mixer drew it, its scale
 /// running the height of the meter beside it.
-fn bare_fader<'a>(label: &'static str, value: f64, key: String) -> craft::audio::ui::controls::Fader<'a> {
-    use craft::ui::contract::Bind;
-    craft::audio::ui::controls::Fader::new(label, Bind::given(value), FADER_RANGE)
+fn bare_fader<'a>(label: &'static str, value: f64, key: String) -> webyt::audio::ui::controls::Fader<'a> {
+    use webyt::ui::contract::Bind;
+    webyt::audio::ui::controls::Fader::new(label, Bind::given(value), FADER_RANGE)
         .scale(FADER_SCALE)
         .marks(FADER_MARKS.to_vec())
         .thin_marks(FADER_THIN_MARKS.to_vec())
@@ -80,16 +80,16 @@ fn bare_fader<'a>(label: &'static str, value: f64, key: String) -> craft::audio:
 }
 
 /// The volume value field of a strip, track or clip.
-fn volume_field<'a>(label: &'static str, value: f64, key: String) -> craft::ui::text::NumberField<'a, f64> {
-    use craft::ui::contract::{Bind, Props as _};
-    use craft::ui::text::{FieldLook, NumberField};
+fn volume_field<'a>(label: &'static str, value: f64, key: String) -> webyt::ui::text::NumberField<'a, f64> {
+    use webyt::ui::contract::{Bind, Props as _};
+    use webyt::ui::text::{FieldLook, NumberField};
     NumberField::named(label, Bind::given(value)).range(FADER_RANGE).floor_text(FLOOR_LABEL).look(FieldLook::Inline).step(0.1).automation_key(key)
 }
 
 /// One effect of a pass, run in order after the row.
 enum Act {
     Command(String, Value),
-    Apply(Box<dyn FnOnce(&mut FilmcraftApp)>),
+    Apply(Box<dyn FnOnce(&mut HopeCutApp)>),
 }
 
 /// The effects a mixer pass queues: the controls push them while the row is drawn, and one
@@ -103,7 +103,7 @@ impl Actions {
     }
 
     /// Records the undo mark of a gesture event at this point of the queue (`value_edit::track`).
-    fn track<V: Clone + 'static>(&mut self, event: &craft::behavior::EditEvent<V>) {
+    fn track<V: Clone + 'static>(&mut self, event: &webyt::behavior::EditEvent<V>) {
         let event = event.clone();
         self.apply(move |app| crate::value_edit::track(app, &event));
     }
@@ -123,14 +123,14 @@ impl Actions {
         });
     }
 
-    fn apply(&mut self, run: impl FnOnce(&mut FilmcraftApp) + 'static) {
+    fn apply(&mut self, run: impl FnOnce(&mut HopeCutApp) + 'static) {
         self.0.push(Act::Apply(Box::new(run)));
     }
 }
 
 struct Ctx<'a> {
     seq: &'a Sequence,
-    now: filmcraft_time::Tick,
+    now: hopecut_pro_time::Tick,
     recording: bool,
     acts: Actions,
 }
@@ -142,15 +142,15 @@ impl Ctx<'_> {
 }
 
 /// The value a control shows: a held override, else the automation (or static value) at the playhead.
-fn shown(app: &FilmcraftApp, tr: &Track, lane: &str, now: filmcraft_time::Tick) -> f64 {
+fn shown(app: &HopeCutApp, tr: &Track, lane: &str, now: hopecut_pro_time::Tick) -> f64 {
     app.session.previews.live.get(tr.id, lane).map(|o| o.value).unwrap_or_else(|| tr.lane_value(lane, now))
 }
 
 /// The DSP-backed audio effects that can go in an insert slot.
-fn insert_effects() -> Vec<&'static filmcraft_project::EffectDef> {
-    filmcraft_project::effect_defs()
+fn insert_effects() -> Vec<&'static hopecut_pro_project::EffectDef> {
+    hopecut_pro_project::effect_defs()
         .iter()
-        .filter(|d| d.kind == filmcraft_project::EffectKind::Audio && !d.intrinsic && filmcraft_render::audio_fx::supported(d.id))
+        .filter(|d| d.kind == hopecut_pro_project::EffectKind::Audio && !d.intrinsic && hopecut_pro_render::audio_fx::supported(d.id))
         .collect()
 }
 
@@ -164,7 +164,7 @@ fn targets(seq: &Sequence, id: TrackId) -> Vec<&Track> {
 
 /// Meter Input(s) Only (`mixer.meterInputOnly`, `{"on":bool?}`): sets the option, or toggles it
 /// without `on`. Parameters that are neither an object nor null are an error.
-pub(crate) fn set_meter_input_only(app: &mut FilmcraftApp, params: &Value) -> Result<Value, String> {
+pub(crate) fn set_meter_input_only(app: &mut HopeCutApp, params: &Value) -> Result<Value, String> {
     if !params.is_object() && !params.is_null() {
         return Err("command parameters must be an object".into());
     }
@@ -176,14 +176,14 @@ pub(crate) fn set_meter_input_only(app: &mut FilmcraftApp, params: &Value) -> Re
     Ok(json!({"meterInputOnly": on}))
 }
 
-pub(crate) fn track_mixer(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    use craft::audio::ui::mixer::StripRow;
-    use craft::behavior::IconId;
-    use craft::ui::buttons::IconButton;
-    use craft::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _, Trigger};
-    use craft::ui::controls::disclosure::Disclosure;
-    use craft::ui::layout_components::{Row, Stack};
-    use craft::ui::menu::{Menu, MenuItem};
+pub(crate) fn track_mixer(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    use webyt::audio::ui::mixer::StripRow;
+    use webyt::behavior::IconId;
+    use webyt::ui::buttons::IconButton;
+    use webyt::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _, Trigger};
+    use webyt::ui::controls::disclosure::Disclosure;
+    use webyt::ui::layout_components::{Row, Stack};
+    use webyt::ui::menu::{Menu, MenuItem};
     use std::cell::RefCell;
 
     let project = app.session.project.clone();
@@ -230,7 +230,7 @@ pub(crate) fn track_mixer(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     run_actions(app, ui.ctx(), std::mem::take(&mut cx.acts));
 }
 
-fn run_actions(app: &mut FilmcraftApp, ctx: &egui::Context, acts: Actions) {
+fn run_actions(app: &mut HopeCutApp, ctx: &egui::Context, acts: Actions) {
     for act in acts.0 {
         let (id, p) = match act {
             Act::Command(id, p) => (id, p),
@@ -239,7 +239,7 @@ fn run_actions(app: &mut FilmcraftApp, ctx: &egui::Context, acts: Actions) {
                 continue;
             }
         };
-        let r = if filmcraft_engine::find_command(&id).is_some() {
+        let r = if hopecut_pro_engine::find_command(&id).is_some() {
             app.session.execute(&id, p).map(|_| ()).map_err(|e| e.to_string())
         } else {
             crate::menus::invoke(app, ctx, &id, p).map(|_| ())
@@ -251,14 +251,14 @@ fn run_actions(app: &mut FilmcraftApp, ctx: &egui::Context, acts: Actions) {
 }
 
 /// An empty slot paints an empty box; its label stays the accessible name.
-fn empty_face(button: craft::ui::buttons::Button<'_>, empty: bool) -> craft::ui::buttons::Button<'_> {
-    use craft::ui::runtime::env::Label;
+fn empty_face(button: webyt::ui::buttons::Button<'_>, empty: bool) -> webyt::ui::buttons::Button<'_> {
+    use webyt::ui::runtime::env::Label;
     if empty { button.painted(Label::Empty) } else { button }
 }
 
-fn mixer_slots(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId) {
-    use craft::ui::contract::{Gap, ShowContainer as _};
-    use craft::ui::layout_components::Stack;
+fn mixer_slots(app: &mut HopeCutApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId) {
+    use webyt::ui::contract::{Gap, ShowContainer as _};
+    use webyt::ui::layout_components::Stack;
 
     if !app.ui.mixer_fx_open {
         return;
@@ -277,12 +277,12 @@ fn mixer_slots(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: 
 
 /// A strip's slot: a small strip-wide closed dropdown naming what the slot holds, with the menu arrow at its end. An
 /// empty slot paints the same box with no text; its label stays the accessible name.
-fn slot_button<'a>(name: String, empty: bool, key: String) -> craft::ui::buttons::Button<'a> {
-    use craft::theme::ControlSize;
-    use craft::ui::buttons::{Button, ButtonFrame};
-    use craft::ui::contract::{PopupKind, Props as _, Sizing};
-    use craft::ui::controls::disclosure::DisclosureGlyph;
-    use craft::ui::primitives::HAlign;
+fn slot_button<'a>(name: String, empty: bool, key: String) -> webyt::ui::buttons::Button<'a> {
+    use webyt::theme::ControlSize;
+    use webyt::ui::buttons::{Button, ButtonFrame};
+    use webyt::ui::contract::{PopupKind, Props as _, Sizing};
+    use webyt::ui::controls::disclosure::DisclosureGlyph;
+    use webyt::ui::primitives::HAlign;
     empty_face(Button::new(name), empty)
         .frame(ButtonFrame::Dropdown)
         .size(ControlSize::Sm)
@@ -294,12 +294,12 @@ fn slot_button<'a>(name: String, empty: bool, key: String) -> craft::ui::buttons
 }
 
 /// A strip's effect slots: each opens the menu that adds, edits, bypasses or removes its effect.
-fn inserts(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId, tr: &Track, key: &str) {
-    use craft::ui::contract::Trigger;
-    use craft::ui::contract::{Props as _, Show as _, ShowContainer as _};
-    use craft::ui::menu::{Menu, MenuItem};
+fn inserts(app: &mut HopeCutApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId, tr: &Track, key: &str) {
+    use webyt::ui::contract::Trigger;
+    use webyt::ui::contract::{Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::menu::{Menu, MenuItem};
 
-    for slot in 0..filmcraft_project::mixer::MAX_INSERTS {
+    for slot in 0..hopecut_pro_project::mixer::MAX_INSERTS {
         let effect = tr.effects.get(slot);
         let slot_key = format!("{key}.fx.{slot}");
         let name = effect
@@ -309,7 +309,7 @@ fn inserts(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: Trac
         // text), and its description says why, so the ink is not the only signal.
         let mut slot_face = slot_button(name, effect.is_none(), slot_key.clone());
         if effect.is_some_and(|effect| !effect.enabled) {
-            slot_face = slot_face.ink(craft::ui::style::TextInk::Dimmed).description(tl!("Bypassed"));
+            slot_face = slot_face.ink(webyt::ui::style::TextInk::Dimmed).description(tl!("Bypassed"));
         }
         let opener = slot_face.show(ui);
         if opener.clicks >= 2 && effect.is_some_and(|effect| super::audio_fx_editor::can_edit_insert(&effect.effect)) {
@@ -343,7 +343,7 @@ fn inserts(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: Trac
                 for folder in folders {
                     let mut items = |ui: &mut egui::Ui| {
                         for effect in effects.iter().filter(|effect| effect.category.get(1).copied().unwrap_or("") == folder) {
-                            if MenuItem::new(craft::keymap::mnemonic::literal(effect.name)).automation_key(format!("{slot_key}.{}", effect.id)).show(ui).ran {
+                            if MenuItem::new(webyt::keymap::mnemonic::literal(effect.name)).automation_key(format!("{slot_key}.{}", effect.id)).show(ui).ran {
                                 cx.cmd("mixer.addInsert", json!({"strip": id.0, "effect": effect.id}));
                             }
                         }
@@ -363,14 +363,14 @@ fn inserts(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: Trac
 
 /// A strip's send slots: each opens the menu that adds a send or sets, mutes or removes it.
 fn sends(ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId, tr: &Track, key: &str) {
-    use craft::ui::contract::Trigger;
-    use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-    use craft::ui::display::Divider;
-    use craft::ui::form::{SliderField, SliderFieldLayout};
-    use craft::ui::menu::{Menu, MenuItem};
+    use webyt::ui::contract::Trigger;
+    use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::display::Divider;
+    use webyt::ui::form::{SliderField, SliderFieldLayout};
+    use webyt::ui::menu::{Menu, MenuItem};
 
     let seq = cx.seq;
-    for slot in 0..filmcraft_project::mixer::MAX_SENDS {
+    for slot in 0..hopecut_pro_project::mixer::MAX_SENDS {
         let send = tr.mixer.sends.get(slot);
         let slot_key = format!("{key}.send.{slot}");
         let name = send
@@ -401,7 +401,7 @@ fn sends(ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId, tr: &Track, key: &str
             } else if slot == tr.mixer.sends.len() {
                 for target in targets(seq, id) {
                     let label = strip_label(seq, target.id);
-                    if MenuItem::new(craft::keymap::mnemonic::literal(&format!("{label} ({})", target.name)))
+                    if MenuItem::new(webyt::keymap::mnemonic::literal(&format!("{label} ({})", target.name)))
                         .automation_key(format!("{slot_key}.{label}"))
                         .show(ui)
                         .ran
@@ -422,12 +422,12 @@ fn sends(ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId, tr: &Track, key: &str
     }
 }
 
-fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId) {
-    use craft::audio::ui::meter::{ChannelLevel, MeterBridge};
-    use craft::audio::ui::mixer::{ChannelStrip, fader_meter};
-    use craft::ui::buttons::{SwitchMeaning, ToggleButton};
-    use craft::ui::contract::{Bind, Entry, Live, Props as _, Show as _};
-    use craft::ui::pickers::Select;
+fn strip(app: &mut HopeCutApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackId) {
+    use webyt::audio::ui::meter::{ChannelLevel, MeterBridge};
+    use webyt::audio::ui::mixer::{ChannelStrip, fader_meter};
+    use webyt::ui::buttons::{SwitchMeaning, ToggleButton};
+    use webyt::ui::contract::{Bind, Entry, Live, Props as _, Show as _};
+    use webyt::ui::pickers::Select;
     use std::cell::RefCell;
 
     let seq = cx.seq;
@@ -444,10 +444,10 @@ fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackI
         super::meters::levels(app, id.0).to_vec()
     };
     if levels.is_empty() {
-        levels = vec![ChannelLevel { level: -90.0, peak: -90.0 }; filmcraft_render::mixer::width_of(tr.channels)];
+        levels = vec![ChannelLevel { level: -90.0, peak: -90.0 }; hopecut_pro_render::mixer::width_of(tr.channels)];
     } else if master {
         // the Mix meter follows the Mix's channel layout, whatever width the last playback fed
-        levels.resize(filmcraft_render::mixer::width_of(tr.channels), ChannelLevel { level: -90.0, peak: -90.0 });
+        levels.resize(hopecut_pro_render::mixer::width_of(tr.channels), ChannelLevel { level: -90.0, peak: -90.0 });
     }
     // The mode's box shows its lane writing as the mix records (production's red edge).
     let live = if cx.recording && tr.mixer.mode.writes() { Live::Recording } else { Live::Idle };
@@ -539,7 +539,7 @@ fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackI
             // A submix's third switch is Solo Safe, production's diamond glyph; a track's is the record arm's "R".
             let (part, field, on) = if submix { ("soloSafe", "soloSafe", tr.mixer.solo_safe) } else { ("record", "recordArm", tr.mixer.record_arm) };
             let third = if submix {
-                ToggleButton::new("Solo Safe", Bind::given(on)).icon(craft::behavior::IconId::new("diamond")).icon_only()
+                ToggleButton::new("Solo Safe", Bind::given(on)).icon(webyt::behavior::IconId::new("diamond")).icon_only()
             } else {
                 ToggleButton::new("R", Bind::given(on)).spoken("Enable Track for Recording".into()).meaning(SwitchMeaning::Record)
             };
@@ -574,8 +574,8 @@ fn strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx<'_>, id: TrackI
 
 /// Queues the commands of one value-gesture event: the undo mark of a Begin goes before its
 /// command, every other mark after.
-fn track_edit(acts: &mut Actions, id: TrackId, lane: &str, now: filmcraft_time::Tick, current: f64, event: &craft::behavior::EditEvent<f64>) {
-    use craft::behavior::EditEvent;
+fn track_edit(acts: &mut Actions, id: TrackId, lane: &str, now: hopecut_pro_time::Tick, current: f64, event: &webyt::behavior::EditEvent<f64>) {
+    use webyt::behavior::EditEvent;
     if matches!(event, EditEvent::Begin { .. }) {
         acts.track(event);
     }
@@ -595,9 +595,9 @@ fn track_edit(acts: &mut Actions, id: TrackId, lane: &str, now: filmcraft_time::
 
 /// The pan knob under a strip's output row: drag to pan (heard live), double-click to centre,
 /// with the numeric pan value below it.
-fn pan_knob(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx, id: TrackId) {
-    use craft::audio::ui::controls::PanKnob;
-    use craft::ui::contract::Bind;
+fn pan_knob(app: &mut HopeCutApp, ui: &mut egui::Ui, cx: &mut Ctx, id: TrackId) {
+    use webyt::audio::ui::controls::PanKnob;
+    use webyt::ui::contract::Bind;
 
     let seq = cx.seq;
     let Some(tr) = seq.strip(id).map(|c| c.into_owned()) else { return };
@@ -623,10 +623,10 @@ fn pan_knob(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx, id: TrackId
 /// The 5.1 panner: a puck in the listening square (x left … right, y rear … front; speakers drawn
 /// at L, C, R, Ls, Rs), and the Center % and LFE values. Drags are `mixer.touch` / `mixer.release`
 /// on the `pan51.x` / `pan51.y` lanes, so they are heard live and recorded like the pan knob.
-fn pan51_panner(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx, tr: &Track, ap: &str, sid: &Value) {
-    use craft::audio::ui::panner::SurroundPanner;
-    use craft::behavior::{EditEvent, Mixed};
-    use craft::ui::contract::Bind;
+fn pan51_panner(app: &mut HopeCutApp, ui: &mut egui::Ui, cx: &mut Ctx, tr: &Track, ap: &str, sid: &Value) {
+    use webyt::audio::ui::panner::SurroundPanner;
+    use webyt::behavior::{EditEvent, Mixed};
+    use webyt::ui::contract::Bind;
 
     let px = shown(app, tr, LANE_PAN51_X, cx.now);
     let py = shown(app, tr, LANE_PAN51_Y, cx.now);
@@ -673,18 +673,18 @@ fn pan51_panner(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx, tr: &Tr
     }
 }
 
-fn transport(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx) {
-    use craft::theme::variant::Tone;
-    use craft::timeline::ui::transport::{TransportBar, TransportButton};
-    use craft::ui::contract::Show as _;
-    use craft::ui::display::Text;
-    use craft::ui::runtime::env::{WordsOverride, with_env};
+fn transport(app: &mut HopeCutApp, ui: &mut egui::Ui, cx: &mut Ctx) {
+    use webyt::theme::variant::Tone;
+    use webyt::timeline::ui::transport::{TransportBar, TransportButton};
+    use webyt::ui::contract::Show as _;
+    use webyt::ui::display::Text;
+    use webyt::ui::runtime::env::{WordsOverride, with_env};
 
     let seq = cx.seq;
     let time = format_time(cx.now, seq.settings.frame_rate, seq.settings.drop_frame, seq.settings.display, seq.settings.sample_rate as i64);
     let duration = format_time(seq.duration(), seq.settings.frame_rate, seq.settings.drop_frame, seq.settings.display, seq.settings.sample_rate as i64);
     let sample = time.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect::<String>();
-    let in_to_out = TransportButton::custom("playback.inToOut", craft::behavior::IconId::new("play_in_to_out"), "Play In to Out");
+    let in_to_out = TransportButton::custom("playback.inToOut", webyt::behavior::IconId::new("play_in_to_out"), "Play In to Out");
     let buttons =
         [TransportButton::GoToIn, TransportButton::GoToOut, TransportButton::PlayStop, in_to_out.clone(), TransportButton::Loop, TransportButton::Record];
     let ids = [
@@ -696,7 +696,7 @@ fn transport(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx) {
         (TransportButton::Record, "voiceover.recordToggle"),
     ];
     let words =
-        craft::i18n::WordRows::new().row(craft::i18n::Word::keyed("transport.record", "Record"), tl!("Record (voice-over on the record-enabled track)"));
+        webyt::i18n::WordRows::new().row(webyt::i18n::Word::keyed("transport.record", "Record"), tl!("Record (voice-over on the record-enabled track)"));
     let pressed = with_env(
         ui,
         |overrides| overrides.words = Some(WordsOverride::Overlay(words)),
@@ -731,14 +731,14 @@ fn transport(app: &mut FilmcraftApp, ui: &mut egui::Ui, cx: &mut Ctx) {
 
 /// Audio Clip Mixer: one strip per audio track, controlling the clip under the playhead (clip
 /// Volume and Panner). With the keyframe button on, changes add keyframes at the playhead.
-pub(crate) fn clip_mixer(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    use craft::audio::ui::mixer::StripRow;
-    use craft::ui::contract::{Pad, Scroll, ShowContainer as _};
-    use craft::ui::layout_components::Stack;
+pub(crate) fn clip_mixer(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    use webyt::audio::ui::mixer::StripRow;
+    use webyt::ui::contract::{Pad, Scroll, ShowContainer as _};
+    use webyt::ui::layout_components::Stack;
 
     let project = app.session.project.clone();
     let Some(seq) = app.session.state.active_sequence.and_then(|id| project.sequence(id)) else {
-        use craft::ui::contract::Show as _;
+        use webyt::ui::contract::Show as _;
         super::empty_state(tl!("(no sequence)")).show(ui);
         return;
     };
@@ -749,9 +749,9 @@ pub(crate) fn clip_mixer(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     // production's.
     // Production's clip strips were compact: a small mode menu, knob and switches, so the fader and meter take the height.
     Stack::new().fill().pad(Pad::Regular).scroll(Scroll::horizontal()).show(ui, |ui, _| {
-        craft::ui::runtime::env::with_env(
+        webyt::ui::runtime::env::with_env(
             ui,
-            |overrides| overrides.size = Some(craft::theme::ControlSize::Sm),
+            |overrides| overrides.size = Some(webyt::theme::ControlSize::Sm),
             |ui| {
                 StripRow::new("Clip Mixer").share(true).show(ui, &ids, |ui, index| {
                     clip_strip(app, ui, &acts, &seq.audio_tracks[index], index);
@@ -762,17 +762,17 @@ pub(crate) fn clip_mixer(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     run_actions(app, ui.ctx(), acts.into_inner());
 }
 
-fn clip_strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, acts: &std::cell::RefCell<Actions>, tr: &Track, index: usize) {
+fn clip_strip(app: &mut HopeCutApp, ui: &mut egui::Ui, acts: &std::cell::RefCell<Actions>, tr: &Track, index: usize) {
     use std::cell::RefCell;
 
-    use craft::audio::ui::controls::PanKnob;
-    use craft::audio::ui::meter::{ChannelLevel, MeterBridge};
-    use craft::audio::ui::mixer::{ChannelStrip, StripKind, fader_meter};
-    use craft::behavior::{EditEvent, IconId, Mixed};
-    use craft::ui::buttons::{SwitchMeaning, ToggleButton};
-    use craft::ui::contract::{Bind, Entry, Props as _, Show as _};
-    use craft::ui::pickers::Select;
-    use craft::ui::runtime::env::{Overrides, with_env};
+    use webyt::audio::ui::controls::PanKnob;
+    use webyt::audio::ui::meter::{ChannelLevel, MeterBridge};
+    use webyt::audio::ui::mixer::{ChannelStrip, StripKind, fader_meter};
+    use webyt::behavior::{EditEvent, IconId, Mixed};
+    use webyt::ui::buttons::{SwitchMeaning, ToggleButton};
+    use webyt::ui::contract::{Bind, Entry, Props as _, Show as _};
+    use webyt::ui::pickers::Select;
+    use webyt::ui::runtime::env::{Overrides, with_env};
 
     let now = app.session.playhead();
     let clip = tr.item_at(now).filter(|clip| clip.enabled);
@@ -780,16 +780,16 @@ fn clip_strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, acts: &std::cell::RefCe
     let mt = clip.map(|clip| clip.source_time_at(now));
     let vol = clip.and_then(|clip| clip.effect("volume")).map(|effect| effect.f64_at("level", mt.unwrap_or_default())).unwrap_or(0.0);
     let pan = clip.and_then(|clip| clip.effect("panner")).map(|effect| effect.f64_at("balance", mt.unwrap_or_default())).unwrap_or(0.0);
-    let vol = app.session.previews.live.get(tr.id, filmcraft_render::audio::CLIP_LANE_VOLUME).map(|held| held.value).unwrap_or(vol);
-    let pan = app.session.previews.live.get(tr.id, filmcraft_render::audio::CLIP_LANE_PAN).map(|held| held.value).unwrap_or(pan);
-    let mode = filmcraft_engine::mixer::clip_mode(&app.session, tr.id);
+    let vol = app.session.previews.live.get(tr.id, hopecut_pro_render::audio::CLIP_LANE_VOLUME).map(|held| held.value).unwrap_or(vol);
+    let pan = app.session.previews.live.get(tr.id, hopecut_pro_render::audio::CLIP_LANE_PAN).map(|held| held.value).unwrap_or(pan);
+    let mode = hopecut_pro_engine::mixer::clip_mode(&app.session, tr.id);
     let keyframes = app.ui.clip_mixer_keyframes.contains(&tr.id.0);
     let gestures = app.session.mixrec.active();
     let label = format!("A{}", index + 1);
     let key = format!("clipMixer.{label}");
     let mut levels = super::meters::levels(app, tr.id.0).to_vec();
     if levels.is_empty() {
-        levels = vec![ChannelLevel { level: -90.0, peak: -90.0 }; filmcraft_render::mixer::width_of(tr.channels)];
+        levels = vec![ChannelLevel { level: -90.0, peak: -90.0 }; hopecut_pro_render::mixer::width_of(tr.channels)];
     }
     let app = RefCell::new(app);
     // With no clip under the playhead only pan, fader and value are off; mode and the switches stay live.
@@ -803,12 +803,12 @@ fn clip_strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, acts: &std::cell::RefCe
             // Production's clip pan knob: 28 points across, its L and R in the accent, its value to one decimal ("0.0").
             let clip_knob = |overrides: &mut Overrides| {
                 live(overrides);
-                overrides.values.set(craft::ui::value_drag::DialSize::Small);
+                overrides.values.set(webyt::ui::value_drag::DialSize::Small);
             };
             with_env(ui, clip_knob, |ui| {
                 let output = PanKnob::new("Clip pan", Bind::given(pan))
                     .decimals(1)
-                    .captions_tone(craft::theme::variant::Tone::Accent)
+                    .captions_tone(webyt::theme::variant::Tone::Accent)
                     .automation_key(format!("{key}.pan"))
                     .show(ui);
                 for event in &output.edit.events {
@@ -872,7 +872,7 @@ fn clip_strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, acts: &std::cell::RefCe
             },
             |ui| {
                 // The meter takes the strip's width past the fader, as production's Clip Mixer drew it.
-                MeterBridge::new("Meter", &levels).clip_light(-0.1).sizing(craft::ui::contract::Sizing::Fill).automation_key(format!("{key}.meter")).show(ui);
+                MeterBridge::new("Meter", &levels).clip_light(-0.1).sizing(webyt::ui::contract::Sizing::Fill).automation_key(format!("{key}.meter")).show(ui);
             },
         ))
         .value(|ui, _| {
@@ -894,14 +894,14 @@ struct ClipEdit<'a> {
     current: f64,
     keyframes: bool,
     gestures: bool,
-    now: filmcraft_time::Tick,
+    now: hopecut_pro_time::Tick,
 }
 
 impl ClipEdit<'_> {
     /// Queues the commands of one edit event of the clip's volume or pan.
-    fn apply(&self, acts: &mut Actions, event: &craft::behavior::EditEvent<f64>) {
+    fn apply(&self, acts: &mut Actions, event: &webyt::behavior::EditEvent<f64>) {
         let Self { track, clip, effect, param, current, keyframes, gestures, now } = *self;
-        use craft::behavior::EditEvent;
+        use webyt::behavior::EditEvent;
         let Some(clip) = clip else { return };
         let value = match event {
             EditEvent::Update { value, .. } => *value,

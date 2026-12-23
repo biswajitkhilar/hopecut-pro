@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use crate::support::{Drive, builder, demo_session, driver, egui_rect, launch, save_snapshot, start, with_snapshots};
-use filmcraft_project::{BinEntry, ItemId};
+use hopecut_pro_project::{BinEntry, ItemId};
 use serde_json::json;
 
 driver!(Driver);
@@ -71,7 +71,7 @@ impl Driver {
     /// "V2" / "A1" labels of the active sequence's tracks that hold a clip of `item`.
     fn tracks_holding(&self, item: ItemId) -> BTreeSet<String> {
         let q = self.harness.state().session.active_sequence().unwrap();
-        let named = |letter: char, tracks: &[filmcraft_project::Track]| {
+        let named = |letter: char, tracks: &[hopecut_pro_project::Track]| {
             tracks
                 .iter()
                 .enumerate()
@@ -148,7 +148,7 @@ fn a_sequence_dropped_unnested_on_v2_previews_the_tracks_its_clips_land_on() {
     let shown = d.drag_to_track(from, "V2");
     let filled: BTreeSet<String> = {
         let q = d.harness.state().session.active_sequence().unwrap();
-        let named = |letter: char, tracks: &[filmcraft_project::Track]| {
+        let named = |letter: char, tracks: &[hopecut_pro_project::Track]| {
             tracks
                 .iter()
                 .enumerate()

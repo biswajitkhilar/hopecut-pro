@@ -4,11 +4,11 @@
 //! pixels.
 
 use super::*;
-use filmcraft_media::generators::GeneratorSource;
-use filmcraft_media::{FrameRequest, Generator, MediaSource};
-use filmcraft_project::{ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
-use filmcraft_render::SourceMap;
-use filmcraft_time::TICKS_PER_SECOND;
+use hopecut_pro_media::generators::GeneratorSource;
+use hopecut_pro_media::{FrameRequest, Generator, MediaSource};
+use hopecut_pro_project::{ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
+use hopecut_pro_render::SourceMap;
+use hopecut_pro_time::TICKS_PER_SECOND;
 
 /// A 1 s, 24 fps, 320×180 sequence with a red matte on V1 (the same one `tests::{project, tmp}`
 /// build, which are private to that module).
@@ -110,38 +110,38 @@ fn uncompressed_quicktime_export_roundtrip() {
         // one sample a frame, exactly the layout's bytes: v210 pads every row to a multiple of 48
         // pixels (320 pixels are 336 wide, 896 bytes), the others are tight
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let file = filmcraft_isobmff::open(bytes.clone()).unwrap();
-        let track = file.tracks.iter().find(|t| t.kind == filmcraft_isobmff::TrackKind::Video).unwrap();
+        let file = hopecut_pro_isobmff::open(bytes.clone()).unwrap();
+        let track = file.tracks.iter().find(|t| t.kind == hopecut_pro_isobmff::TrackKind::Video).unwrap();
         assert_eq!(std::str::from_utf8(&track.entries[0].format.0).unwrap(), tag);
         let video = track.entries[0].video.as_ref().unwrap();
         assert_eq!(video.depth, 24);
-        let filmcraft_isobmff::CodecConfig::Unknown { raw, .. } = &track.entries[0].codec else {
+        let hopecut_pro_isobmff::CodecConfig::Unknown { raw, .. } = &track.entries[0].codec else {
             panic!("{layout:?}: expected the raw QuickTime sample description");
         };
         let description_version = u16::from_be_bytes(raw[8..10].try_into().unwrap());
         assert_eq!(track.samples.len(), 24, "{layout:?}");
         assert_eq!(track.samples[0].size as usize, layout.frame_bytes(w, h), "{layout:?}");
         assert!(r.bytes >= (layout.frame_bytes(w, h) * 24) as u64, "{layout:?}: {} bytes", r.bytes);
-        let src = filmcraft_codecs::open_bytes(&name, bytes).unwrap();
+        let src = hopecut_pro_codecs::open_bytes(&name, bytes).unwrap();
         let info = src.info().video.clone().unwrap();
         assert_eq!(info.codec, codec);
         let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap();
         if layout == UncompressedPixelFormat::Rgb24 {
             // The byte-for-byte RGB layout has no YCbCr matrix or studio-swing scaling.
             assert_eq!(description_version, 0);
-            assert_eq!(video.color, Some(filmcraft_isobmff::ColorInfo::Nclx { primaries: 1, transfer: 13, matrix: 0, full_range: true }));
-            assert_eq!(info.color.range, filmcraft_color::Range::Full);
+            assert_eq!(video.color, Some(hopecut_pro_isobmff::ColorInfo::Nclx { primaries: 1, transfer: 13, matrix: 0, full_range: true }));
+            assert_eq!(info.color.range, hopecut_pro_color::Range::Full);
         } else {
             assert_eq!(description_version, 2);
-            assert_eq!(video.color, Some(filmcraft_isobmff::ColorInfo::Nclc { primaries: 1, transfer: 1, matrix: 1 }));
-            assert_eq!(video.field_info, Some(filmcraft_isobmff::FieldInfo { fields: 1, detail: 0 }));
+            assert_eq!(video.color, Some(hopecut_pro_isobmff::ColorInfo::Nclc { primaries: 1, transfer: 1, matrix: 1 }));
+            assert_eq!(video.field_info, Some(hopecut_pro_isobmff::FieldInfo { fields: 1, detail: 0 }));
             assert_eq!(
                 video.clean_aperture,
-                Some(filmcraft_isobmff::CleanAperture { width: (w, 1), height: (h, 1), horiz_offset: (0, 1), vert_offset: (0, 1) }),
+                Some(hopecut_pro_isobmff::CleanAperture { width: (w, 1), height: (h, 1), horiz_offset: (0, 1), vert_offset: (0, 1) }),
             );
             // At 180 lines a reader without colour metadata would default to BT.601.
-            assert_eq!(f.color.matrix, filmcraft_color::Matrix::Bt709, "{layout:?}");
-            assert_eq!(f.color.range, filmcraft_color::Range::Limited, "{layout:?}");
+            assert_eq!(f.color.matrix, hopecut_pro_color::Matrix::Bt709, "{layout:?}");
+            assert_eq!(f.color.range, hopecut_pro_color::Range::Limited, "{layout:?}");
         }
         let px = f.to_rgba8();
         assert!(px[0] > 240 && px[1] < 16 && px[2] < 16 && px[3] == 255, "{layout:?}: {:?}", &px[..4]);
@@ -167,8 +167,8 @@ fn uncompressed_size_is_the_pictures_own() {
 /// at one that is (so they are not).
 #[test]
 fn uncompressed_quicktime_export_ffmpeg_oracle() {
-    let Some(ffmpeg) = filmcraft_testkit::ffmpeg_or_skip("uncompressed quicktime") else { return };
-    let Some(ffprobe) = filmcraft_testkit::ffprobe_or_skip("uncompressed quicktime") else { return };
+    let Some(ffmpeg) = hopecut_pro_testkit::ffmpeg_or_skip("uncompressed quicktime") else { return };
+    let Some(ffprobe) = hopecut_pro_testkit::ffprobe_or_skip("uncompressed quicktime") else { return };
     let (p, seq, m) = project();
     for (layout, tag, _, pix) in LAYOUTS {
         for (w, h) in [(320u32, 180u32), (384, 180)] {
@@ -195,7 +195,7 @@ fn uncompressed_quicktime_export_ffmpeg_oracle() {
                 .unwrap();
             assert!(raw.status.success(), "{layout:?}: ffmpeg could not decode it");
             let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-            let src = filmcraft_codecs::open_bytes(&name, bytes).unwrap();
+            let src = hopecut_pro_codecs::open_bytes(&name, bytes).unwrap();
             let ours = src.video_frame(FrameRequest::full(frame)).unwrap().to_rgba8();
             assert_eq!(raw.stdout.len(), ours.len(), "{layout:?} at {w}x{h}");
             let mut worst = 0i32;
@@ -206,7 +206,7 @@ fn uncompressed_quicktime_export_ffmpeg_oracle() {
                 worst = worst.max((i32::from(*a) - i32::from(*b)).abs());
             }
             println!("{tag} at {w}x{h}: {pix}, worst pixel difference {worst}");
-            assert!(worst <= 2, "{layout:?} at {w}x{h}: ffmpeg and FilmCraft differ by {worst}");
+            assert!(worst <= 2, "{layout:?} at {w}x{h}: ffmpeg and HopeCUT Pro differ by {worst}");
         }
     }
 }

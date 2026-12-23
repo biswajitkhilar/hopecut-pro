@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
   echo 'Usage: ./install.sh [--prefix /absolute/path]'
-  echo 'Installs FilmCraft and its desktop integration into ~/.local by default.'
+  echo 'Installs HopeCUT Pro and its desktop integration into ~/.local by default.'
   echo 'For all users: sudo ./install.sh --prefix /usr/local'
 }
 fail() { echo "error: $*" >&2; exit 1; }
@@ -25,40 +25,40 @@ prefix="$(realpath -m -- "$prefix")"
 [[ "$prefix" != / ]] || fail 'use /usr/local or a user directory, not /'
 source_dir="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)"
 case "$prefix/" in "$source_dir/"*) fail 'choose an installation prefix outside the extracted tarball' ;; *) ;; esac
-app_id=ai.storyteller.filmcraft
-for binary in filmcraft filmcraft-cli; do
+app_id=com.hopecut.pro
+for binary in hopecut-pro hopecut-pro-cli; do
   [[ -f "$source_dir/bin/$binary" ]] || fail "missing bin/$binary; extract the complete tarball first"
 done
 [[ -f "$source_dir/share/applications/$app_id.desktop" ]] || fail 'missing desktop entry; extract the complete tarball first'
-# A Nightly tarball ships its GUI as bin/filmcraft-bin beside the launcher that starts it with the
+# A Nightly tarball ships its GUI as bin/hopecut-pro-bin beside the launcher that starts it with the
 # Launcher's private profile. It installs under its own names, so a Stable install in the same
 # prefix keeps its launcher, CLI, desktop entry and icons.
 nightly=0
-if [[ -f "$source_dir/bin/filmcraft-bin" ]]; then
+if [[ -f "$source_dir/bin/hopecut-pro-bin" ]]; then
   nightly=1
-  product='FilmCraft Nightly'
-  launcher=filmcraft-nightly
-  cli=filmcraft-nightly-cli
-  doc=filmcraft-nightly
+  product='HopeCUT Pro Nightly'
+  launcher=hopecut-pro-nightly
+  cli=hopecut-pro-nightly-cli
+  doc=hopecut-pro-nightly
   desktop_id="$app_id.nightly-v1"
 else
-  product=FilmCraft
-  launcher=filmcraft
-  cli=filmcraft-cli
-  doc=filmcraft
+  product=HopeCUT Pro
+  launcher=hopecut-pro
+  cli=hopecut-pro-cli
+  doc=hopecut-pro
   desktop_id="$app_id"
 fi
 
 mkdir -p -- "$prefix/bin" "$prefix/share"
-install -m755 -- "$source_dir/bin/filmcraft" "$prefix/bin/$launcher"
-install -m755 -- "$source_dir/bin/filmcraft-cli" "$prefix/bin/$cli"
+install -m755 -- "$source_dir/bin/hopecut-pro" "$prefix/bin/$launcher"
+install -m755 -- "$source_dir/bin/hopecut-pro-cli" "$prefix/bin/$cli"
 if [[ "$nightly" = 1 ]]; then
   # Only the Nightly's own files here: Stable's desktop entry, icons and MIME database stay as they
   # are, and the Nightly's entry gets its own icon name instead of replacing Stable's.
-  install -m755 -- "$source_dir/bin/filmcraft-bin" "$prefix/bin/filmcraft-bin"
-  if [[ -d "$source_dir/share/doc/filmcraft" ]]; then
+  install -m755 -- "$source_dir/bin/hopecut-pro-bin" "$prefix/bin/hopecut-pro-bin"
+  if [[ -d "$source_dir/share/doc/hopecut-pro" ]]; then
     mkdir -p -- "$prefix/share/doc/$doc"
-    cp -R -- "$source_dir/share/doc/filmcraft/." "$prefix/share/doc/$doc/"
+    cp -R -- "$source_dir/share/doc/hopecut-pro/." "$prefix/share/doc/$doc/"
   fi
   icon=
   for candidate in "$source_dir/share/icons/hicolor/256x256/apps/$app_id.png" "$source_dir/share/icons/hicolor/"*/apps/"$app_id.png"; do
@@ -80,7 +80,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     # outside the install is Stable's.
     case "$line" in
       MimeType=*) continue ;;
-      "Name=FilmCraft") line="Name=$product" ;;
+      "Name=HopeCUT Pro") line="Name=$product" ;;
       "Icon=$app_id") line="Icon=$desktop_id" ;;
     esac
   fi

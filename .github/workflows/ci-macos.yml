@@ -5,7 +5,7 @@ name: CI (macOS)
 # file. The Linux gate (ci.yml) still runs everything on every pull request.
 #
 # Code on macOS differs: VideoToolbox decoding and encoding and the display colour space
-# (crates/platform), AppKit menus, Command-key shortcuts and window raising (apps/filmcraft,
+# (crates/platform), AppKit menus, Command-key shortcuts and window raising (apps/hopecut-pro,
 # crates/ui-egui), Metal through wgpu, and the system font lookup (crates/text). `full-ci` builds
 # the unsigned Nightly on macOS (nightly-build.yml) but runs no tests there, so without this the
 # tests run only on contributors' Macs. macOS runners are scarce, so an ordinary pull request
@@ -69,6 +69,6 @@ jobs:
       # own, with .config/nextest.toml's groups, so the timing-bound UI tests don't wait behind
       # each other.
       command: |
-        pkgs=(-p filmcraft -p filmcraft-platform -p filmcraft-media -p filmcraft-engine -p filmcraft-gpu -p filmcraft-text -p filmcraft-ui-egui)
+        pkgs=(-p hopecut-pro -p hopecut-pro-platform -p hopecut-pro-media -p hopecut-pro-engine -p hopecut-pro-gpu -p hopecut-pro-text -p hopecut-pro-ui-egui)
         cargo clippy "${pkgs[@]}" --all-targets --locked --keep-going -- -D warnings
         cargo nextest run "${pkgs[@]}" --locked --lib --bins --tests --no-fail-fast

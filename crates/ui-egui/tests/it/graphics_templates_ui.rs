@@ -1,10 +1,10 @@
 //! Essential Graphics ▸ Browse (Graphics Templates), the template properties in the Edit tab and
 //! the Export As Motion Graphics Template / Replace Fonts dialogs, driven headless through the
-//! control channel (like `graphics_ui.rs`). With `FILMCRAFT_UI_SHOTS=<dir>` it also renders the
+//! control channel (like `graphics_ui.rs`). With `HOPECUT_PRO_UI_SHOTS=<dir>` it also renders the
 //! UI with wgpu and writes PNGs there for review.
 
 use crate::support::{Drive, builder, demo_session, driver, save_shot, start, with_shots};
-use craft::host::Files;
+use webyt::host::Files;
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::json;
 
@@ -14,20 +14,20 @@ impl Driver {
     fn demo(data: &str) -> Self {
         Self::demo_with_files(data).0
     }
-    fn demo_with_files(data: &str) -> (Self, std::sync::Arc<craft::host::ScriptedFiles>) {
+    fn demo_with_files(data: &str) -> (Self, std::sync::Arc<webyt::host::ScriptedFiles>) {
         let mut session = demo_session();
         let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("filmcraft-gfx-ui-{data}-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hopecut-pro-gfx-ui-{data}-{}-{nonce}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         session.prefs_path = Some(dir.join("prefs.json"));
         let (tx, rx) = std::sync::mpsc::channel();
-        let app = filmcraft_ui_egui::FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
-        let files = std::sync::Arc::new(craft::host::ScriptedFiles::held());
+        let app = hopecut_pro_ui_egui::HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
+        let files = std::sync::Arc::new(webyt::host::ScriptedFiles::held());
         let host_files = files.clone();
         let harness = with_shots(builder()).build_eframe(move |cc| {
-            let mut services = filmcraft_ui_egui::framework::HostServices::headless();
+            let mut services = hopecut_pro_ui_egui::framework::HostServices::headless();
             services.files = host_files;
-            filmcraft_ui_egui::framework::install_headless_with(&cc.egui_ctx, std::sync::Arc::new(craft::window::system::NoWindows), services);
+            hopecut_pro_ui_egui::framework::install_headless_with(&cc.egui_ctx, std::sync::Arc::new(webyt::window::system::NoWindows), services);
             app
         });
         (start(Driver { harness, tx }), files)
@@ -200,17 +200,17 @@ fn export_dialog_and_install_round_trip() {
     assert!(used.as_array().unwrap().iter().any(|f| f["family"] == "Noto Serif"), "{used}");
 }
 
-/// #611: installing a file FilmCraft refuses (a ZIP — EffectCraft's template package renamed
+/// #611: installing a file HopeCUT Pro refuses (a ZIP — EffectCraft's template package renamed
 /// to .fcgt) from the Browse panel must say why on the status bar, not do nothing.
 #[test]
 fn install_refused_shows_the_reason_on_the_status_bar() {
     let (mut d, files) = Driver::demo_with_files("install-refused");
-    let file = std::env::temp_dir().join(format!("filmcraft-gfx-ui-zip-{}.fcgt", std::process::id()));
+    let file = std::env::temp_dir().join(format!("hopecut-pro-gfx-ui-zip-{}.fcgt", std::process::id()));
     std::fs::write(&file, [0x50u8, 0x4b, 0x03, 0x04]).unwrap();
     d.ok("ui.set", json!({"workspace": "Captions and Graphics"}));
     d.ok("ui.set", json!({"gfxTemplates": {"tab": "browse"}}));
     d.ok("ui.click", json!({"id": "gfxTemplates.install"}));
-    files.answer_next(craft::host::Picked::Paths(vec![file.clone()])).unwrap();
+    files.answer_next(webyt::host::Picked::Paths(vec![file.clone()])).unwrap();
     d.frames(3);
     let st = d.ok("ui.inspect", json!({}));
     let _ = std::fs::remove_file(&file);

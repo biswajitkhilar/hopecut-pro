@@ -179,7 +179,7 @@ fn to_mask_out(out: TrackOut) -> MaskOut {
 
 /// The contour of a tracked mask in mask pixels, or `None` when the object is not visible
 /// (the graph zeroes the mask while it is occluded).
-pub fn mask_contour(mask: &[f32], w: usize, h: usize) -> Option<Vec<filmcraft_geom::Vec2>> {
+pub fn mask_contour(mask: &[f32], w: usize, h: usize) -> Option<Vec<hopecut_pro_geom::Vec2>> {
     contour::trace(mask, w, h, 0.0, 1.0)
 }
 

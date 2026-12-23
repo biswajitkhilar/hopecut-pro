@@ -1,23 +1,23 @@
 //! Search and selection are view state; mutations dispatch atomic owner-scoped commands.
 use super::labels;
 use super::marker_properties::Owner;
-use crate::FilmcraftApp;
-use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::choice::{Segmented, Swatch};
-use craft::ui::contract::overlay::Anchor;
-use craft::ui::contract::{Bind, CollectionEvent, Entry, LeadSource, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Trigger};
-use craft::ui::display::Text;
-use craft::ui::list::{List, ListRow, StripeLook};
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::notices::{Notice, NoticeLayout};
-use craft::ui::primitives::StrokeWidth;
-use craft::ui::style::DataColor;
-use craft::ui::style::TypeRole;
-use craft::ui::text::TextField;
+use crate::HopeCutApp;
+use webyt::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
+use webyt::theme::variant::Tone;
+use webyt::ui::buttons::Button;
+use webyt::ui::choice::{Segmented, Swatch};
+use webyt::ui::contract::overlay::Anchor;
+use webyt::ui::contract::{Bind, CollectionEvent, Entry, LeadSource, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Trigger};
+use webyt::ui::display::Text;
+use webyt::ui::list::{List, ListRow, StripeLook};
+use webyt::ui::menu::{Menu, MenuItem};
+use webyt::ui::notices::{Notice, NoticeLayout};
+use webyt::ui::primitives::StrokeWidth;
+use webyt::ui::style::DataColor;
+use webyt::ui::style::TypeRole;
+use webyt::ui::text::TextField;
 use egui::{Color32, Rect};
-use filmcraft_project::{Label, Marker};
+use hopecut_pro_project::{Label, Marker};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::borrow::Cow;
@@ -60,7 +60,7 @@ impl DisplayOrder<u64> for Rows<'_> {
 
 impl ItemSource<u64> for Rows<'_> {}
 
-fn seek(app: &mut FilmcraftApp, source: bool, start: filmcraft_time::Tick) {
+fn seek(app: &mut HopeCutApp, source: bool, start: hopecut_pro_time::Tick) {
     if source {
         if let Err(e) = app.session.execute("source.setPlayhead", json!({"time":start.0})) {
             app.ui.status = e.to_string();
@@ -70,15 +70,15 @@ fn seek(app: &mut FilmcraftApp, source: bool, start: filmcraft_time::Tick) {
     }
 }
 
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
-    use craft::ui::contract::Pad;
-    use craft::ui::layout_components::Stack;
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
+    use webyt::ui::contract::Pad;
+    use webyt::ui::layout_components::Stack;
 
     // The panel's content keeps the panel padding from its edges, as production's did.
     Stack::new().fill().pad(Pad::Regular).show_at(ui, rect, |ui, _| panel_body(app, ui));
 }
 
-fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+fn panel_body(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let mut state = std::mem::take(&mut app.ui.markers_panel);
     let ctx = ui.ctx().clone();
     ui.horizontal_wrapped(|ui| {
@@ -196,16 +196,16 @@ fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let source = Rows { shown: &shown };
     let label_prefs = &app.session.prefs.labels;
     let display = super::time_display::current(app);
-    let time = |tick| filmcraft_time::format_time(tick, rate, drop, display, 48000);
+    let time = |tick| hopecut_pro_time::format_time(tick, rate, drop, display, 48000);
     let out =
         List::<u64>::new(tl!("Markers")).selection(Bind::bound(&mut state.selection)).automation_key("markers.list").show_items(ui, &source, &mut |_, icx| {
             let m = shown[icx.at];
             let name = if m.name.is_empty() { tl!("Marker") } else { &m.name };
             let mut line = time(m.start);
-            if m.duration > filmcraft_time::Tick::ZERO {
+            if m.duration > hopecut_pro_time::Tick::ZERO {
                 line.push_str(&format!("  ({})", time(m.duration)));
             }
-            if m.kind == filmcraft_project::MarkerKind::Chapter {
+            if m.kind == hopecut_pro_project::MarkerKind::Chapter {
                 line.push_str("  ");
                 line.push_str(tl!("Chapter"));
             }
@@ -259,7 +259,7 @@ fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
             let shown = Menu::context(tl!("Marker menu"), &response)
                 .anchor(Anchor::Point(at))
                 .open(Bind::bound(&mut open))
-                .show(ui, |ui, _| craft::menu::context::rows(ui, &nodes));
+                .show(ui, |ui, _| webyt::menu::context::rows(ui, &nodes));
             if shown.output.closed.is_some() {
                 open = false;
             }
@@ -273,7 +273,7 @@ fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     app.ui.markers_panel = state;
 }
 
-fn bulk(app: &mut FilmcraftApp, owner: Owner, ids: &std::collections::BTreeSet<u64>, command: &str, color: Option<&str>) {
+fn bulk(app: &mut HopeCutApp, owner: Owner, ids: &std::collections::BTreeSet<u64>, command: &str, color: Option<&str>) {
     let mut p = owner.params();
     p["markers"] = json!(ids);
     if let Some(color) = color {

@@ -1,14 +1,14 @@
 //! Sequence tabs in the Timeline group header.
 
-use craft::ui::docking;
-use craft::ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent, TabAlign, TabCloses};
+use webyt::ui::docking;
+use webyt::ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent, TabAlign, TabCloses};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 
 /// Shows the strip of the `open` sequences (id and name) with `active` selected, and returns what the user did.
-pub fn show(ui: &mut egui::Ui, _app: &FilmcraftApp, open: &[(u64, String)], active: Option<u64>) -> Vec<DocumentTabsEvent<u64>> {
+pub fn show(ui: &mut egui::Ui, _app: &HopeCutApp, open: &[(u64, String)], active: Option<u64>) -> Vec<DocumentTabsEvent<u64>> {
     let tabs: Vec<DocumentTab<u64>> =
         open.iter().map(|(id, name)| DocumentTab::new(*id, name.clone()).closable(true).key(format!("timeline.tab.{id}")).list_key(id.to_string())).collect();
     // The tabs follow the Timeline tab at the header's start, so a sequence's name reads after "Timeline" (a review
@@ -37,8 +37,8 @@ pub fn label(open: &[(u64, String)], active: Option<u64>) -> String {
 }
 
 /// Shows sequence `id` in the Timeline: activates the panel, focuses it, and opens the sequence unless it is shown.
-fn show_sequence(app: &mut FilmcraftApp, id: u64) -> Result<Value, String> {
-    if let Err(error) = app.apply_dock(craft::behavior::dock::Action::activate(PanelKind::Timeline)) {
+fn show_sequence(app: &mut HopeCutApp, id: u64) -> Result<Value, String> {
+    if let Err(error) = app.apply_dock(webyt::behavior::dock::Action::activate(PanelKind::Timeline)) {
         app.ui.status = error;
     }
     app.ui.focused = PanelKind::Timeline;
@@ -53,7 +53,7 @@ fn show_sequence(app: &mut FilmcraftApp, id: u64) -> Result<Value, String> {
 /// in turn, so they keep their order after the ones moved earlier. `sequence.moveTab` removes the tab and then
 /// inserts it at the index, so the index is where `before` stands among the tabs without the moved one, in the
 /// order as it is before that move.
-fn move_tabs(app: &mut FilmcraftApp, documents: &[u64], before: Option<u64>) -> Result<Value, String> {
+fn move_tabs(app: &mut HopeCutApp, documents: &[u64], before: Option<u64>) -> Result<Value, String> {
     for id in documents {
         let rest: Vec<u64> = app.session.state.open_sequences.iter().map(|item| item.0).filter(|other| other != id).collect();
         let index = before.and_then(|before| rest.iter().position(|other| *other == before)).unwrap_or(rest.len());
@@ -63,7 +63,7 @@ fn move_tabs(app: &mut FilmcraftApp, documents: &[u64], before: Option<u64>) -> 
 }
 
 /// Applies the events the sequence tabs reported.
-pub fn apply(app: &mut FilmcraftApp, ctx: &egui::Context, events: Vec<DocumentTabsEvent<u64>>) {
+pub fn apply(app: &mut HopeCutApp, ctx: &egui::Context, events: Vec<DocumentTabsEvent<u64>>) {
     for event in events {
         let result = match event {
             DocumentTabsEvent::Selected(id) | DocumentTabsEvent::Picked(id) | DocumentTabsEvent::DragStarted(id) => show_sequence(app, id),
@@ -90,11 +90,11 @@ mod tests {
     /// A reorder of several tabs puts them, in their order, just before the tab they were dropped on, or last.
     #[test]
     fn several_tabs_move_together_in_their_order() {
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         let mut open =
             |name: &str| app.session.execute("file.newSequence", json!({"name": name})).ok().and_then(|r| r["sequence"].as_u64()).unwrap_or_default();
         let [a, b, c, d, e] = ["A", "B", "C", "D", "E"].map(&mut open);
-        let order = |app: &FilmcraftApp| app.session.state.open_sequences.iter().map(|item| item.0).collect::<Vec<_>>();
+        let order = |app: &HopeCutApp| app.session.state.open_sequences.iter().map(|item| item.0).collect::<Vec<_>>();
         assert_eq!(order(&app), [a, b, c, d, e]);
         move_tabs(&mut app, &[a, b], Some(e)).unwrap();
         assert_eq!(order(&app), [c, d, a, b, e], "before E, in their order");

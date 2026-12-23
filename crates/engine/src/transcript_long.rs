@@ -12,10 +12,10 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use filmcraft_project::Transcript;
+use hopecut_pro_project::Transcript;
 
 /// Speech rate samples per second.
-const RATE: u64 = craft_asr::transcribe::SAMPLE_RATE as u64;
+const RATE: u64 = webyt_asr::transcribe::SAMPLE_RATE as u64;
 /// The length of a part; the cut is the quietest point in the last [`CUT_SEARCH_SECONDS`].
 pub(crate) const PART_SECONDS: u64 = 600;
 pub(crate) const CUT_SEARCH_SECONDS: u64 = 60;
@@ -195,8 +195,8 @@ pub(crate) fn cut_point(audio: &[f32]) -> usize {
 /// merged index, so no new display text is added and merging again leaves them as they are.
 pub(crate) fn merge_part(all: &mut Transcript, mut part: Transcript, start_samples: u64) {
     part.normalize();
-    let ticks_per_sample = filmcraft_time::TICKS_PER_SECOND / RATE as i64;
-    let offset = filmcraft_time::Tick(i64::try_from(start_samples).unwrap_or(i64::MAX).saturating_mul(ticks_per_sample));
+    let ticks_per_sample = hopecut_pro_time::TICKS_PER_SECOND / RATE as i64;
+    let offset = hopecut_pro_time::Tick(i64::try_from(start_samples).unwrap_or(i64::MAX).saturating_mul(ticks_per_sample));
     for w in &mut part.words {
         w.start += offset;
         w.end += offset;
@@ -205,7 +205,7 @@ pub(crate) fn merge_part(all: &mut Transcript, mut part: Transcript, start_sampl
     let local_count = u32::try_from(part.speakers.len()).unwrap_or(u32::MAX);
     for speaker in part.speakers {
         let name = renumber_default_speaker(&speaker.name, all.speakers.len() + 1).unwrap_or(speaker.name);
-        all.speakers.push(filmcraft_project::Speaker { name });
+        all.speakers.push(hopecut_pro_project::Speaker { name });
     }
     // one pass, so an index already moved is never moved again
     for word in &mut part.words {
@@ -374,8 +374,8 @@ pub(crate) fn cleanup_old() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filmcraft_project::Word;
-    use filmcraft_time::Tick;
+    use hopecut_pro_project::Word;
+    use hopecut_pro_time::Tick;
 
     const MIN: u64 = 60 * RATE;
 
@@ -483,7 +483,7 @@ mod tests {
     fn independently_numbered_speakers_remain_distinct_between_parts() {
         let mut all = Transcript::default();
         let mut first = part(&[("Alice", 0.0, 0.5)]);
-        first.speakers.push(filmcraft_project::Speaker { name: "Speaker 1".into() });
+        first.speakers.push(hopecut_pro_project::Speaker { name: "Speaker 1".into() });
         first.words[0].speaker = Some(0);
         let mut second = part(&[("Bob", 0.0, 0.5)]);
         second.words[0].speaker = Some(0);
@@ -498,7 +498,7 @@ mod tests {
         let mut all = Transcript::default();
         for start in [0, 10 * RATE] {
             let mut degraded = part(&[("word", 0.0, 0.5)]);
-            degraded.speakers = vec![filmcraft_project::Speaker { name: "Speaker 1 (speaker labeling degraded: test fallback)".into() }];
+            degraded.speakers = vec![hopecut_pro_project::Speaker { name: "Speaker 1 (speaker labeling degraded: test fallback)".into() }];
             degraded.words[0].speaker = Some(0);
             merge_part(&mut all, degraded, start);
         }
@@ -513,12 +513,12 @@ mod tests {
     fn speakers_are_moved_once_when_their_ranges_overlap() {
         let mut all = Transcript::default();
         let mut first = part(&[("a", 0.0, 0.5), ("b", 1.0, 1.5)]);
-        first.speakers = vec![filmcraft_project::Speaker { name: "Speaker 1".into() }, filmcraft_project::Speaker { name: "Speaker 2".into() }];
+        first.speakers = vec![hopecut_pro_project::Speaker { name: "Speaker 1".into() }, hopecut_pro_project::Speaker { name: "Speaker 2".into() }];
         first.words[0].speaker = Some(0);
         first.words[1].speaker = Some(1);
         merge_part(&mut all, first, 0);
         let mut second = part(&[("c", 0.0, 0.5), ("d", 1.0, 1.5), ("e", 2.0, 2.5)]);
-        second.speakers = (1..=3).map(|n| filmcraft_project::Speaker { name: format!("Speaker {n}") }).collect();
+        second.speakers = (1..=3).map(|n| hopecut_pro_project::Speaker { name: format!("Speaker {n}") }).collect();
         for (i, w) in second.words.iter_mut().enumerate() {
             w.speaker = Some(i as u32);
         }

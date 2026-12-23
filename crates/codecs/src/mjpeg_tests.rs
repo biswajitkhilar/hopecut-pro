@@ -1,5 +1,5 @@
 use crate::video::{MjpegDecoder, VideoDecoder};
-use filmcraft_frame::PixelData;
+use hopecut_pro_frame::PixelData;
 
 fn shared_rgba(bytes: &[u8]) -> Vec<u8> {
     let mut dec = MjpegDecoder;
@@ -7,7 +7,7 @@ fn shared_rgba(bytes: &[u8]) -> Vec<u8> {
     let [frame] = frames.as_slice() else { panic!("expected one MJPEG frame") };
     match &frame.frame.data {
         PixelData::Rgba8(data) => data.as_ref().clone(),
-        other => panic!("unexpected FilmCraft pixel data: {other:?}"),
+        other => panic!("unexpected HopeCUT Pro pixel data: {other:?}"),
     }
 }
 

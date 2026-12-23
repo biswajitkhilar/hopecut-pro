@@ -1,19 +1,19 @@
 //! Agents in the open window. While agents may use HopeCUT Pro, the app serves its control channel on loopback for them, with a token kept in its
-//! data folder, and publishes where in `agent-connection.json` beside it; `filmcraft-cli mcp` reads
+//! data folder, and publishes where in `agent-connection.json` beside it; `hopecut-pro-cli mcp` reads
 //! that file on every tool call. Who lets agents in: without the suite's `AI-MCP` flag HopeCUT Pro's
 //! own Settings ▸ AI Integrations (`connectAgents`, off by default); with the flag only the WebYT
 //! Launcher's switch (Settings › AI agents). When that turns off, the server stops and the file goes, without a
 //! restart. The link, the switch and the Agents page are the framework's
-//! (`craft::automation::agents`, `craft::automation::ui::agents`): while the link runs, its server's requests are
+//! (`webyt::automation::agents`, `webyt::automation::ui::agents`): while the link runs, its server's requests are
 //! the app's control channel, run through HopeCUT Pro's own control methods ([`crate::control::handle`]).
 //!
-//! `filmcraft --control` manages its own server for the whole run instead; the Agents page then says
+//! `hopecut-pro --control` manages its own server for the whole run instead; the Agents page then says
 //! the launch options manage the connection.
 
-use craft::automation::agents::{AgentLink, AgentLinkStatus, AgentSwitch, LinkUpdate};
-use craft::ui::runtime::windows::WindowHost;
+use webyt::automation::agents::{AgentLink, AgentLinkStatus, AgentSwitch, LinkUpdate};
+use webyt::ui::runtime::windows::WindowHost;
 
-use filmcraft_engine::autosave::Integrations;
+use hopecut_pro_engine::autosave::Integrations;
 
 /// The agent link and the switch it follows.
 #[derive(Default)]
@@ -30,7 +30,7 @@ impl Agents {
         Agents { link: Some(link), switch: Some(switch), launch_flags: None }
     }
 
-    /// `filmcraft --control <port>` serves the control channel for the whole run: no agent link.
+    /// `hopecut-pro --control <port>` serves the control channel for the whole run: no agent link.
     pub fn managed_by_launch(port: u16, switch: AgentSwitch) -> Self {
         Agents { link: None, switch: Some(switch), launch_flags: Some(port) }
     }
@@ -77,8 +77,8 @@ impl Agents {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::automation::agents::{TOKEN_FILE, read_connection};
-    use craft::automation::client::ControlClient;
+    use webyt::automation::agents::{TOKEN_FILE, read_connection};
+    use webyt::automation::client::ControlClient;
     use serde_json::json;
     use std::time::{Duration, Instant};
 

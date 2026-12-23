@@ -1,5 +1,5 @@
 [package]
-name = "filmcraft-matroska"
+name = "hopecut-pro-matroska"
 description = "Clean-room Matroska (MKV) and WebM demuxer and muxer"
 version.workspace = true
 edition.workspace = true
@@ -10,8 +10,8 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-craft-media = { workspace = true, features = ["matroska"] }
+webyt-media = { workspace = true, features = ["matroska"] }
 
 [dev-dependencies]
-filmcraft-testkit = { workspace = true }
+hopecut-pro-testkit = { workspace = true }
 serde_json = { workspace = true }

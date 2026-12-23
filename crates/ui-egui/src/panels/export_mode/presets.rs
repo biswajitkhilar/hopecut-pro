@@ -1,17 +1,17 @@
-use super::{FilmcraftApp, apply_preset, json, preset_key, settings_json};
-use craft::behavior::{IconId, Selection, SelectionChange};
-use craft::host::PickRequest;
-use craft::ui::buttons::Button;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, LeastWidth, MemoKey, MemoProps, Props as _, Show as _, ShowContainer as _};
-use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::presets::{
+use super::{HopeCutApp, apply_preset, json, preset_key, settings_json};
+use webyt::behavior::{IconId, Selection, SelectionChange};
+use webyt::host::PickRequest;
+use webyt::ui::buttons::Button;
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::{Bind, LeastWidth, MemoKey, MemoProps, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::layout_components::Row;
+use webyt::ui::patterns::presets::{
     PresetBrowser, PresetEvent, PresetFns, PresetListStyle, PresetMark, PresetRow, PresetRowMenu, PresetSource, PresetState, PresetView,
 };
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::text::TextField;
+use webyt::ui::sections::{DialogRole, FooterButton};
+use webyt::ui::text::TextField;
 use serde_json::Value;
 
 /// The preset rows the Preset Manager shows before its list scrolls, and the rows it stays as tall as: production's
@@ -39,7 +39,7 @@ impl MemoProps for Preset {
     }
 }
 
-fn snapshot(app: &FilmcraftApp) -> Vec<Preset> {
+fn snapshot(app: &HopeCutApp) -> Vec<Preset> {
     app.session
         .export_presets
         .all()
@@ -157,7 +157,7 @@ impl StackDialog for PresetManagerDialog {
         ];
         // Import…, Export… and Delete stand at the footer's start, apart from Cancel and OK at its end, as production's.
         let tool = std::cell::Cell::new(None::<Tool>);
-        let tools = |ui: &mut egui::Ui, _: &mut craft::ui::dialog::FooterCx<'_, '_, '_>| {
+        let tools = |ui: &mut egui::Ui, _: &mut webyt::ui::dialog::FooterCx<'_, '_, '_>| {
             Row::new().show(ui, |ui, _| {
                 for (which, label, key, enabled) in [
                     (Tool::Import, tl!("Import…"), "presetManager.import", true),
@@ -198,7 +198,7 @@ impl StackDialog for PresetManagerDialog {
                         // A favourite's star is filled in the attention tone, production's gold, so a favourite reads as marked.
                         PresetMark::new(IconId::new("star_filled"), IconId::new("star"), tl!("Show in the Preset menu"))
                             .tooltip(tl!("Show in the Preset menu"))
-                            .on_tone(craft::theme::variant::Tone::Warn),
+                            .on_tone(webyt::theme::variant::Tone::Warn),
                     )
                     .show(ui);
                 for event in out.events {
@@ -256,13 +256,13 @@ impl StackDialog for PresetManagerDialog {
 }
 
 /// Opens the preset manager for the current export settings.
-pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub fn open(app: &mut HopeCutApp, ctx: &egui::Context) {
     let dialog = PresetManagerDialog::new(app.ui.export.preset.clone(), snapshot(app));
     app.ui.export.manager_dialog = Some(crate::panels::dialogs::host(ctx).with(|h| h.open(dialog)));
 }
 
 /// Applies the requests and answer produced by this pass of the dialog.
-pub fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub fn poll(app: &mut HopeCutApp, ctx: &egui::Context) {
     let Some(id) = app.ui.export.manager_dialog else { return };
     let host = crate::panels::dialogs::host(ctx);
     let requests = host.with(|h| h.get_mut_by_id::<PresetManagerDialog>(id).map(|dialog| std::mem::take(&mut dialog.requests)).unwrap_or_default());

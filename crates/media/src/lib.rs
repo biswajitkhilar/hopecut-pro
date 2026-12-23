@@ -1,4 +1,4 @@
-//! Media sources for FilmCraft.
+//! Media sources for HopeCUT Pro.
 //!
 //! A [`MediaSource`] is anything that yields video frames and/or audio for a media time: decoded
 //! files (containers + codecs), stills, image sequences and synthetic generators (bars & tone,
@@ -27,9 +27,9 @@ pub mod wav;
 use std::path::Path;
 use std::sync::Arc;
 
-use filmcraft_color::ColorInfo;
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_time::{FrameRate, Tick};
+use hopecut_pro_color::ColorInfo;
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
 pub use cache::FrameCache;
@@ -161,19 +161,19 @@ pub struct VideoStreamInfo {
     pub bitrate: Option<u64>,
     /// HDR static metadata (mastering display, content light level) when the file carries it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hdr: Option<filmcraft_color::HdrMetadata>,
-    /// Which values of `color` FilmCraft defaulted or approximated. Matrix code 10
-    /// is flagged because FilmCraft treats it as BT.2020 non-constant luminance. `None`
+    pub hdr: Option<hopecut_pro_color::HdrMetadata>,
+    /// Which values of `color` HopeCUT Pro defaulted or approximated. Matrix code 10
+    /// is flagged because HopeCUT Pro treats it as BT.2020 non-constant luminance. `None`
     /// where the source doesn't say: stills, generated media, MPEG program and transport streams,
     /// and media info saved before this was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color_assumed: Option<filmcraft_color::ColorAssumed>,
+    pub color_assumed: Option<hopecut_pro_color::ColorAssumed>,
     /// The Dolby Vision configuration of the video track the source decodes, read from that same
     /// track; `None` when it carries none, for sources that don't read one, and in media info
-    /// saved before this was recorded. FilmCraft decodes only the stream's base layer
-    /// ([`DolbyVisionSummary::base_layer`](craft_media::dolby_vision::DolbyVisionSummary::base_layer)).
+    /// saved before this was recorded. HopeCUT Pro decodes only the stream's base layer
+    /// ([`DolbyVisionSummary::base_layer`](webyt_media::dolby_vision::DolbyVisionSummary::base_layer)).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dolby_vision: Option<craft_media::dolby_vision::DolbyVisionSummary>,
+    pub dolby_vision: Option<webyt_media::dolby_vision::DolbyVisionSummary>,
     /// The video track's samples name more than one sample description, and those name Dolby
     /// Vision differently: some name a configuration and some none, or the configurations differ
     /// in profile or in what their base layer shows as. Then no single `dolby_vision` says what
@@ -504,7 +504,7 @@ mod importable_tests {
     /// A window decoded from any start gives the samples of the whole source, and cuts don't matter.
     #[test]
     fn resampled_window_reads_absolute_positions() {
-        let source = filmcraft_testkit::cuts::noise(40_000, 3);
+        let source = hopecut_pro_testkit::cuts::noise(40_000, 3);
         let read = |start: i64, frames: usize| {
             let ratio = 48_000f64 / 47_000f64;
             let s0 = (start as f64 * ratio).floor() as i64;
@@ -514,7 +514,7 @@ mod importable_tests {
             resample_window_into(&window, s0, 48_000, start, 47_000, &mut out);
             out
         };
-        filmcraft_testkit::cuts::assert_cut_independent("window", 1_000, 20_000, read);
+        hopecut_pro_testkit::cuts::assert_cut_independent("window", 1_000, 20_000, read);
         let mut whole = vec![vec![0.0; 20_000]];
         resample_window_into(std::slice::from_ref(&source), 0, 48_000, 1_000, 47_000, &mut whole);
         assert_eq!(whole, read(1_000, 20_000));
@@ -535,7 +535,7 @@ mod importable_tests {
 #[cfg(test)]
 mod saved_info_tests {
     use super::*;
-    use craft_media::dolby_vision::DolbyVisionSummary;
+    use webyt_media::dolby_vision::DolbyVisionSummary;
 
     /// Media info saved before it recorded a Dolby Vision configuration loads with none, info
     /// without one saves without the key, so its projects don't change, and one that has it is

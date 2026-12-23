@@ -7,7 +7,7 @@ use super::{ScriptDocument, ScriptLine, ScriptTake, ScriptUi};
 impl ScriptUi {
     /// A new project can reuse the same item IDs. Its edits and take links need a fresh owner.
     /// The tabs open when the project was saved (`view`) come back with it.
-    pub(crate) fn sync_project(&mut self, project: &Arc<()>, view: &filmcraft_project::ScriptTabsView) {
+    pub(crate) fn sync_project(&mut self, project: &Arc<()>, view: &hopecut_pro_project::ScriptTabsView) {
         if let Some(previous) = &self.project {
             if Arc::ptr_eq(previous, project) {
                 return;

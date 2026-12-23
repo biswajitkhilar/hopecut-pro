@@ -1,6 +1,6 @@
 [package]
-name = "filmcraft-captions"
-description = "FilmCraft captions: SRT, WebVTT, SCC, MCC, EBU STL and TTML/IMSC1/DFXP import/export, caption layout and burn-in rasterisation"
+name = "hopecut-pro-captions"
+description = "HopeCUT Pro captions: SRT, WebVTT, SCC, MCC, EBU STL and TTML/IMSC1/DFXP import/export, caption layout and burn-in rasterisation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,9 +10,9 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-filmcraft-time = { workspace = true }
-filmcraft-color = { workspace = true }
-filmcraft-project = { workspace = true }
-filmcraft-text = { workspace = true }
-craft-captions = { workspace = true }
+hopecut-pro-time = { workspace = true }
+hopecut-pro-color = { workspace = true }
+hopecut-pro-project = { workspace = true }
+hopecut-pro-text = { workspace = true }
+webyt-captions = { workspace = true }
 

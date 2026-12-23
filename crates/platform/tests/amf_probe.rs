@@ -1,7 +1,7 @@
 //! AMD AMF hardware encoder integration tests.
 #![cfg(target_os = "windows")]
 
-use filmcraft_platform::amf::{Config, Profile, Session, av1_available, av1_hdr_available, hevc_available, hevc_hdr_available};
+use hopecut_pro_platform::amf::{Config, Profile, Session, av1_available, av1_hdr_available, hevc_available, hevc_hdr_available};
 
 #[test]
 fn test_amf_safe_session_h264() {

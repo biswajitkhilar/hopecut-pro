@@ -59,7 +59,7 @@ impl Driver {
 }
 
 fn scratch(name: &str) -> String {
-    let d = std::env::temp_dir().join(format!("filmcraft-tts-ui-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("hopecut-pro-tts-ui-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d.to_string_lossy().into_owned()
@@ -134,9 +134,9 @@ fn write_add_click_to_edit_and_save_in_place() {
 
 #[test]
 fn a_build_without_the_feature_does_not_offer_the_natural_voice_download() {
-    // a build with `filmcraft-engine/neural-voices` (feature unification, `--all-features`) has the natural
+    // a build with `hopecut-pro-engine/neural-voices` (feature unification, `--all-features`) has the natural
     // voices: this checks the build without them
-    if filmcraft_engine::narration::natural_voices_available() {
+    if hopecut_pro_engine::narration::natural_voices_available() {
         return;
     }
     let dir = scratch("unavailable");

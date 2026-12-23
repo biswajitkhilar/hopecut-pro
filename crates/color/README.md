@@ -1,6 +1,6 @@
-# filmcraft-color
+# hopecut-pro-color
 
-Colour science for FilmCraft (layer L0, no workspace dependencies): Y'CbCr matrices, transfer
+Colour science for HopeCUT Pro (layer L0, no workspace dependencies): Y'CbCr matrices, transfer
 functions, camera log curves, RGB gamuts, colour-managed input/output transforms with tone and
 gamut mapping, and LUT files.
 
@@ -161,12 +161,12 @@ else the mastering peak, clamped to 203…10 000 cd/m²; without metadata 1000 c
   coordinates in each of the six Kuhn tetrahedra, solved with a 3×3 inverse) on random points for
   sizes 2–33, check exactness on affine LUTs and at grid nodes, and round-trip both formats.
 
-FilmCraft ships no LUT files. Its built-in looks and camera conversions are generated from code
-(`filmcraft-render`), and are written to disk only when the user exports them.
+HopeCUT Pro ships no LUT files. Its built-in looks and camera conversions are generated from code
+(`hopecut-pro-render`), and are written to disk only when the user exports them.
 
 ## Tests
 
-`cargo test -p filmcraft-color`: encode∘decode round trips for every curve (−1 % to 8× and over
+`cargo test -p hopecut-pro-color`: encode∘decode round trips for every curve (−1 % to 8× and over
 the full signal range in both file ranges), published reference points (S-Log3 95/420/598, V-Log
 128/433/602, LogC3 18 % → 0.391, LogC4 18 % → 0.2784, Canon Log 2/3 18 % → 39.2 %/34.3 % IRE, Apple
 Log 18 % → 0.488, D-Log 0 → 0.0929), PQ/HLG reference white, EETF continuity/monotonicity and peak,
@@ -177,10 +177,10 @@ hostile values, ramp monotonicity and sub-code knee steps; either conversion of 
 SDR agrees with HLG → HDR working → SDR monitoring. The HLG grading signal has the shared
 system gamma at HDR Whites from 100 to 10 000 cd/m², returns its light at each, and at
 1000 cd/m² gives the HLG export's signal for light up to that peak and HLG 100 %, where the
-export clips and grading keeps signals above 1. `filmcraft-gpu` compares limited/full-range
+export clips and grading keeps signals above 1. `hopecut-pro-gpu` compares limited/full-range
 HLG CPU/GPU outputs within two 8-bit codes for both HLG → SDR methods, including prepared
 uploads, and checks the shader's HLG OOTF against craft-libs' HLG → SDR reference values
-(`craft_color_transform::hlg::REFERENCES`). `filmcraft-export`'s `hlg_sdr` integration test
+(`craft_color_transform::hlg::REFERENCES`). `hopecut-pro-export`'s `hlg_sdr` integration test
 (`tests/it/hlg_sdr.rs`) checks procedural 10-bit patches through Source, Program, layer plans,
 PNG (pixel-exact) and H.264 / ProRes SDR exports (patch interiors within three codes; BT.709
 signalling; ffmpeg decode).

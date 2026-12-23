@@ -57,10 +57,10 @@ jobs:
       - name: Build unsigned Windows binaries
         shell: pwsh
         env:
-          FILMCRAFT_BUILD_CHANNEL: stable
-          FILMCRAFT_REQUIRE_WINRES: "1"
+          HOPECUT_PRO_BUILD_CHANNEL: stable
+          HOPECUT_PRO_REQUIRE_WINRES: "1"
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --locked -p hopecut-pro -p filmcraft-cli --features hopecut-pro/neural-voices,hopecut-pro/roto --target x86_64-pc-windows-msvc
+        run: cargo build --release --locked -p hopecut-pro -p hopecut-pro-cli --features hopecut-pro/neural-voices,hopecut-pro/roto --target x86_64-pc-windows-msvc
 
       - name: Add the verified local AI runtime
         shell: pwsh
@@ -84,7 +84,7 @@ jobs:
           name: hopecut-windows-binaries
           path: |
             target/x86_64-pc-windows-msvc/release/hopecut-pro.exe
-            target/x86_64-pc-windows-msvc/release/filmcraft-cli.exe
+            target/x86_64-pc-windows-msvc/release/hopecut-pro-cli.exe
             target/x86_64-pc-windows-msvc/release/onnxruntime.dll
           if-no-files-found: error
           retention-days: 1

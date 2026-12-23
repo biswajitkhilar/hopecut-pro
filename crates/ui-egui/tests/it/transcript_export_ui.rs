@@ -4,10 +4,10 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, builder, demo_session, driver, start, with_snapshots};
-use craft::host::{Picked, ScriptedFiles};
-use craft::window::system::NoWindows;
-use filmcraft_ui_egui::{
-    FilmcraftApp,
+use webyt::host::{Picked, ScriptedFiles};
+use webyt::window::system::NoWindows;
+use hopecut_pro_ui_egui::{
+    HopeCutApp,
     framework::{self, HostServices},
 };
 use serde_json::json;
@@ -15,11 +15,11 @@ use serde_json::json;
 driver! { Driver { files: Arc<ScriptedFiles>, directory: std::path::PathBuf } }
 
 impl Driver {
-    fn new(session: filmcraft_engine::Session, directory: std::path::PathBuf) -> Self {
+    fn new(session: hopecut_pro_engine::Session, directory: std::path::PathBuf) -> Self {
         let (tx, rx) = channel();
         let files = Arc::new(ScriptedFiles::held());
         let host_files = files.clone();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         let harness = with_snapshots(builder()).build_eframe(move |cc| {
             framework::install_headless_with(&cc.egui_ctx, Arc::new(NoWindows), HostServices { files: host_files, ..HostServices::headless() });
             app
@@ -48,7 +48,7 @@ impl Driver {
     }
 }
 
-fn session() -> filmcraft_engine::Session {
+fn session() -> hopecut_pro_engine::Session {
     let mut session = demo_session();
     let clip = session.active_sequence().unwrap().audio_tracks[0].items[0].clone();
     session
@@ -143,18 +143,18 @@ fn a_sequence_opened_while_the_save_panel_is_up_is_not_exported_under_the_other_
 
 /// A folder in which another program takes the name just after the app looked.
 struct NameTakenMeanwhile;
-impl filmcraft_engine::Services for NameTakenMeanwhile {
+impl hopecut_pro_engine::Services for NameTakenMeanwhile {
     fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
-        filmcraft_engine::FsServices.read_file(path)
+        hopecut_pro_engine::FsServices.read_file(path)
     }
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
-        filmcraft_engine::FsServices.write_file(path, data)
+        hopecut_pro_engine::FsServices.write_file(path, data)
     }
     fn write_file_new(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
-        filmcraft_engine::FsServices.write_file_new(path, data)
+        hopecut_pro_engine::FsServices.write_file_new(path, data)
     }
     fn file_size(&self, path: &str) -> std::io::Result<u64> {
-        let size = filmcraft_engine::FsServices.file_size(path);
+        let size = hopecut_pro_engine::FsServices.file_size(path);
         if path.ends_with("taken.docx") {
             std::fs::write(path, "mine").unwrap();
         }

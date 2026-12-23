@@ -1,4 +1,4 @@
-use filmcraft_project::{Marker, MarkerId};
+use hopecut_pro_project::{Marker, MarkerId};
 
 use super::common::{is_removable, remove_items, retime_effect, retimed, used_items};
 use super::{
@@ -48,7 +48,7 @@ pub(super) fn apply_label(s: &mut Session, p: &Value, l: Label) -> Result<Value>
 }
 
 pub(super) fn select_label_group(s: &mut Session, _: &Value) -> Result<Value> {
-    let key = |label: Label, custom: Option<filmcraft_project::HexColor>| (if custom.is_some() { "" } else { label.name() }, custom);
+    let key = |label: Label, custom: Option<hopecut_pro_project::HexColor>| (if custom.is_some() { "" } else { label.name() }, custom);
     if !s.state.selection.is_empty() {
         let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
         let labels: BTreeSet<_> = s.state.selection.iter().filter_map(|c| q.find_item(*c).map(|(_, i)| key(i.label, i.custom_label_color))).collect();
@@ -100,7 +100,7 @@ pub(super) fn consolidate_duplicates(s: &mut Session, _: &Value) -> Result<Value
     let mut groups: BTreeMap<String, Vec<ItemId>> = BTreeMap::new();
     for it in s.project.items.values() {
         if let ItemKind::Media(m) = &it.kind {
-            let generator_rate = if matches!(&m.media, MediaRef::Generator(filmcraft_media::Generator::CountingLeader)) {
+            let generator_rate = if matches!(&m.media, MediaRef::Generator(hopecut_pro_media::Generator::CountingLeader)) {
                 m.info.video.as_ref().map(|v| v.frame_rate)
             } else {
                 None
@@ -193,7 +193,7 @@ const MASKS: &str = "masks";
 
 /// Which attributes a Paste / Remove Attributes call touches.
 struct AttrSel {
-    intrinsic: Vec<(&'static filmcraft_project::EffectDef, Part)>,
+    intrinsic: Vec<(&'static hopecut_pro_project::EffectDef, Part)>,
     /// None = every standard effect; Some(ids) = those effects (Some(empty) = none).
     effects: Option<Vec<String>>,
     label: bool,
@@ -210,7 +210,7 @@ fn attr_sel(command: &str, p: &Value) -> Result<AttrSel> {
         ("channelVolume", "channel_volume"),
         ("panner", "panner"),
     ] {
-        let Some(def) = filmcraft_project::find_effect(id) else { continue };
+        let Some(def) = hopecut_pro_project::find_effect(id) else { continue };
         match p.get(k) {
             Some(Value::Bool(false)) => {}
             Some(Value::Array(ids)) => {
@@ -237,10 +237,10 @@ fn attr_sel(command: &str, p: &Value) -> Result<AttrSel> {
 /// Put `part` of `from` into the clip's effect of the same kind. A clip without that effect gets it as `fresh` first
 /// when only a part is put in.
 fn put_attributes(
-    it: &mut filmcraft_project::TrackItem,
-    from: filmcraft_project::EffectInstance,
+    it: &mut hopecut_pro_project::TrackItem,
+    from: hopecut_pro_project::EffectInstance,
     part: &Part,
-    fresh: impl FnOnce() -> filmcraft_project::EffectInstance,
+    fresh: impl FnOnce() -> hopecut_pro_project::EffectInstance,
 ) {
     let at = it.effects.iter().position(|x| x.effect == from.effect);
     let Part::Params(ids) = part else {
@@ -271,24 +271,24 @@ fn put_attributes(
 fn clip_sizes(s: &Session, clips: &[ClipId]) -> Result<((u32, u32), BTreeMap<ClipId, (u32, u32)>)> {
     let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let frame = (seq.settings.width, seq.settings.height);
-    let size = |c: &ClipId| seq.find_item(*c).map(|(_, i)| (*c, filmcraft_render::source_size(&s.project, i.item).unwrap_or(frame)));
+    let size = |c: &ClipId| seq.find_item(*c).map(|(_, i)| (*c, hopecut_pro_render::source_size(&s.project, i.item).unwrap_or(frame)));
     Ok((frame, clips.iter().filter_map(size).collect()))
 }
 
 /// A fixed effect at its defaults on a clip of picture size `source`.
-fn fresh_effect(def: &filmcraft_project::EffectDef, frame: (u32, u32), source: (u32, u32)) -> filmcraft_project::EffectInstance {
+fn fresh_effect(def: &hopecut_pro_project::EffectDef, frame: (u32, u32), source: (u32, u32)) -> hopecut_pro_project::EffectInstance {
     let mut fresh = def.instance();
-    filmcraft_project::resolve_auto_points(&mut fresh, frame, source);
+    hopecut_pro_project::resolve_auto_points(&mut fresh, frame, source);
     fresh
 }
 
 /// Whether Paste / Remove Attributes copies or removes this effect: an effect added to the clip,
 /// not an intrinsic one (Motion, Volume…), a graphic layer or one Essential Sound / Graphics manages.
-pub fn is_attribute_effect(e: &filmcraft_project::EffectInstance) -> bool {
-    e.def().is_some_and(|d| !d.intrinsic) && !filmcraft_project::graphic::is_layer(e) && !e.essential
+pub fn is_attribute_effect(e: &hopecut_pro_project::EffectInstance) -> bool {
+    e.def().is_some_and(|d| !d.intrinsic) && !hopecut_pro_project::graphic::is_layer(e) && !e.essential
 }
 
-fn wants_effect(sel: &AttrSel, e: &filmcraft_project::EffectInstance) -> bool {
+fn wants_effect(sel: &AttrSel, e: &hopecut_pro_project::EffectInstance) -> bool {
     sel.effects.as_ref().is_none_or(|ids| ids.contains(&e.effect))
 }
 

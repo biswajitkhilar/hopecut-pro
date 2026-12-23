@@ -1,6 +1,6 @@
 [package]
-name = "filmcraft-text"
-description = "FilmCraft text engine: font database (bundled + system), shaping, bidi, line breaking, paragraph layout and anti-aliased glyph/path rasterisation"
+name = "hopecut-pro-text"
+description = "HopeCUT Pro text engine: font database (bundled + system), shaping, bidi, line breaking, paragraph layout and anti-aliased glyph/path rasterisation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,10 +10,10 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-craft = { workspace = true, features = ["font-catalog"] }
+webyt = { workspace = true, features = ["font-catalog"] }
 # The ServedFace type of the table `build.rs` writes for web builds.
-craft-fonts-build = { workspace = true }
-filmcraft-color = { workspace = true }
+webyt-fonts-build = { workspace = true }
+hopecut-pro-color = { workspace = true }
 # Font tables, glyph outlines and metrics (MIT OR Apache-2.0). Rasterisation is our own.
 skrifa = { version = "0.44", default-features = false, features = ["std"] }
 # OpenType shaping (HarfBuzz port on read-fonts, MIT); shares font parsing with skrifa.
@@ -27,7 +27,7 @@ unicode-segmentation = "1.13"
 
 [build-dependencies]
 # Writes `craft_fonts_served.rs` for web builds (`Embed::serve`).
-craft-fonts-build = { workspace = true }
+webyt-fonts-build = { workspace = true }
 
 [dev-dependencies]
 tempfile = "3.27"

@@ -1,8 +1,8 @@
 //! The jobs the Progress panel, the status bar and the Export page show.
 
-use filmcraft_engine::Job;
+use hopecut_pro_engine::Job;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Where a job stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,7 +41,7 @@ pub struct JobView {
 
 /// Every `session.jobs` entry as a view. It reads `progress.eta()` every frame and samples the
 /// text once a second per job.
-pub fn job_views(app: &mut FilmcraftApp) -> Vec<JobView> {
+pub fn job_views(app: &mut HopeCutApp) -> Vec<JobView> {
     use std::sync::atomic::Ordering::Relaxed;
     let now = app.now();
     app.session
@@ -78,8 +78,8 @@ pub fn job_views(app: &mut FilmcraftApp) -> Vec<JobView> {
 }
 
 /// The views as the render queue's `Jobs` items; `detail` goes to `RenderStatus::working`.
-pub fn render_items(views: &[JobView]) -> Vec<craft::timeline::ui::RenderQueueItem> {
-    use craft::timeline::ui::{RenderItemId, RenderQueueItem, RenderStatus};
+pub fn render_items(views: &[JobView]) -> Vec<webyt::timeline::ui::RenderQueueItem> {
+    use webyt::timeline::ui::{RenderItemId, RenderQueueItem, RenderStatus};
     views
         .iter()
         .rev()
@@ -97,9 +97,9 @@ pub fn render_items(views: &[JobView]) -> Vec<craft::timeline::ui::RenderQueueIt
 }
 
 /// The running export job, if any.
-pub fn running_export(app: &FilmcraftApp) -> Option<&Job> {
+pub fn running_export(app: &HopeCutApp) -> Option<&Job> {
     app.session.jobs.iter().find(|job| {
-        matches!(job.kind, filmcraft_engine::JobKind::Export | filmcraft_engine::JobKind::QuickExport)
+        matches!(job.kind, hopecut_pro_engine::JobKind::Export | hopecut_pro_engine::JobKind::QuickExport)
             && !job.progress.finished.load(std::sync::atomic::Ordering::Relaxed)
     })
 }
@@ -112,12 +112,12 @@ pub fn cancel(job: &Job) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filmcraft_engine::JobKind;
+    use hopecut_pro_engine::JobKind;
     use std::sync::atomic::Ordering::Relaxed;
 
     #[test]
     fn a_finished_job_is_cancelled_only_when_it_stopped_on_a_cancel_request() {
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         for id in 0..6 {
             app.session.jobs.push(Job::new(id, "Job".into(), JobKind::Other));
         }
@@ -143,7 +143,7 @@ mod tests {
     /// reading's share with another's counts.
     #[test]
     fn the_running_text_reads_its_share_from_its_counts() {
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         let job = Job::new(0, "Job".into(), JobKind::Other);
         job.progress.total.store(100, Relaxed);
         job.progress.done.store(10, Relaxed);

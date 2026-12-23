@@ -1,6 +1,6 @@
 [package]
-name = "filmcraft-tts"
-description = "FilmCraft text to speech: the Voice trait, the voice catalogue, script parsing (pause markers), the built-in formant voice and (feature kokoro) Kokoro-82M neural voices on candle"
+name = "hopecut-pro-tts"
+description = "HopeCUT Pro text to speech: the Voice trait, the voice catalogue, script parsing (pause markers), the built-in formant voice and (feature kokoro) Kokoro-82M neural voices on candle"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,13 +12,13 @@ workspace = true
 [features]
 default = []
 # Kokoro-82M neural voices on the CPU via candle (pure Rust). Off by default and in wasm builds.
-kokoro = ["dep:candle-core", "dep:candle-nn", "dep:zip", "dep:serde_json", "dep:sha2", "dep:filmcraft-tts-text", "dep:filmcraft-audio-dsp"]
+kokoro = ["dep:candle-core", "dep:candle-nn", "dep:zip", "dep:serde_json", "dep:sha2", "dep:hopecut-pro-tts-text", "dep:hopecut-pro-audio-dsp"]
 # Downloading the neural voice package over HTTPS (pure-Rust TLS: rustls + RustCrypto, OS certificate verification).
 download = ["dep:ureq", "dep:rustls", "dep:rustls-rustcrypto", "dep:sha2"]
 
 [dependencies]
-filmcraft-tts-text = { workspace = true, optional = true }
-filmcraft-audio-dsp = { workspace = true, optional = true }
+hopecut-pro-tts-text = { workspace = true, optional = true }
+hopecut-pro-audio-dsp = { workspace = true, optional = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 candle-core = { version = "0.11.1", default-features = false, optional = true }

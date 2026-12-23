@@ -1,5 +1,5 @@
 //! The Text panel's Captions list follows the playhead and edits caption timing.
-//! The real `FilmcraftApp` under `egui_kittest` with the demo project.
+//! The real `HopeCutApp` under `egui_kittest` with the demo project.
 
 use super::caption_option_drag_ui::Driver;
 use crate::support::{Drive, Launch};

@@ -103,7 +103,7 @@ impl Plan {
         self.is_playable_within(MAX_OUTPUT_SAMPLES)
     }
     /// [`Self::is_playable`] with the output limit in the plan's own units: a plan stored in ticks
-    /// (see `filmcraft-render`'s `Remix`) passes the project's longest duration in ticks instead.
+    /// (see `hopecut-pro-render`'s `Remix`) passes the project's longest duration in ticks instead.
     pub fn is_playable_within(&self, max_output: i64) -> bool {
         if self.pieces.is_empty() || self.pieces.len() > MAX_PIECES || self.xfade < 0 {
             return false;

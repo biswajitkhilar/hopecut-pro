@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <?ifndef HasWebYTFontLicences ?>
+  <?define HasWebYTFontLicences=0 ?>
+  <?endif?>
+  <!-- UpgradeCode 22F80C59-91BB-4724-8FC0-3E4C5933AF21 is the one the released 0.21.1/0.21.3
+       installs already use: changing it would install 0.21.4 side-by-side instead of upgrading.
+       The install folder stays under WebYT, as released; the registry key stays
+       Software\HopeCUT Pro so the remembered-folder lookup in install-policy.wxi keeps working. -->
+  <Package Name="HopeCUT Pro" Manufacturer="WebYT" Version="$(var.Version)" UpgradeCode="22F80C59-91BB-4724-8FC0-3E4C5933AF21" Scope="perUserOrMachine" Compressed="yes" Language="1033">
+    <SummaryInformation Description="HopeCUT Pro video editor" Manufacturer="WebYT" />
+    <?include $(sys.SOURCEFILEDIR)install-policy.wxi?>
+    <!-- Same-version upgrades let successive pre-releases of one X.Y.Z replace each other
+         (MSI versions are numeric, so 1.2.3-rc.1 and 1.2.3-rc.2 are both 1.2.3). -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of HopeCUT Pro is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="HopeCUTProIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="HopeCUTProIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/biswajitkhilar/hopecut-pro" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/biswajitkhilar/hopecut-pro/releases" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/biswajitkhilar/hopecut-pro/issues" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="WebYTSuiteFolder" Name="WebYT">
+        <Directory Id="INSTALLFOLDER" Name="HopeCUT Pro" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="HopeCUT Pro" Level="1">
+      <?if $(var.HasWebYTFontLicences) = 1 ?>
+      <ComponentGroupRef Id="WebYTFontLicences" />
+      <?endif?>
+      <?if $(var.HasRotoRuntime) = 1 ?>
+      <ComponentGroupRef Id="RotoscopeRuntime" />
+      <?endif?>
+      <ComponentGroupRef Id="HopeCUTProFiles" />
+    </Feature>
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" Condition="NOT Installed" />
+    </UI>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="RotoscopeRuntime" Directory="INSTALLFOLDER">
+      <Component Id="HopeCUTRotoRuntime" Guid="D87758F8-2267-4F9E-9B07-BFC236834977">
+        <File Id="HopeCUTOnnxRuntime" Source="$(var.BinDir)\onnxruntime.dll" KeyPath="yes" />
+        <File Id="OnnxRuntimeProvidersSharedDll" Source="$(var.BinDir)\onnxruntime_providers_shared.dll" KeyPath="no" />
+        <File Id="DirectMlDll" Source="$(var.BinDir)\DirectML.dll" KeyPath="no" />
+        <File Id="LicenseSam2" Source="$(var.BinDir)\LICENSE-SAM2.txt" KeyPath="no" />
+        <File Id="LicenseOnnxRuntime" Source="$(var.BinDir)\LICENSE-ONNXRUNTIME.txt" KeyPath="no" />
+        <File Id="LicenseDirectMl" Source="$(var.BinDir)\LICENSE-DIRECTML.txt" KeyPath="no" />
+      </Component>
+    </ComponentGroup>
+
+    <?if $(var.HasWebYTFontLicences) = 1 ?>
+    <ComponentGroup Id="WebYTFontLicences" Directory="INSTALLFOLDER">
+      <Files Include="$(var.DocsDir)\**" />
+    </ComponentGroup>
+    <?endif?>
+    <ComponentGroup Id="HopeCUTProFiles" Directory="INSTALLFOLDER">
+      <Component Id="HopeCUTProApp" Guid="3E4DF3C3-3C51-416F-9DF5-015A2F3A3BE2">
+        <File Id="HopeCUTProNotice" Source="$(var.BinDir)\NOTICE" KeyPath="no" />
+        <File Id="HopeCUTProMitLicense" Source="$(var.BinDir)\LICENSE-MIT" KeyPath="no" />
+        <File Id="HopeCUTProApacheLicense" Source="$(var.BinDir)\LICENSE-APACHE" KeyPath="no" />
+        <File Id="HopeCUTProExe" Source="$(var.BinDir)\hopecut-pro.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="HopeCUT Pro" Description="HopeCUT Pro video editor" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="HopeCUTProIcon.ico" IconIndex="0" />
+        </File>
+        <File Id="HopeCUTProCliExe" Source="$(var.BinDir)\hopecut-pro-cli.exe" KeyPath="no" />
+        <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\hopecut-pro.exe" Value="[#HopeCUTProExe]" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\HopeCUT Pro" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

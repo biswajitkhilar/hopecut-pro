@@ -1,14 +1,14 @@
 //! Hosted forms for sequence settings and new sequences.
 
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult, ParamTab};
-use filmcraft_color::{HlgSdr, WorkingSpace};
-use filmcraft_project::{AudioChannels, SequenceSettings};
-use filmcraft_time::{FrameRate, TimeDisplay};
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult, ParamTab};
+use hopecut_pro_color::{HlgSdr, WorkingSpace};
+use hopecut_pro_project::{AudioChannels, SequenceSettings};
+use hopecut_pro_time::{FrameRate, TimeDisplay};
 use serde_json::{Map, Value, json};
 
 use super::command_forms::{self, Accepted, FormOwner};
-use crate::{FilmcraftApp, i18n::t};
+use crate::{HopeCutApp, i18n::t};
 
 const NOT_YET: &str = "Not supported in HopeCUT Pro yet";
 const LINEAR: &str = "HopeCUT Pro always composites in linear light";
@@ -123,7 +123,7 @@ fn aspect(w: u32, h: u32) -> String {
 }
 /// The width a `w` x `h` frame with `par` pixels shows at, in square pixels (rounded).
 fn display_width(w: u32, h: u32, par: (u32, u32)) -> u32 {
-    let dw = filmcraft_project::conformed_size((w, h), par, (1, 1)).0.round();
+    let dw = hopecut_pro_project::conformed_size((w, h), par, (1, 1)).0.round();
     if dw >= f64::from(u32::MAX) { u32::MAX } else { dw.max(0.0) as u32 }
 }
 fn gcd(mut a: u32, mut b: u32) -> u32 {
@@ -235,7 +235,7 @@ struct Owner {
     sequence: Option<u64>,
 }
 impl FormOwner for Owner {
-    fn edited(&mut self, _app: &mut FilmcraftApp, form: &mut HostedParamDialog, keys: &[String]) {
+    fn edited(&mut self, _app: &mut HopeCutApp, form: &mut HostedParamDialog, keys: &[String]) {
         if keys.iter().any(|k| k == "timebase") {
             let r = parse_rate(form.fields().text("timebase").unwrap_or(""), self.cur.frame_rate);
             self.drop_frame = Some(r.supports_drop_frame());
@@ -251,7 +251,7 @@ impl FormOwner for Owner {
             }
         }
     }
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> Accepted {
         // The form compares its fields with the sequence it opened for; another one made active meanwhile would take
         // the difference.
         if !self.new_sequence && app.session.state.active_sequence.map(|s| s.0) != self.sequence {
@@ -289,7 +289,7 @@ impl FormOwner for Owner {
     }
 }
 
-fn make_form(app: &mut FilmcraftApp, ctx: &egui::Context, cur: SequenceSettings, name: String, bin: Option<u64>, new_sequence: bool) {
+fn make_form(app: &mut HopeCutApp, ctx: &egui::Context, cur: SequenceSettings, name: String, bin: Option<u64>, new_sequence: bool) {
     let mut rates = TIMEBASES.to_vec();
     if !rates.contains(&(cur.frame_rate.num, cur.frame_rate.den)) {
         rates.insert(0, (cur.frame_rate.num, cur.frame_rate.den));
@@ -338,9 +338,9 @@ fn make_form(app: &mut FilmcraftApp, ctx: &egui::Context, cur: SequenceSettings,
             // Production framed each group's rows in a box with its title.
             Param::framed(tl!("Video")),
             // Production's frame size: "[1920] horizontal [1080] vertical 16:9", the words after the bare numbers.
-            Param::new("width", tl!("Frame Size"), ParamKind::int(Some(1), Some(i64::from(filmcraft_project::MAX_FRAME_SIDE)), i64::from(build_cur.width))),
+            Param::new("width", tl!("Frame Size"), ParamKind::int(Some(1), Some(i64::from(hopecut_pro_project::MAX_FRAME_SIDE)), i64::from(build_cur.width))),
             Param::content_line("width.label", tl!("horizontal")).beside_previous(),
-            Param::new("height", "", ParamKind::int(Some(1), Some(i64::from(filmcraft_project::MAX_FRAME_SIDE)), i64::from(build_cur.height)))
+            Param::new("height", "", ParamKind::int(Some(1), Some(i64::from(hopecut_pro_project::MAX_FRAME_SIDE)), i64::from(build_cur.height)))
                 .beside_previous(),
             Param::content_line("height.label", tl!("vertical")).beside_previous(),
             Param::content_line("aspect", aspect(display_width(width, height, build_cur.par), height)).beside_previous(),
@@ -433,7 +433,7 @@ fn make_form(app: &mut FilmcraftApp, ctx: &egui::Context, cur: SequenceSettings,
         ParamDialog::command("sequenceSettings", if new_sequence { tl!("New Sequence") } else { tl!("Sequence Settings") }, Vec::<Param>::new())
             // Reserve space for the aspect ratio as a partial dimension changes it from
             // a short ratio to a decimal. Keep the fields and footer still during typing.
-            .shaped(command_forms::width(craft::ui::contract::LeastWidth::Points(560)))
+            .shaped(command_forms::width(webyt::ui::contract::LeastWidth::Points(560)))
             .tabs(tabs)
             .values(Bind::bound(fields))
     });
@@ -443,14 +443,14 @@ fn make_form(app: &mut FilmcraftApp, ctx: &egui::Context, cur: SequenceSettings,
 }
 
 /// Open settings for the active sequence.
-pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub fn open(app: &mut HopeCutApp, ctx: &egui::Context) {
     let Some(sequence) = app.session.active_sequence() else { return };
     let cur = sequence.settings.clone();
     let name = app.session.state.active_sequence.and_then(|id| app.session.project.item(id)).map(|i| i.name.clone()).unwrap_or_default();
     make_form(app, ctx, cur, name, None, false)
 }
 /// Open the new sequence form in the selected bin.
-pub fn open_new(app: &mut FilmcraftApp, ctx: &egui::Context, bin: Option<Option<u64>>) {
+pub fn open_new(app: &mut HopeCutApp, ctx: &egui::Context, bin: Option<Option<u64>>) {
     let name = format!("Sequence {:02}", app.session.project.sequences().count() + 1);
     let bin = bin.unwrap_or_else(|| crate::panels::project::shown_bin(app));
     make_form(app, ctx, SequenceSettings::default(), name, bin, true)

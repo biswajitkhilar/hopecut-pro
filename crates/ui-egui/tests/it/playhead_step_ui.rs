@@ -6,19 +6,19 @@
 //! Premiere Pro.
 
 use egui_kittest::Harness;
-use filmcraft_engine::Session;
-use filmcraft_ui_egui::{FilmcraftApp, menus};
+use hopecut_pro_engine::Session;
+use hopecut_pro_ui_egui::{HopeCutApp, menus};
 use serde_json::json;
 
 /// A demo project with the playhead on frame 24 and playback running.
-fn playing() -> Harness<'static, FilmcraftApp> {
+fn playing() -> Harness<'static, HopeCutApp> {
     let mut session = Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let rate = session.sequence_rate();
     session.set_playhead(rate.tick_of(24));
     let mut harness = crate::support::harness().with_size(egui::vec2(1280.0, 800.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
-        filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
-        FilmcraftApp::new(session, &cc.egui_ctx)
+        hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
+        HopeCutApp::new(session, &cc.egui_ctx)
     });
     harness.step();
     harness.state_mut().play(1.0);
@@ -77,8 +77,8 @@ fn stepping_while_stopped_leaves_the_transport_alone() {
     let rate = session.sequence_rate();
     session.set_playhead(rate.tick_of(24));
     let mut harness = crate::support::harness().with_size(egui::vec2(1280.0, 800.0)).build_eframe(move |cc| {
-        filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
-        FilmcraftApp::new(session, &cc.egui_ctx)
+        hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
+        HopeCutApp::new(session, &cc.egui_ctx)
     });
     harness.step();
     let ctx = harness.ctx.clone();

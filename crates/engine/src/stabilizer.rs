@@ -18,8 +18,8 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use filmcraft_project::effect::StabilizerAnalysis;
-use filmcraft_project::{ClipId, EffectInstance, ItemId, MediaRef, ParamValue, Sequence, TrackItem, TrackMethod};
+use hopecut_pro_project::effect::StabilizerAnalysis;
+use hopecut_pro_project::{ClipId, EffectInstance, ItemId, MediaRef, ParamValue, Sequence, TrackItem, TrackMethod};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, bad, bool_p, clip_p, has_seq};
@@ -27,7 +27,7 @@ use crate::{EngineError, Result, Session};
 
 /// A finished job result, kept separate from the job's published result until [`poll`] has
 /// applied or discarded the analysis.
-type JobResult = std::result::Result<filmcraft_export::Report, String>;
+type JobResult = std::result::Result<hopecut_pro_export::Report, String>;
 
 /// A running Warp Stabilizer analysis: which clip's effect it belongs to.
 pub struct PendingStabilizer {
@@ -182,9 +182,9 @@ pub(crate) fn analysis_ready(seq: &Sequence, it: &TrackItem, idx: usize) -> bool
     let Some(e) = it.effects.get(idx) else { return false };
     let (method, detailed) = method_of_effect(e);
     e.analysis.as_ref().is_some_and(|a| {
-        filmcraft_render::vfx::analysis_usable(
+        hopecut_pro_render::vfx::analysis_usable(
             a,
-            filmcraft_render::vfx::clip_key(it),
+            hopecut_pro_render::vfx::clip_key(it),
             method,
             detailed,
             seq.settings.frame_rate.as_f64(),
@@ -228,14 +228,14 @@ fn merge_key(clip: ClipId, effect: usize) -> String {
 fn set_flag(s: &mut Session, clip: ClipId, effect: usize, on: bool) -> Result<()> {
     let key = merge_key(clip, effect);
     s.edit_sequence_as(if on { "Stabilize Clip" } else { "Stop Stabilizing" }, Some(&key), |q, _, _| {
-        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let (_, it) = q.find_item_mut(clip).ok_or(hopecut_pro_edit::EditError::NoItem(clip))?;
         let e = it.effects.get_mut(effect).ok_or_else(|| bad("effects.stabilize", "the effect is gone"))?;
         // A loaded, sparse instance may lack the parameter: insert it from the definition, so the
         // flag the job and the renderer read actually exists.
         if !e.params.contains_key("stabilize")
             && let Some(d) = e.def().and_then(|d| d.param("stabilize"))
         {
-            e.params.insert("stabilize".into(), filmcraft_project::Param::new(d.default.clone()));
+            e.params.insert("stabilize".into(), hopecut_pro_project::Param::new(d.default.clone()));
         }
         if let Some(p) = e.param_mut("stabilize") {
             p.value = ParamValue::Bool(on);
@@ -273,7 +273,7 @@ fn stabilize(s: &mut Session, p: &Value) -> Result<Value> {
     let Some(item) = seq.find_item(clip).map(|(_, i)| i.clone()) else {
         return Err(bad("effects.stabilize", "the clip is gone"));
     };
-    if filmcraft_render::source_size(&project, item.item).is_none() {
+    if hopecut_pro_render::source_size(&project, item.item).is_none() {
         return Err(bad("effects.stabilize", "the clip has no picture to analyse"));
     }
     // The offline slate has video dimensions too: never analyse the placeholder as if it were the
@@ -334,8 +334,8 @@ fn stabilize(s: &mut Session, p: &Value) -> Result<Value> {
             let done = p_for_frames.done.fetch_add(1, Ordering::Relaxed) + 1;
             write_status(&status.status, &settled_for_frames, || format!("Analysing frame {k} ({done} of {frames})"));
         };
-        let analysis = filmcraft_media::cancel::with_cancel(&stop_for_run, || {
-            filmcraft_render::vfx::analyze_stabilizer(&project, &seq, &item, &provider, method, detailed, Some(&on_frame))
+        let analysis = hopecut_pro_media::cancel::with_cancel(&stop_for_run, || {
+            hopecut_pro_render::vfx::analyze_stabilizer(&project, &seq, &item, &provider, method, detailed, Some(&on_frame))
         });
         let stopped = prog.cancel.load(Ordering::Relaxed) || stop_for_run.load(Ordering::Relaxed);
         let seconds = start.elapsed().as_secs_f64();
@@ -343,9 +343,9 @@ fn stabilize(s: &mut Session, p: &Value) -> Result<Value> {
         let r = match analysis {
             Some(path) if !stopped => {
                 // hand the analysis to `poll`, which saves it into the effect's project data
-                *analysis_for_run.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.to_analysis(filmcraft_render::vfx::clip_key(&item), method, detailed));
+                *analysis_for_run.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.to_analysis(hopecut_pro_render::vfx::clip_key(&item), method, detailed));
                 set_status(format!("Analysed {frames} frame(s) in {seconds:.1}s"));
-                Ok(filmcraft_export::Report {
+                Ok(hopecut_pro_export::Report {
                     path: String::new(),
                     frames,
                     seconds,
@@ -393,7 +393,7 @@ fn stabilize(s: &mut Session, p: &Value) -> Result<Value> {
             // `poll` has already cleared the flag the press set
             return Err(EngineError::Other(e));
         }
-    } else if let Err(e) = crate::export_tools::spawn_job(s, id, "filmcraft-stabilizer", run) {
+    } else if let Err(e) = crate::export_tools::spawn_job(s, id, "hopecut-pro-stabilizer", run) {
         // the job never started: forget it, clear the flag so the button can try again, and put
         // back the analysis a previous press had stored instead of losing it
         s.jobs.retain(|j| j.id != id);
@@ -549,7 +549,7 @@ pub fn poll(s: &mut Session) {
 /// a background job finishing must not add an undo step of its own or empty the redo stack.
 /// Returns whether the effect was found. `f` returns whether it changed anything.
 fn background_edit(s: &mut Session, seq: ItemId, clip: ClipId, effect: usize, f: impl Fn(&mut EffectInstance) -> bool) -> bool {
-    let target = |p: &mut filmcraft_project::Project| -> Option<bool> {
+    let target = |p: &mut hopecut_pro_project::Project| -> Option<bool> {
         let (_, it) = p.sequence_mut(seq)?.find_item_mut(clip)?;
         let e = it.effects.get_mut(effect).filter(|e| e.effect == "warp_stabilizer")?;
         Some(f(e))
@@ -595,7 +595,7 @@ fn patch_history(
         }
         it.effects.iter().position(|e| effect_identity(e) == *identity)
     };
-    let patch = |snap: &mut Arc<filmcraft_project::Project>| {
+    let patch = |snap: &mut Arc<hopecut_pro_project::Project>| {
         if let Some(q) = Arc::make_mut(snap).sequence_mut(seq) {
             // A snapshot can have its own frame rate; the same usability check the live sequence
             // gets must run against it, or undo/redo restores a path the renderer rejects.
@@ -650,9 +650,9 @@ fn store_analysis(s: &mut Session, seq: ItemId, clip: ClipId, effect: usize, ide
     }
     // Run the same usability check the renderer uses against the sequence as it is now: a rate or
     // length change while the job ran makes the result stale, not successful.
-    if !filmcraft_render::vfx::analysis_usable(
+    if !hopecut_pro_render::vfx::analysis_usable(
         &a,
-        filmcraft_render::vfx::clip_key(&current),
+        hopecut_pro_render::vfx::clip_key(&current),
         a.method,
         a.detailed,
         q.settings.frame_rate.as_f64(),
@@ -677,8 +677,8 @@ fn store_analysis(s: &mut Session, seq: ItemId, clip: ClipId, effect: usize, ide
         |it, e, fps| {
             flag_on(e)
                 && e.analysis.is_none()
-                && filmcraft_render::vfx::clip_key(it) == key
-                && filmcraft_render::vfx::analysis_usable(&a, key, a.method, a.detailed, fps, it.duration.seconds())
+                && hopecut_pro_render::vfx::clip_key(it) == key
+                && hopecut_pro_render::vfx::analysis_usable(&a, key, a.method, a.detailed, fps, it.duration.seconds())
         },
         |e| e.analysis = Some(a.clone()),
     );
@@ -702,7 +702,7 @@ pub(crate) fn pending_for_test(
     effect: usize,
     finished: bool,
     analysis: Option<StabilizerAnalysis>,
-    result: Option<std::result::Result<filmcraft_export::Report, String>>,
+    result: Option<std::result::Result<hopecut_pro_export::Report, String>>,
 ) -> u64 {
     let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;
     let job = crate::Job { id, kind: crate::JobKind::Other, label: "Stabilizing".into(), progress: Default::default(), result: Default::default() };

@@ -2,12 +2,12 @@
 //! dialog, `panels::clip_mismatch`): the first clip dragged onto an empty sequence it doesn't match,
 //! or put in with Overwrite, asks whether the sequence takes the clip's settings.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write
 //! `clip-mismatch.png`.
 
 use crate::support::{Drive, builder, demo_session, driver, launch, save_snapshot, start, with_snapshots};
-use filmcraft_project::BinEntry;
-use filmcraft_time::FrameRate;
+use hopecut_pro_project::BinEntry;
+use hopecut_pro_time::FrameRate;
 use serde_json::{Value, json};
 
 /// The empty sequence the tests open, and the demo's movies, which don't match it.
@@ -195,7 +195,7 @@ fn an_answer_after_the_sequence_changed_makes_no_edit() {
     d.frames(2);
     assert!(d.dialog());
     let session = &d.app().session;
-    let other = session.project.items.keys().find(|id| id.0 != movie && filmcraft_engine::commands::clip_mismatch(session, **id).is_some());
+    let other = session.project.items.keys().find(|id| id.0 != movie && hopecut_pro_engine::commands::clip_mismatch(session, **id).is_some());
     let other = other.expect("another clip that does not match the sequence").0;
     d.exec("source.open", json!({"item": other}));
     d.ok("ui.click", json!({"label": "Change Sequence Settings"}));

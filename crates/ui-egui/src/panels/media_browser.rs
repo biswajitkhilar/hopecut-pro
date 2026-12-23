@@ -4,18 +4,18 @@
 //! Columns…, Import / Open In Source Monitor and dragging files to the Project panel or Timeline.
 //!
 //! Listing, navigation, Favorites, settings and import are engine commands
-//! (`filmcraft_engine::media_browser`, `mediaBrowser.*`); this module draws them and keeps only view
+//! (`hopecut_pro_engine::media_browser`, `mediaBrowser.*`); this module draws them and keeps only view
 //! state ([`MediaBrowserUi`], `ui.set {"mediaBrowser": …}`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use filmcraft_engine::media_browser::{self as mb, Entry};
-use filmcraft_project::Project;
+use hopecut_pro_engine::media_browser::{self as mb, Entry};
+use hopecut_pro_project::Project;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 pub mod columns;
 pub mod entries;
@@ -30,7 +30,7 @@ pub struct MediaBrowserUi {
     /// The entries' selection with its lead and anchor; its keys follow the engine's
     /// `session.browser.selection`.
     #[serde(skip)]
-    pub selection: craft::behavior::Selection<String>,
+    pub selection: webyt::behavior::Selection<String>,
     /// Width of the directory tree (points).
     pub tree_width: f32,
     /// The thumbnail under the pointer and the hovered fraction of its duration.
@@ -59,14 +59,14 @@ fn card_side() -> f64 {
 }
 
 /// The saved tile size as the zoom factor the grid and the size slider take.
-fn thumbnail_zoom(app: &FilmcraftApp) -> f64 {
+fn thumbnail_zoom(app: &HopeCutApp) -> f64 {
     f64::from(app.session.prefs.media_browser.thumbnail_size) / card_side()
 }
 
 /// The size slider's range, step and default: the engine's tile sizes as factors of the card side.
-fn zoom_steps() -> craft::ui::tile_grid::TileZoom {
+fn zoom_steps() -> webyt::ui::tile_grid::TileZoom {
     let side = card_side();
-    craft::ui::tile_grid::TileZoom::bounded(
+    webyt::ui::tile_grid::TileZoom::bounded(
         f64::from(mb::THUMBNAIL_SIZE_MIN) / side,
         f64::from(mb::THUMBNAIL_SIZE_MAX) / side,
         f64::from(mb::THUMBNAIL_SIZE_STEP) / side,
@@ -100,9 +100,9 @@ pub(crate) const COMMANDS: &[(&str, &str)] = &[
 ];
 
 /// The enablement and checks of the Media Browser's commands.
-pub(crate) fn command_states(app: &FilmcraftApp, states: &mut craft::ui::runtime::commands::CommandStates) {
-    use craft::keymap::CommandRef;
-    use craft::ui::runtime::commands::CommandState;
+pub(crate) fn command_states(app: &HopeCutApp, states: &mut webyt::ui::runtime::commands::CommandStates) {
+    use webyt::keymap::CommandRef;
+    use webyt::ui::runtime::commands::CommandState;
     let prefs = &app.session.prefs.media_browser;
     for (id, checked) in [
         ("mediaBrowser.menu.importAsImageSequence", prefs.import_as_image_sequence),
@@ -121,7 +121,7 @@ pub(crate) fn command_states(app: &FilmcraftApp, states: &mut craft::ui::runtime
 }
 
 /// Runs a Media Browser command; `None` for any other id.
-pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
     let _ = params;
     let prefs = &app.session.prefs.media_browser;
     let (command, args) = match id {
@@ -155,7 +155,7 @@ pub fn refresh(ctx: &egui::Context) {
     with_cache(ctx, |c| c.lists.clear());
 }
 
-fn listing(app: &FilmcraftApp, ctx: &egui::Context, dir: &str, filter: &str) -> Result<Arc<Vec<Entry>>, String> {
+fn listing(app: &HopeCutApp, ctx: &egui::Context, dir: &str, filter: &str) -> Result<Arc<Vec<Entry>>, String> {
     let now = ctx.input(|i| i.time);
     let key = (dir.to_string(), filter.to_string());
     if let Some(v) = with_cache(ctx, |c| c.lists.get(&key).filter(|(t, _)| now - *t < CACHE_SECS).map(|(_, v)| v.clone())) {
@@ -166,7 +166,7 @@ fn listing(app: &FilmcraftApp, ctx: &egui::Context, dir: &str, filter: &str) -> 
     Ok(v)
 }
 
-fn exec(app: &mut FilmcraftApp, ctx: &egui::Context, cmd: &str, p: Value) -> Option<Value> {
+fn exec(app: &mut HopeCutApp, ctx: &egui::Context, cmd: &str, p: Value) -> Option<Value> {
     match crate::menus::invoke(app, ctx, cmd, p) {
         Ok(v) => Some(v),
         Err(e) => {
@@ -177,9 +177,9 @@ fn exec(app: &mut FilmcraftApp, ctx: &egui::Context, cmd: &str, p: Value) -> Opt
 }
 
 /// The Media Browser panel's menu rows.
-pub(crate) fn panel_rows(app: &FilmcraftApp) -> Vec<craft::ui::menu::PanelRow> {
-    use craft::keymap::CommandRef;
-    use craft::ui::menu::PanelRow;
+pub(crate) fn panel_rows(app: &HopeCutApp) -> Vec<webyt::ui::menu::PanelRow> {
+    use webyt::keymap::CommandRef;
+    use webyt::ui::menu::PanelRow;
     // Each row keyed `mediaBrowser.menu.<part>`, the panel menu's rows key.
     let row = |part: &str, id: &str| PanelRow::keyed(part.to_owned(), PanelRow::Command(CommandRef::new(id)));
     let favorite = if app.session.prefs.media_browser.favorites.contains(&mb::current_dir(&app.session)) {
@@ -205,13 +205,13 @@ pub(crate) fn panel_rows(app: &FilmcraftApp) -> Vec<craft::ui::menu::PanelRow> {
 
 /// The panel: the two toolbar rows, the directory tree beside the entries, and the status line with the
 /// thumbnail size slider.
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    use craft::behavior::Axis;
-    use craft::behavior::dock::SplitSize;
-    use craft::ui::contract::{Pad, Show as _, ShowContainer as _, SizeLimits};
-    use craft::ui::display::Text;
-    use craft::ui::docking::{SplitArea, SplitFramesCx as _, tree::FrameRules};
-    use craft::ui::layout_components::Stack;
+pub(crate) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    use webyt::behavior::Axis;
+    use webyt::behavior::dock::SplitSize;
+    use webyt::ui::contract::{Pad, Show as _, ShowContainer as _, SizeLimits};
+    use webyt::ui::display::Text;
+    use webyt::ui::docking::{SplitArea, SplitFramesCx as _, tree::FrameRules};
+    use webyt::ui::layout_components::Stack;
 
     let ctx = ui.ctx().clone();
     let dir = mb::current_dir(&app.session);
@@ -254,12 +254,12 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 }
 
 /// The status line under the tree and the entries, and in the Thumbnails view the tile size slider at its end.
-fn footer(app: &mut FilmcraftApp, ui: &mut egui::Ui, ctx: &egui::Context, entries: Option<&[Entry]>, prefs: &mb::MediaBrowserPrefs) {
-    use craft::behavior::EditEvent;
-    use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, Sizing};
-    use craft::ui::display::Text;
-    use craft::ui::layout_components::Row;
-    use craft::ui::tile_grid::ThumbnailSlider;
+fn footer(app: &mut HopeCutApp, ui: &mut egui::Ui, ctx: &egui::Context, entries: Option<&[Entry]>, prefs: &mb::MediaBrowserPrefs) {
+    use webyt::behavior::EditEvent;
+    use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, Sizing};
+    use webyt::ui::display::Text;
+    use webyt::ui::layout_components::Row;
+    use webyt::ui::tile_grid::ThumbnailSlider;
 
     Row::new().fill_width().show(ui, |ui, _| {
         if let Some(entries) = entries {
@@ -282,16 +282,16 @@ fn footer(app: &mut FilmcraftApp, ui: &mut egui::Ui, ctx: &egui::Context, entrie
 }
 
 /// The two toolbar rows: navigation, the path, the file types and the view; Ingest and Import as Image Sequence.
-fn toolbar(app: &mut FilmcraftApp, ui: &mut egui::Ui, ctx: &egui::Context, dir: &str, prefs: &mb::MediaBrowserPrefs) {
-    use craft::behavior::{EditPolicy, IconId};
-    use craft::theme::ControlSize;
-    use craft::ui::buttons::{Button, IconButton};
-    use craft::ui::choice::{Checkbox, Segmented};
-    use craft::ui::contract::{Bind, Entry as MenuEntry, PopupKind, Props as _, Show as _, ShowContainer as _, Sizing, Trigger};
-    use craft::ui::controls::disclosure::DisclosureGlyph;
-    use craft::ui::layout_components::Row;
-    use craft::ui::menu::{Menu, MenuRow, menu_rows};
-    use craft::ui::text::TextField;
+fn toolbar(app: &mut HopeCutApp, ui: &mut egui::Ui, ctx: &egui::Context, dir: &str, prefs: &mb::MediaBrowserPrefs) {
+    use webyt::behavior::{EditPolicy, IconId};
+    use webyt::theme::ControlSize;
+    use webyt::ui::buttons::{Button, IconButton};
+    use webyt::ui::choice::{Checkbox, Segmented};
+    use webyt::ui::contract::{Bind, Entry as MenuEntry, PopupKind, Props as _, Show as _, ShowContainer as _, Sizing, Trigger};
+    use webyt::ui::controls::disclosure::DisclosureGlyph;
+    use webyt::ui::layout_components::Row;
+    use webyt::ui::menu::{Menu, MenuRow, menu_rows};
+    use webyt::ui::text::TextField;
 
     let dir = dir.to_owned();
     // The first row never wraps: the path field gives way to the controls after it.

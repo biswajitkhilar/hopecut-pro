@@ -10,14 +10,14 @@ impl Driver {
     fn demo() -> Self {
         Self::open(demo_session(), builder().with_step_dt(1.0 / 60.0))
     }
-    fn marker(&self, id: u64) -> filmcraft_project::Marker {
+    fn marker(&self, id: u64) -> hopecut_pro_project::Marker {
         self.harness.state().session.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone()
     }
 
     /// One new marker at 2 s (the demo has others), and the Timeline focused.
     fn setup(&mut self) -> u64 {
         self.ok("ui.set", json!({"focused": "Timeline"}));
-        let id = self.exec("markers.add", json!({"time": filmcraft_time::Tick::from_seconds_f64(2.0).0, "name": "First"}))["marker"].as_u64().unwrap();
+        let id = self.exec("markers.add", json!({"time": hopecut_pro_time::Tick::from_seconds_f64(2.0).0, "name": "First"}))["marker"].as_u64().unwrap();
         self.frames(4);
         id
     }
@@ -150,13 +150,13 @@ fn add_marker_off_a_marker_or_with_a_time_adds_one() {
 /// The Source monitor's Add Marker does the same with the clip's markers.
 #[test]
 fn add_marker_in_the_source_monitor_on_a_marker_opens_its_dialog() {
-    use filmcraft_ui_egui::panels::marker_properties::Owner;
+    use hopecut_pro_ui_egui::panels::marker_properties::Owner;
     let mut d = Driver::demo();
     d.exec("source.open", json!({"item": 5}));
     d.frames(4);
     let id = d.exec("markers.add", json!({"target": "source"}))["marker"].as_u64().unwrap();
     d.frames(2);
-    let count = |d: &Driver| filmcraft_engine::clip_ops::source_view(&d.harness.state().session, filmcraft_project::ItemId(5)).unwrap().markers.len();
+    let count = |d: &Driver| hopecut_pro_engine::clip_ops::source_view(&d.harness.state().session, hopecut_pro_project::ItemId(5)).unwrap().markers.len();
     let before = count(&d);
     d.click("source.transport.markers.add", 1);
     let draft = d.harness.state().ui.marker_properties.as_ref().map(|m| (m.marker, m.owner));
@@ -172,7 +172,7 @@ fn ok_keeps_a_duration_that_was_not_edited() {
         let mut d = Driver::demo();
         let id = d.setup();
         let frame = d.harness.state().session.sequence_rate().tick_of(1).0;
-        let want = filmcraft_time::Tick(ticks(frame));
+        let want = hopecut_pro_time::Tick(ticks(frame));
         d.harness
             .state_mut()
             .session
@@ -193,7 +193,7 @@ fn ok_keeps_a_duration_that_was_not_edited() {
 /// source clip's marker included, whichever panel has the focus.
 #[test]
 fn edit_marker_from_a_menu_opens_the_named_owners_marker() {
-    use filmcraft_ui_egui::panels::marker_properties::Owner;
+    use hopecut_pro_ui_egui::panels::marker_properties::Owner;
     for extra in [json!({}), json!({"customColor": true})] {
         let mut d = Driver::demo();
         d.exec("source.open", json!({"item": 5}));

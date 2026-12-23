@@ -3,19 +3,19 @@
 use std::sync::Arc;
 
 use egui::{Color32, Rect, pos2, vec2};
-use filmcraft_engine::media_browser::{self as mb, Entry};
-use filmcraft_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, ProjectItem};
+use hopecut_pro_engine::media_browser::{self as mb, Entry};
+use hopecut_pro_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, ProjectItem};
 
 use super::{PREVIEW_BASE, with_cache};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Target};
 
 /// A preview item for a file's thumbnail (files not in the project), or the project item.
 fn preview_item(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ctx: &egui::Context,
     e: &Entry,
-) -> Option<(Arc<Project>, ItemId, filmcraft_time::Tick, filmcraft_time::FrameRate, u32)> {
+) -> Option<(Arc<Project>, ItemId, hopecut_pro_time::Tick, hopecut_pro_time::FrameRate, u32)> {
     if let Some(i) = mb::item_for_path(&app.session, &e.path) {
         let it = app.session.project.item(i)?;
         let w = it.as_media()?.info.video.as_ref()?.width;
@@ -61,11 +61,11 @@ fn preview_item(
     Some((proj, id, dur, rate, w))
 }
 
-pub(super) fn draw_preview(app: &mut FilmcraftApp, painter: &egui::Painter, ctx: &egui::Context, e: &Entry, r: Rect, frac: f32) -> bool {
+pub(super) fn draw_preview(app: &mut HopeCutApp, painter: &egui::Painter, ctx: &egui::Context, e: &Entry, r: Rect, frac: f32) -> bool {
     let Some((proj, id, dur, rate, src_w)) = preview_item(app, ctx, e) else { return false };
-    let t = filmcraft_time::Tick((dur.0 as f64 * frac as f64) as i64);
+    let t = hopecut_pro_time::Tick((dur.0 as f64 * frac as f64) as i64);
     let frame = rate.frame_at(crate::panels::project::quantize(t));
-    let width = craft::ui::primitives::textures::ThumbRequest::for_cell(r.width(), ctx.pixels_per_point()).side;
+    let width = webyt::ui::primitives::textures::ThumbRequest::for_cell(r.width(), ctx.pixels_per_point()).side;
     let rev = if proj.item(id).is_some() && id.0 < PREVIEW_BASE { app.item_revision(id) } else { 0 };
     let key = FrameKey { target: Target::Item(id), frame, size: width, revision: rev, draft: false };
     let name = format!("mbthumb-{}-{}-{}", id.0, frame, width);
@@ -87,7 +87,7 @@ pub(super) fn draw_preview(app: &mut FilmcraftApp, painter: &egui::Painter, ctx:
 
 struct Rows<'a>(&'a [Entry]);
 
-impl craft::behavior::DisplayOrder<String> for Rows<'_> {
+impl webyt::behavior::DisplayOrder<String> for Rows<'_> {
     fn len(&self) -> usize {
         self.0.len()
     }
@@ -98,9 +98,9 @@ impl craft::behavior::DisplayOrder<String> for Rows<'_> {
         self.0.get(at).map(|entry| std::borrow::Cow::Borrowed(entry.name.as_str()))
     }
 }
-impl craft::behavior::ItemSource<String> for Rows<'_> {}
+impl webyt::behavior::ItemSource<String> for Rows<'_> {}
 
-pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, entries: &[Entry]) {
+pub(super) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, entries: &[Entry]) {
     let prefs = app.session.prefs.media_browser.clone();
     if prefs.view == "thumbnails" {
         thumbnails(app, ui, entries);
@@ -111,18 +111,18 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, entries: &[Entry])
 
 /// The collection's selection with its lead and anchor, its keys following the engine's paths: a click order the
 /// engine does not keep (the lead a Shift-click extends from) stays while the paths are the same.
-fn held_selection(app: &mut FilmcraftApp) -> craft::behavior::Selection<String> {
+fn held_selection(app: &mut HopeCutApp) -> webyt::behavior::Selection<String> {
     let paths = &app.session.browser.selection;
     let held = &mut app.ui.media_browser.selection;
     if held.items != *paths {
         let keep = |key: &Option<String>| key.clone().filter(|key| paths.contains(key));
-        *held = craft::behavior::Selection::new(paths.clone(), keep(&held.lead), keep(&held.anchor));
+        *held = webyt::behavior::Selection::new(paths.clone(), keep(&held.lead), keep(&held.anchor));
     }
     held.clone()
 }
 
 /// Keeps the selection the collection made and writes its paths to the engine when they changed.
-fn apply_selection(app: &mut FilmcraftApp, ctx: &egui::Context, selection: craft::behavior::Selection<String>) {
+fn apply_selection(app: &mut HopeCutApp, ctx: &egui::Context, selection: webyt::behavior::Selection<String>) {
     if selection.items != app.session.browser.selection {
         super::exec(app, ctx, "mediaBrowser.select", serde_json::json!({"paths": selection.items}));
     }
@@ -140,15 +140,15 @@ fn draggable(entries: &[Entry]) -> std::collections::HashSet<String> {
 }
 
 /// The directory's thumbnail view.
-fn thumbnails(app: &mut FilmcraftApp, ui: &mut egui::Ui, entries: &[Entry]) {
+fn thumbnails(app: &mut HopeCutApp, ui: &mut egui::Ui, entries: &[Entry]) {
     use crate::drag::DragPayload;
-    use craft::behavior::IconId;
-    use craft::ui::contract::{Bind, CollectionEvent, DragPayload as Carry, ListDrag, Props as _, ShowCollection as _};
-    use craft::ui::list::ThumbAspect;
-    use craft::ui::primitives::IconSpec;
-    use craft::ui::runtime::env::Env;
-    use craft::ui::style::DataColor;
-    use craft::ui::tile_grid::{CaptionPlace, GridZoom, Tile, TileGrid, TilePartEvent};
+    use webyt::behavior::IconId;
+    use webyt::ui::contract::{Bind, CollectionEvent, DragPayload as Carry, ListDrag, Props as _, ShowCollection as _};
+    use webyt::ui::list::ThumbAspect;
+    use webyt::ui::primitives::IconSpec;
+    use webyt::ui::runtime::env::Env;
+    use webyt::ui::style::DataColor;
+    use webyt::ui::tile_grid::{CaptionPlace, GridZoom, Tile, TileGrid, TilePartEvent};
 
     let ctx = ui.ctx().clone();
     let mut selection = held_selection(app);
@@ -180,7 +180,7 @@ fn thumbnails(app: &mut FilmcraftApp, ui: &mut egui::Ui, entries: &[Entry]) {
         let mut tile = Tile::new(entry.name.clone()).automation_key(format!("mediaBrowser.entry.{}", entry.name));
         if entry.is_dir {
             let hue = DataColor::new(egui::Color32::from(crate::panels::labels::FOLDER));
-            return tile.folder().hue(hue).icon_zoom(zoom as f32 * craft::browse::ui::bin::FOLDER_ZOOM);
+            return tile.folder().hue(hue).icon_zoom(zoom as f32 * webyt::browse::ui::bin::FOLDER_ZOOM);
         }
         let fraction = match &scrubbed {
             Some((held, fraction)) if held == path => {
@@ -250,16 +250,16 @@ const NAME_WIDTH: f32 = 220.0;
 const COLUMN_WIDTH: f32 = 110.0;
 
 /// The directory's list view.
-fn list(app: &mut FilmcraftApp, ui: &mut egui::Ui, entries: &[Entry], columns: &[String]) {
+fn list(app: &mut HopeCutApp, ui: &mut egui::Ui, entries: &[Entry], columns: &[String]) {
     use crate::drag::DragPayload;
-    use craft::behavior::IconId;
-    use craft::behavior::{ColumnKey, ColumnWidth};
-    use craft::keymap::CommandRef;
-    use craft::ui::contract::{Bind, CollectionEvent, ColumnEvent, ColumnSpec, DragPayload as Carry, ListDrag, Props as _, ShowCollection as _};
-    use craft::ui::list::{HueTarget, ListRow};
-    use craft::ui::primitives::IconSpec;
-    use craft::ui::style::DataColor;
-    use craft::ui::table::Table;
+    use webyt::behavior::IconId;
+    use webyt::behavior::{ColumnKey, ColumnWidth};
+    use webyt::keymap::CommandRef;
+    use webyt::ui::contract::{Bind, CollectionEvent, ColumnEvent, ColumnSpec, DragPayload as Carry, ListDrag, Props as _, ShowCollection as _};
+    use webyt::ui::list::{HueTarget, ListRow};
+    use webyt::ui::primitives::IconSpec;
+    use webyt::ui::style::DataColor;
+    use webyt::ui::table::Table;
 
     let ctx = ui.ctx().clone();
     let saved = &app.session.prefs.media_browser.column_widths;
@@ -365,10 +365,10 @@ fn list(app: &mut FilmcraftApp, ui: &mut egui::Ui, entries: &[Entry], columns: &
     }
 }
 
-fn entry_menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, response: &egui::Response, entry: &Entry) {
-    use craft::ui::contract::Entry as MenuEntry;
-    use craft::ui::menu::Menu;
-    use craft::ui::runtime::open::{OpenRequest, request_open};
+fn entry_menu(app: &mut HopeCutApp, ui: &mut egui::Ui, response: &egui::Response, entry: &Entry) {
+    use webyt::ui::contract::Entry as MenuEntry;
+    use webyt::ui::menu::Menu;
+    use webyt::ui::runtime::open::{OpenRequest, request_open};
     let ctx = ui.ctx().clone();
     let mut choices = vec![MenuEntry::new("import", tl!("Import")).full_key("mediaBrowser.entryMenu.import")];
     if !entry.is_dir {

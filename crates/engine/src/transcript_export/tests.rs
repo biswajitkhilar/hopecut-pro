@@ -112,7 +112,7 @@ fn line_breaks_and_control_characters_reach_no_format() {
     let mut s = session();
     let item = s.active_sequence().unwrap().audio_tracks[0].items[0].item;
     s.execute("sequence.settings", json!({"name": " First\r\n Scene "})).unwrap();
-    let mut transcript = filmcraft_project::transcript::Transcript::clone(s.project.transcripts.get(&item).unwrap());
+    let mut transcript = hopecut_pro_project::transcript::Transcript::clone(s.project.transcripts.get(&item).unwrap());
     transcript.words[0].text = "One\r\nTwo\u{C}Three\u{1}\u{FFFC}".into();
     transcript.speakers[0].name = "Ann\r\nLee\n".into();
     s.execute("transcript.set", json!({"item": item.0, "transcript": transcript})).unwrap();
@@ -125,7 +125,7 @@ fn line_breaks_and_control_characters_reach_no_format() {
     let txt = String::from_utf8(export("a.txt")).unwrap();
     assert!(txt.starts_with("\u{FEFF}First Scene\r\n\r\nAnn Lee: One\r\nTwo\r\nThree & <world>.\r\n"), "{txt:?}");
     assert!(!txt.replace("\r\n", "").contains(['\r', '\n']), "{txt:?}");
-    let docx = craft_docx::read(&export("a.docx")).unwrap();
+    let docx = webyt_docx::read(&export("a.docx")).unwrap();
     let paragraphs: Vec<&str> = docx.body.iter().filter_map(|b| b.as_para()).map(|p| p.text.as_str()).collect();
     assert_eq!(paragraphs[..2], ["First Scene", "Ann Lee: One\nTwo\nThree & <world>."]);
 }

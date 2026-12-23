@@ -4,8 +4,8 @@
 
 use std::sync::atomic::Ordering;
 
-use filmcraft_media::DemoScene;
-use filmcraft_time::Tick;
+use hopecut_pro_media::DemoScene;
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use crate::Session;

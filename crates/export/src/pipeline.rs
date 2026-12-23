@@ -7,10 +7,10 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
-use filmcraft_geom::Vec2;
-use filmcraft_project::{ItemId, Project};
-use filmcraft_render::{Image, RenderOptions, SourceProvider};
-use filmcraft_time::{FrameRate, Tick};
+use hopecut_pro_geom::Vec2;
+use hopecut_pro_project::{ItemId, Project};
+use hopecut_pro_render::{Image, RenderOptions, SourceProvider};
+use hopecut_pro_time::{FrameRate, Tick};
 use image::ImageDecoder;
 use image::metadata::Orientation;
 use rayon::prelude::*;
@@ -79,7 +79,7 @@ struct RendererPool {
     /// Initial capacity, also the maximum number of frame tasks admitted at once.
     capacity: usize,
     /// What every renderer of the pool runs: a frame is planned for whichever one it gets.
-    caps: filmcraft_render::plan::DeviceCaps,
+    caps: hopecut_pro_render::plan::DeviceCaps,
     renderers: std::sync::Mutex<Vec<Box<dyn FrameRenderer>>>,
     available: std::sync::Condvar,
     /// A renderer panicked: the pool is retired and the rest of the export renders on the CPU.
@@ -92,7 +92,7 @@ impl RendererPool {
         let adjust_side = renderers.iter().map(|r| r.caps().adjust_side).min()?;
         Some(Self {
             capacity: renderers.len(),
-            caps: filmcraft_render::plan::DeviceCaps { adjust_side, ..filmcraft_render::plan::DeviceCaps::NONE },
+            caps: hopecut_pro_render::plan::DeviceCaps { adjust_side, ..hopecut_pro_render::plan::DeviceCaps::NONE },
             renderers: std::sync::Mutex::new(renderers),
             available: std::sync::Condvar::new(),
             failed: std::sync::atomic::AtomicBool::new(false),
@@ -158,7 +158,7 @@ pub(crate) struct Pipeline {
     pub float_frames: bool,
     /// Keep straight alpha in the RGBA8 output instead of flattening over black.
     alpha: bool,
-    out_tf: Option<filmcraft_color::OutputTransform>,
+    out_tf: Option<hopecut_pro_color::OutputTransform>,
     effects: ExportEffects,
     overlay: Option<Image>,
     start_tc: i64,
@@ -174,7 +174,7 @@ pub(crate) struct Pipeline {
 
 impl Drop for Pipeline {
     /// The export is over, however it ended (done, failed, cancelled, dropped half way). The float
-    /// images its frames left on the `filmcraft_frame::pool` float shelf are the size of its
+    /// images its frames left on the `hopecut_pro_frame::pool` float shelf are the size of its
     /// frames, which nothing else asks for, so free them instead of holding up to 320 MiB idle. A
     /// job still rendering at that moment allocates a few images again; the pool is only a cache.
     /// Parts of a larger job (render-preview segments, proxies) keep them for the next part.
@@ -193,9 +193,9 @@ impl Drop for Pipeline {
         }
         if self.trim_pool {
             crate::release_idle_renderers();
-            filmcraft_frame::pool::trim_f32();
-            filmcraft_codecs::release_idle();
-            filmcraft_frame::pool::trim_planes();
+            hopecut_pro_frame::pool::trim_f32();
+            hopecut_pro_codecs::release_idle();
+            hopecut_pro_frame::pool::trim_planes();
         }
     }
 }
@@ -222,19 +222,19 @@ impl Pipeline {
         q.settings.validate().map_err(ExportError::Unsupported)?;
         settings.validate()?;
         let r = settings.resolve(q.settings.width, q.settings.height, q.settings.frame_rate, q.settings.sample_rate);
-        filmcraft_project::validate_frame_size(r.width, r.height).map_err(ExportError::Unsupported)?;
+        hopecut_pro_project::validate_frame_size(r.width, r.height).map_err(ExportError::Unsupported)?;
         let geom = Geometry::new(settings, q.settings.width, q.settings.height, r.width, r.height);
         if let Some((w, h)) = geom.content {
             let w = u32::try_from(w).map_err(|_| ExportError::Unsupported("scaled picture width is too large".into()))?;
             let h = u32::try_from(h).map_err(|_| ExportError::Unsupported("scaled picture height is too large".into()))?;
-            filmcraft_project::validate_frame_size(w, h).map_err(ExportError::Unsupported)?;
+            hopecut_pro_project::validate_frame_size(w, h).map_err(ExportError::Unsupported)?;
         }
-        let (w, h) = filmcraft_render::output_size(q, geom.render_scale);
+        let (w, h) = hopecut_pro_render::output_size(q, geom.render_scale);
         let w = u32::try_from(w).map_err(|_| ExportError::Unsupported("rendered picture width is too large".into()))?;
         let h = u32::try_from(h).map_err(|_| ExportError::Unsupported("rendered picture height is too large".into()))?;
-        filmcraft_project::validate_frame_size(w, h).map_err(ExportError::Unsupported)?;
+        hopecut_pro_project::validate_frame_size(w, h).map_err(ExportError::Unsupported)?;
         let pipe = q.settings.color;
-        let out_tf = hdr_out.then(|| filmcraft_color::OutputTransform::new(&pipe, pipe.working.output_space()));
+        let out_tf = hdr_out.then(|| hopecut_pro_color::OutputTransform::new(&pipe, pipe.working.output_space()));
         let opts = RenderOptions { scale: geom.render_scale, captions: settings.burn_captions, working_output: hdr_out, ..Default::default() };
         let effects = settings.effects.clone();
         let overlay = if effects.image_overlay.enabled && !effects.image_overlay.path.is_empty() {
@@ -299,19 +299,19 @@ impl Pipeline {
     pub fn frame(&self, f: i64, sources: &dyn SourceProvider) -> (Vec<u8>, Vec<f32>) {
         // A decoder registered with a tolerance plays the file, and never supplies a picture of
         // an export, a proxy or a render preview (#6446).
-        let sources: &dyn SourceProvider = &filmcraft_render::ExactSources(sources);
+        let sources: &dyn SourceProvider = &hopecut_pro_render::ExactSources(sources);
         let t = self.rate.tick_of(f);
         self.pixels(t, sources, self.gpu_pool(t))
     }
 
     /// Recover a picture without taking a renderer from the next render batch.
     pub(crate) fn cpu_frame(&self, f: i64, sources: &dyn SourceProvider) -> (Vec<u8>, Vec<f32>) {
-        let sources: &dyn SourceProvider = &filmcraft_render::ExactSources(sources);
+        let sources: &dyn SourceProvider = &hopecut_pro_render::ExactSources(sources);
         self.pixels(self.rate.tick_of(f), sources, None)
     }
 
     pub(crate) fn frame_for_encoder(&self, f: i64, sources: &dyn SourceProvider, accepts_gpu: bool) -> Frame {
-        let sources: &dyn SourceProvider = &filmcraft_render::ExactSources(sources);
+        let sources: &dyn SourceProvider = &hopecut_pro_render::ExactSources(sources);
         let t = self.rate.tick_of(f);
         let pool = self.gpu_pool(t);
         if accepts_gpu
@@ -361,7 +361,7 @@ impl Pipeline {
         // complex transition, HDR) does not take a pooled renderer: it would render on the CPU
         // inside the pool, as many frames at a time as there are renderers instead of one per
         // export thread.
-        self.renderer.as_ref().filter(|pool| !filmcraft_render::plan::is_cpu_frame(&self.project, self.seq, t, self.opts, pool.caps))
+        self.renderer.as_ref().filter(|pool| !hopecut_pro_render::plan::is_cpu_frame(&self.project, self.seq, t, self.opts, pool.caps))
     }
 
     fn pixels(&self, t: Tick, sources: &dyn SourceProvider, pool: Option<&RendererPool>) -> (Vec<u8>, Vec<f32>) {
@@ -382,7 +382,7 @@ impl Pipeline {
             }
             // a frame the renderer did not draw (a transition, an error): the CPU reference renders it
             note_gpu_fallback();
-            return self.finish(filmcraft_render::render_sequence(&self.project, self.seq, t, self.opts, sources), t);
+            return self.finish(hopecut_pro_render::render_sequence(&self.project, self.seq, t, self.opts, sources), t);
         }
         let gpu = match pool {
             Some(pool) => {
@@ -404,7 +404,7 @@ impl Pipeline {
                 if self.renderer.is_some() {
                     note_gpu_fallback();
                 }
-                filmcraft_render::render_sequence(&self.project, self.seq, t, self.opts, sources)
+                hopecut_pro_render::render_sequence(&self.project, self.seq, t, self.opts, sources)
             }
         };
         self.finish(img, t)
@@ -425,7 +425,7 @@ impl Pipeline {
 
     /// The rest of [`frame`](Self::frame) for a rendered picture: fitted into the output frame,
     /// overlaid and encoded.
-    fn finish(&self, img: Image, t: filmcraft_time::Tick) -> (Vec<u8>, Vec<f32>) {
+    fn finish(&self, img: Image, t: hopecut_pro_time::Tick) -> (Vec<u8>, Vec<f32>) {
         let mut img = self.place(img);
         self.overlays(&mut img, t);
         let lim = &self.effects.video_limiter;
@@ -440,7 +440,7 @@ impl Pipeline {
                 limit_f32(&mut out, lim.min_percent, lim.max_percent);
             }
             // the float image is not needed any more: its buffer serves the next frame's layers
-            filmcraft_frame::pool::recycle_f32(img.px);
+            hopecut_pro_frame::pool::recycle_f32(img.px);
             return (Vec::new(), out);
         }
         if self.float_frames {
@@ -450,12 +450,12 @@ impl Pipeline {
             }
             let rgba = if self.alpha { img.to_rgba8() } else { Vec::new() };
             // the float image is not needed any more: its buffer serves the next frame's layers
-            filmcraft_frame::pool::recycle_f32(img.px);
+            hopecut_pro_frame::pool::recycle_f32(img.px);
             return (rgba, out);
         }
         let mut rgba = if self.alpha { img.to_rgba8() } else { img.over_black_rgba8() };
         // the float image is not needed any more: its buffer serves the next frame's layers
-        filmcraft_frame::pool::recycle_f32(img.px);
+        hopecut_pro_frame::pool::recycle_f32(img.px);
         if lim.enabled {
             limit_rgba8(&mut rgba, lim.min_percent, lim.max_percent);
         }
@@ -491,7 +491,7 @@ impl Pipeline {
         out
     }
 
-    fn overlays(&self, img: &mut Image, t: filmcraft_time::Tick) {
+    fn overlays(&self, img: &mut Image, t: hopecut_pro_time::Tick) {
         let fx = &self.effects;
         if let Some(ov) = &self.overlay {
             let o = &fx.image_overlay;
@@ -503,7 +503,7 @@ impl Pipeline {
         }
         if fx.timecode_overlay.enabled {
             let frame = self.seq_rate.frame_at(t) + self.start_tc;
-            let tc = filmcraft_time::format_timecode_frames(frame, self.seq_rate, self.drop_frame);
+            let tc = hopecut_pro_time::format_timecode_frames(frame, self.seq_rate, self.drop_frame);
             let text = if fx.timecode_overlay.text.trim().is_empty() { tc } else { format!("{} {tc}", fx.timecode_overlay.text.trim()) };
             self.text(img, &fx.timecode_overlay, &text);
         }
@@ -512,21 +512,21 @@ impl Pipeline {
     /// White text on a translucent black box (the Timecode / Clip Name burn-in look).
     fn text(&self, img: &mut Image, o: &TextOverlay, text: &str) {
         let px = (img.h as f32 * o.size_percent.clamp(1.0, 50.0) / 100.0).max(6.0);
-        let family = filmcraft_text::fonts::DEFAULT_FAMILY;
-        let st = filmcraft_text::TextStyle { family: family.into(), style: "Regular".into(), size: px, ..Default::default() };
-        let l = filmcraft_text::layout(text, &st, &filmcraft_text::ParagraphStyle::default());
+        let family = hopecut_pro_text::fonts::DEFAULT_FAMILY;
+        let st = hopecut_pro_text::TextStyle { family: family.into(), style: "Regular".into(), size: px, ..Default::default() };
+        let l = hopecut_pro_text::layout(text, &st, &hopecut_pro_text::ParagraphStyle::default());
         let pad = px * 0.25;
         let (bw, bh) = (l.bounds[2] - l.bounds[0] + 2.0 * pad, px * 1.1 + 2.0 * pad);
         let (x, y) = anchor(o.placement, o.offset, img.w as f32, img.h as f32, bw, bh);
         let centre = Vec2::new((x + bw / 2.0) as f64, (y + bh / 2.0) as f64);
         let op = (o.opacity / 100.0).clamp(0.0, 1.0);
         if op >= 0.999 {
-            filmcraft_render::graphics::burn_text(img, text, family, centre, px, 0.6);
+            hopecut_pro_render::graphics::burn_text(img, text, family, centre, px, 0.6);
             return;
         }
         // draw on a transparent layer, then composite it at the overlay's opacity
         let mut layer = Image::new(img.w, img.h);
-        filmcraft_render::graphics::burn_text(&mut layer, text, family, centre, px, 0.6);
+        hopecut_pro_render::graphics::burn_text(&mut layer, text, family, centre, px, 0.6);
         composite(img, &layer, 0, 0, op);
     }
 }
@@ -570,7 +570,7 @@ fn composite(dst: &mut Image, src: &Image, x: i64, y: i64, opacity: f32) {
 
 /// Load a PNG / JPEG overlay as premultiplied linear light, `width` pixels wide.
 fn load_overlay(path: &str, width: f32) -> Result<Image> {
-    let bytes = filmcraft_media::reader::read_regular_file(std::path::Path::new(path)).map_err(|e| ExportError::Io(format!("image overlay {path}: {e}")))?;
+    let bytes = hopecut_pro_media::reader::read_regular_file(std::path::Path::new(path)).map_err(|e| ExportError::Io(format!("image overlay {path}: {e}")))?;
     let decoded = decode_overlay(bytes).map_err(|e| ExportError::Unsupported(format!("image overlay {path}: {e}")))?;
     let rgba = decoded.into_rgba8();
     let (iw, ih) = (rgba.width() as usize, rgba.height() as usize);
@@ -579,7 +579,7 @@ fn load_overlay(path: &str, width: f32) -> Result<Image> {
     for (o, p) in img.px.as_chunks_mut::<4>().0.iter_mut().zip(rgba.as_raw().as_chunks::<4>().0) {
         let a = p[3] as f32 / 255.0;
         for c in 0..3 {
-            o[c] = filmcraft_color::srgb_to_linear(p[c] as f32 / 255.0) * a;
+            o[c] = hopecut_pro_color::srgb_to_linear(p[c] as f32 / 255.0) * a;
         }
         o[3] = a;
     }
@@ -692,7 +692,7 @@ pub(crate) fn srgb_floats(img: &Image, straight: bool) -> Vec<f32> {
     if img.w == 0 || img.h == 0 {
         return Vec::new();
     }
-    let encode = |v: f32| if v > 0.0 { filmcraft_color::linear_to_srgb(v.min(1.0)) } else { 0.0 };
+    let encode = |v: f32| if v > 0.0 { hopecut_pro_color::linear_to_srgb(v.min(1.0)) } else { 0.0 };
     let mut out = vec![0f32; img.w * img.h * 3];
     out.par_chunks_mut(img.w * 3).zip(img.px.par_chunks(img.w * 4)).for_each(|(o, s)| {
         for (o, p) in o.as_chunks_mut::<3>().0.iter_mut().zip(s.as_chunks::<4>().0) {

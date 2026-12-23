@@ -7,14 +7,14 @@
 use std::time::{Duration, Instant};
 
 #[cfg(target_os = "windows")]
-use filmcraft_platform::nvenc::{hevc_available, hevc_hdr_available};
-use filmcraft_platform::nvenc::{hevc_hdr_probed, hevc_probed};
+use hopecut_pro_platform::nvenc::{hevc_available, hevc_hdr_available};
+use hopecut_pro_platform::nvenc::{hevc_hdr_probed, hevc_probed};
 
 #[cfg(target_os = "windows")]
 #[test]
 fn register_answers_the_hevc_question_in_the_background() {
     assert!(!hevc_probed() && !hevc_hdr_probed(), "nothing has asked yet");
-    filmcraft_platform::register();
+    hopecut_pro_platform::register();
     let t0 = Instant::now();
     while !hevc_probed() {
         assert!(t0.elapsed() < Duration::from_secs(60), "register() did not start the probe");
@@ -31,12 +31,12 @@ fn register_answers_the_hevc_question_in_the_background() {
     // The global registry includes AMF, while this test's warm-up assertions are specific to NVENC.
     // AMF is Windows-only; on Linux the registry's HDR HEVC probe is NVENC's alone.
     #[cfg(target_os = "windows")]
-    assert_eq!(filmcraft_export::hdr_available(filmcraft_export::Format::Hevc), hdr || filmcraft_platform::amf::hevc_hdr_available());
+    assert_eq!(hopecut_pro_export::hdr_available(hopecut_pro_export::Format::Hevc), hdr || hopecut_pro_platform::amf::hevc_hdr_available());
     #[cfg(not(target_os = "windows"))]
-    assert_eq!(filmcraft_export::hdr_available(filmcraft_export::Format::Hevc), hdr);
+    assert_eq!(hopecut_pro_export::hdr_available(hopecut_pro_export::Format::Hevc), hdr);
     // the answer is kept: asking and registering again change nothing
     let answer = hevc_available();
-    filmcraft_platform::register();
+    hopecut_pro_platform::register();
     assert_eq!(hevc_available(), answer);
 }
 
@@ -45,7 +45,7 @@ fn register_answers_the_hevc_question_in_the_background() {
 fn register_does_not_start_hevc_probes_on_linux() {
     assert!(!hevc_probed() && !hevc_hdr_probed(), "nothing has asked yet");
 
-    filmcraft_platform::register();
+    hopecut_pro_platform::register();
 
     assert!(!hevc_probed(), "register() must not probe HEVC on Linux");
     assert!(!hevc_hdr_probed(), "register() must not probe Main 10 on Linux");

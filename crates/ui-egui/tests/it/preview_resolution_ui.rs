@@ -3,15 +3,15 @@
 //! on-screen size, so on a small monitor Full, 1/2 and often 1/4 all rendered the same frame.
 
 use crate::support::{Drive, Launch, demo_footage, driver};
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::frames::FrameKey;
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::frames::FrameKey;
 use serde_json::json;
 
 driver!(Driver);
 
 impl Driver {
     /// The size in pixels of the frame a monitor shows once `shown` picks one at `scale` (scale x 1000, as in the key).
-    fn shown_size(&mut self, scale: u32, shown: impl Fn(&FilmcraftApp) -> Option<FrameKey>) -> (usize, usize) {
+    fn shown_size(&mut self, scale: u32, shown: impl Fn(&HopeCutApp) -> Option<FrameKey>) -> (usize, usize) {
         for _ in 0..2000 {
             // Playback waits for its first frames however long they take: past its usual wait, a machine that
             // renders Full slower than real time could reach the end of the sequence without showing one.
@@ -33,7 +33,7 @@ impl Driver {
     }
 
     fn program_size(&mut self, scale: u32) -> (usize, usize) {
-        self.shown_size(scale, FilmcraftApp::program_picture)
+        self.shown_size(scale, HopeCutApp::program_picture)
     }
 
     /// The on-screen width of a monitor's picture area.
@@ -84,7 +84,7 @@ fn the_source_monitor_follows_its_paused_resolution_too() {
     let clip = *items.first().expect("demo footage");
     d.exec("source.open", json!({"item": clip}));
     d.frames(4);
-    let source = |app: &FilmcraftApp| app.texture_key("monitor-source");
+    let source = |app: &HopeCutApp| app.texture_key("monitor-source");
     d.ok("ui.menu.invoke", json!({"id": "view.pausedRes.full", "params": {"monitor": "source"}}));
     let (full_w, full_h) = d.shown_size(1000, source);
     let shown_w = d.picture_width("source.picture");
@@ -96,8 +96,8 @@ fn the_source_monitor_follows_its_paused_resolution_too() {
 
 #[test]
 fn cpu_performance_auto_refines_on_pause_and_keeps_manual_resolution() {
-    use craft_preview_policy::Mode;
-    use filmcraft_ui_egui::state::PlaybackRes;
+    use webyt_preview_policy::Mode;
+    use hopecut_pro_ui_egui::state::PlaybackRes;
     let mut d = Driver::demo();
     let w = d.harness.state().session.active_sequence().unwrap().settings.width as usize;
     let monitor = &mut d.harness.state_mut().ui.program;

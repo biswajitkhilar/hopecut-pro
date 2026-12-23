@@ -1,9 +1,9 @@
 //! Transition drag feedback: snaps to Start / Center / End at Cut, actual span and alignment, no
 //! edit until release, one undo step.
 use egui::vec2;
-use filmcraft_engine::commands::preview_transition;
-use filmcraft_project::TrackKind;
-use filmcraft_time::Tick;
+use hopecut_pro_engine::commands::preview_transition;
+use hopecut_pro_project::TrackKind;
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
 use super::timeline_transition_move_ui::{Driver, zoomed};
@@ -77,7 +77,7 @@ fn transition_drag_snaps_to_start_center_and_end_at_cut_and_commits_that_span() 
             };
             assert_eq!(planned.start, expected_start, "{align}");
             expected.push((align, planned, to));
-            if let Some(dir) = std::env::var_os("FILMCRAFT_UI_SNAPSHOT_DIR") {
+            if let Some(dir) = std::env::var_os("HOPECUT_PRO_UI_SNAPSHOT_DIR") {
                 let dir = std::path::PathBuf::from(dir);
                 std::fs::create_dir_all(&dir).unwrap();
                 d.harness.render().unwrap().save(dir.join(format!("transition-{effect}-{align}.png"))).unwrap();
@@ -125,7 +125,7 @@ fn dropping_on_a_transition_keeps_its_span_and_undo_restores_its_settings() {
         let q = d.sequence();
         let [new] = q.video_tracks[0].transitions.as_slice() else { panic!("expected one replacement") };
         assert_eq!((new.start, new.duration, new.from, new.to), (old.start, old.duration, old.from, old.to));
-        assert_eq!(new.effect, filmcraft_project::find_effect("glitch").unwrap().instance());
+        assert_eq!(new.effect, hopecut_pro_project::find_effect("glitch").unwrap().instance());
         assert!(!new.reverse);
         d.exec("edit.undo", json!({}));
         assert_eq!(d.app().session.project.to_json(), before);

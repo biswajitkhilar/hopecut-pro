@@ -3,7 +3,7 @@ name: Dispatch release-ref nightly
 # Transport only, never authorization. No checkout, payload parsing or release environment.
 on:
   workflow_run:
-    workflows: [FilmCraft unsigned nightly]
+    workflows: [HopeCUT Pro unsigned nightly]
     types: [completed]
     branches: [main]
 
@@ -12,7 +12,8 @@ permissions: {}
 jobs:
   dispatch:
     if: >-
-      github.repository == 'storytold/filmcraft' &&
+      vars.WEBYT_NIGHTLY_ENABLED == 'true' &&
+      github.repository == 'biswajitkhilar/hopecut-pro' &&
       github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -34,14 +35,14 @@ jobs:
 
           # These filters reduce noise; the protected signer-branch validator repeats admission
           # against authenticated API metadata and required attestation/quality evidence.
-          require(os.environ.get('GITHUB_REPOSITORY') == 'storytold/filmcraft', 'wrong repository')
+          require(os.environ.get('GITHUB_REPOSITORY') == 'biswajitkhilar/hopecut-pro', 'wrong repository')
           require(os.environ.get('GITHUB_EVENT_NAME') == 'workflow_run', 'wrong event')
           with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as stream:
               event = json.load(stream)
           require(event.get('action') == 'completed', 'producer is not complete')
-          require(event.get('repository', {}).get('full_name') == 'storytold/filmcraft', 'wrong event repository')
+          require(event.get('repository', {}).get('full_name') == 'biswajitkhilar/hopecut-pro', 'wrong event repository')
           producer = event.get('workflow_run', {})
-          require(producer.get('head_repository', {}).get('full_name') == 'storytold/filmcraft', 'foreign producer')
+          require(producer.get('head_repository', {}).get('full_name') == 'biswajitkhilar/hopecut-pro', 'foreign producer')
           require(producer.get('path') == '.github/workflows/nightly.yml', 'wrong producer path')
           require(producer.get('head_branch') == 'main', 'wrong producer branch')
           require(producer.get('status') == 'completed' and producer.get('conclusion') == 'success', 'producer did not succeed')
@@ -54,13 +55,13 @@ jobs:
               'producer_run_id': str(run_id), 'producer_run_attempt': str(attempt)
           }}).encode('utf-8')
           request = urllib.request.Request(
-              'https://api.github.com/repos/storytold/filmcraft/actions/workflows/nightly-sign.yml/dispatches',
+              'https://api.github.com/repos/biswajitkhilar/hopecut-pro/actions/workflows/nightly-sign.yml/dispatches',
               data=body, method='POST', headers={
                   'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
                   'Accept': 'application/vnd.github+json',
                   'Content-Type': 'application/json',
                   'X-GitHub-Api-Version': '2022-11-28',
-                  'User-Agent': 'filmcraft-nightly-dispatch'
+                  'User-Agent': 'hopecut-pro-nightly-dispatch'
               })
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):

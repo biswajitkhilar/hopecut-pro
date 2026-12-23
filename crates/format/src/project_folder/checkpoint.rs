@@ -8,7 +8,7 @@
 use super::editor::{JOIN_BYTES, metadata, same_item};
 use super::{MANIFEST_LIMIT, check_record_count, digest, invalid};
 use crate::{Loaded, MAX_PROJECT_BYTES};
-use filmcraft_project::{ItemId, Project};
+use hopecut_pro_project::{ItemId, Project};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;

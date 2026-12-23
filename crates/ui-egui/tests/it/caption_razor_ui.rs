@@ -1,5 +1,5 @@
 //! The Razor tool (C) on a caption in the Timeline cuts it, as it cuts clips. The real
-//! `FilmcraftApp` under `egui_kittest` with the demo project.
+//! `HopeCutApp` under `egui_kittest` with the demo project.
 
 use super::caption_option_drag_ui::Driver;
 use crate::support::{Drive, Launch};

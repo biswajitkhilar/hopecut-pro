@@ -6,9 +6,9 @@ use std::sync::mpsc::{Sender, channel};
 
 use crate::support::demo_session;
 use egui_kittest::Harness;
-use filmcraft_engine::Session;
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::control::ControlRequest;
+use hopecut_pro_engine::Session;
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::control::ControlRequest;
 use serde_json::{Value, json};
 
 /// What the tests give the native windows and what the windows publish. A test drives at most
@@ -87,34 +87,34 @@ fn native_host() {
 }
 
 struct Driver {
-    harness: Harness<'static, FilmcraftApp>,
+    harness: Harness<'static, HopeCutApp>,
     tx: Sender<ControlRequest>,
     /// The OS stand-in's desktop pointer, which a panel's own OS window reads during a drag
     /// that started in the main window.
-    system: std::sync::Arc<craft::window::system::FakeSystem>,
+    system: std::sync::Arc<webyt::window::system::FakeSystem>,
 }
 
 impl Driver {
     /// The demo project with a new sequence open and `source` in the Source Monitor.
     fn new(source: u64) -> Self {
-        Self::with_files(source, filmcraft_ui_egui::framework::HostServices::headless().files)
+        Self::with_files(source, hopecut_pro_ui_egui::framework::HostServices::headless().files)
     }
 
     /// [`Driver::new`] with `files` answering the file dialogs.
-    fn with_files(source: u64, files: std::sync::Arc<dyn craft::host::Files>) -> Self {
+    fn with_files(source: u64, files: std::sync::Arc<dyn webyt::host::Files>) -> Self {
         native_host();
         let mut s = demo_session();
         s.execute("file.newSequence", json!({"name": "Native", "width": 1280, "height": 720, "fps": 24})).unwrap();
         s.prefs.timeline.clip_mismatch_warning = false;
         s.execute("source.open", json!({"item": source})).unwrap();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(s, &egui::Context::default()).with_control(rx);
-        let system = std::sync::Arc::new(craft::window::system::FakeSystem::new());
+        let app = HopeCutApp::new(s, &egui::Context::default()).with_control(rx);
+        let system = std::sync::Arc::new(webyt::window::system::FakeSystem::new());
         let installed = system.clone();
         let harness = crate::support::harness().with_size(egui::vec2(1600.0, 980.0)).with_max_steps(10_000).build_eframe(move |cc| {
-            let mut services = filmcraft_ui_egui::framework::HostServices::headless();
+            let mut services = hopecut_pro_ui_egui::framework::HostServices::headless();
             services.files = files;
-            filmcraft_ui_egui::framework::install_headless_with(&cc.egui_ctx, installed, services);
+            hopecut_pro_ui_egui::framework::install_headless_with(&cc.egui_ctx, installed, services);
 
             app
         });
@@ -187,7 +187,7 @@ impl Driver {
         self.elements(id).into_iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
-    fn app(&self) -> &FilmcraftApp {
+    fn app(&self) -> &HopeCutApp {
         self.harness.state()
     }
 
@@ -318,7 +318,7 @@ fn the_quit_prompt_blocks_native_windows() {
     for (name, ask) in prompts {
         // File ▸ Open Project picks the project first; the prompt asks once one is chosen.
         let chosen = std::env::temp_dir().join(format!("fc-native-open-project-prompt-{}.fcproj", std::process::id()));
-        let files = std::sync::Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Paths(vec![chosen])]));
+        let files = std::sync::Arc::new(webyt::host::ScriptedFiles::answering([webyt::host::Picked::Paths(vec![chosen])]));
         let mut d = Driver::with_files(5, files);
         d.float("Timeline", [900.0, 120.0, 680.0, 420.0]);
         d.ok("engine.execute", json!({"command": "sequence.addTracks", "params": {}}));
@@ -530,7 +530,7 @@ fn floating_timeline_keys_run_their_commands_once() {
         .project
         .items
         .values()
-        .find(|item| matches!(item.kind, filmcraft_project::ItemKind::Sequence(_)) && item.duration().0 > 0)
+        .find(|item| matches!(item.kind, hopecut_pro_project::ItemKind::Sequence(_)) && item.duration().0 > 0)
         .map(|item| item.id.0)
         .expect("the demo sequence");
     d.ok("engine.execute", json!({"command": "sequence.open", "params": {"item": main}}));

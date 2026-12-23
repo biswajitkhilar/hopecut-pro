@@ -1,18 +1,18 @@
 //! Import page: the media sources of the open project. Starting or opening a project is the Home page's
 //! (`panels::home`).
 
-use craft::behavior::{IconId, keyed};
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Gap, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::list::ThumbSize;
-use craft::ui::primitives::IconSpec;
-use craft::ui::shell::{RecentRows, RecentSort, RecentView, StartLayout, StartPlace, StartScreen};
-use craft::ui::style::TypeRole;
-use craft::ui::tile_grid::{CardText, GridZoom, Tile, TileGrid};
+use webyt::behavior::{IconId, keyed};
+use webyt::ui::contract::{ActivateOn, Bind, CollectionEvent, Gap, Props as _, Show as _, ShowCollection as _, ShowContainer as _};
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::layout_components::Stack;
+use webyt::ui::list::ThumbSize;
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::shell::{RecentRows, RecentSort, RecentView, StartLayout, StartPlace, StartScreen};
+use webyt::ui::style::TypeRole;
+use webyt::ui::tile_grid::{CardText, GridZoom, Tile, TileGrid};
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// A source card's picture is this many glyphs (the large thumbnail step) wide: production's cards were about 260
 /// points wide, the picture the card's roomy padding in from each side.
@@ -23,7 +23,7 @@ const SOURCE_CARD_GLYPHS: f32 = 4.75;
 const SOURCE_CARD_ROWS: f32 = 1.5;
 
 /// Shows the import sources.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let cards = [
         ("file.import", tl!("Browse files…"), tl!("Movies, audio and stills from disk"), "folder"),

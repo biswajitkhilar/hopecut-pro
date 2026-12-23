@@ -1,4 +1,4 @@
-//! Photoshop documents (`.psd`) as their flattened composite, decoded via `craft_psd::merged::Merged`.
+//! Photoshop documents (`.psd`) as their flattened composite, decoded via `webyt_psd::merged::Merged`.
 //! Grayscale and RGB at 8 or 16 bits per channel are decoded (16-bit kept at 8, as for DPX); the
 //! first extra channel is the composite's transparency only when the layer section marks it
 //! (negative layer count, `Lr16`/`Lr32`, or `Mt*` block; otherwise extra channels are saved
@@ -7,9 +7,9 @@
 //! resource 1057 says the image data is not the real composite), PSB, bitmap, indexed, CMYK,
 //! multichannel, duotone, Lab, 32-bit and ZIP-compressed documents are refused.
 
-use craft_psd::merged::{EncodedRows, Merged};
-use craft_psd::resources::ids;
-use craft_psd::{ColorMode, Header, Version};
+use webyt_psd::merged::{EncodedRows, Merged};
+use webyt_psd::resources::ids;
+use webyt_psd::{ColorMode, Header, Version};
 
 use image::metadata::Orientation;
 
@@ -25,12 +25,12 @@ const MAX_CHANNELS: usize = 56;
 
 /// Whether `b` starts like a Photoshop document.
 pub fn sniff(b: &[u8]) -> bool {
-    craft_psd::head::sniff(b)
+    webyt_psd::head::sniff(b)
 }
 
 #[cfg(test)]
 fn unpack(name: &str, src: &[u8], out: &mut [u8]) -> Result<()> {
-    craft_psd::compression::packbits::decode_to_slice(src, out).map_err(|e| err(name, &e.to_string()))
+    webyt_psd::compression::packbits::decode_to_slice(src, out).map_err(|e| err(name, &e.to_string()))
 }
 
 fn err(name: &str, what: &str) -> MediaError {

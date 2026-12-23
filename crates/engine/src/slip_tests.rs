@@ -2,14 +2,14 @@
 //! `timeline.slip` with the same delta commits, frame for frame, never edits the project, and keeps
 //! linked picture and sound in sync at unequal media limits (#529).
 
-use filmcraft_project::TrackItem;
-use filmcraft_time::Tick;
+use hopecut_pro_project::TrackItem;
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use crate::Session;
 
 fn clip(s: &Session, id: u64) -> TrackItem {
-    s.active_sequence().unwrap().find_item(filmcraft_project::ClipId(id)).unwrap().1.clone()
+    s.active_sequence().unwrap().find_item(hopecut_pro_project::ClipId(id)).unwrap().1.clone()
 }
 
 /// A 25 fps sequence with `fps` media of `seconds`; returns the session and the media item.
@@ -192,7 +192,7 @@ fn speed_reverse_and_other_media_rates_show_the_committed_frames() {
             assert_eq!(p["out"]["mediaTime"].as_i64(), Some(it.source_time_at(it.end() - fd).0), "reverse {reverse}, {frames} frames");
             assert_eq!(p["offsetFrames"], json!(frames));
             // the media frame on the media's own 30 fps grid
-            let rate30 = filmcraft_time::FrameRate::new(30, 1);
+            let rate30 = hopecut_pro_time::FrameRate::new(30, 1);
             assert_eq!(p["in"]["mediaFrame"].as_i64(), Some(rate30.frame_at(it.source_time_at(it.start))));
             if frames != 0 {
                 s.execute("edit.undo", json!({})).unwrap();
@@ -239,7 +239,7 @@ fn a_subclip_clip_slips_with_the_frames_and_timecodes_of_its_movie() {
     // a start timecode, so a side that leaves it out reads another time
     s.execute("clip.modifyTimecode", json!({"item": media.0, "timecode": "01:00:00:00"})).unwrap();
     let rate = s.project.item_rate(media);
-    assert_ne!(rate, filmcraft_time::FrameRate::default(), "the movie carries a rate of its own");
+    assert_ne!(rate, hopecut_pro_time::FrameRate::default(), "the movie carries a rate of its own");
     // the same 20 media frames from frame 30 of each item, each on a track of its own with nothing beside it
     let clips: Vec<u64> = [(media, "V1"), (direct, "V2"), (nested, "V3")]
         .into_iter()

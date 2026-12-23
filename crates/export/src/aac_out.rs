@@ -7,10 +7,10 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use filmcraft_isobmff::{Brand, CodecConfig, Mp4Writer, TrackConfig, WriteSample, WriterOptions};
-use filmcraft_project::{ItemId, Project};
-use filmcraft_render::SourceProvider;
-use filmcraft_time::TimeRange;
+use hopecut_pro_isobmff::{Brand, CodecConfig, Mp4Writer, TrackConfig, WriteSample, WriterOptions};
+use hopecut_pro_project::{ItemId, Project};
+use hopecut_pro_render::SourceProvider;
+use hopecut_pro_time::TimeRange;
 
 use crate::audio_out::AudioOut;
 use crate::{AudioEncoder, ExportError, ExportSettings, Format, Out, Progress, Result, audio_factories};
@@ -56,13 +56,13 @@ impl Sink {
 
 /// Validated ADTS configuration for the encoder's AudioSpecificConfig.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct AdtsHeader(craft_audio::aac::AdtsConfig);
+pub(crate) struct AdtsHeader(webyt_audio::aac::AdtsConfig);
 
 impl AdtsHeader {
     pub(crate) fn from_asc(asc: &[u8]) -> Result<Self> {
-        craft_audio::aac::AdtsConfig::from_asc_prefix(asc).map(Self).map_err(|e| match e {
-            craft_audio::aac::AdtsConfigError::Short => ExportError::Encode("AAC: the encoder gave no AudioSpecificConfig".into()),
-            craft_audio::aac::AdtsConfigError::Unsupported { object_type, sf_index, channel_config } => ExportError::Unsupported(format!(
+        webyt_audio::aac::AdtsConfig::from_asc_prefix(asc).map(Self).map_err(|e| match e {
+            webyt_audio::aac::AdtsConfigError::Short => ExportError::Encode("AAC: the encoder gave no AudioSpecificConfig".into()),
+            webyt_audio::aac::AdtsConfigError::Unsupported { object_type, sf_index, channel_config } => ExportError::Unsupported(format!(
                 "an ADTS .aac stream cannot carry this AAC configuration (object type {object_type}, rate index {sf_index}, channels {channel_config}): export .m4a instead"
             )),
         })

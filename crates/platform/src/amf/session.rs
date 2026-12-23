@@ -12,7 +12,7 @@ use super::ffi::{
     AMF_VIDEO_ENCODER_HEVC_OUTPUT_DATA_TYPE_IDR, AMF_VIDEO_ENCODER_HW_AV1, AMF_VIDEO_ENCODER_HW_HEVC, AMF_VIDEO_ENCODER_OUTPUT_DATA_TYPE_IDR,
     AMF_VIDEO_ENCODER_VCE_AVC, AmfBuffer, AmfComponent, AmfContext, AmfHdrMetadata, AmfSurface, AmfVariant, runtime,
 };
-use filmcraft_export::ColorSignal;
+use hopecut_pro_export::ColorSignal;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Codec {

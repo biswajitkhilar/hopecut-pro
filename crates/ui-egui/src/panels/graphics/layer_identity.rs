@@ -1,6 +1,6 @@
-use super::{ClipId, EffectInstance, FilmcraftApp, LayerView, ParamValue, Session, graphic, layer_display_name, layer_indices};
+use super::{ClipId, EffectInstance, HopeCutApp, LayerView, ParamValue, Session, graphic, layer_display_name, layer_indices};
 
-pub(super) fn layer_display_name_view(app: &FilmcraftApp, v: &LayerView) -> String {
+pub(super) fn layer_display_name_view(app: &HopeCutApp, v: &LayerView) -> String {
     app.session
         .active_sequence()
         .and_then(|q| q.find_item(v.clip))

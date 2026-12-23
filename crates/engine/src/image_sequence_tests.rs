@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use filmcraft_media::{FrameRequest, MediaKind};
-use filmcraft_project::{ClipId, ItemId};
-use filmcraft_time::FrameRate;
+use hopecut_pro_media::{FrameRequest, MediaKind};
+use hopecut_pro_project::{ClipId, ItemId};
+use hopecut_pro_time::FrameRate;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -15,7 +15,7 @@ use crate::media_test_util::tmp_dir;
 fn import_accepts_uppercase_extensions() {
     let dir = tmp_dir("import-uppercase");
     let wav = dir.join("TONE.WAV");
-    std::fs::write(&wav, filmcraft_media::wav::write_wav16(&[0.1; 4800], 2, 48_000)).unwrap();
+    std::fs::write(&wav, hopecut_pro_media::wav::write_wav16(&[0.1; 4800], 2, 48_000)).unwrap();
     let mut s = Session::default();
     let r = s.execute("file.import", json!({"paths": [wav.to_string_lossy()]})).unwrap();
     assert_eq!(r["items"].as_array().unwrap().len(), 1);
@@ -26,7 +26,7 @@ fn import_accepts_uppercase_extensions() {
 fn import_replace_starts_from_an_empty_project() {
     let dir = tmp_dir("import-replace");
     let wav = dir.join("tone.wav");
-    std::fs::write(&wav, filmcraft_media::wav::write_wav16(&[0.1; 4800], 2, 48_000)).unwrap();
+    std::fs::write(&wav, hopecut_pro_media::wav::write_wav16(&[0.1; 4800], 2, 48_000)).unwrap();
     let mut s = demo();
     let demo_items = s.project.items.len();
     assert!(demo_items > 1);
@@ -63,7 +63,7 @@ fn red_at(s: &Session, item: ItemId, frame: i64) -> u8 {
     let rate = src.info().frame_rate();
     let f = src.video_frame(FrameRequest::full(rate.tick_of(frame))).unwrap();
     match &f.data {
-        filmcraft_frame::PixelData::Rgba8(p) => p[0],
+        hopecut_pro_frame::PixelData::Rgba8(p) => p[0],
         _ => panic!("rgba frames"),
     }
 }
@@ -142,7 +142,7 @@ fn image_sequence_import_rate_is_per_clip_and_survives_reopen() {
         assert_eq!(media.info.duration, rate.tick_of(3));
         let source = reopened.media.source_for(&reopened.project, id, &*reopened.services).unwrap();
         let image = source.video_frame(FrameRequest::full(rate.tick_of(1))).unwrap();
-        let filmcraft_frame::PixelData::Rgba8(pixels) = &image.data else { panic!("expected RGBA sequence frame") };
+        let hopecut_pro_frame::PixelData::Rgba8(pixels) = &image.data else { panic!("expected RGBA sequence frame") };
         assert_eq!(pixels[0], 20);
     }
 }
@@ -181,7 +181,7 @@ fn invalid_image_sequence_rate_fails_before_replace() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn large_avif_geometry_does_not_need_the_whole_media_payload() {
-    use filmcraft_media::{ByteReader, reader::MemReader, still};
+    use hopecut_pro_media::{ByteReader, reader::MemReader, still};
     struct HeaderOnly(MemReader);
     impl ByteReader for HeaderOnly {
         fn len(&self) -> u64 {
@@ -229,7 +229,7 @@ fn numbered_avif_stills_and_sequences_keep_colour_and_alpha_after_reopen() {
         }
         for frame in 0..=i64::from(sequence) {
             let image = src.video_frame(FrameRequest::full(src.info().frame_rate().tick_of(frame))).unwrap();
-            let filmcraft_frame::PixelData::Rgba8(pixels) = &image.data else { panic!("expected RGBA frames") };
+            let hopecut_pro_frame::PixelData::Rgba8(pixels) = &image.data else { panic!("expected RGBA frames") };
             let (dominant, alpha) = if frame == 0 { (0, 64) } else { (2, 192) };
             assert_eq!(pixels.len(), 16 * 16 * 4);
             assert!(
@@ -265,7 +265,7 @@ fn import_numbered_webp_sequence_keeps_frames_and_alpha() {
         assert_eq!(r["imageSequences"][0]["frames"], 2);
         for (frame, expected) in [[10, 20, 30, 64], [40, 50, 60, 192]].into_iter().enumerate() {
             let image = src.video_frame(FrameRequest::full(src.info().frame_rate().tick_of(frame as i64))).unwrap();
-            let filmcraft_frame::PixelData::Rgba8(pixels) = &image.data else { panic!("expected RGBA frames") };
+            let hopecut_pro_frame::PixelData::Rgba8(pixels) = &image.data else { panic!("expected RGBA frames") };
             assert_eq!(&pixels[..4], &expected);
         }
     }
@@ -300,8 +300,8 @@ fn import_image_sequences_setting_detects_a_numbered_still() {
 /// A CinemaDNG frame: 24 × 16 RGGB, 12-bit lossless JPEG behind a preview, a flat grey at `level`
 /// (white balanced by the as-shot neutral), 23.976 fps, time code 01:00:00:00 + `frame`.
 fn cinemadng_frame(level: f64, frame: u8) -> Vec<u8> {
-    use filmcraft_dng::tiff::tags;
-    use filmcraft_dng::writer::{Compression, Options, Value, write};
+    use hopecut_pro_dng::tiff::tags;
+    use hopecut_pro_dng::writer::{Compression, Options, Value, write};
     let (w, h) = (24, 16);
     let neutral = [0.6, 1.0, 0.7];
     let px: Vec<u16> =
@@ -348,7 +348,7 @@ fn import_cinemadng_folder_as_one_clip() {
     let src = s.media.source_for(&s.project, id, &*s.services).unwrap();
     for i in 0..4 {
         let f = src.video_frame(FrameRequest::full(FrameRate::FPS_23_976.tick_of(i))).unwrap();
-        let filmcraft_frame::PixelData::RgbaF32(px) = &f.data else { panic!("linear float frames") };
+        let hopecut_pro_frame::PixelData::RgbaF32(px) = &f.data else { panic!("linear float frames") };
         let want = 0.1 + 0.2 * i as f32;
         for k in 0..3 {
             assert!((px[(8 * 24 + 8) * 4 + k] - want).abs() < 2e-3, "frame {i} channel {k}: {}", px[(8 * 24 + 8) * 4 + k]);
@@ -383,7 +383,7 @@ fn cinemadng_import_rate_overrides_the_tag_and_survives_reopen() {
                 assert_eq!(info.start_timecode, Some(3600 * rate.timecode_base()));
             }
             let frame = source.video_frame(FrameRequest::full(rate.tick_of(1))).unwrap();
-            let filmcraft_frame::PixelData::RgbaF32(pixels) = &frame.data else { panic!("expected a linear CinemaDNG frame") };
+            let hopecut_pro_frame::PixelData::RgbaF32(pixels) = &frame.data else { panic!("expected a linear CinemaDNG frame") };
             assert!((pixels[(8 * 24 + 8) * 4 + 1] - level).abs() < 2e-3);
         }
     };
@@ -503,7 +503,7 @@ fn a_frame_replaced_as_the_sequence_opens_matches_the_recorded_identity() {
     assert_eq!(record.identity, Some(read));
     let frame = src.video_frame(FrameRequest::full(src.info().frame_rate().tick_of(0))).unwrap();
     match &frame.data {
-        filmcraft_frame::PixelData::Rgba8(p) => {
+        hopecut_pro_frame::PixelData::Rgba8(p) => {
             assert_ne!(read_red, renamed_red, "the two frames differ");
             assert_eq!(p[0], read_red, "the frame that was read, not the one renamed over it");
         }

@@ -8,9 +8,9 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
-use craft_audio::aac::{AudioSpecificConfig, ProgramConfig};
-use filmcraft_isobmff::{Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
-use filmcraft_media::MediaSource;
+use webyt_audio::aac::{AudioSpecificConfig, ProgramConfig};
+use hopecut_pro_isobmff::{Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use hopecut_pro_media::MediaSource;
 
 use crate::Mp4Source;
 
@@ -26,7 +26,7 @@ fn aac_51() -> (Vec<u8>, Vec<Vec<u8>>) {
     let chans: Vec<Vec<f32>> =
         TONES.iter().map(|&hz| (0..RATE as usize).map(|i| 0.25 * (std::f32::consts::TAU * hz * i as f32 / RATE as f32).sin()).collect()).collect();
     let refs: Vec<&[f32]> = chans.iter().map(Vec::as_slice).collect();
-    let mut enc = craft_audio::aac::Encoder::new(craft_audio::aac::EncoderConfig::cbr(RATE, 6, 384_000)).unwrap();
+    let mut enc = webyt_audio::aac::Encoder::new(webyt_audio::aac::EncoderConfig::cbr(RATE, 6, 384_000)).unwrap();
     let mut units = enc.encode(&refs);
     units.extend(enc.flush());
     (enc.audio_specific_config(), units)

@@ -1,7 +1,7 @@
 //! Video Scopes: Vectorscope YUV / HLS, Histogram, Parade (RGB / YUV / RGB-White) and Waveform
 //! (RGB / Luma / YC / YC no Chroma) of the Program frame, in a grid when several are shown.
 //!
-//! The maths is in `filmcraft-scopes` (count grids from the decimated frame); this module has them
+//! The maths is in `hopecut-pro-scopes` (count grids from the decimated frame); this module has them
 //! counted on the scope worker (`crate::scope_worker`, never in the UI pass, so open scopes do not
 //! stall playback) and hands the counts to the framework's `VideoScopes`, which draws the cells,
 //! graticules and targets. The panel chrome is the footer (colour space, wrench, Clamp Signal,
@@ -17,27 +17,27 @@
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use craft::behavior::IconId;
-use craft::imaging::scopes::{HUES, SATURATIONS};
-use craft::imaging::ui::{
+use webyt::behavior::IconId;
+use webyt::imaging::scopes::{HUES, SATURATIONS};
+use webyt::imaging::ui::{
     ChannelColor, ChannelOverlay, HistogramSet, LevelCodes, LevelFrame, LevelScale, ScopeChannel, ScopeTarget, VectorscopeFrame, VideoScope, VideoScopeFrame,
     VideoScopes,
 };
-use craft::theme::variant::Tone;
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::buttons::IconButton;
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Trigger};
-use craft::ui::display::{Divider, Text};
-use craft::ui::layout_components::Stack;
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::pickers::Select;
-use craft::ui::runtime::env::with_env;
-use craft::ui::style::DataChannel;
+use webyt::theme::variant::Tone;
+use webyt::ui::bars::{Bar, BarKind};
+use webyt::ui::buttons::IconButton;
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Trigger};
+use webyt::ui::display::{Divider, Text};
+use webyt::ui::layout_components::Stack;
+use webyt::ui::menu::{Menu, MenuItem};
+use webyt::ui::pickers::Select;
+use webyt::ui::runtime::env::with_env;
+use webyt::ui::style::DataChannel;
 use egui::{Rect, Response};
-use filmcraft_scopes::{self as sc, Brightness, ColorSpace, ParadeType, Params, Scale, ScopeKind, Signal, Targets, WaveformType};
+use hopecut_pro_scopes::{self as sc, Brightness, ColorSpace, ParadeType, Params, Scale, ScopeKind, Signal, Targets, WaveformType};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Target};
 use crate::panels::panel_state::{SCOPE_PRESETS, ScopesState};
 use crate::scope_worker::Done;
@@ -71,7 +71,7 @@ struct SignalOut {
 
 /// Whether the newest signal the scope worker finished for `slot` (`"program"`, `"reference"`)
 /// holds PQ code values: `None` until the worker has made one.
-pub fn worker_signal_pq(app: &FilmcraftApp, slot: &str) -> Option<bool> {
+pub fn worker_signal_pq(app: &HopeCutApp, slot: &str) -> Option<bool> {
     let (_, done) = app.scope_worker.result(&format!("signal-{slot}"))?;
     done.downcast_ref::<SignalOut>().map(|o| o.pq)
 }
@@ -80,7 +80,7 @@ pub fn worker_signal_pq(app: &FilmcraftApp, slot: &str) -> Option<bool> {
 /// the frame workers at priority `prio`) or, for Rec. 2100 scopes of an HDR sequence, a small
 /// working-space render. Both are turned into a signal on the scope worker, never in the UI pass;
 /// until the new frame's signal is there the last one stays.
-pub fn frame_signal(app: &mut FilmcraftApp, ctx: &egui::Context, slot: &str, frame: i64, st: &ScopesState, prio: u32) -> Option<ScopeFrame> {
+pub fn frame_signal(app: &mut HopeCutApp, ctx: &egui::Context, slot: &str, frame: i64, st: &ScopesState, prio: u32) -> Option<ScopeFrame> {
     let seq_id = app.session.state.active_sequence?;
     let q = app.session.active_sequence()?;
     let hdr_seq = q.settings.color.working.is_hdr();
@@ -114,7 +114,7 @@ pub fn frame_signal(app: &mut FilmcraftApp, ctx: &egui::Context, slot: &str, fra
             let (project, pool, services, t) = (app.session.project.clone(), app.session.media.clone(), app.session.services.clone(), rate.tick_of(frame));
             app.scope_worker.submit(ctx, &wslot, key, move || {
                 let provider = pool.provider(project.clone(), services);
-                let signal = Arc::new(filmcraft_engine::scopes::scope_signal_of(&project, seq_id, &provider, t, 0.125, true));
+                let signal = Arc::new(hopecut_pro_engine::scopes::scope_signal_of(&project, seq_id, &provider, t, 0.125, true));
                 Some(Arc::new(SignalOut { signal, pq: true }) as Done)
             });
         }
@@ -131,7 +131,7 @@ pub fn frame_signal(app: &mut FilmcraftApp, ctx: &egui::Context, slot: &str, fra
 }
 
 /// The Video Scopes panel.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     let st = app.ui.panels.scopes.clone();
     let ctx = ui.ctx().clone();
     let frame = app.session.state.active_sequence.map(|_| app.session.sequence_rate().frame_at(app.session.playhead()));
@@ -139,7 +139,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let prio = if app.playback.playing { 40 } else { 2 };
     let sf = frame.and_then(|f| frame_signal(app, &ctx, "program", f, &st, prio));
     let space = sf.as_ref().map_or_else(|| st.color_space.resolve(false), |s| s.space);
-    let viewer: &FilmcraftApp = app;
+    let viewer: &HopeCutApp = app;
     let mut footer_picks = Vec::new();
     let body = Stack::new().fill().gap(Gap::None).footer(|ui, _| footer_picks = footer(ui, &st, space)).show_at(ui, rect, |ui, _| {
         let view = ScopesView { slot: "program", key: "scopes", outline: None };
@@ -174,11 +174,11 @@ fn footer(ui: &mut egui::Ui, st: &ScopesState, space: ColorSpace) -> Vec<String>
             picked = Menu::new(tl!("Scope settings")).opened_by(&wrench.response, Trigger::Click).show(ui, |ui, _| settings_menu(st, ui)).inner.flatten();
             Checkbox::new(Bind::bound(&mut clamp)).label(tl!("Clamp Signal")).automation_key("scopes.clamp").show(ui);
             // Production's signal scale dropdown stood 76 points wide, roomier than its widest entry.
-            craft::ui::layout_components::Stack::new().sizing(craft::ui::contract::Sizing::RoleWidth(craft::ui::contract::LeastWidth::Points(76))).show(
+            webyt::ui::layout_components::Stack::new().sizing(webyt::ui::contract::Sizing::RoleWidth(webyt::ui::contract::LeastWidth::Points(76))).show(
                 ui,
                 |ui, _| {
                     Select::new(tl!("Signal scale"), Bind::bound(&mut scale), &entries)
-                        .sizing(craft::ui::contract::Sizing::FillWidth)
+                        .sizing(webyt::ui::contract::Sizing::FillWidth)
                         .automation_key("scopes.scale")
                         .show(ui);
                 },
@@ -461,7 +461,7 @@ pub struct ScopesView<'a> {
 
 /// The scopes `shown` of `sf` in `view`, counted on the scope worker in the view's slot. Until the counts of this
 /// frame and these settings land, the slot's last counts stay; with no frame the cells show they have no data.
-pub fn show_scopes(app: &FilmcraftApp, ui: &mut egui::Ui, view: ScopesView<'_>, shown: &[ScopeKind], sf: Option<&ScopeFrame>, st: &ScopesState) -> Response {
+pub fn show_scopes(app: &HopeCutApp, ui: &mut egui::Ui, view: ScopesView<'_>, shown: &[ScopeKind], sf: Option<&ScopeFrame>, st: &ScopesState) -> Response {
     let ScopesView { slot, key, outline } = view;
     // one slot per set of scopes shown, so a job for one set never replaces the last counts of another
     let wslot = format!("counts-{slot}-{:x}", hash_of(shown));
@@ -540,13 +540,13 @@ pub fn show_scopes(app: &FilmcraftApp, ui: &mut egui::Ui, view: ScopesView<'_>, 
 
 /// The HLS vectorscope's hue letters as production wrote them: two letters for yellow, cyan and magenta ("Yl", "Cy",
 /// "Mg"), the names its colour-bar targets carry.
-fn hue_words() -> craft::ui::runtime::env::WordsOverride {
-    use craft::i18n::{Word, WordRows};
+fn hue_words() -> webyt::ui::runtime::env::WordsOverride {
+    use webyt::i18n::{Word, WordRows};
     let rows = WordRows::new()
         .row(Word::keyed("scopes.hueYellow", "Y"), tl!("Yl"))
         .row(Word::keyed("scopes.hueCyan", "C"), tl!("Cy"))
         .row(Word::keyed("scopes.hueMagenta", "M"), tl!("Mg"));
-    craft::ui::runtime::env::WordsOverride::Overlay(rows)
+    webyt::ui::runtime::env::WordsOverride::Overlay(rows)
 }
 
 #[cfg(test)]

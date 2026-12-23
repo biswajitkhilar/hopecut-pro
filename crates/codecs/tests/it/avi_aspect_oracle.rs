@@ -24,8 +24,8 @@ fn ffprobe_sar(fp: &Path, file: &Path) -> (u32, u32) {
 
 #[test]
 fn avi_pixel_aspect_comes_from_the_video_properties_header() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
-    let fp = filmcraft_testkit::require_ffprobe!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
+    let fp = hopecut_pro_testkit::require_ffprobe!();
     let ntsc = "testsrc2=size=720x480:rate=30000/1001";
     let pal = "testsrc2=size=720x576:rate=25";
     let cases: [(&str, &str, &[&str], bool); 5] = [
@@ -43,7 +43,7 @@ fn avi_pixel_aspect_comes_from_the_video_properties_header() {
         let path = fixture(&ff, name, &args).unwrap_or_else(|| panic!("{name}: ffmpeg could not write it"));
         let want = ffprobe_sar(&fp, &path);
         assert_eq!(want == (1, 1), square, "{name}: ffprobe reads {want:?}");
-        let src = filmcraft_codecs::open_bytes(name, bytes(&path)).unwrap();
+        let src = hopecut_pro_codecs::open_bytes(name, bytes(&path)).unwrap();
         let video = src.info().video.as_ref().unwrap();
         println!("{name}: {} {}x{} par {:?}", video.codec, video.width, video.height, video.par);
         assert_eq!(video.par, want, "{name}");

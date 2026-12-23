@@ -2,39 +2,39 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft::behavior::IconId;
-use craft::platform::clipboard::Written;
-use craft::platform::diagnostics;
-use craft::platform::diagnostics::RuntimeDiagnostics;
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Politeness, Props as _, Show as _, ShowContainer as _, announce};
-use craft::ui::dialog::Prompt;
-use craft::ui::display::{Icon, Shade, Text};
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamResult};
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::commands::{ClipItem, ClipboardHandle};
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::text::SelectableText;
+use webyt::behavior::IconId;
+use webyt::platform::clipboard::Written;
+use webyt::platform::diagnostics;
+use webyt::platform::diagnostics::RuntimeDiagnostics;
+use webyt::ui::buttons::Button;
+use webyt::ui::contract::{Bind, Politeness, Props as _, Show as _, ShowContainer as _, announce};
+use webyt::ui::dialog::Prompt;
+use webyt::ui::display::{Icon, Shade, Text};
+use webyt::ui::layout_components::Row;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamResult};
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::runtime::commands::{ClipItem, ClipboardHandle};
+use webyt::ui::sections::{DialogRole, FooterButton};
+use webyt::ui::text::SelectableText;
 use serde_json::{Value, json};
 
 use super::command_forms::{self, Accepted, FormOwner};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 struct ReadOnly;
 
 impl FormOwner for ReadOnly {
-    fn accept(&mut self, _: &mut FilmcraftApp, _: &egui::Context, _: &ParamResult) -> Accepted {
+    fn accept(&mut self, _: &mut HopeCutApp, _: &egui::Context, _: &ParamResult) -> Accepted {
         Accepted::Close
     }
 }
 
-fn open_read_only(app: &mut FilmcraftApp, ctx: &egui::Context, command: &str, rows: Vec<Param>) {
+fn open_read_only(app: &mut HopeCutApp, ctx: &egui::Context, command: &str, rows: Vec<Param>) {
     let Some((title, key, ok)): Option<(&'static str, &'static str, &'static str)> = super::menu_dialogs::meta(command) else { return };
     show_report(app, ctx, title, key, ok, rows);
 }
 
-fn show_report(app: &mut FilmcraftApp, ctx: &egui::Context, title: &'static str, key: &'static str, ok: &'static str, rows: Vec<Param>) {
+fn show_report(app: &mut HopeCutApp, ctx: &egui::Context, title: &'static str, key: &'static str, ok: &'static str, rows: Vec<Param>) {
     let form = HostedParamDialog::new(ctx, key, DialogFields::new(), move |fields| {
         ParamDialog::new(key, title, rows.clone())
             .read_only(true)
@@ -52,7 +52,7 @@ fn string(value: &Value) -> String {
 }
 
 /// Report every skipped source and unused file in the same scrollable form as Properties.
-pub(crate) fn proxy_results(app: &mut FilmcraftApp, ctx: &egui::Context, total: usize, result: Result<Value, String>) {
+pub(crate) fn proxy_results(app: &mut HopeCutApp, ctx: &egui::Context, total: usize, result: Result<Value, String>) {
     let mut rows = Vec::new();
     let summary = match result {
         Ok(report) => {
@@ -84,7 +84,7 @@ pub(crate) fn proxy_results(app: &mut FilmcraftApp, ctx: &egui::Context, total: 
 }
 
 /// Open the Properties dialog for `info`.
-pub(crate) fn open_properties(app: &mut FilmcraftApp, ctx: &egui::Context, info: &Value) {
+pub(crate) fn open_properties(app: &mut HopeCutApp, ctx: &egui::Context, info: &Value) {
     let mut rows = Vec::new();
     for (index, file) in info.as_array().into_iter().flatten().enumerate() {
         rows.push(Param::section(string(&file["name"])));
@@ -115,7 +115,7 @@ pub(crate) fn open_properties(app: &mut FilmcraftApp, ctx: &egui::Context, info:
             );
             line("colour", string(&video["color"]), |value| tlf!("Colour: {value}", value));
             // Built from the configuration, so the base layer's name is translated as in the Info panel.
-            let dolby_vision = serde_json::from_value::<filmcraft_engine::dolby_vision::DolbyVisionSummary>(video["dolbyVision"].clone())
+            let dolby_vision = serde_json::from_value::<hopecut_pro_engine::dolby_vision::DolbyVisionSummary>(video["dolbyVision"].clone())
                 .map(|dv| dv.label(|base| crate::i18n::t(base).to_owned()))
                 .unwrap_or_default();
             line("dolbyVision", dolby_vision, |value| tlf!("Dolby Vision: {value}", value));
@@ -135,7 +135,7 @@ pub(crate) fn open_properties(app: &mut FilmcraftApp, ctx: &egui::Context, info:
 }
 
 /// Open the Source Settings dialog.
-pub(crate) fn open_source_settings(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn open_source_settings(app: &mut HopeCutApp, ctx: &egui::Context) {
     match app.session.execute("clip.sourceSettings", json!({})) {
         Ok(info) => open_read_only(
             app,
@@ -152,7 +152,7 @@ pub(crate) fn open_source_settings(app: &mut FilmcraftApp, ctx: &egui::Context) 
 
 /// Open the report dialog: production's plain report, the app's name, a line per check with its mark, then each list
 /// written out as one wrapped line, closed by its one Close button.
-pub(crate) fn open_report(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn open_report(app: &mut HopeCutApp, ctx: &egui::Context) {
     let report = super::menu_commands::system_report(app);
     let name = string(&report["app"]);
     // The app's name is the report's first plain line, in the body weight as the lines under it (production's).
@@ -249,7 +249,7 @@ impl Drop for Delivery {
 
 /// Collect an allowlisted snapshot on demand. Project data stays outside the copied report. The native part is read
 /// on a worker; with `collect_now` (a script or agent asked) it is also read here, and the whole report comes back.
-pub(crate) fn open_system_info(app: &mut FilmcraftApp, ctx: &egui::Context, collect_now: bool) -> Option<String> {
+pub(crate) fn open_system_info(app: &mut HopeCutApp, ctx: &egui::Context, collect_now: bool) -> Option<String> {
     let adapter = app.gpu.as_ref().filter(|gpu| !gpu.broken.load(std::sync::atomic::Ordering::Relaxed)).map(|gpu| gpu.render_state.adapter.get_info());
     let platform = if cfg!(target_arch = "wasm32") { "Web" } else { std::env::consts::OS };
     let head = format!("HopeCUT Pro {}", crate::os_window::display_version());
@@ -270,7 +270,7 @@ pub(crate) fn open_system_info(app: &mut FilmcraftApp, ctx: &egui::Context, coll
     #[cfg(not(target_arch = "wasm32"))]
     if diagnostics::available() {
         let delivery = Delivery { output: Arc::clone(&os), wake: ctx.clone(), fallback: fallback.clone(), block: None };
-        let spawned = std::thread::Builder::new().name("filmcraft-system-info".into()).spawn(move || {
+        let spawned = std::thread::Builder::new().name("hopecut-pro-system-info".into()).spawn(move || {
             let mut delivery = delivery;
             delivery.block = Some(os_block(&delivery.fallback));
         });
@@ -290,7 +290,7 @@ pub(crate) fn open_system_info(app: &mut FilmcraftApp, ctx: &egui::Context, coll
     report
 }
 
-pub(crate) fn show_system_info(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn show_system_info(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let Some(info) = app.system_info.as_mut() else { return };
     let os = info.os.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let text = os.map(|os| compose(&info.head, &os, &info.rest));
@@ -318,7 +318,7 @@ pub(crate) fn show_system_info(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
             }
         })
         .answers([FooterButton::new(tl!("Close"), DialogRole::Cancel).key("close")]);
-    let shown = craft::ui::runtime::env::with_env(ui, super::dialogs::small_window, |ui| prompt.show(ui));
+    let shown = webyt::ui::runtime::env::with_env(ui, super::dialogs::small_window, |ui| prompt.show(ui));
     if shown.picked.is_some() || shown.closed.is_some() || !open {
         app.system_info = None;
         return;

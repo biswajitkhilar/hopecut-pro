@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Build, sign and package HopeCut Pro for Windows.
+  Build, sign and package HopeCUT Pro for Windows.
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
@@ -39,7 +39,7 @@ function Invoke-Native([string] $What, [scriptblock] $Block) {
 }
 
 # The version lives in one place: [workspace.package] version in the root Cargo.toml.
-$Version = $env:FILMCRAFT_VERSION
+$Version = $env:HOPECUT_PRO_VERSION
 if (-not $Version) {
   $inPkg = $false
   foreach ($line in Get-Content (Join-Path $Root 'Cargo.toml')) {
@@ -58,11 +58,11 @@ New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 
 # Nightly requires the prepared commit and original run date explicitly; nightly.ps1 checks both.
 if (-not $Nightly) {
-  if (-not $env:FILMCRAFT_BUILD_SHA) { $env:FILMCRAFT_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
-  if (-not $env:FILMCRAFT_BUILD_DATE) { $env:FILMCRAFT_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
+  if (-not $env:HOPECUT_PRO_BUILD_SHA) { $env:HOPECUT_PRO_BUILD_SHA = (git -C $Root rev-parse HEAD 2>$null) }
+  if (-not $env:HOPECUT_PRO_BUILD_DATE) { $env:HOPECUT_PRO_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
 }
 
-Write-Output "HopeCut Pro $Version for Windows $Arch ($Target)"
+Write-Output "HopeCUT Pro $Version for Windows $Arch ($Target)"
 
 if ($Nightly) {
   & (Join-Path $PSScriptRoot 'nightly.ps1') -Arch $Arch -Version $Version -Target $Target -TargetDir $TargetDir -Dist $Dist -SkipBuild:$SkipBuild -BuildOnly:$BuildOnly
@@ -70,7 +70,7 @@ if ($Nightly) {
 }
 if (-not $SkipBuild) {
   # A stable package is never built from a nightly channel leftover in the environment.
-  $env:FILMCRAFT_BUILD_CHANNEL = 'stable'
+  $env:HOPECUT_PRO_BUILD_CHANNEL = 'stable'
 }
 
 if (-not $SkipBuild) {
@@ -79,11 +79,11 @@ if (-not $SkipBuild) {
   $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
   [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
-  $env:FILMCRAFT_REQUIRE_WINRES = '1'
+  $env:HOPECUT_PRO_REQUIRE_WINRES = '1'
   # Official packages include Kokoro natural voices (downloaded on first use). #2318 #3773
   # Rotoscope (SAM 2.1 Large) is also built in; its model is downloaded on first use and
   # its runtime DLLs are staged below from NuGet. Requires the `roto` app feature.
-  Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p hopecut-pro -p filmcraft-cli --features hopecut-pro/neural-voices,hopecut-pro/roto --target $Target }
+  Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p hopecut-pro -p hopecut-pro-cli --features hopecut-pro/neural-voices,hopecut-pro/roto --target $Target }
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
@@ -98,13 +98,13 @@ function Get-PeHeader([string] $Path) {
   return @{ Machine = [BitConverter]::ToUInt16($bytes, $pe + 4); Subsystem = [BitConverter]::ToUInt16($bytes, $pe + 0x5C) }
 }
 $Machine = switch ($Arch) { 'x64' { 0x8664 } 'x86' { 0x14C } 'arm64' { 0xAA64 } }
-foreach ($check in @(@('hopecut-pro.exe', 2), @('filmcraft-cli.exe', 3))) {
+foreach ($check in @(@('hopecut-pro.exe', 2), @('hopecut-pro-cli.exe', 3))) {
   $h = Get-PeHeader (Join-Path $Bin $check[0])
   if ($h.Machine -ne $Machine) { throw "$($check[0]) is for machine 0x$('{0:X}' -f $h.Machine), expected 0x$('{0:X}' -f $Machine) ($Arch)" }
   if ($h.Subsystem -ne $check[1]) { throw "$($check[0]) has PE subsystem $($h.Subsystem), expected $($check[1])" }
   Write-Output "ok $($check[0]): $Arch, PE subsystem $($h.Subsystem)"
 }
-if ((Get-Item -LiteralPath (Join-Path $Bin 'hopecut-pro.exe')).VersionInfo.ProductName -eq 'HopeCut Pro Nightly') {
+if ((Get-Item -LiteralPath (Join-Path $Bin 'hopecut-pro.exe')).VersionInfo.ProductName -eq 'HopeCUT Pro Nightly') {
   throw 'a nightly executable cannot be packaged as stable'
 }
 $Stage = Join-Path $TargetDir "windows-package\$Arch"
@@ -115,7 +115,7 @@ Copy-Item -LiteralPath (Join-Path $Root 'NOTICE') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Root 'LICENSE-MIT') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Root 'LICENSE-APACHE') -Destination $Stage
 Copy-Item -LiteralPath (Join-Path $Bin 'hopecut-pro.exe') -Destination $Stage
-Copy-Item -LiteralPath (Join-Path $Bin 'filmcraft-cli.exe') -Destination (Join-Path $Stage 'hopecut-pro-cli.exe')
+Copy-Item -LiteralPath (Join-Path $Bin 'hopecut-pro-cli.exe') -Destination (Join-Path $Stage 'hopecut-pro-cli.exe')
 
 # ---- Rotoscope runtime (ONNX Runtime + DirectML) ------------------------------------------------
 # The Rotoscope feature (SAM 2.1 Large) loads onnxruntime.dll at run time from next to the exe.
@@ -158,7 +158,7 @@ function Get-RotoNuGet([string] $Id, [string] $Version, [string] $Sha256, [strin
 }
 Get-RotoNuGet 'Microsoft.ML.OnnxRuntime.DirectML' $OrtDmlVersion $OrtDmlSha256 @("runtimes\$RotoRuntimeDir\native\onnxruntime.dll", "runtimes\$RotoRuntimeDir\native\onnxruntime_providers_shared.dll") $Stage
 Get-RotoNuGet 'Microsoft.AI.DirectML' $DmlVersion $DmlSha256 @("bin\$DmlBinDir\DirectML.dll") $Stage
-# Licences for the staged runtime files (the MSI picks them up from $Stage via filmcraft.wxs).
+# Licences for the staged runtime files (the MSI picks them up from $Stage via hopecut-pro.wxs).
 foreach ($lic in 'LICENSE-SAM2.txt', 'LICENSE-ONNXRUNTIME.txt', 'LICENSE-DIRECTML.txt') {
   $p = Join-Path $Root $lic
   if (-not (Test-Path -LiteralPath $p)) { throw "missing $lic in the repo root - Rotoscope licences must ship with the runtime DLLs" }
@@ -179,11 +179,11 @@ if ($RequireSigning) {
 # The portable ZIP already carries these notices; stage the complete files before MSI creation too.
 $Docs = Join-Path $Stage 'font-licences'
 New-Item -ItemType Directory -Force -Path $Docs | Out-Null
-$HasCraftFontLicences = 0
+$HasWebYTFontLicences = 0
 if ($env:CRAFT_FONTS_DIR) {
   foreach ($ofl in Get-ChildItem -Path (Join-Path $env:CRAFT_FONTS_DIR 'fonts\*\OFL.txt') -File -ErrorAction SilentlyContinue) {
     Copy-Item -LiteralPath $ofl.FullName -Destination (Join-Path $Docs "OFL-$($ofl.Directory.Name).txt")
-    $HasCraftFontLicences = 1
+    $HasWebYTFontLicences = 1
   }
 }
 # ---- end font notices for the MSI --------------------------------------------------------------
@@ -192,9 +192,9 @@ if ($env:CRAFT_FONTS_DIR) {
 $Msi = Join-Path $Dist "hopecut-pro-$Version-windows-$Arch.msi"
 Invoke-Native 'WiX UI extension' { wix extension add -g WixToolset.UI.wixext/5.0.2 }
 Invoke-Native 'wix build' {
-  wix build (Join-Path $PSScriptRoot 'filmcraft.wxs') -arch $Arch -ext WixToolset.UI.wixext `
+  wix build (Join-Path $PSScriptRoot 'hopecut-pro.wxs') -arch $Arch -ext WixToolset.UI.wixext `
     -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\hopecut-pro.ico')" `
-    -d "DocsDir=$Docs" -d "HasCraftFontLicences=$HasCraftFontLicences" -d "HasRotoRuntime=$HasRotoRuntime" `
+    -d "DocsDir=$Docs" -d "HasWebYTFontLicences=$HasWebYTFontLicences" -d "HasRotoRuntime=$HasRotoRuntime" `
     -o $Msi
 }
 # Check the compiled scope, path and registration contract before signing.
@@ -220,9 +220,9 @@ if ($HasRotoRuntime -eq 1) {
   Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-ONNXRUNTIME.txt') -Destination $Portable
   Copy-Item -LiteralPath (Join-Path $Stage 'LICENSE-DIRECTML.txt') -Destination $Portable
 }
-# The marker that makes HopeCut Pro keep its data in .\data next to the exe instead of %APPDATA%.
+# The marker that makes HopeCUT Pro keep its data in .\data next to the exe instead of %APPDATA%.
 Set-Content -Encoding ascii -Path (Join-Path $Portable 'portable.txt') -Value @(
-  'HopeCut Pro portable: preferences, presets, logs and crash recovery are kept in the data folder',
+  'HopeCUT Pro portable: preferences, presets, logs and crash recovery are kept in the data folder',
   'next to hopecut-pro.exe. Delete this file to use the per-user application data folder instead.'
 )
 foreach ($f in 'README.md', 'LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE', 'LICENSE-SAM2.txt', 'LICENSE-ONNXRUNTIME.txt', 'NOTICE') {

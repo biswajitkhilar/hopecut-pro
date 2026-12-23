@@ -6,9 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, build, builder, driver, start};
-use filmcraft_engine::Session;
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::graphics_notice::GraphicsNotice;
+use hopecut_pro_engine::Session;
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::graphics_notice::GraphicsNotice;
 use serde_json::json;
 
 driver!(Driver);
@@ -16,7 +16,7 @@ driver!(Driver);
 impl Driver {
     fn new(notice: Option<GraphicsNotice>) -> Self {
         let (tx, rx) = channel();
-        let mut app = FilmcraftApp::new(Session::default(), &egui::Context::default()).with_control(rx);
+        let mut app = HopeCutApp::new(Session::default(), &egui::Context::default()).with_control(rx);
         app.graphics_notice = notice;
         let harness = build(builder(), app);
         start(Driver { harness, tx })
@@ -87,7 +87,7 @@ fn the_reset_button_saves_the_default_mode_once_and_close_hides_the_notice() {
 /// and its button then read in the new language.
 #[test]
 fn the_notice_follows_the_interface_language() {
-    use filmcraft_ui_egui::i18n::{I18N, code_lang, fmt};
+    use hopecut_pro_ui_egui::i18n::{I18N, code_lang, fmt};
     let notice = GraphicsNotice::new("software rendering".to_string(), Arc::new(|| Ok(())));
     let mut d = Driver::new(Some(notice));
     let english = d.label("graphics.notice.reset");
@@ -117,8 +117,8 @@ fn a_reset_that_cannot_be_saved_says_why_and_keeps_the_button() {
 /// Graphics comes back once a card leaves, and the repost drops none of the others.
 #[test]
 fn a_dropped_notice_comes_back_when_there_is_room() {
-    use craft::ui::runtime::env::WindowKey;
-    use craft::ui::runtime::toast::{self, Toast};
+    use webyt::ui::runtime::env::WindowKey;
+    use webyt::ui::runtime::toast::{self, Toast};
     let notice = GraphicsNotice::new("software rendering".to_string(), Arc::new(|| Ok(())));
     let mut d = Driver::new(Some(notice));
     assert!(d.ids().iter().any(|i| i == "graphics.notice.reset"));

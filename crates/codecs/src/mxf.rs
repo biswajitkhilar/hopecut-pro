@@ -1,4 +1,4 @@
-//! MXF media source (`craft_media::mxf` demux, GOP-aware video via [`crate::gop`]).
+//! MXF media source (`webyt_media::mxf` demux, GOP-aware video via [`crate::gop`]).
 //!
 //! - Video: H.264 / AVC-Intra (Annex B byte stream, our decoder), MPEG-2 (D-10 / IMX, XDCAM HD /
 //!   HD422; our decoder), VC-3 (DNxHD/DNxHR) and ProRes through the decoder factories. Other
@@ -10,31 +10,31 @@
 //!   is presented as one multichannel stream, sample-exact.
 //! - Start timecode: the material package's timecode track.
 //! - CinemaDNG (CinemaDNG Image Data Format Specification §7: one frame-wrapped DNG dataset per
-//!   edit unit): each picture is developed on its own by `filmcraft-dng` (through
-//!   `filmcraft_media::still::dng`, as DNG stills and CinemaDNG folders are) into scene-linear
+//!   edit unit): each picture is developed on its own by `hopecut-pro-dng` (through
+//!   `hopecut_pro_media::still::dng`, as DNG stills and CinemaDNG folders are) into scene-linear
 //!   Rec. 709 float frames; size and pixel format come from the first DNG, not the descriptor.
 
 use std::sync::Arc;
 
-use craft_media::mxf::{Codec, MxfFile, Timecode, TrackKind};
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_isobmff::{FourCc, SampleEntry};
-use filmcraft_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
-use filmcraft_time::{FrameRate, Tick};
+use webyt_media::mxf::{Codec, MxfFile, Timecode, TrackKind};
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_isobmff::{FourCc, SampleEntry};
+use hopecut_pro_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
+use hopecut_pro_time::{FrameRate, Tick};
 
 use crate::gop::{GopCache, VideoSamples};
 use crate::video::VideoDecoder;
 use crate::{CodecError, make_video_decoder};
 
 pub fn sniff(head: &[u8]) -> bool {
-    craft_media::mxf::sniff(head)
+    webyt_media::mxf::sniff(head)
 }
 
 /// CinemaDNG pictures of an MXF file.
 struct DngPictures {
     /// Developed pictures by (stored index, reduced-resolution level).
-    cache: filmcraft_media::FrameCache<(usize, u8)>,
-    settings: filmcraft_media::raw::RawSettings,
+    cache: hopecut_pro_media::FrameCache<(usize, u8)>,
+    settings: hopecut_pro_media::raw::RawSettings,
     /// The first picture's as-shot white balance (temperature, tint).
     as_shot: Option<(f64, f64)>,
 }
@@ -71,9 +71,9 @@ pub struct MxfSource {
 ///
 /// `heads` is consumed one access unit at a time, so a long stream need not hold every head at once.
 pub fn avc_presentation_order<H: AsRef<[u8]>>(heads: impl IntoIterator<Item = H>) -> Option<Vec<i64>> {
-    use craft_video::h264::decode::params::{Pps, Sps};
-    use craft_video::h264::decode::slice::{NalHeader, SliceHeader};
-    use filmcraft_bitstream::{annexb_nals, unescape_rbsp};
+    use webyt_video::h264::decode::params::{Pps, Sps};
+    use webyt_video::h264::decode::slice::{NalHeader, SliceHeader};
+    use hopecut_pro_bitstream::{annexb_nals, unescape_rbsp};
     let mut spss: Vec<Option<Sps>> = vec![None; 32];
     let mut ppss: Vec<Option<Pps>> = vec![None; 256];
     let (mut prev_msb, mut prev_lsb) = (0i64, 0i64);
@@ -104,11 +104,11 @@ pub fn avc_presentation_order<H: AsRef<[u8]>>(heads: impl IntoIterator<Item = H>
                 1 | 5 => {
                     let mut sps_of = None;
                     let (sh, _, _) = SliceHeader::parse(&rbsp, hdr, |id| {
-                        let pps = ppss.get(id as usize).and_then(Option::as_ref).ok_or(craft_video::h264::decode::Error::MissingParameterSet("PPS".into()))?;
+                        let pps = ppss.get(id as usize).and_then(Option::as_ref).ok_or(webyt_video::h264::decode::Error::MissingParameterSet("PPS".into()))?;
                         let sps = spss
                             .get(pps.sps_id as usize)
                             .and_then(Option::as_ref)
-                            .ok_or(craft_video::h264::decode::Error::MissingParameterSet("SPS".into()))?;
+                            .ok_or(webyt_video::h264::decode::Error::MissingParameterSet("SPS".into()))?;
                         sps_of = Some(sps);
                         Ok((pps, sps))
                     })
@@ -210,9 +210,9 @@ fn start_frames(tc: &Timecode, rate: FrameRate) -> i64 {
 
 /// [`avc_presentation_order`] over the first `cap` bytes of every picture, read lazily one at a
 /// time. A failed read is an error; `Ok(None)` means only that a slice header was unreadable.
-fn avc_order_from_samples(r: &dyn filmcraft_media::ByteReader, samples: &[craft_media::mxf::Sample], cap: usize) -> crate::Result<Option<Vec<i64>>> {
+fn avc_order_from_samples(r: &dyn hopecut_pro_media::ByteReader, samples: &[webyt_media::mxf::Sample], cap: usize) -> crate::Result<Option<Vec<i64>>> {
     let mut failed = None;
-    let heads = samples.iter().map_while(|s| match filmcraft_media::reader::read_range(r, s.offset, (s.size as usize).min(cap)) {
+    let heads = samples.iter().map_while(|s| match hopecut_pro_media::reader::read_range(r, s.offset, (s.size as usize).min(cap)) {
         Ok(h) => Some(h),
         Err(e) => {
             failed = Some(CodecError::Container(format!("MXF: reading the picture at offset {}: {e}", s.offset)));
@@ -242,10 +242,10 @@ fn bitstream_color(
     file: &MxfFile,
     bytes: &crate::Src,
     track: usize,
-    mpeg: Option<&craft_video::mpeg2::SequenceInfo>,
+    mpeg: Option<&webyt_video::mpeg2::SequenceInfo>,
 ) -> Option<(crate::stream_color::ColorCodes, bool)> {
     use crate::stream_color::ColorCodes;
-    use craft_video::dnx::ColorVolume;
+    use webyt_video::dnx::ColorVolume;
     let codec = &file.tracks.get(track)?.codec;
     // the ProRes header parser wants the whole frame, and an AVC SPS can follow long SEI
     let first = || file.read_sample(bytes, track, 0).ok();
@@ -255,11 +255,11 @@ fn bitstream_color(
             ColorCodes { primaries, transfer, matrix, full_range: None }
         }
         Codec::ProRes { .. } => {
-            let c = craft_video::prores::probe(&first()?).ok()?.color;
+            let c = webyt_video::prores::probe(&first()?).ok()?.color;
             ColorCodes { primaries: c.primaries, transfer: c.transfer, matrix: c.matrix, full_range: None }
         }
         Codec::Vc3 => {
-            let h = craft_video::dnx::probe(&first()?).ok()?;
+            let h = webyt_video::dnx::probe(&first()?).ok()?;
             let rgb = h.rgb_planes();
             let codes = match h.color_volume {
                 ColorVolume::Bt2020Ncl => ColorCodes { primaries: 9, transfer: UNSPECIFIED, matrix: 9, full_range: None },
@@ -279,11 +279,11 @@ fn bitstream_color(
 /// comes from the first picture's own description (`picture`, see [`bitstream_color`]), and the
 /// rest defaults by frame size. The flag says whether anything in the file describes it.
 fn picture_color(
-    p: &craft_media::mxf::PictureInfo,
+    p: &webyt_media::mxf::PictureInfo,
     picture: Option<(crate::stream_color::ColorCodes, bool)>,
     w: u32,
     h: u32,
-) -> (filmcraft_color::ColorInfo, filmcraft_color::ColorAssumed, bool) {
+) -> (hopecut_pro_color::ColorInfo, hopecut_pro_color::ColorAssumed, bool) {
     let (primaries, transfer, matrix) = p.color_codes();
     let rgb_matrix = picture.is_some_and(|(_, fixed)| fixed);
     let stream = picture.map(|(codes, _)| codes);
@@ -313,8 +313,8 @@ type DngProbe = Result<(u32, u32, String, Option<(f64, f64)>), MediaError>;
 /// descriptor describes the decoded picture, but nothing checks it does).
 fn probe_cinema_dng(file: &MxfFile, bytes: &crate::Src, track: usize, name: &str) -> DngProbe {
     let s = file.read_sample(bytes, track, 0).map_err(|e| MediaError::Decode(e.to_string()))?;
-    let (w, h, pf, _) = filmcraft_media::still::dng::probe(name, &s)?;
-    Ok((w, h, pf, filmcraft_media::still::dng::as_shot(&s)))
+    let (w, h, pf, _) = hopecut_pro_media::still::dng::probe(name, &s)?;
+    Ok((w, h, pf, hopecut_pro_media::still::dng::as_shot(&s)))
 }
 
 /// CinemaDNG: the codec name for the probe result, setting up the developed-picture cache, or
@@ -322,8 +322,8 @@ fn probe_cinema_dng(file: &MxfFile, bytes: &crate::Src, track: usize, name: &str
 fn cinema_dng_codec(probe: Option<&DngProbe>, dng: &mut Option<DngPictures>, unsupported: &mut Option<String>) -> String {
     match probe {
         Some(Ok((_, _, _, as_shot))) => {
-            *dng = Some(DngPictures { cache: filmcraft_media::FrameCache::new(256 << 20), settings: Default::default(), as_shot: *as_shot });
-            filmcraft_media::still::dng::MXF_CODEC.into()
+            *dng = Some(DngPictures { cache: hopecut_pro_media::FrameCache::new(256 << 20), settings: Default::default(), as_shot: *as_shot });
+            hopecut_pro_media::still::dng::MXF_CODEC.into()
         }
         Some(Err(e)) => {
             *unsupported = Some(format!("CinemaDNG in MXF: {e}"));
@@ -335,14 +335,14 @@ fn cinema_dng_codec(probe: Option<&DngProbe>, dng: &mut Option<DngPictures>, uns
 
 impl MxfSource {
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
-        Self::open_reader(name, Arc::new(filmcraft_media::reader::MemReader(bytes)))
+        Self::open_reader(name, Arc::new(hopecut_pro_media::reader::MemReader(bytes)))
     }
 
     /// Open from a random-access reader: only the KLV headers, metadata and index are read now.
-    pub fn open_reader(name: &str, reader: filmcraft_media::SharedReader) -> crate::Result<Self> {
+    pub fn open_reader(name: &str, reader: hopecut_pro_media::SharedReader) -> crate::Result<Self> {
         let bytes = crate::Src(reader);
-        let file = craft_media::mxf::open(&bytes).map_err(|e| match e {
-            craft_media::mxf::Error::Unsupported(s) => CodecError::Unsupported(format!("MXF: {s}")),
+        let file = webyt_media::mxf::open(&bytes).map_err(|e| match e {
+            webyt_media::mxf::Error::Unsupported(s) => CodecError::Unsupported(format!("MXF: {s}")),
             other => CodecError::Container(other.to_string()),
         })?;
         for w in &file.warnings {
@@ -353,7 +353,7 @@ impl MxfSource {
             .tracks
             .iter()
             .enumerate()
-            .filter(|(_, t)| t.kind == TrackKind::Sound && !t.chunks.is_empty() && t.sound_format != craft_media::mxf::SoundFormat::Other)
+            .filter(|(_, t)| t.kind == TrackKind::Sound && !t.chunks.is_empty() && t.sound_format != webyt_media::mxf::SoundFormat::Other)
             .map(|(i, _)| i)
             .collect();
         if vtrack.is_none() && atracks.is_empty() {
@@ -399,7 +399,7 @@ impl MxfSource {
             let mpeg = (t.codec == Codec::Mpeg2)
                 .then(|| file.read_sample(&bytes, vi, 0).ok())
                 .flatten()
-                .and_then(|s| Some((craft_video::mpeg2::probe(&s)?, craft_video::mpeg2::scan_access_unit(&s), crate::video::mpeg2_sequence_header(&s)?)));
+                .and_then(|s| Some((webyt_video::mpeg2::probe(&s)?, webyt_video::mpeg2::scan_access_unit(&s), crate::video::mpeg2_sequence_header(&s)?)));
             let dng_probe = (t.codec == Codec::CinemaDng).then(|| probe_cinema_dng(&file, &bytes, vi, name));
             let (w, h) = match (&mpeg, &dng_probe) {
                 (Some((info, _, _)), _) => (info.width, info.height),
@@ -418,15 +418,15 @@ impl MxfSource {
                 Codec::Vc3 => file
                     .read_sample(&bytes, vi, 0)
                     .ok()
-                    .and_then(|f| craft_video::dnx::probe(&f).ok())
-                    .map(|h| craft_video::dnx::cid_name(h.cid))
+                    .and_then(|f| webyt_video::dnx::probe(&f).ok())
+                    .map(|h| webyt_video::dnx::cid_name(h.cid))
                     .unwrap_or_else(|| "DNxHD/DNxHR".into()),
                 Codec::ProRes { profile } => prores_name(profile).into(),
                 c @ Codec::Avc { .. } => c.name().into(),
                 Codec::Mpeg2 if mpeg.is_some() => mpeg.as_ref().map(|m| m.0.codec_name()).unwrap_or_default(),
                 Codec::CinemaDng => cinema_dng_codec(dng_probe.as_ref(), &mut dng, &mut unsupported),
                 other => {
-                    let why = format!("{} video in MXF (FilmCraft has no {} decoder)", other.name(), other.name());
+                    let why = format!("{} video in MXF (HopeCUT Pro has no {} decoder)", other.name(), other.name());
                     unsupported = Some(why);
                     format!("{} (unsupported)", other.name())
                 }
@@ -443,9 +443,9 @@ impl MxfSource {
                     let pce = pce.as_ref()?;
                     let _ = ph;
                     (!pce.progressive_frame).then_some(if pce.picture_structure == 2 || (pce.picture_structure == 3 && !pce.top_field_first) {
-                        craft_video::mpeg2::FieldOrder::BottomFirst
+                        webyt_video::mpeg2::FieldOrder::BottomFirst
                     } else {
-                        craft_video::mpeg2::FieldOrder::TopFirst
+                        webyt_video::mpeg2::FieldOrder::TopFirst
                     })
                 });
                 pixel_format = crate::video::mpeg2_pixel_format(info, fo);
@@ -454,7 +454,7 @@ impl MxfSource {
             // CinemaDNG (developed: `dng` is set exactly when the probe succeeded)
             let (color, assumed) = if let Some(Ok((_, _, pf, _))) = &dng_probe {
                 pixel_format = pf.clone();
-                (filmcraft_media::still::dng::LINEAR_709, filmcraft_color::ColorAssumed::ALL)
+                (hopecut_pro_media::still::dng::LINEAR_709, hopecut_pro_color::ColorAssumed::ALL)
             } else {
                 let picture = bitstream_color(&file, &bytes, vi, mpeg.as_ref().map(|m| &m.0));
                 let (color, assumed, described) = picture_color(&p, picture, w, h);
@@ -503,14 +503,14 @@ impl MxfSource {
                 aframes = aframes.min(presented);
                 let next =
                     channels.checked_add(si.channels.max(1)).ok_or_else(|| CodecError::Unsupported("MXF: combined audio channel count overflows".into()))?;
-                if next > filmcraft_media::MAX_AUDIO_CHANNELS {
-                    return Err(CodecError::Unsupported(format!("MXF: combined audio exceeds {} channels", filmcraft_media::MAX_AUDIO_CHANNELS)));
+                if next > hopecut_pro_media::MAX_AUDIO_CHANNELS {
+                    return Err(CodecError::Unsupported(format!("MXF: combined audio exceeds {} channels", hopecut_pro_media::MAX_AUDIO_CHANNELS)));
                 }
                 channels = next;
                 combined.push((ai, first));
             }
             let sr = if rate.is_valid() { (rate.num as f64 / rate.den as f64).round() as u32 } else { 48_000 };
-            if let Ok((sr, channels)) = filmcraft_media::bounded_audio_dimensions(sr, channels) {
+            if let Ok((sr, channels)) = hopecut_pro_media::bounded_audio_dimensions(sr, channels) {
                 audio = Some(AudioStreamInfo { sample_rate: sr, channels, codec: file.tracks[a0].codec.name().into(), bits_per_sample: Some(si0.bits) });
             }
         }
@@ -560,7 +560,7 @@ impl MxfSource {
             return Ok(f);
         }
         let bytes = self.file.read_sample(&self.bytes, track, stored).map_err(|e| MediaError::Decode(e.to_string()))?;
-        let frame = Arc::new(filmcraft_media::still::dng::decode_with(&self.info.name, &bytes, &dng.settings, level)?.frame);
+        let frame = Arc::new(hopecut_pro_media::still::dng::decode_with(&self.info.name, &bytes, &dng.settings, level)?.frame);
         dng.cache.insert((stored, level), frame.clone());
         Ok(frame)
     }
@@ -645,9 +645,9 @@ impl MediaSource for MxfSource {
         let rate = self.info.frame_rate();
         let f = rate.frame_at(req.time.max(Tick::ZERO)).clamp(0, self.vcount - 1);
         if let Some(dng) = &self.dng {
-            return self.dng_frame(ti, dng, self.vfirst + f, filmcraft_media::raw::scale_level(req.scale));
+            return self.dng_frame(ti, dng, self.vfirst + f, hopecut_pro_media::raw::scale_level(req.scale));
         }
-        let late = filmcraft_media::cancel::catch_up().map(|m| self.vfirst + rate.frame_at(req.time - m));
+        let late = hopecut_pro_media::cancel::catch_up().map(|m| self.vfirst + rate.frame_at(req.time - m));
         let frame = self.video.frame_late(&MxfVideo { src: self, track: ti }, self.vfirst + f, late)?;
         Ok(frame)
     }
@@ -657,11 +657,11 @@ impl MediaSource for MxfSource {
         let src_rate = ainfo.sample_rate;
         let ch = ainfo.channels.max(1) as usize;
         let exact = src_rate == sample_rate;
-        let source_frames = if exact { frames } else { filmcraft_media::resample_source_frames(frames, src_rate, sample_rate)? };
+        let source_frames = if exact { frames } else { hopecut_pro_media::resample_source_frames(frames, src_rate, sample_rate)? };
         let need =
             if exact { source_frames } else { source_frames.checked_add(2).ok_or_else(|| MediaError::Decode("audio source window overflows".into()))? };
-        filmcraft_media::validate_audio_buffer_shape(ch, need)?;
-        filmcraft_media::validate_audio_buffer_shape(ch, frames)?;
+        hopecut_pro_media::validate_audio_buffer_shape(ch, need)?;
+        hopecut_pro_media::validate_audio_buffer_shape(ch, frames)?;
         let mut out = AudioBuffer::silence(sample_rate, ch, frames);
         let ratio = src_rate as f64 / sample_rate as f64;
         let s0 = if exact { start } else { (start as f64 * ratio).floor() as i64 };
@@ -687,15 +687,15 @@ impl MediaSource for MxfSource {
             out.channels = src;
             return Ok(out);
         }
-        filmcraft_media::resample_window_into(&src, s0, src_rate, start, sample_rate, &mut out.channels);
+        hopecut_pro_media::resample_window_into(&src, s0, src_rate, start, sample_rate, &mut out.channels);
         Ok(out)
     }
 
-    fn raw_info(&self) -> Option<filmcraft_media::raw::RawInfo> {
-        self.dng.as_ref().map(|d| filmcraft_media::raw::RawInfo { as_shot: d.as_shot, settings: d.settings })
+    fn raw_info(&self) -> Option<hopecut_pro_media::raw::RawInfo> {
+        self.dng.as_ref().map(|d| hopecut_pro_media::raw::RawInfo { as_shot: d.as_shot, settings: d.settings })
     }
 
-    fn with_raw_settings(&self, settings: &filmcraft_media::raw::RawSettings) -> Option<SharedSource> {
+    fn with_raw_settings(&self, settings: &hopecut_pro_media::raw::RawSettings) -> Option<SharedSource> {
         self.dng.as_ref()?;
         // a fresh source over the same reader (the index and metadata are read again)
         let mut s = match MxfSource::open_reader(&self.info.name, self.bytes.0.clone()) {
@@ -724,8 +724,8 @@ pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, Media
     Some(MxfSource::open(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
 }
 
-/// [`filmcraft_media::ReaderOpener`] for MXF.
-pub fn reader_opener(name: &str, head: &[u8], reader: &filmcraft_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
+/// [`hopecut_pro_media::ReaderOpener`] for MXF.
+pub fn reader_opener(name: &str, head: &[u8], reader: &hopecut_pro_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
     if !sniff(head) {
         return None;
     }
@@ -778,20 +778,20 @@ mod tests {
     }
 
     /// One ProRes 422 frame whose header says BT.2020 HLG.
-    fn prores_hlg() -> (craft_media::mxf::PictureCoding, Vec<u8>) {
-        use craft_video::prores::{ChromaFormat, ColorInfo, Encoder, EncoderConfig, Frame, Profile};
+    fn prores_hlg() -> (webyt_media::mxf::PictureCoding, Vec<u8>) {
+        use webyt_video::prores::{ChromaFormat, ColorInfo, Encoder, EncoderConfig, Frame, Profile};
         let hlg = ColorInfo { primaries: 9, transfer: 18, matrix: 9 };
         let mut frame = Frame::new(512, 256, ChromaFormat::Yuv422, 10, false).unwrap();
         frame.color = hlg;
         noise([&mut frame.y, &mut frame.cb, &mut frame.cr]);
         let data =
             Encoder::with_config(EncoderConfig { color: hlg, threads: false, ..EncoderConfig::new(Profile::Standard, 512, 256) }).encode(&frame).unwrap();
-        (craft_media::mxf::PictureCoding::ProRes { profile: 3 }, data)
+        (webyt_media::mxf::PictureCoding::ProRes { profile: 3 }, data)
     }
 
     /// One H.264 IDR picture whose SPS says BT.2020 HLG, behind 8 KiB of SEI.
-    fn avc_hlg_after_long_sei() -> (craft_media::mxf::PictureCoding, Vec<u8>) {
-        use craft_video::h264::{ColorConfig, Encoder, EncoderConfig, YuvFrame};
+    fn avc_hlg_after_long_sei() -> (webyt_media::mxf::PictureCoding, Vec<u8>) {
+        use webyt_video::h264::{ColorConfig, Encoder, EncoderConfig, YuvFrame};
         let cfg = EncoderConfig {
             color: ColorConfig { primaries: 9, transfer: 18, matrix: 9, full_range: false },
             intra_only: true,
@@ -812,27 +812,27 @@ mod tests {
         sei.extend(std::iter::repeat_n(0x55, size));
         sei.push(0x80);
         sei.extend(&packets[0].data);
-        (craft_media::mxf::PictureCoding::Avc { profile_idc: 100, intra: true }, sei)
+        (webyt_media::mxf::PictureCoding::Avc { profile_idc: 100, intra: true }, sei)
     }
 
     /// One RGB DNxHR 444 frame with the default BT.709 colour volume.
-    fn dnxhr_rgb_709() -> (craft_media::mxf::PictureCoding, Vec<u8>) {
-        use craft_video::dnx::{ChromaFormat, Encoder, Frame, Profile};
+    fn dnxhr_rgb_709() -> (webyt_media::mxf::PictureCoding, Vec<u8>) {
+        use webyt_video::dnx::{ChromaFormat, Encoder, Frame, Profile};
         let mut frame = Frame::new(256, 128, ChromaFormat::Yuv444, 10, false);
         frame.rgb = true;
         noise([&mut frame.y, &mut frame.cb, &mut frame.cr]);
         let data = Encoder::new(Profile::R444, 256, 128).unwrap().encode(&frame).unwrap();
-        (craft_media::mxf::PictureCoding::Vc3 { cid: 1270 }, data)
+        (webyt_media::mxf::PictureCoding::Vc3 { cid: 1270 }, data)
     }
 
     /// A one-picture MXF of `essence` with the descriptor labels `color` writes, and those of
     /// `drop` (local tags) renamed to a tag no reader knows.
-    fn mxf_of((coding, data): (craft_media::mxf::PictureCoding, Vec<u8>), color: craft_media::mxf::ColorSpace, drop: &[u16]) -> Vec<u8> {
-        use craft_media::mxf::{FrameInfo, MxfWriter, PackageIds, Pattern, PictureDesc, Rational, WriterConfig};
+    fn mxf_of((coding, data): (webyt_media::mxf::PictureCoding, Vec<u8>), color: webyt_media::mxf::ColorSpace, drop: &[u16]) -> Vec<u8> {
+        use webyt_media::mxf::{FrameInfo, MxfWriter, PackageIds, Pattern, PictureDesc, Rational, WriterConfig};
         assert!(data.len() > 4 << 10, "{} bytes", data.len());
         let (w, h) = match coding {
-            craft_media::mxf::PictureCoding::ProRes { .. } => (512, 256),
-            craft_media::mxf::PictureCoding::Avc { .. } => (128, 64),
+            webyt_media::mxf::PictureCoding::ProRes { .. } => (512, 256),
+            webyt_media::mxf::PictureCoding::Avc { .. } => (128, 64),
             _ => (256, 128),
         };
         let mut cfg = WriterConfig::new(Pattern::Op1a, Rational::new(25, 1), PackageIds::from_seed("colour", "colour"));
@@ -857,8 +857,8 @@ mod tests {
     /// RGB VC-3 is made Y'CbCr with the matrix of its colour volume, so that matrix stays.
     #[test]
     fn descriptor_labels_then_bitstream_colour() {
-        use craft_media::mxf::ColorSpace;
-        use filmcraft_color::{Matrix, Primaries, Transfer};
+        use webyt_media::mxf::ColorSpace;
+        use hopecut_pro_color::{Matrix, Primaries, Transfer};
         const PRIMARIES: u16 = 0x3219;
         const TRANSFER: u16 = 0x3210;
         const EQUATIONS: u16 = 0x321A;
@@ -877,7 +877,7 @@ mod tests {
             let f = src.video_frame(FrameRequest::full(Tick::ZERO)).unwrap();
             let info = (v.color.primaries, v.color.transfer, v.color.matrix);
             let frame = (f.color.primaries, f.color.transfer, f.color.matrix);
-            if info != want || frame != want || v.color_assumed != Some(filmcraft_color::ColorAssumed::default()) {
+            if info != want || frame != want || v.color_assumed != Some(hopecut_pro_color::ColorAssumed::default()) {
                 wrong.push(format!("{name}: want {want:?}, stream info {info:?} (assumed {:?}), decoded frame {frame:?}", v.color_assumed));
             }
         }
@@ -900,7 +900,7 @@ mod tests {
     }
 
     struct Failing;
-    impl filmcraft_media::ByteReader for Failing {
+    impl hopecut_pro_media::ByteReader for Failing {
         fn len(&self) -> u64 {
             1 << 20
         }
@@ -911,7 +911,7 @@ mod tests {
 
     #[test]
     fn failed_picture_head_read_is_an_error() {
-        let samples = [craft_media::mxf::Sample { offset: 0, size: 100, pts: 0, key: true, b_picture: false }];
+        let samples = [webyt_media::mxf::Sample { offset: 0, size: 100, pts: 0, key: true, b_picture: false }];
         let e = avc_order_from_samples(&Failing, &samples, AVC_ORDER_HEAD).unwrap_err();
         assert!(matches!(e, CodecError::Container(ref m) if m.contains("disk gone")), "{e}");
     }
@@ -926,19 +926,19 @@ mod cut_tests {
     #[test]
     fn resampled_audio_does_not_depend_on_the_read_cuts() {
         let samples: Vec<i32> =
-            filmcraft_testkit::cuts::signs(filmcraft_testkit::cuts::SOURCE_SAMPLES, 4).into_iter().map(|v| (v * 8_000_000.0) as i32).collect();
-        let opts = craft_media::mxf::OpAtomPcm {
+            hopecut_pro_testkit::cuts::signs(hopecut_pro_testkit::cuts::SOURCE_SAMPLES, 4).into_iter().map(|v| (v * 8_000_000.0) as i32).collect();
+        let opts = webyt_media::mxf::OpAtomPcm {
             sample_rate: 48_000,
             bits: 24,
             channels: 1,
             edit_rate: None,
-            ids: craft_media::mxf::PackageIds::from_seed("cuts", "cuts"),
+            ids: webyt_media::mxf::PackageIds::from_seed("cuts", "cuts"),
             timecode: None,
         };
-        let bytes = craft_media::mxf::write_opatom_pcm(&opts, &samples).unwrap();
+        let bytes = webyt_media::mxf::write_opatom_pcm(&opts, &samples).unwrap();
         let src = MxfSource::open("cuts.mxf", bytes.into()).unwrap();
-        filmcraft_testkit::cuts::assert_cut_independent("MXF 24-bit 48 kHz at 1999 Hz", 1_000, filmcraft_testkit::cuts::FRAMES, |s, n| {
-            src.audio(s, n, filmcraft_testkit::cuts::RATE).unwrap().channels
+        hopecut_pro_testkit::cuts::assert_cut_independent("MXF 24-bit 48 kHz at 1999 Hz", 1_000, hopecut_pro_testkit::cuts::FRAMES, |s, n| {
+            src.audio(s, n, hopecut_pro_testkit::cuts::RATE).unwrap().channels
         });
     }
 }

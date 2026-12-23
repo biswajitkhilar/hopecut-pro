@@ -4,12 +4,12 @@
 set -eu
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 readonly dir
-target="$dir/filmcraft-bin"
+target="$dir/hopecut-pro-bin"
 readonly target
-profile_root="${XDG_DATA_HOME:-$HOME/.local/share}/ai.storyteller.filmcraft.nightly"
+profile_root="${XDG_DATA_HOME:-$HOME/.local/share}/com.webyt.hopecutpro.nightly"
 readonly profile_root
 case "${1-}" in
-  # The ArtCraft Launcher passes its own profile and per-install root; the app validates the pair.
+  # The WebYT Launcher passes its own profile and per-install root; the app validates the pair.
   --launch-profile) exec "$target" "$@" ;;
   --version | -V) exec "$target" --launch-profile nightly-v1 --profile-root "$profile_root" --version ;;
 esac

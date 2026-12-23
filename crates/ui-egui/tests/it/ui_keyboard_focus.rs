@@ -5,9 +5,9 @@ use std::sync::Arc;
 use crate::support::demo_session;
 use egui::{Event, Key, Modifiers, vec2};
 use egui_kittest::Harness;
-use filmcraft_ui_egui::{FilmcraftApp, dock::PanelKind, state::Tool};
+use hopecut_pro_ui_egui::{HopeCutApp, dock::PanelKind, state::Tool};
 
-fn key(h: &mut Harness<'_, FilmcraftApp>, key: Key, modifiers: Modifiers) {
+fn key(h: &mut Harness<'_, HopeCutApp>, key: Key, modifiers: Modifiers) {
     for pressed in [true, false] {
         h.event(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
         h.step();
@@ -21,13 +21,13 @@ fn tool_shortcuts_pick_tools_and_traversal_changes_nothing() {
     let session = demo_session();
     let project = session.project.clone();
     let playheads = session.state.playheads.clone();
-    let app = FilmcraftApp::new(session, &egui::Context::default());
+    let app = HopeCutApp::new(session, &egui::Context::default());
     let mut h = crate::support::harness().with_size(vec2(1200.0, 800.0)).build_eframe(move |cc| {
-        filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+        hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
         app
     });
     h.run_steps(4);
-    h.state_mut().ui.dock = craft::behavior::dock::Layout::new(Some(craft::behavior::dock::Node::tabs(vec![PanelKind::Tools], 0)), Vec::new());
+    h.state_mut().ui.dock = webyt::behavior::dock::Layout::new(Some(webyt::behavior::dock::Node::tabs(vec![PanelKind::Tools], 0)), Vec::new());
     h.run_steps(3);
     // The tool shortcuts choose a tool from the keyboard.
     key(&mut h, Key::B, Modifiers::NONE);

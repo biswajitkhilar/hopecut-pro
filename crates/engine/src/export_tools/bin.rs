@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use filmcraft_project::{AudioChannels, BinId, ItemKind, ProjectItem, TrackKind, resolve_auto_points};
+use hopecut_pro_project::{AudioChannels, BinId, ItemKind, ProjectItem, TrackKind, resolve_auto_points};
 
 use super::{
     Arc, EngineError, ExportSettings, Format, ItemId, Path, PathBuf, PendingExport, Project, QueueItem, Result, Session, Tick, TimeRange, Value, bad,
@@ -99,7 +99,7 @@ fn prepare_item(
             let (_, media, subclip) = s.project.resolve_media(id).ok_or("Clip source is missing")?;
             require_stream(settings, media.info.has_video(), media.info.has_audio())?;
             let range = subclip.or_else(|| crate::clip_ops::source_view(s, id).map(|view| view.selected_range())).ok_or("Clip range is missing")?;
-            filmcraft_export::validate_range(range).map_err(|e| e.to_string())?;
+            hopecut_pro_export::validate_range(range).map_err(|e| e.to_string())?;
             let sequence = media_sequence(Arc::make_mut(project), id, &item.name, media, range).map_err(|e| e.to_string())?;
             Ok((sequence, Some(id), Some(TimeRange::new(Tick::ZERO, range.duration))))
         }
@@ -119,7 +119,7 @@ fn require_stream(settings: &ExportSettings, picture: bool, sound: bool) -> std:
 
 /// Put the source in a source-matched sequence in the queue snapshot. The live project keeps
 /// its items, selection, and history, and the renderer can use its usual full-resolution source.
-fn media_sequence(project: &mut Project, item: ItemId, name: &str, media: &filmcraft_project::MediaClip, range: TimeRange) -> Result<ItemId> {
+fn media_sequence(project: &mut Project, item: ItemId, name: &str, media: &hopecut_pro_project::MediaClip, range: TimeRange) -> Result<ItemId> {
     let mut settings = default_seq_settings_for(media);
     settings.frame_rate = media.frame_rate();
     let size = (settings.width, settings.height);
@@ -255,7 +255,7 @@ impl OutputFiles {
 /// The caption sidecar an export of `sequence` writes beside its output, if any.
 pub(super) fn caption_sidecar(project: &Project, sequence: ItemId, settings: &ExportSettings) -> Option<String> {
     let kind = settings.caption_sidecar.as_deref()?;
-    let format = filmcraft_captions::Format::from_name(kind)?;
+    let format = hopecut_pro_captions::Format::from_name(kind)?;
     project.sequence(sequence).is_some_and(|sequence| !sequence.caption_tracks.is_empty()).then(|| sidecar_path(&settings.path, kind, format))
 }
 
@@ -360,7 +360,7 @@ fn output_stems(path: &str, settings: &ExportSettings) -> Vec<String> {
 fn opatom_audio_paths(path: &str, settings: &ExportSettings) -> Vec<String> {
     if settings.format == Format::MxfOpAtom && settings.has_audio() {
         let channels = settings.resolve(1, 1, Default::default(), 48_000).channels as usize;
-        filmcraft_export::opatom_audio_paths(path, channels)
+        hopecut_pro_export::opatom_audio_paths(path, channels)
     } else {
         Vec::new()
     }

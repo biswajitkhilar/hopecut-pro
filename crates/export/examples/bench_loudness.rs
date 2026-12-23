@@ -3,7 +3,7 @@
 //! and Dynamics. The difference between the two is what the loudness pass costs.
 //!
 //! ```text
-//! cargo run --release -p filmcraft-export --example bench_loudness -- [--runs N] [--secs S] [--tracks T] [--channels 1|2|6]
+//! cargo run --release -p hopecut-pro-export --example bench_loudness -- [--runs N] [--secs S] [--tracks T] [--channels 1|2|6]
 //! ```
 //!
 //! Prints each run with a hash of the exported file, and the median and minimum of each mode.
@@ -13,11 +13,11 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use filmcraft_export::{ExportSettings, Format, LoudnessNormalization, Progress};
-use filmcraft_media::generators::GeneratorSource;
-use filmcraft_media::{DemoScene, Generator, MediaSource, SharedSource};
-use filmcraft_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
-use filmcraft_time::{FrameRate, Tick, TimeRange};
+use hopecut_pro_export::{ExportSettings, Format, LoudnessNormalization, Progress};
+use hopecut_pro_media::generators::GeneratorSource;
+use hopecut_pro_media::{DemoScene, Generator, MediaSource, SharedSource};
+use hopecut_pro_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
+use hopecut_pro_time::{FrameRate, Tick, TimeRange};
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
@@ -51,7 +51,7 @@ fn project(secs: u32, tracks: usize) -> (Arc<Project>, ItemId, ItemId, SharedSou
         let range = TimeRange::new(off, Tick(dur.0 - off.0));
         let mut a = p.make_track_item(item, TrackKind::Audio, Tick::ZERO, range, rate).expect("audio item");
         for id in ["studio_reverb", "denoise", "dynamics"] {
-            a.effects.push(filmcraft_project::find_effect(id).expect("effect").instance());
+            a.effects.push(hopecut_pro_project::find_effect(id).expect("effect").instance());
         }
         items.push(a);
     }
@@ -87,7 +87,7 @@ fn main() {
     let channels: u32 = arg(&args, "--channels").and_then(|v| v.parse().ok()).unwrap_or(2);
     let (p, seq, item, shared) = project(secs, tracks);
     let provider = move |id: ItemId| (id == item).then(|| shared.clone());
-    let dir = std::env::temp_dir().join(format!("filmcraft-bench-loudness-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-bench-loudness-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let out = dir.join("out.wav");
     println!("{secs} s, {tracks} tracks (Studio Reverb + DeNoise + Dynamics per clip), {channels}-channel 32-bit float WAV");
@@ -101,7 +101,7 @@ fn main() {
             s.effects.loudness = LoudnessNormalization { enabled: loud, target_lufs: -14.0, true_peak_dbtp: -1.0 };
             let prog = Progress::default();
             let t0 = Instant::now();
-            filmcraft_export::export(&p, seq, &s, &provider, &prog).expect("export");
+            hopecut_pro_export::export(&p, seq, &s, &provider, &prog).expect("export");
             let dt = t0.elapsed().as_secs_f64();
             let rep = prog.loudness.lock().ok().and_then(|g| *g);
             // FNV-1a of the file, to check that a change leaves the exported audio identical

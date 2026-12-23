@@ -3,9 +3,9 @@
 //! and the menu shows the color's name from Settings ▸ Labels.
 
 use crate::support::{Drive, Launch, driver};
-use filmcraft_project::{ItemId, Label};
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::menu_model;
+use hopecut_pro_project::{ItemId, Label};
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::menu_model;
 use serde_json::json;
 
 driver!(Driver);
@@ -31,7 +31,7 @@ impl Driver {
         self.frames(2);
     }
 
-    fn app(&self) -> &FilmcraftApp {
+    fn app(&self) -> &HopeCutApp {
         self.harness.state()
     }
 }
@@ -85,7 +85,7 @@ fn a_bound_color_key_marks_the_source_clip_when_source_has_focus() {
     d.exec("source.open", json!({"item": 5}));
     d.focus("Source");
     let sequence = d.app().session.active_sequence().unwrap().clone();
-    let source_markers = |d: &Driver| filmcraft_engine::clip_ops::source_view(&d.app().session, ItemId(5)).unwrap().markers;
+    let source_markers = |d: &Driver| hopecut_pro_engine::clip_ops::source_view(&d.app().session, ItemId(5)).unwrap().markers;
     let before = source_markers(&d);
     d.key("Shift+F9");
     let after = source_markers(&d);
@@ -112,7 +112,7 @@ fn the_add_colored_marker_menu_shows_label_names_from_settings() {
 /// language would translate; a built-in preset's name is still translated while that preset is selected.
 #[test]
 fn a_renamed_label_shows_as_typed_in_a_translated_menu() {
-    use filmcraft_ui_egui::i18n::{I18N, code_lang};
+    use hopecut_pro_ui_egui::i18n::{I18N, code_lang};
     let mut d = Driver::new();
     let german = code_lang("de").unwrap_or_else(|| panic!("de is offered"));
     assert_ne!(I18N.t(german, "Music"), "Music", "the test needs a name the German catalog translates");
@@ -131,8 +131,8 @@ fn a_renamed_label_shows_as_typed_in_a_translated_menu() {
         let item = items.iter().find(|i| i.id == id).unwrap();
         assert_eq!(item.label, "Music", "{id}");
     }
-    // with the "Roles" preset selected, its name for Blue is one FilmCraft ships, so it is translated
-    let roles = filmcraft_engine::settings::LabelPreset::builtins().into_iter().find(|p| p.name == "Roles").expect("the Roles preset ships");
+    // with the "Roles" preset selected, its name for Blue is one HopeCUT Pro ships, so it is translated
+    let roles = hopecut_pro_engine::settings::LabelPreset::builtins().into_iter().find(|p| p.name == "Roles").expect("the Roles preset ships");
     roles.apply(&mut d.harness.state_mut().session.prefs.labels);
     let items = menu_model::list(&menu_model::build(d.app()));
     for id in ["markers.add.blue", "edit.label.blue"] {

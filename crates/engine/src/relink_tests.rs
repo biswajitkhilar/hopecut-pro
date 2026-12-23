@@ -2,10 +2,10 @@
 //! relinking one file finds the others by folder remap, fingerprint mismatches are refused,
 //! Make Offline, folder search and undo.
 
-use filmcraft_media::DemoScene;
-use filmcraft_project::ItemId;
-use filmcraft_render::offline::{OfflineReason, slate_rgba8};
-use filmcraft_time::FrameRate;
+use hopecut_pro_media::DemoScene;
+use hopecut_pro_project::ItemId;
+use hopecut_pro_render::offline::{OfflineReason, slate_rgba8};
+use hopecut_pro_time::FrameRate;
 use serde_json::json;
 
 use crate::Session;
@@ -77,7 +77,7 @@ fn moved_media_opens_offline_and_relinks_others_by_folder() {
     assert!(!s.offline.prompt);
     assert_eq!(frame_rgba(&mut s, 3, 1.0).2, online, "relinked media renders as before the move");
     let b_path = s.project.item(items[1]).unwrap().as_media().unwrap().media.clone();
-    let filmcraft_project::MediaRef::File { path: b_path } = b_path else { panic!("relinked media must remain file-based") };
+    let hopecut_pro_project::MediaRef::File { path: b_path } = b_path else { panic!("relinked media must remain file-based") };
     assert_eq!(std::path::Path::new(&b_path), moved.join("b.mov"));
     // undo brings the old (missing) paths back, and the slate with them
     s.execute("edit.undo", json!({})).unwrap();
@@ -182,7 +182,7 @@ fn script_marks_follow_same_file_relink_but_block_unverified_forced_replacement(
     let same = moved.join("a.mov").to_string_lossy().into_owned();
     s.execute("media.relink", json!({"item":items[0].0,"path":same,"relinkOthers":false})).unwrap();
     let script_take =
-        |session: &Session| session.project.item(ItemId(script)).unwrap().as_script().unwrap().take(filmcraft_project::ScriptTakeId(take)).unwrap().clone();
+        |session: &Session| session.project.item(ItemId(script)).unwrap().as_script().unwrap().take(hopecut_pro_project::ScriptTakeId(take)).unwrap().clone();
     assert_eq!(script_take(&s).marks[0].source_time.0, 0);
     assert_eq!(script_take(&s).source_identity, s.project.item(items[0]).unwrap().as_media().unwrap().identity);
 
@@ -193,7 +193,7 @@ fn script_marks_follow_same_file_relink_but_block_unverified_forced_replacement(
     let err = s.execute("media.relink", json!({"item":items[0].0,"path":replacement,"force":true,"relinkOthers":false})).unwrap_err().to_string();
     assert!(err.contains(crate::relink::SCRIPT_MARKS_RELINK_REVIEW), "{err}");
     assert_eq!(script_take(&s).marks.len(), 1);
-    assert_eq!(s.project.item(items[0]).unwrap().as_media().unwrap().media, filmcraft_project::MediaRef::File { path: same });
+    assert_eq!(s.project.item(items[0]).unwrap().as_media().unwrap().media, hopecut_pro_project::MediaRef::File { path: same });
 
     // The command accepts a user's explicit same-footage assertion. The engine cannot infer
     // visual equivalence from bytes; the UI requires a separate review before sending it.
@@ -223,7 +223,7 @@ fn confirming_one_script_relink_does_not_confirm_automatically_found_sources() {
         let project = std::sync::Arc::make_mut(&mut s.project);
         let doc = project.item_mut(ItemId(script)).unwrap().as_script_mut().unwrap();
         for take in &takes {
-            doc.take_mut(filmcraft_project::ScriptTakeId(*take)).unwrap().source_identity = None;
+            doc.take_mut(hopecut_pro_project::ScriptTakeId(*take)).unwrap().source_identity = None;
         }
         // An older project can have no stored identity for an automatically matched clip.
         project.item_mut(items[1]).unwrap().as_media_mut().unwrap().identity = None;
@@ -248,7 +248,7 @@ fn confirming_one_script_relink_does_not_confirm_automatically_found_sources() {
     assert_eq!(result["relinked"].as_array().unwrap().len(), 1, "{result}");
     assert_eq!(result["remaining"], json!([items[1].0]));
     assert_eq!(result["needsReview"][0]["item"], items[1].0);
-    let second = s.project.item(ItemId(script)).unwrap().as_script().unwrap().take(filmcraft_project::ScriptTakeId(takes[1])).unwrap();
+    let second = s.project.item(ItemId(script)).unwrap().as_script().unwrap().take(hopecut_pro_project::ScriptTakeId(takes[1])).unwrap();
     assert_eq!(second.source_identity, None);
     assert_eq!(second.marks.len(), 1);
 
@@ -262,7 +262,7 @@ fn confirming_one_script_relink_does_not_confirm_automatically_found_sources() {
         }),
     )
     .unwrap();
-    let second = s.project.item(ItemId(script)).unwrap().as_script().unwrap().take(filmcraft_project::ScriptTakeId(takes[1])).unwrap();
+    let second = s.project.item(ItemId(script)).unwrap().as_script().unwrap().take(hopecut_pro_project::ScriptTakeId(takes[1])).unwrap();
     assert!(second.source_identity.is_some());
     assert_eq!(second.marks.len(), 1);
     drop(s);
@@ -279,7 +279,7 @@ fn auto_relink_reports_script_review_without_blocking_other_sources() {
         let line = s.project.item(ItemId(script)).unwrap().as_script().unwrap().lines[0].id.0;
         let take = s.execute("script.addTake", json!({"item":script,"source":items[0].0,"startLine":line,"endLine":line})).unwrap()["take"].as_u64().unwrap();
         s.execute("script.addMark", json!({"item":script,"take":take,"line":line,"sourceTime":0})).unwrap();
-        let take_id = filmcraft_project::ScriptTakeId(take);
+        let take_id = hopecut_pro_project::ScriptTakeId(take);
         let project = std::sync::Arc::make_mut(&mut s.project);
         project.item_mut(items[0]).unwrap().as_media_mut().unwrap().identity = None;
         project.item_mut(ItemId(script)).unwrap().as_script_mut().unwrap().take_mut(take_id).unwrap().source_identity = None;
@@ -303,7 +303,7 @@ fn auto_relink_reports_script_review_without_blocking_other_sources() {
         assert_eq!(result["remaining"], json!([items[0].0]));
         assert_eq!(s.project.item(ItemId(script)).unwrap().as_script().unwrap().take(take_id).unwrap(), &original);
         let path_for = |session: &Session| {
-            let filmcraft_project::MediaRef::File { path } = &session.project.item(items[1]).unwrap().as_media().unwrap().media else {
+            let hopecut_pro_project::MediaRef::File { path } = &session.project.item(items[1]).unwrap().as_media().unwrap().media else {
                 panic!("relinked media must remain file-based");
             };
             std::path::PathBuf::from(path)
@@ -339,8 +339,8 @@ fn forced_relink_takes_the_new_files_properties() {
 /// Position and Scale are untouched.
 #[test]
 fn relinking_to_another_frame_size_keeps_the_anchor_on_the_same_spot_of_the_picture() {
-    use filmcraft_geom::Vec2;
-    use filmcraft_project::{Keyframe, ParamValue};
+    use hopecut_pro_geom::Vec2;
+    use hopecut_pro_project::{Keyframe, ParamValue};
     let root = tmp_dir("relink-anchor-size");
     std::fs::create_dir_all(root.join("proxy")).unwrap();
     std::fs::create_dir_all(root.join("original")).unwrap();
@@ -359,8 +359,8 @@ fn relinking_to_another_frame_size_keeps_the_anchor_on_the_same_spot_of_the_pict
     let clip = &mut p.sequence_mut(seq).unwrap().video_tracks[0].items[0];
     let a = clip.effect_mut("motion").unwrap().param_mut("anchor").unwrap();
     a.keyframes = vec![
-        Keyframe::new(filmcraft_time::Tick::ZERO, ParamValue::Vec2(Vec2::new(80.0, 45.0))),
-        Keyframe::new(filmcraft_time::FrameRate::FPS_24.tick_of(6), ParamValue::Vec2(Vec2::new(40.0, 30.0))),
+        Keyframe::new(hopecut_pro_time::Tick::ZERO, ParamValue::Vec2(Vec2::new(80.0, 45.0))),
+        Keyframe::new(hopecut_pro_time::FrameRate::FPS_24.tick_of(6), ParamValue::Vec2(Vec2::new(40.0, 30.0))),
     ];
     s.project = std::sync::Arc::new(p);
     let before = motion(&s);
@@ -384,8 +384,8 @@ fn relinking_to_another_frame_size_keeps_the_anchor_on_the_same_spot_of_the_pict
 /// animated value back.
 #[test]
 fn relinking_to_another_aspect_ratio_scales_the_anchor_per_axis_through_subclips_and_undoes() {
-    use filmcraft_geom::Vec2;
-    use filmcraft_project::{Keyframe, ParamValue, TrackKind};
+    use hopecut_pro_geom::Vec2;
+    use hopecut_pro_project::{Keyframe, ParamValue, TrackKind};
     let root = tmp_dir("relink-anchor-aspect");
     std::fs::create_dir_all(root.join("proxy")).unwrap();
     std::fs::create_dir_all(root.join("original")).unwrap();
@@ -398,9 +398,9 @@ fn relinking_to_another_aspect_ratio_scales_the_anchor_per_axis_through_subclips
     let subclip = ItemId(r["item"].as_u64().unwrap());
     let rate = FrameRate::FPS_24;
     let mut p = (*s.project).clone();
-    let other = p.new_sequence("Other", filmcraft_project::SequenceSettings { width: 160, height: 96, frame_rate: rate, ..Default::default() }, 1, 1, None);
-    let range = filmcraft_time::TimeRange::new(filmcraft_time::Tick::ZERO, p.item(subclip).unwrap().duration());
-    let clip = p.make_track_item(subclip, TrackKind::Video, filmcraft_time::Tick::ZERO, range, rate).unwrap();
+    let other = p.new_sequence("Other", hopecut_pro_project::SequenceSettings { width: 160, height: 96, frame_rate: rate, ..Default::default() }, 1, 1, None);
+    let range = hopecut_pro_time::TimeRange::new(hopecut_pro_time::Tick::ZERO, p.item(subclip).unwrap().duration());
+    let clip = p.make_track_item(subclip, TrackKind::Video, hopecut_pro_time::Tick::ZERO, range, rate).unwrap();
     p.sequence_mut(other).unwrap().video_tracks[0].items.push(clip);
     // both clips get an animated anchor: the centre, then a point of the user's own
     let animated = vec![Vec2::new(80.0, 48.0), Vec2::new(40.0, 32.0)];
@@ -610,9 +610,9 @@ fn deleting_bin_keeps_subclip_source_but_removes_unused_media() {
     let mut s = open(&path);
     let p = std::sync::Arc::make_mut(&mut s.project);
     let seq = s.state.active_sequence.unwrap();
-    let range = filmcraft_time::TimeRange::new(filmcraft_time::Tick::ZERO, p.item(items[0]).unwrap().duration());
+    let range = hopecut_pro_time::TimeRange::new(hopecut_pro_time::Tick::ZERO, p.item(items[0]).unwrap().duration());
     let sub =
-        p.add_item("Subclip", filmcraft_project::Label::Iris, filmcraft_project::ItemKind::Subclip { parent: items[0], range, restrict_trims: false }, None);
+        p.add_item("Subclip", hopecut_pro_project::Label::Iris, hopecut_pro_project::ItemKind::Subclip { parent: items[0], range, restrict_trims: false }, None);
     for track in p.sequence_mut(seq).unwrap().all_tracks_mut() {
         track.items.retain(|clip| clip.item != items[1]);
         for clip in &mut track.items {
@@ -654,9 +654,9 @@ fn deleting_subclip_and_source_does_not_keep_an_unused_source() {
     let mut s = open(&path);
     let seq = s.state.active_sequence.unwrap();
     let p = std::sync::Arc::make_mut(&mut s.project);
-    let range = filmcraft_time::TimeRange::new(filmcraft_time::Tick::ZERO, p.item(items[0]).unwrap().duration());
+    let range = hopecut_pro_time::TimeRange::new(hopecut_pro_time::Tick::ZERO, p.item(items[0]).unwrap().duration());
     let sub =
-        p.add_item("Subclip", filmcraft_project::Label::Iris, filmcraft_project::ItemKind::Subclip { parent: items[0], range, restrict_trims: false }, None);
+        p.add_item("Subclip", hopecut_pro_project::Label::Iris, hopecut_pro_project::ItemKind::Subclip { parent: items[0], range, restrict_trims: false }, None);
     for t in p.sequence_mut(seq).unwrap().all_tracks_mut() {
         for c in &mut t.items {
             if c.item == items[0] {
@@ -677,10 +677,10 @@ fn deleting_bin_preserves_intermediate_subclip_needed_by_surviving_clip() {
     let mut s = open(&path);
     let seq = s.state.active_sequence.unwrap();
     let p = std::sync::Arc::make_mut(&mut s.project);
-    let range = filmcraft_time::TimeRange::new(filmcraft_time::Tick::ZERO, p.item(items[0]).unwrap().duration());
+    let range = hopecut_pro_time::TimeRange::new(hopecut_pro_time::Tick::ZERO, p.item(items[0]).unwrap().duration());
     let parent =
-        p.add_item("Parent", filmcraft_project::Label::Iris, filmcraft_project::ItemKind::Subclip { parent: items[0], range, restrict_trims: false }, None);
-    let outer = p.add_item("Outer", filmcraft_project::Label::Iris, filmcraft_project::ItemKind::Subclip { parent, range, restrict_trims: false }, None);
+        p.add_item("Parent", hopecut_pro_project::Label::Iris, hopecut_pro_project::ItemKind::Subclip { parent: items[0], range, restrict_trims: false }, None);
+    let outer = p.add_item("Outer", hopecut_pro_project::Label::Iris, hopecut_pro_project::ItemKind::Subclip { parent, range, restrict_trims: false }, None);
     for t in p.sequence_mut(seq).unwrap().all_tracks_mut() {
         for c in &mut t.items {
             if c.item == items[0] {
@@ -704,7 +704,7 @@ fn deleting_bin_preserves_intermediate_subclip_needed_by_surviving_clip() {
 fn set_media_path(s: &mut Session, id: ItemId, path: &str) {
     let p = std::sync::Arc::make_mut(&mut s.project);
     let m = p.item_mut(id).and_then(|i| i.as_media_mut()).unwrap();
-    m.media = filmcraft_project::MediaRef::File { path: path.to_string() };
+    m.media = hopecut_pro_project::MediaRef::File { path: path.to_string() };
 }
 
 // #2782: Make Offline ▸ delete removed whatever file an item's path named.
@@ -782,7 +782,7 @@ fn new_offline_file_keeps_only_the_file_name() {
         let r = s.execute("file.newOfflineFile", json!({"fileName": given})).unwrap();
         let id = ItemId(r["item"].as_u64().unwrap());
         let m = s.project.item(id).unwrap().as_media().unwrap();
-        assert_eq!(m.media, filmcraft_project::MediaRef::File { path: want.to_string() }, "{given}");
+        assert_eq!(m.media, hopecut_pro_project::MediaRef::File { path: want.to_string() }, "{given}");
     }
 }
 
@@ -818,7 +818,7 @@ fn offline_all_is_saved_and_reopening_does_not_ask_again() {
 }
 
 /// The first video clip of the active sequence: (its media item, its source in-point).
-fn first_clip(s: &Session) -> (ItemId, filmcraft_time::Tick) {
+fn first_clip(s: &Session) -> (ItemId, hopecut_pro_time::Tick) {
     let seq = s.project.sequence(s.state.active_sequence.unwrap()).unwrap();
     let ti = &seq.video_tracks[0].items[0];
     (ti.item, ti.source_in)
@@ -892,21 +892,21 @@ impl crate::Services for IdentityLoading {
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
         crate::FsServices.write_file(path, data)
     }
-    fn reader(&self, path: &str) -> Option<std::io::Result<filmcraft_media::SharedReader>> {
+    fn reader(&self, path: &str) -> Option<std::io::Result<hopecut_pro_media::SharedReader>> {
         let opened = crate::FsServices.reader(path)?;
-        Some(opened.map(|r| std::sync::Arc::new(HeadLoading(r)) as filmcraft_media::SharedReader))
+        Some(opened.map(|r| std::sync::Arc::new(HeadLoading(r)) as hopecut_pro_media::SharedReader))
     }
 }
 
-struct HeadLoading(filmcraft_media::SharedReader);
+struct HeadLoading(hopecut_pro_media::SharedReader);
 
-impl filmcraft_media::ByteReader for HeadLoading {
+impl hopecut_pro_media::ByteReader for HeadLoading {
     fn len(&self) -> u64 {
         self.0.len()
     }
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> std::io::Result<()> {
         if offset == 0 && buf.len() == crate::relink::FINGERPRINT_SPAN {
-            return Err(filmcraft_media::pending::would_block());
+            return Err(hopecut_pro_media::pending::would_block());
         }
         self.0.read_at(offset, buf)
     }
@@ -925,9 +925,9 @@ fn edl_media_whose_identity_is_still_loading_is_linked() {
     let file = edl_media(&media, 4, 24, FrameRate::FPS_24);
     let size = std::fs::metadata(&file).unwrap().len();
     assert!(size > 2 * crate::relink::FINGERPRINT_SPAN as u64, "the identity reads a whole first MiB: {size} bytes");
-    let _ = filmcraft_media::pending::take();
+    let _ = hopecut_pro_media::pending::take();
     let (s, r) = import_edl(&media, std::sync::Arc::new(IdentityLoading));
-    assert!(filmcraft_media::pending::take(), "the identity's read was still loading");
+    assert!(hopecut_pro_media::pending::take(), "the identity's read was still loading");
     let document = &r["documents"][0];
     assert_eq!((&document["linkedMedia"], &document["offlineMedia"]), (&json!(1), &json!([])), "{r}");
     let (item, source_in) = first_clip(&s);

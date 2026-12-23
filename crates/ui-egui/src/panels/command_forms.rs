@@ -1,11 +1,11 @@
 //! The one held-OK loop of every hosted form dialog.
 
-use craft::ui::contract::LeastWidth;
-use craft::ui::dialog::{Dialog, DialogResult, PromptChoice, StackDialog, StandardPrompt};
-use craft::ui::patterns::form_dialogs::{HostedParamDialog, ParamResult};
+use webyt::ui::contract::LeastWidth;
+use webyt::ui::dialog::{Dialog, DialogResult, PromptChoice, StackDialog, StandardPrompt};
+use webyt::ui::patterns::form_dialogs::{HostedParamDialog, ParamResult};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::widgets::color_picker::{self, ColorEditorEvent, HostedColorEditor};
 
 /// The content width of production's Edit, Clip and File menu dialogs (Paste Attributes, Make Subclip, Clip Speed /
@@ -51,29 +51,29 @@ pub(crate) enum ActionDone {
 /// through `dialogs::host`. `accept`, `confirmed` and `closed` run outside it.
 pub(crate) trait FormOwner: Send + 'static {
     /// The fields `keys` changed.
-    fn edited(&mut self, app: &mut FilmcraftApp, form: &mut HostedParamDialog, keys: &[String]) {
+    fn edited(&mut self, app: &mut HopeCutApp, form: &mut HostedParamDialog, keys: &[String]) {
         let _ = (app, form, keys);
     }
     /// The action `id` was clicked: `Close` closes the form, `Stay` keeps it.
-    fn action(&mut self, app: &mut FilmcraftApp, form: &mut HostedParamDialog, id: &str) -> ActionDone {
+    fn action(&mut self, app: &mut HopeCutApp, form: &mut HostedParamDialog, id: &str) -> ActionDone {
         let _ = (app, form, id);
         ActionDone::Stay
     }
     /// Once per pass, before the edits are taken, for an owner that feeds per-pass data to its rows: `Close` closes
     /// the form.
-    fn each_pass(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, form: &mut HostedParamDialog) -> ActionDone {
+    fn each_pass(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, form: &mut HostedParamDialog) -> ActionDone {
         let _ = (app, ctx, form);
         ActionDone::Stay
     }
     /// The OK was pressed with `result`; an owner whose command succeeds calls `result.remember(ctx)`.
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted;
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted;
     /// The confirmation prompt was answered with `choice`.
-    fn confirmed(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult, choice: PromptChoice) -> Accepted {
+    fn confirmed(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult, choice: PromptChoice) -> Accepted {
         let _ = (app, ctx, result, choice);
         Accepted::Close
     }
     /// The form closed, with `ok` when it was accepted.
-    fn closed(&mut self, app: &mut FilmcraftApp, ok: bool) {
+    fn closed(&mut self, app: &mut HopeCutApp, ok: bool) {
         let _ = (app, ok);
     }
 }
@@ -96,7 +96,7 @@ struct OpenForm {
 /// Open `form` on the window's host, owned by `owner`; answers `{"dialog": key}`. A command opens one instance of its
 /// form: one already open under the same key closes, unaccepted, and the new one (with the new invocation's target and
 /// values) takes its place, as production's one draft per dialog was replaced.
-pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context, form: HostedParamDialog, owner: Box<dyn FormOwner>) -> Result<Value, String> {
+pub(crate) fn open(app: &mut HopeCutApp, ctx: &egui::Context, form: HostedParamDialog, owner: Box<dyn FormOwner>) -> Result<Value, String> {
     let key = form.key().unwrap_or_default().to_owned();
     let dialogs = super::dialogs::host(ctx);
     let (open, kept): (Vec<OpenForm>, Vec<OpenForm>) = std::mem::take(&mut app.forms.forms).into_iter().partition(|entry| !key.is_empty() && entry.key == key);
@@ -113,7 +113,7 @@ pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context, form: HostedPara
 }
 
 /// Every frame: route the open forms' edits, actions, OKs and closes to their owners.
-pub(crate) fn pump(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut HopeCutApp, ctx: &egui::Context) {
     let mut forms = std::mem::take(&mut app.forms);
     app.forms.serial = forms.serial;
     let dialogs = super::dialogs::host(ctx);
@@ -161,8 +161,8 @@ pub(crate) fn pump(app: &mut FilmcraftApp, ctx: &egui::Context) {
             accepted = Some((entry.owner.accept(app, ctx, &result), result));
         }
         if let Some((request, current)) = path {
-            use craft::host::{Host, PickRequest, Picked};
-            use craft::ui::runtime::requests::PathKind;
+            use webyt::host::{Host, PickRequest, Picked};
+            use webyt::ui::runtime::requests::PathKind;
             let can_pick = Host::try_of_ctx(ctx).is_some_and(|host| host.files().can_pick() || host.files().browser_saves());
             if !can_pick {
                 app.ui.status = tl!("No file dialog is available here; type the path instead.").to_string();
@@ -185,7 +185,7 @@ pub(crate) fn pump(app: &mut FilmcraftApp, ctx: &egui::Context) {
                     pick = pick.filter(filter.name, &refs);
                 }
                 if let Some(text) = current.as_deref().map(str::trim).filter(|text| !text.is_empty()) {
-                    let expanded = std::path::PathBuf::from(filmcraft_engine::export_tools::expand_home(text));
+                    let expanded = std::path::PathBuf::from(hopecut_pro_engine::export_tools::expand_home(text));
                     let start = if expanded.is_dir() { Some(expanded) } else { expanded.parent().map(std::path::Path::to_path_buf) };
                     if let Some(start) = start.filter(|start| !start.as_os_str().is_empty()) {
                         pick = pick.directory(start);
@@ -256,17 +256,17 @@ pub(crate) fn pump(app: &mut FilmcraftApp, ctx: &egui::Context) {
 /// The row editor of a form's colour row; `color_picker::poll_hosted` drives the system panel it opens.
 pub(crate) struct ColorEditor {
     id: egui::Id,
-    value: craft::color_ui::ui::PickedColor,
-    title: craft::ui::runtime::env::Label,
+    value: webyt::color_ui::ui::PickedColor,
+    title: webyt::ui::runtime::env::Label,
     open: bool,
     /// The editor's layout under the app's colour panel source.
-    layout: craft::color_ui::ui::ColorPickerLayout,
+    layout: webyt::color_ui::ui::ColorPickerLayout,
     /// The event of the last pass, until `poll` hands it over.
     event: Option<ColorEditorEvent>,
 }
 
 impl HostedColorEditor for ColorEditor {
-    fn poll(&mut self, app: &mut FilmcraftApp, _: &mut egui::Ui) -> Option<ColorEditorEvent> {
+    fn poll(&mut self, app: &mut HopeCutApp, _: &mut egui::Ui) -> Option<ColorEditorEvent> {
         if let Some(event) = self.event.take() {
             return Some(event);
         }
@@ -278,7 +278,7 @@ impl HostedColorEditor for ColorEditor {
 }
 
 impl StackDialog for ColorEditor {
-    type Result = craft::theme::Srgba;
+    type Result = webyt::theme::Srgba;
 
     fn id(&self) -> egui::Id {
         self.id
@@ -302,17 +302,17 @@ impl StackDialog for ColorEditor {
 
     fn set_json_field(&mut self, _: &egui::Context, field: &str, value: Value) -> Result<(), String> {
         if field != "color" {
-            return Err(craft::ui::dialog::FieldRefusal::NoFields.message(field));
+            return Err(webyt::ui::dialog::FieldRefusal::NoFields.message(field));
         }
-        let color = value.as_str().and_then(craft::theme::Srgba::from_hex).ok_or_else(|| craft::ui::dialog::FieldRefusal::Rejects(&value).message(field))?;
-        self.value = craft::color_ui::ui::PickedColor::rgb(color);
+        let color = value.as_str().and_then(webyt::theme::Srgba::from_hex).ok_or_else(|| webyt::ui::dialog::FieldRefusal::Rejects(&value).message(field))?;
+        self.value = webyt::color_ui::ui::PickedColor::rgb(color);
         Ok(())
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, _: &craft::ui::dialog::DialogStack) -> Option<DialogResult<Self::Result>> {
-        use craft::ui::contract::{Bind, ShowContainer as _};
-        use craft::ui::dialog::Dialog;
-        use craft::ui::sections::{DialogRole, FooterButton};
+    fn show(&mut self, ui: &mut egui::Ui, _: &webyt::ui::dialog::DialogStack) -> Option<DialogResult<Self::Result>> {
+        use webyt::ui::contract::{Bind, ShowContainer as _};
+        use webyt::ui::dialog::Dialog;
+        use webyt::ui::sections::{DialogRole, FooterButton};
         let shown = Dialog::new(self.title.clone())
             .opened(Bind::bound(&mut self.open))
             .buttons([FooterButton::new(tl!("Cancel"), DialogRole::Cancel), FooterButton::new(tl!("OK"), DialogRole::Accept)])
@@ -327,7 +327,7 @@ impl StackDialog for ColorEditor {
 }
 
 /// Drain colour requests and return each child's answer to its requesting form.
-pub(crate) fn colors(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn colors(app: &mut HopeCutApp, ctx: &egui::Context) {
     let dialogs = super::dialogs::host(ctx);
     app.forms.colors.retain(|(child, parent, key)| {
         let result = dialogs.with(|host| host.take_by_id::<ColorEditor>(*child));
@@ -343,10 +343,10 @@ pub(crate) fn colors(app: &mut FilmcraftApp, ctx: &egui::Context) {
     while let Some((parent, request)) = dialogs.with(|host| host.take_color_request()) {
         app.forms.serial = app.forms.serial.wrapping_add(1);
         let id = egui::Id::unique(("formColor", app.forms.serial));
-        let color = request.color.unwrap_or(craft::theme::Srgba::BLACK);
+        let color = request.color.unwrap_or(webyt::theme::Srgba::BLACK);
         let editor = ColorEditor {
             id,
-            value: craft::color_ui::ui::PickedColor::rgb(color),
+            value: webyt::color_ui::ui::PickedColor::rgb(color),
             title: request.title.unwrap_or_else(|| tl!("Color Picker").into()),
             open: true,
             layout: app.color_panel.layout(),
@@ -360,9 +360,9 @@ pub(crate) fn colors(app: &mut FilmcraftApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft::ui::contract::Bind;
-    use craft::ui::patterns::form_dialogs::{DialogFields, Param, ParamDialog};
-    use craft::ui::testing::Fixture;
+    use webyt::ui::contract::Bind;
+    use webyt::ui::patterns::form_dialogs::{DialogFields, Param, ParamDialog};
+    use webyt::ui::testing::Fixture;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::sync::{Arc, Mutex};
@@ -379,7 +379,7 @@ mod tests {
         answer: u8,
     }
     impl FormOwner for Owner {
-        fn accept(&mut self, _: &mut FilmcraftApp, _: &egui::Context, _: &ParamResult) -> Accepted {
+        fn accept(&mut self, _: &mut HopeCutApp, _: &egui::Context, _: &ParamResult) -> Accepted {
             self.record.lock().unwrap().accepts += 1;
             match self.answer {
                 0 => Accepted::KeepOpen("waiting".into()),
@@ -388,11 +388,11 @@ mod tests {
                 _ => Accepted::Close,
             }
         }
-        fn confirmed(&mut self, _: &mut FilmcraftApp, _: &egui::Context, _: &ParamResult, choice: PromptChoice) -> Accepted {
+        fn confirmed(&mut self, _: &mut HopeCutApp, _: &egui::Context, _: &ParamResult, choice: PromptChoice) -> Accepted {
             self.record.lock().unwrap().confirms.push(choice);
             Accepted::Close
         }
-        fn closed(&mut self, _: &mut FilmcraftApp, ok: bool) {
+        fn closed(&mut self, _: &mut HopeCutApp, ok: bool) {
             self.record.lock().unwrap().closed.push(ok);
         }
     }
@@ -408,11 +408,11 @@ mod tests {
     }
 
     fn drive(ctx: &egui::Context, method: &str, params: Value) -> Result<Value, String> {
-        super::super::dialogs::host(ctx).with(|host| craft::automation::dialogs::dialog_method(host, ctx, method, &params).expect("dialog method"))
+        super::super::dialogs::host(ctx).with(|host| webyt::automation::dialogs::dialog_method(host, ctx, method, &params).expect("dialog method"))
     }
 
-    fn fixture() -> (Fixture, Rc<RefCell<Option<FilmcraftApp>>>) {
-        let app = Rc::new(RefCell::new(None::<FilmcraftApp>));
+    fn fixture() -> (Fixture, Rc<RefCell<Option<HopeCutApp>>>) {
+        let app = Rc::new(RefCell::new(None::<HopeCutApp>));
         let held = Rc::clone(&app);
         let mut fixture = Fixture::new(move |ui: &mut egui::Ui| {
             if ui.ctx().current_pass_index() == 0 {
@@ -424,8 +424,8 @@ mod tests {
             }
             super::super::dialogs::host(ui.ctx()).with(|host| host.run(ui));
         });
-        fixture.host(Arc::new(craft::host::Host::builder(craft::host::AppInfo { id: "filmcraft-form-trial", name: "Form trial", version: "0" }).build()));
-        *app.borrow_mut() = Some(FilmcraftApp::new(filmcraft_engine::Session::default(), fixture.ctx()));
+        fixture.host(Arc::new(webyt::host::Host::builder(webyt::host::AppInfo { id: "hopecut-pro-form-trial", name: "Form trial", version: "0" }).build()));
+        *app.borrow_mut() = Some(HopeCutApp::new(hopecut_pro_engine::Session::default(), fixture.ctx()));
         (fixture, app)
     }
 
@@ -447,7 +447,7 @@ mod tests {
             }
             if answer < 2 {
                 assert!(super::super::dialogs::host(fixture.ctx()).with(|host| !host.is_empty()));
-                let listed = super::super::dialogs::host(fixture.ctx()).with(|host| craft::automation::dialogs::inspect(host));
+                let listed = super::super::dialogs::host(fixture.ctx()).with(|host| webyt::automation::dialogs::inspect(host));
                 assert_eq!(listed[0]["fields"]["value"], json!(2.0));
                 let note = if answer == 0 { "waiting" } else { "invalid" };
                 assert!(fixture.by_label(note).is_some(), "the owner's message shows under the rows");
@@ -495,22 +495,22 @@ mod tests {
             ParamDialog::new(
                 "trialColor",
                 "Trial",
-                vec![Param::new("tint", "Tint", craft::ui::patterns::form_dialogs::ParamKind::color(Some([0.0, 0.0, 1.0])))],
+                vec![Param::new("tint", "Tint", webyt::ui::patterns::form_dialogs::ParamKind::color(Some([0.0, 0.0, 1.0])))],
             )
             .values(Bind::bound(fields))
         });
         open(app.borrow_mut().as_mut().unwrap(), fixture.ctx(), color_form, Box::new(Owner { record, answer: 3 })).unwrap();
         fixture.idle(3);
-        let initial = super::super::dialogs::host(fixture.ctx()).with(|host| craft::automation::dialogs::inspect(host));
+        let initial = super::super::dialogs::host(fixture.ctx()).with(|host| webyt::automation::dialogs::inspect(host));
         let target = fixture.by_label("Tint").expect("colour swatch");
         fixture.click(&target).idle(3);
-        let opened = super::super::dialogs::host(fixture.ctx()).with(|host| craft::automation::dialogs::inspect(host));
+        let opened = super::super::dialogs::host(fixture.ctx()).with(|host| webyt::automation::dialogs::inspect(host));
         assert_eq!(opened.as_array().unwrap().len(), 2);
         assert_eq!(opened[1]["parent"], opened[0]["id"]);
         drive(fixture.ctx(), "ui.dialog.set", json!({"dialog":"top", "field":"color", "value":"#ff0000"})).unwrap();
         drive(fixture.ctx(), "ui.dialog.cancel", json!({"dialog":"top"})).unwrap();
         fixture.idle(3);
-        let cancelled = super::super::dialogs::host(fixture.ctx()).with(|host| craft::automation::dialogs::inspect(host));
+        let cancelled = super::super::dialogs::host(fixture.ctx()).with(|host| webyt::automation::dialogs::inspect(host));
         assert_eq!(initial[0]["fields"]["tint"], cancelled[0]["fields"]["tint"]);
         assert_eq!(cancelled.as_array().unwrap().len(), 1, "the cancelled editor is closed");
         let target = fixture.by_label("Tint").expect("colour swatch");
@@ -518,7 +518,7 @@ mod tests {
         drive(fixture.ctx(), "ui.dialog.set", json!({"dialog":"top", "field":"color", "value":"#ff0000"})).unwrap();
         drive(fixture.ctx(), "ui.dialog.confirm", json!({"dialog":"top"})).unwrap();
         fixture.idle(3);
-        let accepted = super::super::dialogs::host(fixture.ctx()).with(|host| craft::automation::dialogs::inspect(host));
+        let accepted = super::super::dialogs::host(fixture.ctx()).with(|host| webyt::automation::dialogs::inspect(host));
         assert_ne!(initial[0]["fields"]["tint"], accepted[0]["fields"]["tint"]);
     }
 }

@@ -23,9 +23,9 @@ use std::panic::AssertUnwindSafe;
 use std::ptr::NonNull;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use filmcraft_codecs::hw::{FrameCodec, FrameStreamInfo, NalCodec, NalStreamInfo, StreamInfo};
-use filmcraft_codecs::{CodecError, DecodedFrame, Result, VideoDecoder};
-use filmcraft_frame::{Chroma, PixelData, VideoFrame, pool};
+use hopecut_pro_codecs::hw::{FrameCodec, FrameStreamInfo, NalCodec, NalStreamInfo, StreamInfo};
+use hopecut_pro_codecs::{CodecError, DecodedFrame, Result, VideoDecoder};
+use hopecut_pro_frame::{Chroma, PixelData, VideoFrame, pool};
 use objc2_core_foundation::{CFBoolean, CFData, CFDictionary, CFNumber, CFRetained, CFString, CFType};
 use objc2_core_media::{
     CMBlockBuffer, CMFormatDescription, CMSampleBuffer, CMSampleTimingInfo, CMTime, CMTimeFlags, CMVideoFormatDescriptionCreate,
@@ -73,7 +73,7 @@ struct Layout {
     chroma: Chroma,
     /// Significant bits per sample (8 = `Yuv8`).
     bits: u32,
-    color: filmcraft_color::ColorInfo,
+    color: hopecut_pro_color::ColorInfo,
     par: (u32, u32),
 }
 
@@ -258,7 +258,7 @@ fn copy_out(pb: &CVImageBuffer, l: &Layout) -> std::result::Result<VideoFrame, S
         PixelData::Yuv16 { planes: [Arc::new(yp), Arc::new(u), Arc::new(v)], chroma: l.chroma, bits: l.bits, alpha: None }
     };
     drop(lock);
-    Ok(VideoFrame { width: w as u32, height: h as u32, data, color: l.color, par: l.par, pts: filmcraft_time::Tick::ZERO })
+    Ok(VideoFrame { width: w as u32, height: h as u32, data, color: l.color, par: l.par, pts: hopecut_pro_time::Tick::ZERO })
 }
 
 /// The layout for a stream, or why VideoToolbox is not used for it.
@@ -277,7 +277,7 @@ fn layout_nal(info: &NalStreamInfo) -> std::result::Result<Layout, String> {
     if info.bit_depth_luma != info.bit_depth_chroma || !matches!(info.bit_depth_luma, 8 | 10) {
         return Err(format!("{}-bit luma / {}-bit chroma", info.bit_depth_luma, info.bit_depth_chroma));
     }
-    let full = info.color.range == filmcraft_color::Range::Full;
+    let full = info.color.range == hopecut_pro_color::Range::Full;
     let ten = info.bit_depth_luma == 10;
     let (chroma, pixel_format) = match (info.chroma_format_idc, ten, full) {
         (1, false, false) => (Chroma::C420, NV12_VIDEO),
@@ -310,7 +310,7 @@ fn layout_frame(info: &FrameStreamInfo) -> std::result::Result<Layout, String> {
     if !ten && info.bit_depth != 8 {
         return Err(format!("{} bits", info.bit_depth));
     }
-    let full = info.color.as_ref().is_some_and(|c| c.range == filmcraft_color::Range::Full);
+    let full = info.color.as_ref().is_some_and(|c| c.range == hopecut_pro_color::Range::Full);
     let pixel_format = match (ten, full) {
         (false, false) => NV12_VIDEO,
         (false, true) => NV12_FULL,
@@ -318,7 +318,7 @@ fn layout_frame(info: &FrameStreamInfo) -> std::result::Result<Layout, String> {
         (true, true) => P010_FULL,
     };
     let color =
-        info.color.unwrap_or_else(|| filmcraft_color::ColorInfo { matrix: filmcraft_frame::default_matrix(w, h), ..filmcraft_color::ColorInfo::REC709 });
+        info.color.unwrap_or_else(|| hopecut_pro_color::ColorInfo { matrix: hopecut_pro_frame::default_matrix(w, h), ..hopecut_pro_color::ColorInfo::REC709 });
     Ok(Layout { pixel_format, coded: (w, h), crop: (0, 0, w, h), chroma: Chroma::C420, bits: info.bit_depth, color, par: (1, 1) })
 }
 
@@ -785,17 +785,17 @@ mod tests {
             bit_depth_chroma: 8,
             interlaced: false,
             profile_idc: 100,
-            color: filmcraft_color::ColorInfo { range: filmcraft_color::Range::Limited, ..filmcraft_color::ColorInfo::REC709 },
-            color_assumed: filmcraft_color::ColorAssumed::default(),
+            color: hopecut_pro_color::ColorInfo { range: hopecut_pro_color::Range::Limited, ..hopecut_pro_color::ColorInfo::REC709 },
+            color_assumed: hopecut_pro_color::ColorAssumed::default(),
             hint_color: Some((
-                filmcraft_color::ColorInfo { range: filmcraft_color::Range::Full, ..filmcraft_color::ColorInfo::REC709 },
-                filmcraft_color::ColorAssumed::default(),
+                hopecut_pro_color::ColorInfo { range: hopecut_pro_color::Range::Full, ..hopecut_pro_color::ColorInfo::REC709 },
+                hopecut_pro_color::ColorAssumed::default(),
             )),
             par: (1, 1),
             reorder: 0,
         };
         let layout = layout(&StreamInfo::Nal(info)).expect("a layout");
         assert_eq!(layout.pixel_format, NV12_VIDEO, "the VUI says video range");
-        assert_eq!(layout.color.range, filmcraft_color::Range::Limited);
+        assert_eq!(layout.color.range, hopecut_pro_color::Range::Limited);
     }
 }

@@ -17,8 +17,8 @@
 //! The settings are stored in the item's `Interpretation::raw` (None = as the file says); the
 //! media pool opens the item again with them ([`crate::media_pool::media_key`]).
 
-use filmcraft_media::raw::{self, DemosaicQuality, Highlights, OutputSpace, RawSettings, WhiteBalance};
-use filmcraft_project::{ItemId, ItemKind};
+use hopecut_pro_media::raw::{self, DemosaicQuality, Highlights, OutputSpace, RawSettings, WhiteBalance};
+use hopecut_pro_project::{ItemId, ItemKind};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, NamedKeys, always, bad, bool_p, f64_p, item_p, str_p};
@@ -57,9 +57,9 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
     ]
 }
 
-/// Whether a media item is camera raw footage FilmCraft develops.
+/// Whether a media item is camera raw footage HopeCUT Pro develops.
 fn is_raw(s: &Session, id: ItemId) -> bool {
-    s.project.item(id).and_then(|i| i.as_media()).is_some_and(|m| filmcraft_media::still::dng::is_camera_raw(&m.info))
+    s.project.item(id).and_then(|i| i.as_media()).is_some_and(|m| hopecut_pro_media::still::dng::is_camera_raw(&m.info))
 }
 
 /// The media items addressed by `p` (`items`, `item`, else the Project panel selection, else the
@@ -228,7 +228,7 @@ fn raw_info(s: &mut Session, p: &Value) -> Result<Value> {
 fn describe(s: &Session, id: ItemId) -> Result<Value> {
     let Some(m) = s.project.item(id).and_then(|i| i.as_media()) else { return Err(bad(CMD, "not a media item")) };
     let codec = m.info.video.as_ref().map(|v| v.codec.clone()).or_else(|| m.info.audio().map(|a| a.codec.clone())).unwrap_or_default();
-    if !filmcraft_media::still::dng::is_camera_raw(&m.info) {
+    if !hopecut_pro_media::still::dng::is_camera_raw(&m.info) {
         let what = if codec.is_empty() { "This clip".to_string() } else { codec.to_uppercase() };
         return Ok(json!({
             "item": id.0,
@@ -236,7 +236,7 @@ fn describe(s: &Session, id: ItemId) -> Result<Value> {
             "codec": codec,
             "container": m.info.container,
             "settings": null,
-            "message": format!("{what} has no source settings in FilmCraft. Source settings apply to camera raw formats; FilmCraft develops DNG and CinemaDNG (folders of DNG frames and MXF). R3D, ARRIRAW, BRAW and ProRes RAW are not decoded."),
+            "message": format!("{what} has no source settings in HopeCUT Pro. Source settings apply to camera raw formats; HopeCUT Pro develops DNG and CinemaDNG (folders of DNG frames and MXF). R3D, ARRIRAW, BRAW and ProRes RAW are not decoded."),
         }));
     }
     let pixel_format = m.info.video.as_ref().map(|v| v.pixel_format.clone()).unwrap_or_default();

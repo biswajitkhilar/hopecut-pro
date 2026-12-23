@@ -1,8 +1,8 @@
 //! Label colours as the Project panel and the Timeline show them.
 
-use craft::theme::color::Srgba;
-use filmcraft_engine::settings::LabelPrefs;
-use filmcraft_project::{HexColor, Label};
+use webyt::theme::color::Srgba;
+use hopecut_pro_engine::settings::LabelPrefs;
+use hopecut_pro_project::{HexColor, Label};
 
 /// The orange of a bin's folder glyph on its tile, in the Project panel and in the Media Browser: data, the one colour
 /// every folder shows in, not a theme surface.
@@ -15,18 +15,18 @@ pub(crate) fn rgba(labels: &LabelPrefs, label: Label, custom: Option<HexColor>) 
 }
 
 /// The framework's marker colour of `label`: its index in `Label::ALL`.
-pub(crate) fn marker_color(label: Label) -> craft::timeline::MarkerColor {
-    craft::timeline::MarkerColor(Label::ALL.iter().position(|l| *l == label).and_then(|i| u8::try_from(i).ok()).unwrap_or(0))
+pub(crate) fn marker_color(label: Label) -> webyt::timeline::MarkerColor {
+    webyt::timeline::MarkerColor(Label::ALL.iter().position(|l| *l == label).and_then(|i| u8::try_from(i).ok()).unwrap_or(0))
 }
 
 /// The label at `color`'s index in `Label::ALL`, `None` past its end.
-pub(crate) fn label_of(color: craft::timeline::MarkerColor) -> Option<Label> {
+pub(crate) fn label_of(color: webyt::timeline::MarkerColor) -> Option<Label> {
     Label::ALL.get(usize::from(color.0)).copied()
 }
 
 /// The name of `label`, translated, or the hex code of `custom` when a custom colour overrides it,
 /// as production's Label column shows it (a code is not a word, so it is not translated).
-pub(crate) fn name(labels: &LabelPrefs, label: Label, custom: Option<HexColor>) -> craft::ui::runtime::env::Label {
+pub(crate) fn name(labels: &LabelPrefs, label: Label, custom: Option<HexColor>) -> webyt::ui::runtime::env::Label {
     match custom {
         Some(color) => color.hex().into(),
         None => crate::i18n::I18N.t(crate::i18n::lang(), &labels.name(label)).to_owned().into(),

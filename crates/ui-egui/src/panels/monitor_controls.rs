@@ -1,19 +1,19 @@
 //! The controls bar under a monitor's picture.
 
-use craft::behavior::IconId;
-use craft::theme::TypeRole;
-use craft::timeline::ui::TimecodeField;
-use craft::ui::bars::{Bar, BarGroup, BarKind};
-use craft::ui::buttons::IconButton;
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Trigger};
-use craft::ui::display::{Divider, Shade, Text};
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::pickers::Select;
-use craft::ui::text::FieldLook;
-use filmcraft_project::marked_end;
+use webyt::behavior::IconId;
+use webyt::theme::TypeRole;
+use webyt::timeline::ui::TimecodeField;
+use webyt::ui::bars::{Bar, BarGroup, BarKind};
+use webyt::ui::buttons::IconButton;
+use webyt::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Trigger};
+use webyt::ui::display::{Divider, Shade, Text};
+use webyt::ui::menu::{Menu, MenuItem};
+use webyt::ui::pickers::Select;
+use webyt::ui::text::FieldLook;
+use hopecut_pro_project::marked_end;
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::monitor::Which;
 use crate::panels::monitor_time::StripCtx;
 use crate::panels::monitor_view::{self, ZOOMS};
@@ -26,7 +26,7 @@ enum ZoomPick {
     Other,
 }
 
-fn dispatch(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which, command: &str) {
+fn dispatch(app: &mut HopeCutApp, ctx: &egui::Context, which: Which, command: &str) {
     if let Some(Err(error)) = monitor_view::route(app, ctx, &format!("view.{command}"), &json!({"monitor": monitor_view::prefix(which)})) {
         app.ui.status = error;
     }
@@ -41,7 +41,7 @@ struct SettingsItem<'a> {
     toggle: bool,
 }
 
-fn menu_command(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, item: SettingsItem<'_>, command: &str, params: serde_json::Value) {
+fn menu_command(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which, item: SettingsItem<'_>, command: &str, params: serde_json::Value) {
     let SettingsItem { key, label, checked, toggle } = item;
     let prefix = monitor_view::prefix(which);
     if MenuItem::new(label.to_string()).check(checked).keep_open(toggle).automation_key(format!("{prefix}.settings.{key}")).show(ui).ran
@@ -51,14 +51,14 @@ fn menu_command(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, item: S
     }
 }
 
-fn view_row(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, key: &str, label: &str, checked: bool, toggle: bool) {
+fn view_row(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which, key: &str, label: &str, checked: bool, toggle: bool) {
     let prefix = monitor_view::prefix(which);
     if MenuItem::new(label.to_string()).check(checked).keep_open(toggle).automation_key(format!("{prefix}.settings.{key}")).show(ui).ran {
         dispatch(app, ui.ctx(), which, key);
     }
 }
 
-fn settings(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which) {
+fn settings(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which) {
     let prefix = monitor_view::prefix(which);
     let view = monitor_view::view(app, which).clone();
     let use_gpu = monitor_view::uses_gpu_compositor(app, which, &view);
@@ -201,7 +201,7 @@ fn settings(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which) {
     });
 }
 
-fn choices(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, source_drag: bool) {
+fn choices(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which, source_drag: bool) {
     let prefix = monitor_view::prefix(which);
     let rt = &app.ui.monitors[which as usize].view;
     let zoom = rt.device_zoom() as f32;
@@ -240,9 +240,9 @@ fn choices(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, source_drag:
     settings(app, ui, which);
 }
 
-fn timecode(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, strip: &StripCtx) -> egui::Vec2 {
+fn timecode(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which, strip: &StripCtx) -> egui::Vec2 {
     let prefix = monitor_view::prefix(which);
-    let minimum = if which == Which::Program { filmcraft_time::Tick::ZERO } else { strip.origin };
+    let minimum = if which == Which::Program { hopecut_pro_time::Tick::ZERO } else { strip.origin };
     let field = TimecodeField::new(tl!("Current Time"), Bind::given(strip.time), strip.format)
         .min(minimum)
         .look(FieldLook::Inline)
@@ -262,7 +262,7 @@ fn timecode(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, strip: &Str
         }
     }
     if let Some(error) = &field.error {
-        app.ui.status = craft::ui::runtime::env::Env::of(ui).words::<craft::timeline::ui::TimecodeWords>().message(error);
+        app.ui.status = webyt::ui::runtime::env::Env::of(ui).words::<webyt::timeline::ui::TimecodeWords>().message(error);
     }
     field.response.rect.size()
 }
@@ -276,38 +276,38 @@ fn duration(ui: &mut egui::Ui, strip: &StripCtx) {
 fn duration_text(strip: &StripCtx) -> Text {
     let end = marked_end(strip.mark_out, strip.rate).unwrap_or(strip.end);
     let start = strip.mark_in.unwrap_or(strip.origin);
-    Text::new(craft::timeline::format_time(end - start, &strip.format)).role(TypeRole::BodyLarge).shade(Shade::Muted)
+    Text::new(webyt::timeline::format_time(end - start, &strip.format)).role(TypeRole::BodyLarge).shade(Shade::Muted)
 }
 
 /// The playback status badge: its words, or in the compact form a mark that says the same without colour. Either way
 /// the translated status is the tooltip.
-fn playback_status(compact: bool, dropped: bool) -> craft::ui::display::Badge {
-    use craft::theme::variant::Emphasis;
-    use craft::ui::display::Badge;
-    use craft::ui::style::Variant;
+fn playback_status(compact: bool, dropped: bool) -> webyt::ui::display::Badge {
+    use webyt::theme::variant::Emphasis;
+    use webyt::ui::display::Badge;
+    use webyt::ui::style::Variant;
 
     let (label, mark, tone) = status_label(dropped);
     Badge::new(if compact { mark } else { label }).tooltip(label).variant(Variant::look(Emphasis::Soft, tone))
 }
 
 /// The translated status, its compact mark and its tone.
-fn status_label(dropped: bool) -> (&'static str, &'static str, craft::theme::variant::Tone) {
-    use craft::theme::variant::Tone;
+fn status_label(dropped: bool) -> (&'static str, &'static str, webyt::theme::variant::Tone) {
+    use webyt::theme::variant::Tone;
     if dropped { (tl!("Dropping frames"), "!", Tone::Warn) } else { (tl!("Playing in time"), "●", Tone::Good) }
 }
 
 /// The width the status slot needs: that of the wider of the two statuses in the form shown, so the slot keeps its
 /// size through Play, drops and Stop and a long translation is not cut.
 fn status_width(ui: &egui::Ui, compact: bool) -> f32 {
-    [false, true].into_iter().map(|dropped| playback_status(compact, dropped).measure_in(ui, craft::behavior::Proposal::Ideal).x).fold(0.0, f32::max)
+    [false, true].into_iter().map(|dropped| playback_status(compact, dropped).measure_in(ui, webyt::behavior::Proposal::Ideal).x).fold(0.0, f32::max)
 }
 
 /// Whether the words of the status fit the first line of the bar, beside the time field `field` wide and the
 /// duration, in a bar `room` wide.
 fn status_fits(ui: &egui::Ui, room: f32, field: f32, strip: &StripCtx) -> bool {
-    let env = craft::ui::runtime::env::Env::of(ui);
+    let env = webyt::ui::runtime::env::Env::of(ui);
     let tokens = env.tokens.tokens();
-    let duration = duration_text(strip).measure_in(ui, craft::behavior::Proposal::Ideal).x;
+    let duration = duration_text(strip).measure_in(ui, webyt::behavior::Proposal::Ideal).x;
     let needed = field + tokens.space.gap.item + status_width(ui, false) + tokens.space.gap.item + duration + 2.0 * tokens.space.pad.regular;
     room >= needed
 }
@@ -317,7 +317,7 @@ fn status_fits(ui: &egui::Ui, room: f32, field: f32, strip: &StripCtx) -> bool {
 /// bar also holds the playback status in a slot after the current time, in words where they fit beside the time and the
 /// duration and as a mark otherwise. It stands close under the picture and over the strip, as production's controls
 /// row did, so the picture keeps its height.
-pub(crate) fn controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, strip: &StripCtx) {
+pub(crate) fn controls(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which, strip: &StripCtx) {
     // Use the whole bar width, including during the bar's group measurement pass.
     let room = ui.available_width();
     let mut compact = false;
@@ -329,7 +329,7 @@ pub(crate) fn controls(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, 
                 // Keep the row the same size through Play, drops and Stop. Reflowing the
                 // bar on Stop costs a layout pass while the audio meters are settling.
                 compact = !status_fits(ui, room, field.x, strip);
-                slot = Some(craft::ui::layout::place_in_flow(ui, egui::vec2(status_width(ui, compact), field.y)));
+                slot = Some(webyt::ui::layout::place_in_flow(ui, egui::vec2(status_width(ui, compact), field.y)));
             }
         }
         BarGroup::Middle => choices(app, ui, which, which == Which::Source),

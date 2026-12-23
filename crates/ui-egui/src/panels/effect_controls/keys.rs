@@ -3,16 +3,16 @@
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Weak};
 
-use craft::behavior::{EditEvent, Selection, SelectionChange};
-use craft::timeline::ui::{KeyEvents, KeyframeId, KeyframeInterpolation, KeyframeMark};
-use craft::ui::contract::{Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::Divider;
-use craft::ui::menu::{Menu, MenuItem};
-use filmcraft_project::{ClipId, EffectInstance, Interpolation, Param, Project, TrackItem};
-use filmcraft_time::Tick;
+use webyt::behavior::{EditEvent, Selection, SelectionChange};
+use webyt::timeline::ui::{KeyEvents, KeyframeId, KeyframeInterpolation, KeyframeMark};
+use webyt::ui::contract::{Props as _, Show as _, ShowContainer as _};
+use webyt::ui::display::Divider;
+use webyt::ui::menu::{Menu, MenuItem};
+use hopecut_pro_project::{ClipId, EffectInstance, Interpolation, Param, Project, TrackItem};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
-use crate::{FilmcraftApp, state::KeyframeRef};
+use crate::{HopeCutApp, state::KeyframeRef};
 
 /// Marks and their corresponding project references, in lane order.
 #[derive(Clone, Debug, Default)]
@@ -56,7 +56,7 @@ pub(crate) fn interpolation(interp: Interpolation) -> KeyframeInterpolation {
 }
 
 /// Applies a lane's or the graph's selection change to the selected keyframes; `refs` are the keys it was made over.
-pub(crate) fn select(app: &mut FilmcraftApp, change: &SelectionChange<KeyframeId>, refs: &[KeyframeRef]) {
+pub(crate) fn select(app: &mut HopeCutApp, change: &SelectionChange<KeyframeId>, refs: &[KeyframeRef]) {
     let find = |id: KeyframeId| refs.iter().find(|r| key_id(r) == id).cloned();
     match change {
         SelectionChange::Set(ids) => app.ui.keyframe_selection = ids.iter().filter_map(|id| find(*id)).collect(),
@@ -75,7 +75,7 @@ pub(crate) fn select(app: &mut FilmcraftApp, change: &SelectionChange<KeyframeId
 }
 
 /// The current project selection expressed as lane identities.
-pub(crate) fn selection(app: &FilmcraftApp) -> Selection<KeyframeId> {
+pub(crate) fn selection(app: &HopeCutApp) -> Selection<KeyframeId> {
     let items: Vec<_> = app.ui.keyframe_selection.iter().map(key_id).collect();
     Selection::new(items.clone(), items.last().copied(), items.first().copied())
 }
@@ -113,7 +113,7 @@ impl KeyMoves {
         self.steps.retain(|m| m.before.strong_count() > 0 && m.after.strong_count() > 0);
     }
 
-    fn restore(&mut self, session: &filmcraft_engine::Session, selected: &mut Vec<KeyframeRef>) {
+    fn restore(&mut self, session: &hopecut_pro_engine::Session, selected: &mut Vec<KeyframeRef>) {
         let current = Arc::as_ptr(&session.project);
         if self.steps.is_empty() || self.current.as_ptr() == current {
             return;
@@ -155,7 +155,7 @@ impl KeyMoves {
 }
 
 /// Removes keys that no longer exist or cannot be selected on the displayed clips.
-pub(crate) fn prune(app: &mut FilmcraftApp, clips: &[ClipId]) {
+pub(crate) fn prune(app: &mut HopeCutApp, clips: &[ClipId]) {
     app.key_moves.restore(&app.session, &mut app.ui.keyframe_selection);
     let ph = app.session.playhead();
     let Some(seq) = app.session.active_sequence() else {
@@ -175,7 +175,7 @@ pub(crate) fn prune(app: &mut FilmcraftApp, clips: &[ClipId]) {
 }
 
 /// Delete the same editable keys whether the lane or the panel received the shortcut.
-pub(crate) fn delete_selection(app: &mut FilmcraftApp) {
+pub(crate) fn delete_selection(app: &mut HopeCutApp) {
     let clips: Vec<_> = super::selected_clips(app).iter().map(|(clip, _, _)| *clip).collect();
     prune(app, &clips);
     if !app.ui.keyframe_selection.is_empty() {
@@ -189,7 +189,7 @@ pub(crate) fn delete_selection(app: &mut FilmcraftApp) {
 /// Applies only the key events reported by this pass. When `copy` (Alt held for the
 /// drag) a commit duplicates the selected keys instead of moving them, as in Premiere's
 /// Effect Controls: originals stay, the drop creates copies, one undo step selects the copies.
-pub(crate) fn apply(app: &mut FilmcraftApp, keys: &KeyEvents, refs: &[KeyframeRef], copy: bool) {
+pub(crate) fn apply(app: &mut HopeCutApp, keys: &KeyEvents, refs: &[KeyframeRef], copy: bool) {
     let find = |id: KeyframeId| refs.iter().find(|r| key_id(r) == id).cloned();
     if let Some(change) = &keys.select {
         select(app, change, refs);
@@ -251,7 +251,7 @@ pub(crate) fn apply(app: &mut FilmcraftApp, keys: &KeyEvents, refs: &[KeyframeRe
 }
 
 /// Opens the interpolation and deletion menu for a lane key.
-pub(crate) fn key_menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, opener: &egui::Response, target: &KeyframeRef, current: Interpolation) {
+pub(crate) fn key_menu(app: &mut HopeCutApp, ui: &mut egui::Ui, opener: &egui::Response, target: &KeyframeRef, current: Interpolation) {
     let mut params = json!({"clip": target.clip, "effect": target.effect, "param": target.param, "mediaTime": target.time.0});
     if let Some(mask) = target.mask {
         params["mask"] = json!(mask);
@@ -292,7 +292,7 @@ pub(crate) fn key_menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, opener: &egui:
 /// Keep value editing, key selection and keyframe gestures in sync for inactive parameters.
 pub(crate) fn param_disabled(it: &TrackItem, e: &EffectInstance, param: &str, mt: Tick) -> bool {
     if e.effect == "vr_color_gradients" {
-        return filmcraft_project::effect::VR_GRADIENT_POINTS[e.vr_gradient_point_count()..].iter().any(|ids| ids.contains(&param));
+        return hopecut_pro_project::effect::VR_GRADIENT_POINTS[e.vr_gradient_point_count()..].iter().any(|ids| ids.contains(&param));
     }
     if e.effect == "turbulent_displace" && param == "cycle_revs" {
         return !e.param("cycle").and_then(|p| p.value.as_bool()).unwrap_or(false);
@@ -309,8 +309,8 @@ pub(crate) fn uniform_scale_ignores(it: &TrackItem, e: &EffectInstance, param: &
         return false;
     }
     let uniform = e.param("uniform_scale");
-    if filmcraft_project::graphic::is_layer(e) {
-        let t = filmcraft_render::graphic_clip::graphic_time(it, mt).0;
+    if hopecut_pro_project::graphic::is_layer(e) {
+        let t = hopecut_pro_render::graphic_clip::graphic_time(it, mt).0;
         let value = match uniform {
             Some(p) => Some(p.value_at(t)),
             None => e.def().and_then(|d| d.param("uniform_scale")).map(|d| d.default.clone()),
@@ -322,7 +322,7 @@ pub(crate) fn uniform_scale_ignores(it: &TrackItem, e: &EffectInstance, param: &
 
 #[test]
 fn consecutive_nudges_release_selections_evicted_from_history() {
-    let mut session = filmcraft_engine::Session::default();
+    let mut session = hopecut_pro_engine::Session::default();
     session.execute("file.openDemoProject", json!({})).unwrap();
     let clip = session.active_sequence().unwrap().video_tracks[0].items[0].id;
     session.execute("timeline.select", json!({"clips": [clip.0]})).unwrap();
@@ -333,11 +333,11 @@ fn consecutive_nudges_release_selections_evicted_from_history() {
     let effect = it.effects.iter().position(|e| e.effect == "motion").unwrap();
     session.history.undo.clear();
     session.history.limit = 2;
-    let mut app = FilmcraftApp::new(session, &egui::Context::default());
+    let mut app = HopeCutApp::new(session, &egui::Context::default());
     app.ui.keyframe_selection.push(KeyframeRef { clip: clip.0, effect, param: "scale".into(), mask: None, time });
     let mut events = KeyEvents::default();
     for delta in [frame, -frame, frame, -frame] {
-        events.delta = Some(EditEvent::set(craft::behavior::Mixed::Same(Tick::ZERO), delta, "Nudge".into(), None));
+        events.delta = Some(EditEvent::set(webyt::behavior::Mixed::Same(Tick::ZERO), delta, "Nudge".into(), None));
         apply(&mut app, &events, &[], false);
     }
     assert_eq!(app.session.history.undo.len(), 2);

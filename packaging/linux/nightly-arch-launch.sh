@@ -1,10 +1,10 @@
 #!/bin/sh
-# The FilmCraft Nightly launcher for the Arch handoff (packaging/linux/nightly-arch-tar.sh): the
-# real GUI stays in .filmcraft-nightly/, and this starts it with the Launcher's private profile,
+# The HopeCUT Pro Nightly launcher for the Arch handoff (packaging/linux/nightly-arch-tar.sh): the
+# real GUI stays in .hopecut-pro-nightly/, and this starts it with the Launcher's private profile,
 # as every other Nightly package does.
 set -eu
 
-bin="$(dirname "$0")/.filmcraft-nightly/filmcraft"
+bin="$(dirname "$0")/.hopecut-pro-nightly/hopecut-pro"
 
 # The Launcher's protocol, a bare version query and the usage screen pass through untouched: the
 # first already names its profile, the others must answer without one.
@@ -21,5 +21,5 @@ data="${XDG_DATA_HOME:-${HOME:-}/.local/share}"
 case "$data" in
   /*) if [ -n "${XDG_DATA_HOME:-}${HOME:-}" ] && mkdir -p -- "$data" 2>/dev/null && real="$(CDPATH='' cd -P -- "$data" 2>/dev/null && pwd -P)"; then data="$real"; fi ;;
 esac
-profile="$data/filmcraft-nightly/profile"
+profile="$data/hopecut-pro-nightly/profile"
 exec "$bin" --launch-profile nightly-v1 --profile-root "$profile" -- "$@"

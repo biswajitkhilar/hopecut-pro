@@ -83,30 +83,30 @@ pub mod tts;
 pub mod voiceover;
 pub mod workspaces;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 
 /// A panel's empty state (no sequence, nothing selected): the framework's empty-state notice saying
 /// `message`, filling the room it is shown in, so it stands in the middle of the panel's body as
 /// production's did. The caller adds its actions and shows it.
-pub(crate) fn empty_state<'a>(message: impl Into<craft::ui::runtime::env::Label>) -> craft::ui::notices::Notice<'a> {
-    use craft::ui::contract::Props as _;
-    craft::ui::notices::Notice::new(craft::theme::variant::Tone::Neutral, message)
-        .layout(craft::ui::notices::NoticeLayout::Centred)
+pub(crate) fn empty_state<'a>(message: impl Into<webyt::ui::runtime::env::Label>) -> webyt::ui::notices::Notice<'a> {
+    use webyt::ui::contract::Props as _;
+    webyt::ui::notices::Notice::new(webyt::theme::variant::Tone::Neutral, message)
+        .layout(webyt::ui::notices::NoticeLayout::Centred)
         // Production's empty states stack their buttons, as wide as the widest.
-        .centred_actions(craft::ui::notices::CentredActions::Column)
-        .sizing(craft::ui::contract::Sizing::Fill)
+        .centred_actions(webyt::ui::notices::CentredActions::Column)
+        .sizing(webyt::ui::contract::Sizing::Fill)
 }
 
 /// Shows `notice` as a feature's invitation (`EmptyStateLook::Feature`): production drew the Text panel's empty states
 /// (Add captions, Transcribe sequence) with a 40 px picture, a 16 px semibold title and 200 px buttons, larger than
 /// its other panels' empty states (row 1778).
-pub(crate) fn show_feature_empty_state(notice: craft::ui::notices::Notice<'_>, ui: &mut egui::Ui) {
-    use craft::ui::contract::Show as _;
-    craft::ui::runtime::env::with_env(
+pub(crate) fn show_feature_empty_state(notice: webyt::ui::notices::Notice<'_>, ui: &mut egui::Ui) {
+    use webyt::ui::contract::Show as _;
+    webyt::ui::runtime::env::with_env(
         ui,
         |overrides| {
-            overrides.values.set(craft::ui::notices::EmptyStateLook::Feature);
+            overrides.values.set(webyt::ui::notices::EmptyStateLook::Feature);
         },
         |ui| {
             notice.show(ui);
@@ -117,7 +117,7 @@ pub(crate) fn show_feature_empty_state(notice: craft::ui::notices::Notice<'_>, u
 /// A child `Ui` for a list panel's body in `rect` (History, Events, Progress), inset on every side by the theme's
 /// padding inside panels (`space.pad.regular`), as production inset those panels' content from the panel's edge.
 pub(crate) fn padded_body(ui: &mut egui::Ui, rect: egui::Rect) -> egui::Ui {
-    let pad = craft::ui::runtime::env::Env::of(ui).tokens.tokens().space.pad.regular;
+    let pad = webyt::ui::runtime::env::Env::of(ui).tokens.tokens().space.pad.regular;
     ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(pad)))
 }
 
@@ -172,10 +172,10 @@ mod steady_text_tests {
 
 /// ` · 2:05 left`: the time a job has left, as it follows a percentage.
 pub fn left_text(d: std::time::Duration) -> String {
-    tlf!(" · {time} left", time = filmcraft_engine::export::format_eta(d))
+    tlf!(" · {time} left", time = hopecut_pro_engine::export::format_eta(d))
 }
 
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui::Rect) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, p: PanelKind, rect: egui::Rect) {
     match p {
         PanelKind::Program if slip_monitor::active(app) => slip_monitor::show(app, ui, rect),
         PanelKind::Program if !app.session.state.edit_points.is_empty() => trim_monitor::show(app, ui, rect),
@@ -217,7 +217,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
         PanelKind::ProjectNotes => notes::show(app, ui),
         other => {
             let text = tlf!("{panel} — coming in a later milestone", panel = crate::i18n::I18N.t(crate::i18n::lang(), other.title()));
-            use craft::ui::contract::Show as _;
+            use webyt::ui::contract::Show as _;
             empty_state(text).show(ui);
         }
     }

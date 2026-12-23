@@ -2,7 +2,7 @@
 //! ffmpeg writes from YUV sources. The files are built here from TIFF 6.0 (§21 YCbCr images, §9
 //! PackBits), little-endian, one strip.
 
-use filmcraft_media::still::decode_raster;
+use hopecut_pro_media::still::decode_raster;
 
 /// A YCbCr TIFF: `width` × `height`, subsampling `sub` (horizontal, vertical), `data` the strip
 /// as stored (data units, already compressed when `compression` is 32773), plus `extra` entries
@@ -60,7 +60,7 @@ fn ycbcr_tiff(width: u32, height: u32, sub: (u16, u16), compression: u16, data: 
     out
 }
 
-fn px(r: &filmcraft_media::still::Raster, x: u32, y: u32) -> [u8; 4] {
+fn px(r: &hopecut_pro_media::still::Raster, x: u32, y: u32) -> [u8; 4] {
     let i = ((y * r.width + x) * 4) as usize;
     [r.rgba[i], r.rgba[i + 1], r.rgba[i + 2], r.rgba[i + 3]]
 }
@@ -155,11 +155,11 @@ fn damaged_ycbcr_tiffs_fail_without_panicking() {
 /// makes the two reconstruction methods disagree; this recipe keeps the edge smooth as well.
 #[test]
 fn ffmpeg_ycbcr_tiffs_match_ffmpeg_decode() {
-    let Some(ff) = filmcraft_testkit::oracle::ffmpeg_or_skip("YCbCr TIFF oracle") else { return };
-    let dir = filmcraft_testkit::fixtures::fixtures_dir("media/tiff_ycbcr");
+    let Some(ff) = hopecut_pro_testkit::oracle::ffmpeg_or_skip("YCbCr TIFF oracle") else { return };
+    let dir = hopecut_pro_testkit::fixtures::fixtures_dir("media/tiff_ycbcr");
     for (pix_fmt, subsampling) in [("yuv420p", [2, 2]), ("yuv422p", [2, 1]), ("yuv444p", [1, 1])] {
         let tiff = dir.join(format!("gradient_even_chroma_{pix_fmt}.tiff"));
-        let made = filmcraft_testkit::fixtures::generate(&tiff, |tmp| {
+        let made = hopecut_pro_testkit::fixtures::generate(&tiff, |tmp| {
             std::process::Command::new(&ff)
                 // Default gradient colors stay random even with a fixed seed.
                 .args(["-y", "-v", "error", "-f", "lavfi", "-i", "gradients=size=96x64:seed=7:c0=0x204060:c1=0xd0a080"])
@@ -172,7 +172,7 @@ fn ffmpeg_ycbcr_tiffs_match_ffmpeg_decode() {
         let out = std::process::Command::new(&ff).args(["-v", "error", "-i"]).arg(&tiff).args(["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).output().unwrap();
         let bytes = std::fs::read(&tiff).unwrap();
         // An encoder fallback must not silently route this test through the RGB TIFF decoder.
-        let (header, first) = filmcraft_dng::tiff::Tiff::new(&bytes).unwrap();
+        let (header, first) = hopecut_pro_dng::tiff::Tiff::new(&bytes).unwrap();
         let (ifd, _) = header.read_ifd(first, 0).unwrap();
         let values = |tag| header.uints(ifd.get(tag).unwrap()).unwrap();
         assert_eq!(values(262), [6], "{pix_fmt}: expected YCbCr photometric interpretation");
@@ -190,7 +190,7 @@ fn ffmpeg_ycbcr_tiffs_match_ffmpeg_decode() {
 
 #[test]
 fn shared_ycbcr_retains_unsupported_error_classification_and_strict_color() {
-    use filmcraft_media::MediaError;
+    use hopecut_pro_media::MediaError;
     let mut cases = vec![
         ycbcr_tiff(65535, 65535, (1, 1), 1, &[0; 3], &[]),
         ycbcr_tiff(1, 1, (1, 1), 1, &[0; 3], &[(284, 3, vec![2])]),

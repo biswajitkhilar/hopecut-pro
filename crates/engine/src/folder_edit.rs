@@ -1,7 +1,7 @@
 //! Opt-in native editor backing. A standard session never opens a folder directly.
 use crate::{EngineError, Result, Session};
-use filmcraft_format::project_folder::FolderSnapshot;
-use filmcraft_project::{Project, ProjectView};
+use hopecut_pro_format::project_folder::FolderSnapshot;
+use hopecut_pro_project::{Project, ProjectView};
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc};
 
@@ -19,7 +19,7 @@ impl OpenFolder {
     // Keep the resolved spelling on both sides for unchanged files. The writer will
     // retain their original on-disk paths. Only convert paths we actually publish.
     fn for_save<'a>(&self, current: &'a Project, manifest: &Path, pool: &crate::MediaPool) -> std::borrow::Cow<'a, Project> {
-        use filmcraft_project::MediaRef;
+        use hopecut_pro_project::MediaRef;
         let mut out = std::borrow::Cow::Borrowed(current);
         for (id, item) in &current.items {
             let Some(media) = item.as_media() else { continue };
@@ -82,7 +82,7 @@ impl Session {
         folder.project = self.project.clone();
         folder.view = view;
         self.saved_revision = self.revision;
-        self.loaded_schema = filmcraft_format::SCHEMA_VERSION;
+        self.loaded_schema = hopecut_pro_format::SCHEMA_VERSION;
         self.note_recent_project();
         Ok(json!({"path":path,"bytes":saved.bytes,"ms":start.elapsed().as_secs_f64()*1000.0,"backup":null,"folderRevision":saved.revision}))
     }
@@ -90,17 +90,17 @@ impl Session {
 
 #[test]
 fn editor_save_publishes_only_changed_records_and_rejects_stale_or_damaged_projects() {
-    use filmcraft_format::project_folder::{ROOT, pack, unpack};
-    use filmcraft_project::BinEntry;
+    use hopecut_pro_format::project_folder::{ROOT, pack, unpack};
+    use hopecut_pro_project::BinEntry;
     use std::fs;
 
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("edit.fcproj");
     let fixture = include_bytes!("../../format/tests/fixtures/v1-edit.fcproj");
-    let project = filmcraft_format::decode(fixture).unwrap().project;
-    fs::write(&source, filmcraft_format::encode(&project, false)).unwrap();
+    let project = hopecut_pro_format::decode(fixture).unwrap().project;
+    fs::write(&source, hopecut_pro_format::encode(&project, false)).unwrap();
     let folder = temp.path().join("folder");
-    pack(&source, &folder, filmcraft_format::atomic_write_new).unwrap();
+    pack(&source, &folder, hopecut_pro_format::atomic_write_new).unwrap();
     let path = folder.join(ROOT);
     let manifest = || serde_json::from_slice::<Value>(&fs::read(&path).unwrap()).unwrap();
 
@@ -147,7 +147,7 @@ fn editor_save_publishes_only_changed_records_and_rejects_stale_or_damaged_proje
 
     let copy = temp.path().join("reopened.fcproj");
     unpack(&folder, &copy).unwrap();
-    let loaded = filmcraft_format::decode(&fs::read(copy).unwrap()).unwrap();
+    let loaded = hopecut_pro_format::decode(&fs::read(copy).unwrap()).unwrap();
     assert_eq!(loaded.project.settings.title_safe, (15.0, 12.0));
     assert_eq!(loaded.project.notes, "Settings-only save");
     assert_eq!(loaded.project.root.find_bin(bin).unwrap().name, "Camera originals");
@@ -176,14 +176,14 @@ fn editor_save_publishes_only_changed_records_and_rejects_stale_or_damaged_proje
 
 #[test]
 fn folder_manifest_case_alias_must_identify_the_published_file() {
-    use filmcraft_format::project_folder::{ROOT, pack};
+    use hopecut_pro_format::project_folder::{ROOT, pack};
     use std::fs;
 
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("edit.fcproj");
     fs::write(&source, include_bytes!("../../format/tests/fixtures/v1-edit.fcproj")).unwrap();
     let folder = temp.path().join("folder");
-    pack(&source, &folder, filmcraft_format::atomic_write_new).unwrap();
+    pack(&source, &folder, hopecut_pro_format::atomic_write_new).unwrap();
     let manifest = folder.join(ROOT);
     let alias = folder.join("PROJECT.FCMOD");
     let mut editor = Session::local_folder_editor();
@@ -205,14 +205,14 @@ fn folder_manifest_case_alias_must_identify_the_published_file() {
 
 #[test]
 fn folder_autosave_keeps_the_manifest_and_recovers_a_detached_draft() {
-    use filmcraft_format::project_folder::{ROOT, pack};
+    use hopecut_pro_format::project_folder::{ROOT, pack};
     use std::fs;
 
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("edit.fcproj");
     fs::write(&source, include_bytes!("../../format/tests/fixtures/v1-edit.fcproj")).unwrap();
     let folder = temp.path().join("folder");
-    pack(&source, &folder, filmcraft_format::atomic_write_new).unwrap();
+    pack(&source, &folder, hopecut_pro_format::atomic_write_new).unwrap();
     let path = folder.join(ROOT);
     let previous = fs::read(&path).unwrap();
     let profile = temp.path().join("profile");
@@ -222,10 +222,10 @@ fn folder_autosave_keeps_the_manifest_and_recovers_a_detached_draft() {
     editor.execute("prefs.set", json!({"key":"autoSave.saveCurrentProject","value":true})).unwrap();
     editor
         .edit("Set offline originals and proxies", |p, _| {
-            let media = p.item_mut(filmcraft_project::ItemId(5)).unwrap().as_media_mut().unwrap();
-            media.media = filmcraft_project::MediaRef::File { path: folder.join("camera").join("original.mov").to_str().unwrap().into() };
-            media.proxy = Some(filmcraft_project::MediaRef::File { path: folder.join("proxy").join("offline.mov").to_str().unwrap().into() });
-            media.interpret.raw = Some(filmcraft_media::raw::RawSettings { exposure: 0.5, ..Default::default() });
+            let media = p.item_mut(hopecut_pro_project::ItemId(5)).unwrap().as_media_mut().unwrap();
+            media.media = hopecut_pro_project::MediaRef::File { path: folder.join("camera").join("original.mov").to_str().unwrap().into() };
+            media.proxy = Some(hopecut_pro_project::MediaRef::File { path: folder.join("proxy").join("offline.mov").to_str().unwrap().into() });
+            media.interpret.raw = Some(hopecut_pro_media::raw::RawSettings { exposure: 0.5, ..Default::default() });
             Ok(())
         })
         .unwrap();
@@ -270,10 +270,10 @@ fn folder_autosave_keeps_the_manifest_and_recovers_a_detached_draft() {
         assert_eq!(reopened.project.notes, "Draft survives a restart");
     }
     recovered.execute("file.recover", json!({})).unwrap();
-    let media = recovered.project.item(filmcraft_project::ItemId(5)).unwrap().as_media().unwrap();
-    assert_eq!(media.media, filmcraft_project::MediaRef::File { path: folder.join("camera").join("original.mov").to_str().unwrap().into() });
-    assert_eq!(media.proxy, Some(filmcraft_project::MediaRef::File { path: folder.join("proxy").join("offline.mov").to_str().unwrap().into() }));
-    assert_eq!(media.interpret.raw, Some(filmcraft_media::raw::RawSettings { exposure: 0.5, ..Default::default() }));
+    let media = recovered.project.item(hopecut_pro_project::ItemId(5)).unwrap().as_media().unwrap();
+    assert_eq!(media.media, hopecut_pro_project::MediaRef::File { path: folder.join("camera").join("original.mov").to_str().unwrap().into() });
+    assert_eq!(media.proxy, Some(hopecut_pro_project::MediaRef::File { path: folder.join("proxy").join("offline.mov").to_str().unwrap().into() }));
+    assert_eq!(media.interpret.raw, Some(hopecut_pro_media::raw::RawSettings { exposure: 0.5, ..Default::default() }));
     assert!(!candidate.dir.exists());
     assert_eq!(recovered.project.notes, "Draft survives a restart");
     assert!(recovered.is_dirty());
@@ -284,14 +284,14 @@ fn folder_autosave_keeps_the_manifest_and_recovers_a_detached_draft() {
 
 #[test]
 fn folder_relink_keeps_relative_paths_and_independent_fallbacks_after_a_move() {
-    use filmcraft_format::project_folder::{ROOT, pack};
-    use filmcraft_project::{ItemId, MediaRef};
+    use hopecut_pro_format::project_folder::{ROOT, pack};
+    use hopecut_pro_project::{ItemId, MediaRef};
     use std::fs;
     let temp = tempfile::tempdir().unwrap();
     let source = temp.path().join("edit.fcproj");
     fs::write(&source, include_bytes!("../../format/tests/fixtures/v1-edit.fcproj")).unwrap();
     let folder = temp.path().join("original");
-    pack(&source, &folder, filmcraft_format::atomic_write_new).unwrap();
+    pack(&source, &folder, hopecut_pro_format::atomic_write_new).unwrap();
     let path = folder.join(ROOT);
     let id = ItemId(5);
     let file = |dir: &Path, name: &str| MediaRef::File { path: dir.join(name).to_str().unwrap().into() };

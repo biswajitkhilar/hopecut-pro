@@ -2,13 +2,13 @@
 //! of the audio linked to it as well, as in Premiere, and the Volume line on audio clips in the
 //! timeline can be dragged and keyframed.
 //!
-//! With `FILMCRAFT_UI_SHOTS=<dir>` the tests also render the UI with wgpu and write PNGs there.
+//! With `HOPECUT_PRO_UI_SHOTS=<dir>` the tests also render the UI with wgpu and write PNGs there.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, reveal_in_effect_controls, save_shot, with_shots};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
-use filmcraft_project::{ClipId, TrackItem};
-use filmcraft_ui_egui::i18n;
+use hopecut_pro_project::{ClipId, TrackItem};
+use hopecut_pro_ui_egui::i18n;
 use serde_json::json;
 
 driver!(Driver);
@@ -232,7 +232,7 @@ fn volume_keyframes_on_the_timeline() {
 
 /// Seconds as the engine's ticks.
 fn ticks(seconds: f64) -> i64 {
-    filmcraft_time::Tick::from_seconds_f64(seconds).0
+    hopecut_pro_time::Tick::from_seconds_f64(seconds).0
 }
 
 impl Driver {

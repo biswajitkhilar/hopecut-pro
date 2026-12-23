@@ -15,10 +15,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use filmcraft_geom::Vec2;
-use filmcraft_media::MediaInfo;
-use filmcraft_project::{ClipId, FileRecord, ItemId, ItemKind, MediaIdentity, MediaRef, ParamValue, Project};
-use filmcraft_time::Tick;
+use hopecut_pro_geom::Vec2;
+use hopecut_pro_media::MediaInfo;
+use hopecut_pro_project::{ClipId, FileRecord, ItemId, ItemKind, MediaIdentity, MediaRef, ParamValue, Project};
+use hopecut_pro_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -67,8 +67,8 @@ pub fn identity_of(services: &dyn Services, path: &str) -> std::io::Result<Media
 
 /// Identity of the bytes `reader` reads, reading at most 2 MiB of them: those of the file it holds
 /// open, whatever its path names by now.
-pub fn identity_of_reader(reader: &dyn filmcraft_media::ByteReader) -> std::io::Result<MediaIdentity> {
-    identity_read(reader.len(), |offset, len| filmcraft_media::reader::read_range(reader, offset, len))
+pub fn identity_of_reader(reader: &dyn hopecut_pro_media::ByteReader) -> std::io::Result<MediaIdentity> {
+    identity_read(reader.len(), |offset, len| hopecut_pro_media::reader::read_range(reader, offset, len))
 }
 
 /// Identity of `size` bytes, `read(offset, len)` giving up to `len` of them from `offset`.
@@ -122,7 +122,7 @@ pub fn scan(p: &Project, pool: &MediaPool, services: &dyn Services) -> Vec<Missi
     scan_items(p.items.values(), pool, services)
 }
 
-pub(crate) fn scan_items<'a>(items: impl IntoIterator<Item = &'a filmcraft_project::ProjectItem>, pool: &MediaPool, services: &dyn Services) -> Vec<Missing> {
+pub(crate) fn scan_items<'a>(items: impl IntoIterator<Item = &'a hopecut_pro_project::ProjectItem>, pool: &MediaPool, services: &dyn Services) -> Vec<Missing> {
     let exists = |path: &str| pool.follow(path).is_ok_and(|file| services.file_size(&file).is_ok());
     let mut out = Vec::new();
     for it in items {
@@ -227,7 +227,7 @@ pub struct Candidate {
     #[serde(skip)]
     pub record: Option<FileRecord>,
     #[serde(skip)]
-    pub source: Option<filmcraft_media::SharedSource>,
+    pub source: Option<hopecut_pro_media::SharedSource>,
 }
 
 impl Candidate {
@@ -377,7 +377,7 @@ fn rescale_anchors(proj: &mut Project, item: ItemId, from: (u32, u32), to: (u32,
     }
     let ((fw, fh), (tw, th)) = ((f64::from(from.0), f64::from(from.1)), (f64::from(to.0), f64::from(to.1)));
     let shows: Vec<ItemId> = proj.items.keys().copied().filter(|&i| proj.resolve_media(i).is_some_and(|(media, _, _)| media == item)).collect();
-    let shown_in = |q: &filmcraft_project::Sequence| q.video_tracks.iter().flat_map(|t| t.items.iter()).any(|c| shows.contains(&c.item));
+    let shown_in = |q: &hopecut_pro_project::Sequence| q.video_tracks.iter().flat_map(|t| t.items.iter()).any(|c| shows.contains(&c.item));
     let seqs: Vec<ItemId> = proj.sequences().filter(|i| i.as_sequence().is_some_and(shown_in)).map(|i| i.id).collect();
     for seq in seqs {
         let Some(q) = proj.sequence_mut(seq) else { continue };
@@ -447,7 +447,7 @@ fn apply(s: &mut Session, plans: Vec<Plan>, align_timecode: bool, confirmed_item
         ));
     }
     let rows: Vec<Value> = plans.iter().map(|p| json!({"item": p.item.0, "path": p.cand.path})).collect();
-    let sources: Vec<(ItemId, String, filmcraft_media::SharedSource)> =
+    let sources: Vec<(ItemId, String, hopecut_pro_media::SharedSource)> =
         plans.iter().filter_map(|p| p.cand.source.clone().map(|src| (p.item, p.cand.path.clone(), src))).collect();
     // Invalidate the stored analyses inside the same edit, so undo/redo cannot bring back a path
     // that belongs to the old footage.
@@ -522,7 +522,7 @@ fn apply(s: &mut Session, plans: Vec<Plan>, align_timecode: bool, confirmed_item
     for (_, clip, effect) in &stabilizers {
         crate::stabilizer::cancel(s, *clip, *effect);
     }
-    filmcraft_render::vfx::clear_stabilizer_cache();
+    hopecut_pro_render::vfx::clear_stabilizer_cache();
     for p in &plans {
         s.media.allow(&p.cand.path);
     }
@@ -590,7 +590,7 @@ pub fn relink(s: &mut Session, p: &Value) -> Result<Value> {
     if c.source.is_none() {
         // Forced past a failed check: the file was never opened for its properties, so do it now
         // and let the item take the new file's own info instead of keeping the old file's, and
-        // what that open read as its record. A file FilmCraft can't show is refused as the check
+        // what that open read as its record. A file HopeCUT Pro can't show is refused as the check
         // refuses it, saying why.
         let (src, record) = s
             .media
@@ -747,7 +747,7 @@ pub fn search(s: &Session, p: &Value) -> Result<Value> {
 /// offline and its file is left alone; relinking it records an identity.
 fn deletable_media(s: &Session, id: ItemId, path: &str) -> bool {
     let p = Path::new(path);
-    if !filmcraft_media::is_importable(p) || !std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file()) {
+    if !hopecut_pro_media::is_importable(p) || !std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file()) {
         return false;
     }
     let recorded = s.project.item(id).and_then(|i| i.as_media()).and_then(|m| m.identity);
@@ -821,7 +821,7 @@ fn status_json(s: &Session, id: ItemId) -> Option<Value> {
         Some(_) if m.offline => "offline",
         Some(p) if s.media.follow(p).ok().is_none_or(|file| s.services.file_size(&file).is_err()) => "missing",
         Some(_) => match s.media.offline_status(id) {
-            Some(o) if o.reason == filmcraft_render::offline::OfflineReason::Unreadable => "unreadable",
+            Some(o) if o.reason == hopecut_pro_render::offline::OfflineReason::Unreadable => "unreadable",
             _ => "online",
         },
     };

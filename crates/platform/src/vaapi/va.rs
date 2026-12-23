@@ -19,7 +19,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use filmcraft_frame::VideoFrame;
+use hopecut_pro_frame::VideoFrame;
 use libloading::Library;
 
 use super::Accel;

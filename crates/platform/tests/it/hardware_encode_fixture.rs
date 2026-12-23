@@ -1,5 +1,5 @@
-use filmcraft_export::{ExportSettings, Format, HardwareEncoding};
-use filmcraft_time::FrameRate;
+use hopecut_pro_export::{ExportSettings, Format, HardwareEncoding};
+use hopecut_pro_time::FrameRate;
 
 pub(crate) const W: u32 = 640;
 pub(crate) const H: u32 = 360;

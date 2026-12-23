@@ -1,6 +1,6 @@
 [package]
-name = "filmcraft-ui-egui"
-description = "The FilmCraft egui frontend (swappable): panels, docking, timeline, monitors, control channel"
+name = "hopecut-pro-ui-egui"
+description = "The HopeCUT Pro egui frontend (swappable): panels, docking, timeline, monitors, control channel"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,10 +10,10 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-craft-preview-policy = { workspace = true }
+webyt-preview-policy = { workspace = true }
 # The framework, through its one facade at the workspace's one rev: each feature is a framework
 # crate the app reaches as `craft::<module>` (`behavior`, `host` and `theme` are always there).
-craft = { workspace = true, features = [
+webyt = { workspace = true, features = [
     "ui",
     "automation",
     "platform",
@@ -38,25 +38,25 @@ craft = { workspace = true, features = [
     "gpu-startup",
 ] }
 # Kept for readers not yet migrated: direct `craft_ui::` paths; remove when they migrate
-craft-ui = { workspace = true }
+webyt-ui = { workspace = true }
 # Kept for readers not yet migrated: direct `craft_behavior::` paths; remove when they migrate
-craft-behavior = { workspace = true }
-filmcraft-time = { workspace = true }
-filmcraft-geom = { workspace = true }
-filmcraft-color = { workspace = true }
-filmcraft-frame = { workspace = true }
-filmcraft-media = { workspace = true }
-filmcraft-project = { workspace = true }
-filmcraft-tts = { workspace = true }
-filmcraft-edit = { workspace = true }
-filmcraft-render = { workspace = true }
-filmcraft-text = { workspace = true }
-filmcraft-captions = { workspace = true }
-filmcraft-audio-dsp = { workspace = true }
-filmcraft-engine = { workspace = true }
-filmcraft-export = { workspace = true }
-filmcraft-gpu = { workspace = true }
-filmcraft-scopes = { workspace = true }
+webyt-behavior = { workspace = true }
+hopecut-pro-time = { workspace = true }
+hopecut-pro-geom = { workspace = true }
+hopecut-pro-color = { workspace = true }
+hopecut-pro-frame = { workspace = true }
+hopecut-pro-media = { workspace = true }
+hopecut-pro-project = { workspace = true }
+hopecut-pro-tts = { workspace = true }
+hopecut-pro-edit = { workspace = true }
+hopecut-pro-render = { workspace = true }
+hopecut-pro-text = { workspace = true }
+hopecut-pro-captions = { workspace = true }
+hopecut-pro-audio-dsp = { workspace = true }
+hopecut-pro-engine = { workspace = true }
+hopecut-pro-export = { workspace = true }
+hopecut-pro-gpu = { workspace = true }
+hopecut-pro-scopes = { workspace = true }
 egui = { workspace = true }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "clipboard"] }
 serde = { workspace = true }
@@ -78,23 +78,23 @@ cpu-time = "1"
 sys-locale = "0.3.2"
 
 [dev-dependencies]
-craft = { workspace = true, features = ["ui-testing"] }
-craft-asr = { workspace = true }
+webyt = { workspace = true, features = ["ui-testing"] }
+webyt-asr = { workspace = true }
 pollster = "1"
-filmcraft-audio-dsp = { workspace = true, features = ["test-util"] }
-filmcraft-codecs = { workspace = true }
+hopecut-pro-audio-dsp = { workspace = true, features = ["test-util"] }
+hopecut-pro-codecs = { workspace = true }
 # the bench registers OS hardware decoders as the desktop app does (dev-dependency only: ui-egui
 # itself stays OS-independent and web-portable)
-filmcraft-platform = { workspace = true }
-filmcraft-interchange = { workspace = true }
-filmcraft-testkit = { workspace = true }
-filmcraft-format = { workspace = true }
+hopecut-pro-platform = { workspace = true }
+hopecut-pro-interchange = { workspace = true }
+hopecut-pro-testkit = { workspace = true }
+hopecut-pro-format = { workspace = true }
 # A dependency's dev-dependencies do not propagate through egui_kittest: name the fonts this
 # test root needs explicitly so glyph and accessibility assertions run against the bundled faces.
 egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
 egui_kittest = { workspace = true, features = ["eframe", "wgpu"] }
 # synthetic DNG footage for the Source Settings dialog test
-filmcraft-dng = { workspace = true, features = ["writer"] }
+hopecut-pro-dng = { workspace = true, features = ["writer"] }
 tempfile = "3"
 
 # build.rs bakes contributors/contributors.json into the binary (About ▸ Contributors).
@@ -109,4 +109,4 @@ toml = "1"
 display-info = "0.5.10"
 # Agents in the open window (`automation-agents`): the agent link (control server, token, connection file), the
 # launcher's switch and the Agents page of Settings (desktop only; the web build has no control server).
-craft = { workspace = true, features = ["update", "dialogs", "automation-agents"] }
+webyt = { workspace = true, features = ["update", "dialogs", "automation-agents"] }

@@ -2,11 +2,11 @@
 //! channel: the Properties panel's keyframe navigator (◀ ◆ ▶) adds and removes the keyframe at the
 //! playhead and steps between keyframes, and the Effect Controls keyframe interactions.
 //!
-//! With `FILMCRAFT_UI_SHOTS=<dir>` the tests also render the UI with wgpu and write PNGs there.
+//! With `HOPECUT_PRO_UI_SHOTS=<dir>` the tests also render the UI with wgpu and write PNGs there.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, reveal_in_effect_controls, save_settled_shot, with_shots};
-use filmcraft_project::{ClipId, Interpolation, Param};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{ClipId, Interpolation, Param};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
 driver!(Driver);
@@ -323,7 +323,7 @@ fn delete_after_select_all_from_motion_clears_the_keys_in_one_edit() {
     }
 }
 
-fn lane_keys(d: &mut Driver, clip: &Clip, specs: &[(&str, f64)]) -> Vec<filmcraft_ui_egui::state::KeyframeRef> {
+fn lane_keys(d: &mut Driver, clip: &Clip, specs: &[(&str, f64)]) -> Vec<hopecut_pro_ui_egui::state::KeyframeRef> {
     specs
         .iter()
         .map(|(param, seconds)| {
@@ -331,7 +331,7 @@ fn lane_keys(d: &mut Driver, clip: &Clip, specs: &[(&str, f64)]) -> Vec<filmcraf
             d.exec("effects.addKeyframe", json!({"clip":clip.id,"effect":"motion","param":param}));
             let session = &d.harness.state().session;
             let it = session.active_sequence().unwrap().find_item(ClipId(clip.id)).unwrap().1;
-            filmcraft_ui_egui::state::KeyframeRef {
+            hopecut_pro_ui_egui::state::KeyframeRef {
                 clip: clip.id,
                 effect: it.effects.iter().position(|e| e.effect == "motion").unwrap(),
                 param: (*param).into(),
@@ -362,7 +362,7 @@ fn parts_in_order(d: &mut Driver, prefix: &str, part: &str) -> Vec<(String, [f64
 
 /// The id of a keyframe's lane key, read from the lane's key parts: the parameter's keys, left to
 /// right, are its keyframes in time order.
-fn key_id(d: &mut Driver, key: &filmcraft_ui_egui::state::KeyframeRef) -> String {
+fn key_id(d: &mut Driver, key: &hopecut_pro_ui_egui::state::KeyframeRef) -> String {
     let it = d.harness.state().session.active_sequence().unwrap().find_item(ClipId(key.clip)).unwrap().1;
     let effect = &it.effects[key.effect];
     let param = match key.mask {
@@ -389,7 +389,7 @@ fn center(rect: [f64; 4]) -> egui::Pos2 {
     egui::pos2((rect[0] + rect[2] / 2.0) as f32, (rect[1] + rect[3] / 2.0) as f32)
 }
 
-fn select_keys(d: &mut Driver, keys: &[filmcraft_ui_egui::state::KeyframeRef]) {
+fn select_keys(d: &mut Driver, keys: &[hopecut_pro_ui_egui::state::KeyframeRef]) {
     for (i, key) in keys.iter().enumerate() {
         let id = key_id(d, key);
         d.reveal(&id);
@@ -577,7 +577,7 @@ fn effect_and_mask_keyframes_move_together_without_crossing_parameters() {
         }
         d.exec("effects.addKeyframe", p);
         let it = d.harness.state().session.active_sequence().unwrap().find_item(ClipId(clip.id)).unwrap().1;
-        keys.push(filmcraft_ui_egui::state::KeyframeRef {
+        keys.push(hopecut_pro_ui_egui::state::KeyframeRef {
             clip: clip.id,
             effect: it.effects.iter().position(|e| e.effect == "opacity").unwrap(),
             param: "opacity".into(),
@@ -637,7 +637,7 @@ fn three_keyframes_first_easing_in(d: &mut Driver, clip: &Clip) -> (String, i64)
     d.exec("effects.setInterpolation", json!({"clip": clip.id, "effect": "motion", "param": "scale", "mediaTime": time, "interpolation": "easeIn"}));
     let it = d.harness.state().session.active_sequence().unwrap().find_item(ClipId(clip.id)).unwrap().1;
     let motion = it.effects.iter().position(|e| e.effect == "motion").unwrap();
-    let key = filmcraft_ui_egui::state::KeyframeRef { clip: clip.id, effect: motion, param: "scale".into(), mask: None, time: Tick(time) };
+    let key = hopecut_pro_ui_egui::state::KeyframeRef { clip: clip.id, effect: motion, param: "scale".into(), mask: None, time: Tick(time) };
     (key_id(d, &key), time)
 }
 

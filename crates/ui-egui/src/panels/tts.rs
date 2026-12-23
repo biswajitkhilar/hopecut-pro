@@ -12,26 +12,26 @@
 //! `tts.pitch`, `tts.pace`, `tts.text`, `tts.addPause`, `tts.preview`, `tts.save`, `tts.new`,
 //! `tts.download`, `tts.download.confirm`, `tts.download.cancel`, `tts.download.dismiss`.
 
-use craft::behavior::IconId;
-use craft::theme::variant::{Emphasis, Tone};
-use craft::theme::{ControlSize, Variant};
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
-use craft::ui::display::{Icon, Progress, Shade, Text};
-use craft::ui::form::{Field, FieldDecimals, SliderField, SliderFieldLayout};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
-use craft::ui::pickers::Select;
-use craft::ui::primitives::IconSpec;
-use craft::ui::sections::{FooterEdge, Panel, Section};
-use craft::ui::style::TypeRole;
-use craft::ui::text::TextField;
-use craft::ui::value_drag::SliderThumb;
-use filmcraft_project::{ClipId, VocalPitch};
+use webyt::behavior::IconId;
+use webyt::theme::variant::{Emphasis, Tone};
+use webyt::theme::{ControlSize, Variant};
+use webyt::ui::buttons::Button;
+use webyt::ui::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
+use webyt::ui::display::{Icon, Progress, Shade, Text};
+use webyt::ui::form::{Field, FieldDecimals, SliderField, SliderFieldLayout};
+use webyt::ui::layout_components::{Row, Stack};
+use webyt::ui::notices::{Notice, NoticeAction, NoticeLayout};
+use webyt::ui::pickers::Select;
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::sections::{FooterEdge, Panel, Section};
+use webyt::ui::style::TypeRole;
+use webyt::ui::text::TextField;
+use webyt::ui::value_drag::SliderThumb;
+use hopecut_pro_project::{ClipId, VocalPitch};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// What the panel is writing (UI state, serde so agents can read it).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -69,7 +69,7 @@ impl Default for TtsDraft {
         TtsDraft {
             text: String::new(),
             language: "en-US".into(),
-            voice: if natural_installed() { "kokoro-heart".into() } else { filmcraft_tts::default_voice_id().into() },
+            voice: if natural_installed() { "kokoro-heart".into() } else { hopecut_pro_tts::default_voice_id().into() },
             pitch: VocalPitch::Default,
             pace: 1.0,
             advanced_open: true,
@@ -89,12 +89,12 @@ impl TtsDraft {
 
 /// The natural voice package is downloaded.
 fn natural_installed() -> bool {
-    filmcraft_engine::transcript::models_dir().as_deref().is_some_and(filmcraft_tts::catalog::installed)
+    hopecut_pro_engine::transcript::models_dir().as_deref().is_some_and(hopecut_pro_tts::catalog::installed)
 }
 
 /// This build can download and run the natural voices (`neural-voices` on the engine).
 fn natural_voices_available() -> bool {
-    filmcraft_engine::narration::natural_voices_available()
+    hopecut_pro_engine::narration::natural_voices_available()
 }
 
 /// The panel offers the download only when this build includes the feature and the package is not installed.
@@ -103,7 +103,7 @@ fn offer_natural_download(available: bool, installed: bool) -> bool {
 }
 
 /// State of job `id`: `None` while running, else its result.
-fn job_outcome(app: &FilmcraftApp, id: u64) -> Option<Result<(), String>> {
+fn job_outcome(app: &HopeCutApp, id: u64) -> Option<Result<(), String>> {
     use std::sync::atomic::Ordering;
     let Some(j) = app.session.jobs.iter().find(|j| j.id == id) else { return Some(Err("the job disappeared".into())) };
     if !j.progress.finished.load(Ordering::Relaxed) {
@@ -117,7 +117,7 @@ fn job_outcome(app: &FilmcraftApp, id: u64) -> Option<Result<(), String>> {
 }
 
 /// Start an action: synthesize in the background (or reuse the cache), then run `cmd`.
-fn start(app: &mut FilmcraftApp, cmd: &str, params: serde_json::Value, play: bool) {
+fn start(app: &mut HopeCutApp, cmd: &str, params: serde_json::Value, play: bool) {
     let mut render = params.clone();
     if let Some(o) = render.as_object_mut() {
         o.remove("dir");
@@ -135,7 +135,7 @@ fn start(app: &mut FilmcraftApp, cmd: &str, params: serde_json::Value, play: boo
     }
 }
 
-fn run_now(app: &mut FilmcraftApp, cmd: &str, params: serde_json::Value, play: bool) {
+fn run_now(app: &mut HopeCutApp, cmd: &str, params: serde_json::Value, play: bool) {
     match app.session.execute(cmd, params) {
         Ok(r) => {
             if play {
@@ -154,7 +154,7 @@ fn run_now(app: &mut FilmcraftApp, cmd: &str, params: serde_json::Value, play: b
 }
 
 /// Finish a pending action whose synthesis job is done.
-fn poll(app: &mut FilmcraftApp) {
+fn poll(app: &mut HopeCutApp) {
     if let Some(p) = app.ui.tts.pending.clone() {
         match job_outcome(app, p.job) {
             None => {}
@@ -180,21 +180,21 @@ fn poll(app: &mut FilmcraftApp) {
 }
 
 /// The selected narration clip and its item, if any.
-fn selected_narration(app: &FilmcraftApp) -> Option<(ClipId, u64)> {
-    let clip = filmcraft_engine::narration::target_clip(&app.session, &serde_json::Value::Null)?;
+fn selected_narration(app: &HopeCutApp) -> Option<(ClipId, u64)> {
+    let clip = hopecut_pro_engine::narration::target_clip(&app.session, &serde_json::Value::Null)?;
     let item = app.session.active_sequence()?.find_item(clip)?.1.item;
     Some((clip, item.0))
 }
 
 /// Load the selected narration clip into the draft when the selection moves to a different one,
 /// and bring the panel forward. Runs every frame, also when the panel is hidden.
-pub fn follow_selection(app: &mut FilmcraftApp) {
+pub fn follow_selection(app: &mut HopeCutApp) {
     poll(app);
     let sel = selected_narration(app);
     match sel {
         Some((clip, item)) if app.ui.tts.loaded_from != Some((clip.0, item)) => {
             let first_time = app.ui.tts.loaded_from.map(|(c, _)| c) != Some(clip.0);
-            if let Some(n) = app.session.project.narrations.get(&filmcraft_project::ItemId(item)).cloned() {
+            if let Some(n) = app.session.project.narrations.get(&hopecut_pro_project::ItemId(item)).cloned() {
                 let d = &mut app.ui.tts;
                 d.text = n.text;
                 d.language = n.language;
@@ -223,11 +223,11 @@ enum Action {
 }
 
 /// Show the narration editor in the panel's available room.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    let models = filmcraft_engine::transcript::models_dir();
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    let models = hopecut_pro_engine::transcript::models_dir();
     let available = natural_voices_available();
-    let voices = filmcraft_tts::voices_in(models.as_deref());
-    let installed = models.as_deref().is_some_and(filmcraft_tts::catalog::installed);
+    let voices = hopecut_pro_tts::voices_in(models.as_deref());
+    let installed = models.as_deref().is_some_and(hopecut_pro_tts::catalog::installed);
     let busy = app.ui.tts.pending.is_some();
     let download = app
         .ui
@@ -239,10 +239,10 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let has_sequence = app.session.active_sequence().is_some();
     let mut actions = Vec::new();
     let d = &mut app.ui.tts;
-    let natural = filmcraft_tts::catalog::find(&d.voice).is_some();
-    let can_say = filmcraft_tts::check_text(&d.text).is_ok() && (!natural || installed) && !busy;
+    let natural = hopecut_pro_tts::catalog::find(&d.voice).is_some();
+    let can_say = hopecut_pro_tts::check_text(&d.text).is_ok() && (!natural || installed) && !busy;
     let footer_action = std::cell::Cell::new(None);
-    let languages: Vec<_> = filmcraft_tts::LANGUAGES.iter().map(|(id, name)| Entry::new((*id).to_string(), crate::i18n::t(name).to_owned())).collect();
+    let languages: Vec<_> = hopecut_pro_tts::LANGUAGES.iter().map(|(id, name)| Entry::new((*id).to_string(), crate::i18n::t(name).to_owned())).collect();
     let mut voice_entries = Vec::new();
     for (engine, heading) in [("neural", tl!("Natural voices")), ("basic", tl!("Basic voices (built in)"))] {
         if engine == "neural" && !available {
@@ -295,7 +295,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 if !available {
                     Text::new(tl!("Natural voices are not included in this build.")).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
                 }
-                let natural = filmcraft_tts::catalog::find(&d.voice).is_some();
+                let natural = hopecut_pro_tts::catalog::find(&d.voice).is_some();
                 if natural && offer_natural_download(available, installed) {
                     if let Some((frac, status)) = &download {
                         let shown = Notice::new(Tone::Neutral, status.clone()).layout(NoticeLayout::Inline)
@@ -303,15 +303,15 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                             .action(NoticeAction::new(tl!("Cancel")).part("cancel")).automation_key("tts.download").show(ui);
                         if shown.action == Some(0) { actions.push(Action::CancelDownload); }
                     } else if d.confirm_download {
-                        let mb = format!("{:.0}", filmcraft_tts::catalog::size() as f64 / 1e6);
+                        let mb = format!("{:.0}", hopecut_pro_tts::catalog::size() as f64 / 1e6);
                         let message = crate::i18n::fmt(tl!("Download the natural voices? {mb} MB, once."), &[("mb", &mb)]);
-                        let detail = crate::i18n::fmt(tl!("From {source} and github.com/cmusphinx/cmudict (pronunciations). Licence: {licence}. Every file is checked against a pinned SHA-256."), &[("source", filmcraft_tts::catalog::SOURCE), ("licence", filmcraft_tts::catalog::LICENSE)]);
+                        let detail = crate::i18n::fmt(tl!("From {source} and github.com/cmusphinx/cmudict (pronunciations). Licence: {licence}. Every file is checked against a pinned SHA-256."), &[("source", hopecut_pro_tts::catalog::SOURCE), ("licence", hopecut_pro_tts::catalog::LICENSE)]);
                         let shown = Notice::new(Tone::Neutral, message).layout(NoticeLayout::Inline).content(Text::new(detail), |_| {})
                             .action(NoticeAction::new(tl!("Download")).part("confirm"))
                             .action(NoticeAction::new(tl!("Cancel")).part("dismiss")).automation_key("tts.download").show(ui);
                         match shown.action { Some(0) => actions.push(Action::Download), Some(1) => d.confirm_download = false, _ => {} }
                     } else {
-                        let mb = format!("{:.0}", filmcraft_tts::catalog::size() as f64 / 1e6);
+                        let mb = format!("{:.0}", hopecut_pro_tts::catalog::size() as f64 / 1e6);
                         let label = crate::i18n::fmt(tl!("Download natural voices ({mb} MB)…"), &[("mb", &mb)]);
                         let mut clicked = false;
                         Notice::new(Tone::Neutral, tl!("Natural voices need a one-time download.")).layout(NoticeLayout::Inline)
@@ -331,7 +331,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                         });
                         // The caption above, then the slider and its number at the end of one line, the step's decimals ("1.00×")
                         Field::new(tl!("Pace")).layout(FieldLayout::Above).show(ui, |ui, _| {
-                            SliderField::new(tl!("Pace"), Bind::bound(&mut d.pace), filmcraft_tts::MIN_PACE..=filmcraft_tts::MAX_PACE)
+                            SliderField::new(tl!("Pace"), Bind::bound(&mut d.pace), hopecut_pro_tts::MIN_PACE..=hopecut_pro_tts::MAX_PACE)
                                 .step(0.05).unit("×").layout(SliderFieldLayout::Inline).field_decimals(FieldDecimals::Step).thumb(SliderThumb::Tab)
                                 .marks_labelled([(0.5, "0.5×"), (1.0, "1×"), (2.0, "2×")]).automation_key("tts.pace").show(ui);
                         });
@@ -341,12 +341,12 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                     Text::new(tl!("Text")).sizing(Sizing::FillWidth).show(ui);
                     if Button::new(tl!("Add pause")).size(ControlSize::Sm).automation_key("tts.addPause").show(ui).clicked() {
                         if !d.text.is_empty() && !d.text.ends_with(' ') { d.text.push(' '); }
-                        d.text.push_str(filmcraft_tts::script::PAUSE_MARKER);
+                        d.text.push_str(hopecut_pro_tts::script::PAUSE_MARKER);
                         d.text.push(' ');
                     }
                     Icon::new(IconSpec::svg(IconId::new("info"))).label(tl!("Add pause inserts [pause 1s]. Change the number for a longer or shorter pause, e.g. [pause 500ms] or [pause 2s].")).show(ui);
                 });
-                TextField::new(tl!("Text"), Bind::bound(&mut d.text)).lines(8).limit(filmcraft_tts::MAX_TEXT_BYTES).sizing(Sizing::FillWidth)
+                TextField::new(tl!("Text"), Bind::bound(&mut d.text)).lines(8).limit(hopecut_pro_tts::MAX_TEXT_BYTES).sizing(Sizing::FillWidth)
                     .placeholder(tl!("Type what you want the voice to say")).automation_key("tts.text").show(ui);
             });
         });

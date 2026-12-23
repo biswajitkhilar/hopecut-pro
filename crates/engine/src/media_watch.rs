@@ -25,7 +25,7 @@
 //! project was saved with, where the path still reaches that file): a file changed since an item
 //! read it is read again, at the first look too, and though a read made for another item came after
 //! the change. A path with no read yet is only remembered at its first look. A file that can't be
-//! opened (still being written, or not media FilmCraft reads) keeps its new stamp, and is tried
+//! opened (still being written, or not media HopeCUT Pro reads) keeps its new stamp, and is tried
 //! again only once its stamp changes again, not on every look: a file that becomes readable
 //! without a new size or modification time is read again only by a relink, or, for an item with a
 //! proxy, by the project opened again. Meanwhile each item on it records the stamp it was seen with
@@ -44,25 +44,25 @@
 //! is not taken as seen: nothing could read it, so it is still owed when the media comes back (an
 //! undo of Make Offline), also when the media went offline or came back while a look ran.
 //!
-//! [`MediaInfo`]: filmcraft_media::MediaInfo
-//! [`MediaClip::last_read`]: filmcraft_project::MediaClip::last_read
-//! [`MediaClip::proxy_is_stale`]: filmcraft_project::MediaClip::proxy_is_stale
+//! [`MediaInfo`]: hopecut_pro_media::MediaInfo
+//! [`MediaClip::last_read`]: hopecut_pro_project::MediaClip::last_read
+//! [`MediaClip::proxy_is_stale`]: hopecut_pro_project::MediaClip::proxy_is_stale
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use filmcraft_project::{FileRecord, ItemId, ItemKind, MediaRef, Project};
+use hopecut_pro_project::{FileRecord, ItemId, ItemKind, MediaRef, Project};
 use serde_json::{Value, json};
 
 use crate::media_pool::{Identify, OfflineChange};
 use crate::{MediaPool, Result, Services, Session};
 
 /// A file's size and modification time.
-pub type Stamp = filmcraft_project::FileStamp;
+pub type Stamp = hopecut_pro_project::FileStamp;
 
-/// What FilmCraft last saw of a media file, by the path its items name ([`Session::media_stamps`]).
+/// What HopeCUT Pro last saw of a media file, by the path its items name ([`Session::media_stamps`]).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Seen {
     /// The stamp the watcher last took as seen (a change only made-offline media could read is
@@ -244,7 +244,7 @@ fn due_reads(p: &Project, pool: &MediaPool, services: &dyn Services, items: &[It
 /// Read each of `due`'s files whole, once however many paths reach it, through one open
 /// ([`crate::media_pool::read_record`]); one that won't open keeps the record its stat gave. Stops
 /// at a cancel, with the reads made until then.
-fn read_due(due: Vec<Due>, services: &dyn Services, progress: &filmcraft_export::Progress) -> Vec<(Due, FileRecord)> {
+fn read_due(due: Vec<Due>, services: &dyn Services, progress: &hopecut_pro_export::Progress) -> Vec<(Due, FileRecord)> {
     let mut read: HashMap<String, FileRecord> = HashMap::new();
     let mut reads = Vec::new();
     for d in due {
@@ -403,7 +403,7 @@ impl Session {
             match self.media.open_recorded(m, &file, &it.name, &*self.services, Identify::IfReadable) {
                 Ok((src, record)) => {
                     let mut info = src.info().clone();
-                    if info.kind == filmcraft_media::MediaKind::Still
+                    if info.kind == hopecut_pro_media::MediaKind::Still
                         && let Some(v) = info.video.as_mut()
                     {
                         v.frame_rate = crate::settings::timebase_rate(&self.prefs.media.indeterminate_timebase);
@@ -479,7 +479,7 @@ impl Session {
                 Err("cancelled".to_string())
             } else {
                 *prog.status.lock().unwrap_or_else(PoisonError::into_inner) = format!("Done in {secs:.1}s");
-                Ok(filmcraft_export::Report { frames: prog.done.load(Ordering::Relaxed), seconds: secs, ..Default::default() })
+                Ok(hopecut_pro_export::Report { frames: prog.done.load(Ordering::Relaxed), seconds: secs, ..Default::default() })
             };
             prog.finished.store(true, Ordering::Relaxed);
             *res.lock().unwrap_or_else(PoisonError::into_inner) = Some(report);
@@ -492,7 +492,7 @@ impl Session {
         } else {
             // a thread that can't start fails the job, saying why; the items keep the records
             // their stats gave, so their proxies prove nothing and the originals play
-            let _ = crate::export_tools::spawn_job(self, id, "filmcraft-read-anew", run);
+            let _ = crate::export_tools::spawn_job(self, id, "hopecut-pro-read-anew", run);
         }
     }
 
@@ -522,7 +522,7 @@ impl Session {
     /// copy of the file the stat names, at its stamp, opened since, which lands in its place and
     /// keeps the path awaiting until the read asked for last comes. That read lands too where it
     /// differs, even when a copy landed first and its order against the copy can't be known: a
-    /// proxy left stale by mistake is read again, one left current for a file FilmCraft hasn't
+    /// proxy left stale by mistake is read again, one left current for a file HopeCUT Pro hasn't
     /// read is not. Each landed read lets go of the source opened under the record it replaces, as
     /// the watcher's reads do ([`Self::give_reads`]). An older read lands nowhere, and so does any
     /// read where a read made since (the watcher's, an import's, a link's) took the record
@@ -650,7 +650,7 @@ impl Session {
     /// on the path without an undo step, and an edit's own read (an import, a link) is no less true
     /// once the edit is undone. So the project a history change
     /// brings back (undo, redo, a revert, a roll-back) takes it too: no history change brings back
-    /// a record older than what FilmCraft has read of the file since.
+    /// a record older than what HopeCUT Pro has read of the file since.
     ///
     /// Here, and where a read anew lands, an item's record changes without the read that changes it
     /// opening a source for it, so an item whose record changes lets go of the sources opened under

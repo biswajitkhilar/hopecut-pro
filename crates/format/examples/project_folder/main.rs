@@ -1,5 +1,5 @@
-//! Developer-only CLI over `filmcraft_format::project_folder`. See docs/project-files.md.
-use filmcraft_format::project_folder::{
+//! Developer-only CLI over `hopecut_pro_format::project_folder`. See docs/project-files.md.
+use hopecut_pro_format::project_folder::{
     FolderRead, FolderSnapshot, ROOT, checkout, clean_up, history, move_backups, pack, publish, rescue, restore_copy, save, unpack,
 };
 use std::{

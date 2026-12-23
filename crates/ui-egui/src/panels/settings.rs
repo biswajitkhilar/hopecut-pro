@@ -1,6 +1,6 @@
 //! The Settings window (app menu ▸ Settings ▸ `<category>`; Edit ▸ Preferences in the in-window
 //! menu bar; General is Cmd+,): the framework's [`PreferencesWindow`] over the engine's field
-//! schema ([`filmcraft_engine::settings::categories`]). Edits go to a draft (`UiState::settings`,
+//! schema ([`hopecut_pro_engine::settings::categories`]). Edits go to a draft (`UiState::settings`,
 //! serde so `ui.inspect` / `ui.set` reach it) and are applied with `prefs.set` on OK. The window is
 //! laid out as production's dialog ([`PreferencesLayout::ClassicFooter`]): the framed category list, framed
 //! groups, no search field, Help / Reset… / Cancel / OK across the foot.
@@ -10,41 +10,41 @@
 //! `settings.<key>` (`settings.<key>.browse` for folder fields, `settings.labels.colors.<label>.name`
 //! and `.color`, `settings.mediaCache.clean`).
 
-use craft::behavior::ColumnWidth;
-use craft::font_catalog::Catalog;
-use craft::font_manager::picker::FontPicker;
-use craft::host::{PickRequest, Picked};
-use craft::theme::{Mode, ModeChoice, Rgba, Srgba, ThemeId};
-use craft::theme_store::SelectionChange;
-use craft::theme_store::ui::AppearancePage;
-use craft::ui::buttons::Button;
+use webyt::behavior::ColumnWidth;
+use webyt::font_catalog::Catalog;
+use webyt::font_manager::picker::FontPicker;
+use webyt::host::{PickRequest, Picked};
+use webyt::theme::{Mode, ModeChoice, Rgba, Srgba, ThemeId};
+use webyt::theme_store::SelectionChange;
+use webyt::theme_store::ui::AppearancePage;
+use webyt::ui::buttons::Button;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::ui::choice::Checkbox;
-use craft::ui::choice::Swatch;
-use craft::ui::contract::{Bind, Entry, FieldLayout, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Grid;
-use craft::ui::menu::MenuItem;
-use craft::ui::patterns::form_dialogs::PathRow;
-use craft::ui::patterns::preferences::{
+use webyt::ui::choice::Checkbox;
+use webyt::ui::choice::Swatch;
+use webyt::ui::contract::{Bind, Entry, FieldLayout, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::display::Text;
+use webyt::ui::layout_components::Grid;
+use webyt::ui::menu::MenuItem;
+use webyt::ui::patterns::form_dialogs::PathRow;
+use webyt::ui::patterns::preferences::{
     GroupSpec, PageArrangement, PageSpec, PrefValue, PreferencesDraft, PreferencesLayout, PreferencesModel, PreferencesState, PreferencesWindow, RowKind,
     RowSpec, UnitChoice,
 };
-use craft::ui::patterns::presets::{
+use webyt::ui::patterns::presets::{
     NameCheck, NamedPresetEvent, NamedPresetRow, NamedPresetStyle, PickerField, PresetError, PresetExport, PresetFileRequest, PresetFiles, PresetPicker,
     PresetRow, PresetSource,
 };
-use craft::ui::runtime::env::Label as UiLabel;
-use craft::ui::runtime::open::{OpenRequest, request_open};
-use craft::ui::runtime::requests::ColorRequest;
-use craft::ui::text::TextField;
+use webyt::ui::runtime::env::Label as UiLabel;
+use webyt::ui::runtime::open::{OpenRequest, request_open};
+use webyt::ui::runtime::requests::ColorRequest;
+use webyt::ui::text::TextField;
 use egui::Ui;
-use filmcraft_engine::settings::{self, Category, Field, Kind, Row};
-use filmcraft_project::Label;
+use hopecut_pro_engine::settings::{self, Category, Field, Kind, Row};
+use hopecut_pro_project::Label;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{AudioDevices, Dialog, FilmcraftApp, appearance};
+use crate::{AudioDevices, Dialog, HopeCutApp, appearance};
 
 /// The open window: current page and the preferences being edited (the whole preferences
 /// document, as `prefs.get` returns it).
@@ -86,20 +86,20 @@ pub struct SettingsDraft {
     pub picking: Option<ColorPick>,
     /// The Label Color Presets picker's state.
     #[serde(skip)]
-    pub presets_state: craft::ui::patterns::presets::PresetState<String>,
+    pub presets_state: webyt::ui::patterns::presets::PresetState<String>,
 }
 
 /// The colour dialog a Preferences swatch opened: what it was asked for and the colour being edited.
 #[derive(Clone, Debug)]
 pub struct ColorPick {
     request: ColorRequest,
-    value: craft::color_ui::ui::PickedColor,
+    value: webyt::color_ui::ui::PickedColor,
 }
 
 impl ColorPick {
     /// The dialog for `request`, opening on its colour (black for a request with none).
     fn new(request: ColorRequest) -> Self {
-        let value = craft::color_ui::ui::PickedColor::rgb(request.color.unwrap_or(Srgba::BLACK));
+        let value = webyt::color_ui::ui::PickedColor::rgb(request.color.unwrap_or(Srgba::BLACK));
         ColorPick { request, value }
     }
 }
@@ -122,7 +122,7 @@ const APPEARANCE_KEYS: &[&str] = &[
 ];
 
 /// Open the dialog on a category page.
-pub fn open(app: &mut FilmcraftApp, page: &str) -> Result<Value, String> {
+pub fn open(app: &mut HopeCutApp, page: &str) -> Result<Value, String> {
     let cat = settings::category(page).ok_or_else(|| format!("unknown settings category `{page}`"))?;
     app.ui.settings = Some(SettingsDraft { page: cat.id.into(), values: app.session.prefs.to_value(), ..Default::default() });
     app.dialog = Some(Dialog::Preferences);
@@ -130,7 +130,7 @@ pub fn open(app: &mut FilmcraftApp, page: &str) -> Result<Value, String> {
 }
 
 /// `app.settings.<category>` (and the older `app.preferences[.autoSave]` ids).
-pub fn route(app: &mut FilmcraftApp, id: &str) -> Option<Result<Value, String>> {
+pub fn route(app: &mut HopeCutApp, id: &str) -> Option<Result<Value, String>> {
     if let Some(page) = id.strip_prefix("app.settings.") {
         return Some(open(app, page));
     }
@@ -147,7 +147,7 @@ fn mode_choice(mode: Mode) -> ModeChoice {
 
 /// Choose a theme from View ▸ Appearance or `ui.set`: the suite's mode becomes the theme's and the theme fills that
 /// mode's slot. `saved` is a saved theme name (`darkest`, `dark`, `light`).
-pub fn set_theme(app: &mut FilmcraftApp, ctx: &egui::Context, saved: &str) {
+pub fn set_theme(app: &mut HopeCutApp, ctx: &egui::Context, saved: &str) {
     let (id, mode) = appearance::theme_for(saved);
     let slot = if mode == Mode::Light { SelectionChange::theme_light(id) } else { SelectionChange::theme_dark(id) };
     app.theme.change(SelectionChange::mode(mode_choice(mode)).then(slot));
@@ -156,7 +156,7 @@ pub fn set_theme(app: &mut FilmcraftApp, ctx: &egui::Context, saved: &str) {
 
 /// The header's appearance button and View ▸ Appearance ▸ Next Appearance Mode: System, Light, Dark,
 /// then System again. The light and dark theme choices are kept.
-pub fn cycle_appearance(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub fn cycle_appearance(app: &mut HopeCutApp, ctx: &egui::Context) {
     let next = match app.theme.shown().mode {
         Some(ModeChoice::Light) => ModeChoice::Dark,
         Some(ModeChoice::Dark) => ModeChoice::System,
@@ -167,7 +167,7 @@ pub fn cycle_appearance(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// The favourite themes as a context menu, in a stable light-then-dark order.
-pub fn appearance_context_menu(app: &mut FilmcraftApp, ui: &mut Ui) {
+pub fn appearance_context_menu(app: &mut HopeCutApp, ui: &mut Ui) {
     if MenuItem::new(tl!("Appearance Settings…")).show(ui).ran
         && let Err(error) = open(app, "appearance")
     {
@@ -192,7 +192,7 @@ pub fn appearance_context_menu(app: &mut FilmcraftApp, ui: &mut Ui) {
 }
 
 /// Patch the open dialog's draft (`ui.set {"settings": {"page": "trim", "values": {key: value}}}`).
-pub fn patch(app: &mut FilmcraftApp, p: &Value) -> Result<(), String> {
+pub fn patch(app: &mut HopeCutApp, p: &Value) -> Result<(), String> {
     let d = app.ui.settings.as_mut().ok_or("the Settings dialog is not open")?;
     // Settings › AI Integrations names the folders agents may use: control input doesn't fill it in
     // for the person's next OK (`person_only_agent_settings` covers clicks and typing). The check reads
@@ -280,7 +280,7 @@ fn button_row(id: &str) -> Option<(&'static str, &'static str)> {
 /// The settings as the framework's preferences window edits them: rows from the engine's schema over the draft, with
 /// the pages' custom parts drawn here.
 pub struct SettingsModel<'a> {
-    app: &'a mut FilmcraftApp,
+    app: &'a mut HopeCutApp,
     ctx: egui::Context,
     draft: SettingsDraft,
     /// `(label name, shown name, colour in the draft)` of every label, for the Label rows.
@@ -288,7 +288,7 @@ pub struct SettingsModel<'a> {
 }
 
 impl<'a> SettingsModel<'a> {
-    fn new(app: &'a mut FilmcraftApp, ctx: egui::Context, mut draft: SettingsDraft) -> Self {
+    fn new(app: &'a mut HopeCutApp, ctx: egui::Context, mut draft: SettingsDraft) -> Self {
         if draft.devices.is_none() {
             draft.devices = Some(app.audio.as_ref().map(|a| a.devices()).unwrap_or_default());
         }
@@ -491,7 +491,7 @@ impl<'a> SettingsModel<'a> {
         let picker = PresetPicker::new(UiLabel::from(name.to_string()), Bind::given(held), &source, Bind::bound(&mut self.draft.presets_state))
             .field(PickerField::Name)
             // As wide as its names, so the five buttons after it keep the row's line, as production's.
-            .face_sizing(craft::ui::contract::Sizing::Content);
+            .face_sizing(webyt::ui::contract::Sizing::Content);
         let export_labels = labels.clone();
         // The export bytes are empty: the file is written by `LabelPreset::export` once the pick answers.
         let files = PresetFiles::new("labelPresets", name, &["json"]).replace(false).reveal_folder(true).export(move |key: Option<&String>| {
@@ -660,7 +660,7 @@ impl<'a> SettingsModel<'a> {
     fn command_button(&mut self, ui: &mut Ui, id: &str, label: &str, command: &str) -> bool {
         // A labelled row of its group: its caption stands in the group's label column, the button in the value column.
         let mut clicked = false;
-        craft::ui::form::Field::new(UiLabel::from(tl!("Remove Media Cache Files").to_string())).show(ui, |ui, _| {
+        webyt::ui::form::Field::new(UiLabel::from(tl!("Remove Media Cache Files").to_string())).show(ui, |ui, _| {
             clicked = Button::new(UiLabel::from(t(label).to_string())).automation_key(format!("settings.{id}")).show(ui).clicked();
         });
         if clicked {
@@ -680,13 +680,13 @@ impl<'a> SettingsModel<'a> {
     /// The chosen speech model on this computer, with a way to remove it (G19).
     fn speech_model_info(&mut self, ui: &mut Ui) -> bool {
         let id = choice_text(get(&self.draft.values, "mediaAnalysis.whisperModel"));
-        let busy = filmcraft_engine::transcript::downloading(&id);
-        let generation = filmcraft_engine::transcript::models_generation();
+        let busy = hopecut_pro_engine::transcript::downloading(&id);
+        let generation = hopecut_pro_engine::transcript::models_generation();
         let info = &mut self.draft.speech_model_info;
         // look again when the choice changes, a download of it starts, or the models on disk changed (a download ended or
         // a model was removed, here or by automation)
         if info["model"].as_str() != Some(id.as_str()) || info["busy"].as_bool() != Some(busy) || info["generation"].as_u64() != Some(generation) {
-            *info = match (filmcraft_engine::transcript::model_status(&id), filmcraft_engine::transcript::model_leftovers(&id)) {
+            *info = match (hopecut_pro_engine::transcript::model_status(&id), hopecut_pro_engine::transcript::model_leftovers(&id)) {
                 (Some((m, _, complete)), Some((bytes, any))) => {
                     json!({"model": id, "name": m.name, "bytes": bytes, "any": any, "complete": complete, "busy": busy, "generation": generation})
                 }
@@ -709,8 +709,8 @@ impl<'a> SettingsModel<'a> {
         // two steps: the files take a new download to get back
         let confirming = info["confirm"].as_bool() == Some(true);
         let (mut remove, mut keep) = (false, false);
-        craft::ui::form::Field::new(UiLabel::from(tl!("Downloaded speech model").to_string())).show(ui, |ui, _| {
-            craft::ui::layout_components::Row::new().show(ui, |ui, _| {
+        webyt::ui::form::Field::new(UiLabel::from(tl!("Downloaded speech model").to_string())).show(ui, |ui, _| {
+            webyt::ui::layout_components::Row::new().show(ui, |ui, _| {
                 let label = if confirming { tlf!("Remove {model}, {size}", model = name, size = mb(bytes)) } else { tl!("Remove…").to_string() };
                 remove = Button::new(UiLabel::from(label)).enabled(!busy).automation_key("settings.mediaAnalysis.removeSpeechModel").show(ui).clicked();
                 if confirming {
@@ -794,7 +794,7 @@ impl<'a> SettingsModel<'a> {
 }
 
 /// A picked preset file imported into the presets folder and chosen in the draft.
-fn import_picked(app: &mut FilmcraftApp, picked: Picked) {
+fn import_picked(app: &mut HopeCutApp, picked: Picked) {
     let Some(path) = picked.first_path() else { return };
     let imported = app.session.import_label_preset(&path);
     let Some(d) = app.ui.settings.as_mut() else { return };
@@ -809,7 +809,7 @@ fn import_picked(app: &mut FilmcraftApp, picked: Picked) {
 }
 
 /// The dialog's labels written to the picked file.
-fn export_picked(app: &mut FilmcraftApp, picked: &Picked, labels: &settings::LabelPrefs) {
+fn export_picked(app: &mut HopeCutApp, picked: &Picked, labels: &settings::LabelPrefs) {
     let Some(path) = picked.first_path() else { return };
     let message = match settings::LabelPreset::export(&path, labels) {
         Ok(_) => tlf!("Exported to {path}", path = path.to_string_lossy()),
@@ -869,7 +869,7 @@ impl PreferencesModel for SettingsModel<'_> {
     /// selection (`appearance.lastSuite`, which no edit of a page writes). Appearance also resets the suite client
     /// to the default appearance immediately.
     fn reset_page(&mut self, page: &str) {
-        let defaults = filmcraft_engine::autosave::Preferences::default().to_value();
+        let defaults = hopecut_pro_engine::autosave::Preferences::default().to_value();
         let keep = get(&self.draft.values, "general.recentProjects").clone();
         let suite = get(&self.draft.values, "appearance.lastSuite").clone();
         self.draft.values[page] = defaults[page].clone();
@@ -927,7 +927,7 @@ impl PreferencesDraft for SettingsModel<'_> {
 
 impl SettingsModel<'_> {
     /// Settings ▸ AI Integrations: without the suite's `AI-MCP` flag HopeCUT Pro's own consent
-    /// (`integrations.connectAgents`), then the shared Agents page (`craft::automation::ui::agents`)
+    /// (`integrations.connectAgents`), then the shared Agents page (`webyt::automation::ui::agents`)
     /// over the `integrations` section of the draft. OK saves them with [`apply_agent_settings`]; a
     /// change control input made is marked, and OK puts it back ([`person_only_agent_settings`]).
     #[cfg(not(target_arch = "wasm32"))]
@@ -940,7 +940,7 @@ impl SettingsModel<'_> {
             text_line(
                 ui,
                 tl!(
-                    "This Nightly window can't take AI agents. Use the stable HopeCUT Pro for them, or plain filmcraft-cli mcp --headless, which works without a window."
+                    "This Nightly window can't take AI agents. Use the stable HopeCUT Pro for them, or plain hopecut-pro-cli mcp --headless, which works without a window."
                 ),
             );
         } else if !mcp_flag {
@@ -958,10 +958,10 @@ impl SettingsModel<'_> {
             text_line(
                 ui,
                 tl!(
-                    "AI apps on this computer can then open, edit and save projects in this window through plain filmcraft-cli mcp, which finds the window by itself."
+                    "AI apps on this computer can then open, edit and save projects in this window through plain hopecut-pro-cli mcp, which finds the window by itself."
                 ),
             );
-            let words = craft::ui::runtime::env::Env::of(ui).words::<craft::automation::ui::agents::AgentsWords>();
+            let words = webyt::ui::runtime::env::Env::of(ui).words::<webyt::automation::ui::agents::AgentsWords>();
             if status.launch_flags {
                 text_line(ui, words.managed.as_str());
             } else if let Some(problem) = &status.problem {
@@ -970,12 +970,12 @@ impl SettingsModel<'_> {
                 text_line(ui, &words.listening.fill(&[("port", &port.to_string())]));
             }
         }
-        let mut draft = craft::ui::patterns::preferences::SettingsDraft::default();
+        let mut draft = webyt::ui::patterns::preferences::SettingsDraft::default();
         if let Err(e) = draft.replace(&json!({ AGENTS: self.draft.values[AGENTS].clone() })) {
             text_line(ui, &e.to_string());
             return changed;
         }
-        let out = craft::automation::ui::agents::AgentsPage::new(AGENTS, &mut draft, &status).mcp_flag(mcp_flag).show(ui);
+        let out = webyt::automation::ui::agents::AgentsPage::new(AGENTS, &mut draft, &status).mcp_flag(mcp_flag).show(ui);
         if out.changed
             && let Some(values) = draft.to::<Value>()
         {
@@ -1007,7 +1007,7 @@ const AGENTS: &str = "integrations";
 /// OK: the draft's changes saved, the agent settings first ([`apply_agent_settings`]). A save that
 /// fails after the session took the values (`Session::set_prefs` sets them, then writes the file) is
 /// tried again by the next OK, which would otherwise find no difference and close.
-fn save(app: &mut FilmcraftApp, d: &mut SettingsDraft) -> Result<(), String> {
+fn save(app: &mut HopeCutApp, d: &mut SettingsDraft) -> Result<(), String> {
     let mut changes = Map::new();
     diff("", &app.session.prefs.to_value(), &d.values, &mut changes);
     // The saved theme selection is the theme store's, kept current while the dialog is open: the
@@ -1031,7 +1031,7 @@ fn save(app: &mut FilmcraftApp, d: &mut SettingsDraft) -> Result<(), String> {
 /// OK, before the agent settings are saved: Settings › AI Integrations names the folders agents may
 /// use, so only the person changes it. Values control input changed, or an OK control input clicked,
 /// are not saved: they go back to the saved ones, and the window stays open and says why.
-fn person_only_agent_settings(app: &FilmcraftApp, d: &mut SettingsDraft, changes: &mut Map<String, Value>) -> Result<(), String> {
+fn person_only_agent_settings(app: &HopeCutApp, d: &mut SettingsDraft, changes: &mut Map<String, Value>) -> Result<(), String> {
     let touched = changes.keys().any(|key| key == AGENTS || key.starts_with("integrations."));
     if !touched || !(d.agents_by_control || app.synthetic_pass) {
         return Ok(());
@@ -1043,10 +1043,10 @@ fn person_only_agent_settings(app: &FilmcraftApp, d: &mut SettingsDraft, changes
         .to_string())
 }
 
-/// OK: the agent settings go through [`filmcraft_engine::Session::set_agent_settings`], since no
+/// OK: the agent settings go through [`hopecut_pro_engine::Session::set_agent_settings`], since no
 /// command may change them (an agent could widen its own folders); the rest of `changes` stays for
 /// `prefs.set`.
-fn apply_agent_settings(app: &mut FilmcraftApp, values: &Value, changes: &mut Map<String, Value>) -> Result<(), String> {
+fn apply_agent_settings(app: &mut HopeCutApp, values: &Value, changes: &mut Map<String, Value>) -> Result<(), String> {
     let before = changes.len();
     changes.retain(|key, _| key != AGENTS && !key.starts_with("integrations."));
     if changes.len() == before {
@@ -1060,18 +1060,18 @@ fn apply_agent_settings(app: &mut FilmcraftApp, values: &Value, changes: &mut Ma
 /// as production's swatch opened its editor in place. OK answers the request's row with the colour and ends the
 /// dialog; Cancel, Escape or its close box end it with the row unchanged.
 fn show_color_dialog(ui: &mut Ui, picking: &mut Option<ColorPick>) -> Option<(String, Srgba)> {
-    use craft::ui::dialog::{Dialog, DialogResult};
-    use craft::ui::sections::{DialogRole, FooterButton};
+    use webyt::ui::dialog::{Dialog, DialogResult};
+    use webyt::ui::sections::{DialogRole, FooterButton};
     let pick = picking.as_mut()?;
     let title = pick.request.title.clone().unwrap_or_else(|| tl!("Color Picker").into());
     // Open for as long as a request waits: each request opens it afresh.
     let mut open = true;
     let shown = Dialog::new(title)
         .automation_key("settings.color")
-        .opened(craft::ui::contract::Bind::bound(&mut open))
+        .opened(webyt::ui::contract::Bind::bound(&mut open))
         .buttons([FooterButton::new(tl!("Cancel"), DialogRole::Cancel).key("cancel"), FooterButton::new(tl!("OK"), DialogRole::Accept).key("ok")])
         .show(ui, |ui, _| {
-            let _ = crate::widgets::color_picker::show(ui, "settings.color.picker", &mut pick.value, None, craft::color_ui::ui::ColorPickerLayout::Compact);
+            let _ = crate::widgets::color_picker::show(ui, "settings.color.picker", &mut pick.value, None, webyt::color_ui::ui::ColorPickerLayout::Compact);
         });
     let answer = shown.output.result(|| (pick.request.key.clone(), pick.value.color))?;
     picking.take();
@@ -1085,20 +1085,20 @@ fn show_color_dialog(ui: &mut Ui, picking: &mut Option<ColorPick>) -> Option<(St
 const PREFERENCES_SHADE: u8 = 100;
 
 /// Draw the window; returns whether it stays open.
-pub fn show(app: &mut FilmcraftApp, ui: &mut Ui) -> bool {
+pub fn show(app: &mut HopeCutApp, ui: &mut Ui) -> bool {
     let Some(mut draft) = app.ui.settings.take() else { return false };
     let mut state = std::mem::take(&mut draft.window);
     state.selected = draft.page.clone();
     let mut model = SettingsModel::new(app, ui.ctx().clone(), draft);
     // Production's Preferences stood Cancel and the accented OK at the end edge, round-ended 82 by 30 buttons, and
     // dimmed the window behind it (black at 100), where HopeCUT Pro's other dialogs leave it clear.
-    let output = craft::ui::runtime::env::with_env(
+    let output = webyt::ui::runtime::env::with_env(
         ui,
         |overrides| {
-            overrides.values.set(craft::ui::sections::DialogFooterLook::End);
-            overrides.values.set(craft::ui::sections::DialogButtonLook::Pill);
-            overrides.values.set(craft::ui::buttons::DialogButtonSize::new(82.0, 30.0));
-            overrides.values.set(craft::ui::style::ModalBackdrop::Shade(PREFERENCES_SHADE));
+            overrides.values.set(webyt::ui::sections::DialogFooterLook::End);
+            overrides.values.set(webyt::ui::sections::DialogButtonLook::Pill);
+            overrides.values.set(webyt::ui::buttons::DialogButtonSize::new(82.0, 30.0));
+            overrides.values.set(webyt::ui::style::ModalBackdrop::Shade(PREFERENCES_SHADE));
         },
         |ui| {
             PreferencesWindow::new(Bind::bound(&mut state))
@@ -1127,8 +1127,8 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut Ui) -> bool {
 mod tests {
     use super::*;
 
-    fn app() -> FilmcraftApp {
-        FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default())
+    fn app() -> HopeCutApp {
+        HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default())
     }
 
     /// An agent can't let itself in: a request over the agent link or `--control` (both run through
@@ -1146,7 +1146,7 @@ mod tests {
             json!({"command": "prefs.reset", "params": {"category": "integrations"}}),
         ] {
             let (req, _reply) = crate::control::ControlRequest::new("engine.execute", params.clone());
-            let craft::automation::Reply::Done(reply) = crate::control::handle(&mut app, &ctx, &req) else { panic!("{params}: no reply") };
+            let webyt::automation::Reply::Done(reply) = crate::control::handle(&mut app, &ctx, &req) else { panic!("{params}: no reply") };
             assert_eq!(reply["ok"], json!(false), "{params}: {reply}");
         }
         open(&mut app, "integrations").unwrap();
@@ -1206,16 +1206,16 @@ mod tests {
         let file = dir.path().join("preferences.json");
         // The file's place is taken by a folder: the first save fails.
         std::fs::create_dir(&file).unwrap();
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         session.prefs_path = Some(file.clone());
-        let mut app = FilmcraftApp::new(session, &egui::Context::default());
+        let mut app = HopeCutApp::new(session, &egui::Context::default());
         open(&mut app, "autoSave").unwrap();
         let mut d = app.ui.settings.take().unwrap();
         put(&mut d.values, "autoSave.maxVersions", json!(7));
         assert!(save(&mut app, &mut d).is_err());
         std::fs::remove_dir(&file).unwrap();
         save(&mut app, &mut d).unwrap();
-        assert_eq!(filmcraft_engine::autosave::Preferences::load(&file).auto_save.max_versions, 7);
+        assert_eq!(hopecut_pro_engine::autosave::Preferences::load(&file).auto_save.max_versions, 7);
     }
 
     /// OK saves Settings ▸ AI Integrations although `prefs.set` refuses the agent settings (an agent
@@ -1257,9 +1257,9 @@ mod tests {
     #[test]
     fn ui_scale_overrides_the_system_scale_and_auto_restores_it() {
         let ctx = egui::Context::default();
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         // a frame applying the settings, then the next one, where a new zoom takes effect
-        let pass = |app: &mut FilmcraftApp| {
+        let pass = |app: &mut HopeCutApp| {
             let mut input = egui::RawInput::default();
             input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(1.5);
             ctx.run_ui(input.clone(), |ui| app.apply_prefs(ui.ctx())).textures_delta.clear();
@@ -1280,7 +1280,7 @@ mod tests {
     #[test]
     fn appearance_button_cycles_modes_without_losing_theme_choices() {
         let ctx = egui::Context::default();
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         set_theme(&mut app, &ctx, "dark");
         let (dark, _) = appearance::theme_for("dark");
         assert_eq!(app.theme.shown().mode, Some(ModeChoice::Dark));
@@ -1300,9 +1300,9 @@ mod tests {
     #[test]
     fn an_unpersisted_app_keeps_its_theme_pick_to_itself() {
         let ctx = egui::Context::default();
-        let mut picker = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut picker = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         set_theme(&mut picker, &ctx, "light");
-        let settle = |app: &mut FilmcraftApp, done: fn(&FilmcraftApp) -> bool| {
+        let settle = |app: &mut HopeCutApp, done: fn(&HopeCutApp) -> bool| {
             for _ in 0..200 {
                 app.theme.sync();
                 if done(app) {
@@ -1313,7 +1313,7 @@ mod tests {
         };
         settle(&mut picker, |app| !app.theme.is_pending());
         assert_eq!(picker.theme.shown().mode, Some(ModeChoice::Light));
-        let mut other = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut other = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         settle(&mut other, |app| app.theme.selection_read());
         assert_ne!(other.theme.shown().mode, Some(ModeChoice::Light), "the other app took up the first one's pick");
     }

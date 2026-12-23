@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use filmcraft_project::ClipId;
+use hopecut_pro_project::ClipId;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -172,7 +172,7 @@ fn voice_over() {
         run(s, "sequence.addTracks", json!({"video": 0, "audio": 1}));
         let track = format!("A{}", s.active_sequence().unwrap().audio_tracks.len());
         s.voiceover.input = Some(Box::new(crate::voiceover::SyntheticInput::clicks()));
-        let t = |sec: f64| filmcraft_time::Tick::from_seconds_f64(sec).0;
+        let t = |sec: f64| hopecut_pro_time::Tick::from_seconds_f64(sec).0;
         run(s, "audio.voiceover.start", json!({"track": track, "time": t(2.0)}));
         json!({"time": t(3.0), "dir": dir("voice")})
     });
@@ -237,7 +237,7 @@ fn graphics_templates() {
         let controls = json!([{"layer": 0, "param": "text", "name": "Headline"}, {"layer": 0, "param": "size", "name": "Size"}]);
         run(s, "graphics.template.export", json!({"clip": clip, "name": "Title", "path": d.join("title.fcgt").to_string_lossy(), "controls": controls}));
         let path = d.join("title.fcgt").to_string_lossy().into_owned();
-        s.set_playhead(filmcraft_time::Tick::from_seconds_f64(600.0));
+        s.set_playhead(hopecut_pro_time::Tick::from_seconds_f64(600.0));
         json!({"template": path, "values": {"Headline": "News", "Size": 40}})
     };
     one_step("Apply Graphics Template", "graphics.template.apply", template);

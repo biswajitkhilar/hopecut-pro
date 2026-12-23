@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::Session;
 use crate::masks::MaskSel;
 use crate::roto::target_clip;
-use filmcraft_project::ClipId;
+use hopecut_pro_project::ClipId;
 
 fn demo_two_clips() -> (Session, ClipId, ClipId) {
     let mut s = Session::default();

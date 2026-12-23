@@ -1,10 +1,10 @@
 //! Volume and automation lines of the Timeline.
 
-use craft::timeline::{ValueKey, ValueLineInfo};
-use filmcraft_project::{ClipId, TrackId};
-use filmcraft_time::Tick;
+use webyt::timeline::{ValueKey, ValueLineInfo};
+use hopecut_pro_project::{ClipId, TrackId};
+use hopecut_pro_time::Tick;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::i18n::{I18N, lang};
 use crate::panels::{timeline_automation, timeline_volume};
 
@@ -79,7 +79,7 @@ pub(in crate::panels) fn sampled(mut anchors: Vec<Tick>, mut at: impl FnMut(Tick
 
 /// The volume line of clip `clip`: the previewed clip where a running gesture shows it, else the clip of the active
 /// sequence. A clip without a Volume effect has no line.
-pub(crate) fn clip_line(app: &FilmcraftApp, clip: ClipId) -> Option<LineData> {
+pub(crate) fn clip_line(app: &HopeCutApp, clip: ClipId) -> Option<LineData> {
     let it = match app.tl.preview.item(clip) {
         Some(it) => it,
         None => app.session.active_sequence()?.find_item(clip)?.1,
@@ -89,11 +89,11 @@ pub(crate) fn clip_line(app: &FilmcraftApp, clip: ClipId) -> Option<LineData> {
 
 /// The timeline already has the source item. Searching the sequence again for
 /// every audio item makes a pass quadratic. A live trim still takes priority.
-pub(super) fn item_line(app: &FilmcraftApp, item: &filmcraft_project::TrackItem) -> Option<LineData> {
+pub(super) fn item_line(app: &HopeCutApp, item: &hopecut_pro_project::TrackItem) -> Option<LineData> {
     volume_line(app, item.id, app.tl.preview.item(item.id).unwrap_or(item))
 }
 
-fn volume_line(app: &FilmcraftApp, clip: ClipId, it: &filmcraft_project::TrackItem) -> Option<LineData> {
+fn volume_line(app: &HopeCutApp, clip: ClipId, it: &hopecut_pro_project::TrackItem) -> Option<LineData> {
     let mut line = timeline_volume::clip_line(it)?;
     let preview = &app.tl.preview;
     if !preview.copying()
@@ -107,7 +107,7 @@ fn volume_line(app: &FilmcraftApp, clip: ClipId, it: &filmcraft_project::TrackIt
 
 /// The automation line of audio track `track`: the lane its header's keyframes menu chose, `None` while the track
 /// shows clip keyframes.
-pub(crate) fn track_line(app: &FilmcraftApp, track: TrackId) -> Option<LineData> {
+pub(crate) fn track_line(app: &HopeCutApp, track: TrackId) -> Option<LineData> {
     let seq = app.session.active_sequence()?;
     let lane = app.ui.timeline.track_lanes.get(&track.0)?;
     let tr = seq.audio_tracks.iter().find(|t| t.id == track)?;

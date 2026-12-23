@@ -10,10 +10,10 @@
 //! opens a result in the Source monitor (`transcript.search` with `scope: project`).
 
 use egui::Rect;
-use filmcraft_time::{TimeDisplay, format_time};
+use hopecut_pro_time::{TimeDisplay, format_time};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 mod captions;
 mod graphics;
@@ -71,7 +71,7 @@ const TEXT_TABS: [TextTab; 4] = [TextTab::Transcript, TextTab::Captions, TextTab
 
 struct TextTabs;
 
-impl craft::behavior::DisplayOrder<usize> for TextTabs {
+impl webyt::behavior::DisplayOrder<usize> for TextTabs {
     fn len(&self) -> usize {
         TEXT_TABS.len()
     }
@@ -80,13 +80,13 @@ impl craft::behavior::DisplayOrder<usize> for TextTabs {
     }
 }
 
-impl craft::behavior::ItemSource<usize> for TextTabs {}
+impl webyt::behavior::ItemSource<usize> for TextTabs {}
 
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
-    use craft::behavior::SelectionChange;
-    use craft::ui::contract::{CollectionEvent, Pad, Props as _, ShowCollection as _, ShowContainer as _};
-    use craft::ui::layout_components::Stack;
-    use craft::ui::tabs::{Tab, TabKind, TabStrip, TextTabLook};
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
+    use webyt::behavior::SelectionChange;
+    use webyt::ui::contract::{CollectionEvent, Pad, Props as _, ShowCollection as _, ShowContainer as _};
+    use webyt::ui::layout_components::Stack;
+    use webyt::ui::tabs::{Tab, TabKind, TabStrip, TextTabLook};
 
     let shown = tab_of(&app.ui.text_tab);
     let current = TEXT_TABS.iter().position(|tab| *tab == shown).unwrap_or(2);
@@ -97,8 +97,8 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         let tabs = Stack::new().pad(Pad::Regular).fill_width().show(ui, |ui, _| {
             // Production's shown inner tab was semibold over an underline in the text colour: the strong text-tab look,
             // scoped to this strip.
-            let strip = TabStrip::new(tl!("Text").to_string()).kind(TabKind::Text).spacing(craft::ui::tabs::TabSpacing::Wide);
-            craft::ui::runtime::env::with_env(
+            let strip = TabStrip::new(tl!("Text").to_string()).kind(TabKind::Text).spacing(webyt::ui::tabs::TabSpacing::Wide);
+            webyt::ui::runtime::env::with_env(
                 ui,
                 |overrides| {
                     overrides.values.set(TextTabLook::Strong);
@@ -139,23 +139,23 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
 }
 
 /// Whether a caption of the active sequence is selected.
-pub fn caption_selected(app: &FilmcraftApp) -> bool {
+pub fn caption_selected(app: &HopeCutApp) -> bool {
     app.session.active_sequence().is_some_and(|q| app.session.state.caption_selection.iter().any(|c| q.find_caption(*c).is_some()))
 }
 
 /// The Properties panel for the first selected caption (#1846): its text and in/out timecodes,
 /// edited with the same `captions.*` commands as the Captions tab. The style belongs to the caption
 /// track and stays in the Captions tab.
-pub fn caption_properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
-    use craft::behavior::EditEvent;
-    use craft::timeline::{TimeFormat, ui::TimecodeField};
-    use craft::ui::contract::{Bind, FieldLayout, LabelScheme, Pad, Props as _, Show as _, ShowContainer as _, Sizing};
-    use craft::ui::display::Text;
-    use craft::ui::form::{Field, FieldGroup};
-    use craft::ui::layout_components::Stack;
-    use craft::ui::patterns::panels::Inspector;
-    use craft::ui::style::TypeRole;
-    use craft::ui::text::TextField;
+pub fn caption_properties(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
+    use webyt::behavior::EditEvent;
+    use webyt::timeline::{TimeFormat, ui::TimecodeField};
+    use webyt::ui::contract::{Bind, FieldLayout, LabelScheme, Pad, Props as _, Show as _, ShowContainer as _, Sizing};
+    use webyt::ui::display::Text;
+    use webyt::ui::form::{Field, FieldGroup};
+    use webyt::ui::layout_components::Stack;
+    use webyt::ui::patterns::panels::Inspector;
+    use webyt::ui::style::TypeRole;
+    use webyt::ui::text::TextField;
 
     let project = app.session.project.clone();
     let Some(seq) = app.session.state.active_sequence.and_then(|id| project.sequence(id)) else { return };
@@ -163,7 +163,7 @@ pub fn caption_properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect)
     let track_idx = seq.caption_tracks.iter().position(|tr| tr.id == track_id).unwrap_or(0);
     let track_name = seq.caption_tracks.get(track_idx).map(|tr| tr.name.as_str()).unwrap_or_default();
     let (rate, df) = (seq.settings.frame_rate, seq.settings.drop_frame);
-    let tc = |x: filmcraft_time::Tick| format_time(x, rate, df, TimeDisplay::Timecode, 48_000);
+    let tc = |x: hopecut_pro_time::Tick| format_time(x, rate, df, TimeDisplay::Timecode, 48_000);
     let mut actions: Vec<(String, Value)> = Vec::new();
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("props-caption"));
     // An inspector leaves its inset to its host: the docked Properties pads it by the panel padding, as the clip and
@@ -216,7 +216,7 @@ pub fn caption_properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect)
     run(app, ui, actions);
 }
 
-fn run(app: &mut FilmcraftApp, ui: &egui::Ui, actions: Vec<(String, Value)>) {
+fn run(app: &mut HopeCutApp, ui: &egui::Ui, actions: Vec<(String, Value)>) {
     let ctx = ui.ctx().clone();
     for (cmd, p) in actions {
         if let Err(e) = crate::menus::invoke(app, &ctx, &cmd, p) {

@@ -1,15 +1,15 @@
 //! Effects panel: searchable folders, effects, transitions, and presets.
 
-use crate::FilmcraftApp;
-use craft::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange, keyed};
-use craft::theme::variant::Tone;
-use craft::ui::contract::{Bind, CollectionEvent, LeadSource, LeastWidth, ListDrag, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::layout_components::{Row as LayoutRow, Stack};
-use craft::ui::list::{List, ListRow, RowInk, ThumbAspect, ThumbSize};
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::primitives::IconSpec;
-use craft::ui::text::TextField;
-use craft::ui::tile_grid::{CardText, GridZoom, Tile, TileGrid};
+use crate::HopeCutApp;
+use webyt::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange, keyed};
+use webyt::theme::variant::Tone;
+use webyt::ui::contract::{Bind, CollectionEvent, LeadSource, LeastWidth, ListDrag, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use webyt::ui::layout_components::{Row as LayoutRow, Stack};
+use webyt::ui::list::{List, ListRow, RowInk, ThumbAspect, ThumbSize};
+use webyt::ui::menu::{Menu, MenuItem};
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::text::TextField;
+use webyt::ui::tile_grid::{CardText, GridZoom, Tile, TileGrid};
 use egui::{Rect, pos2};
 use serde_json::json;
 
@@ -105,15 +105,15 @@ impl DisplayOrder<RowKind> for TreeRows<'_> {
 }
 impl ItemSource<RowKind> for TreeRows<'_> {}
 
-pub(super) fn is_open(app: &FilmcraftApp, key: &str, filter: &str) -> bool {
+pub(super) fn is_open(app: &HopeCutApp, key: &str, filter: &str) -> bool {
     !filter.is_empty() || app.ui.expanded_fx.iter().any(|saved| folder_key_matches(saved, key))
 }
 
-fn rows(app: &mut FilmcraftApp, ctx: &egui::Context, filter: &str) -> Vec<Row> {
-    use filmcraft_render::lumetri_presets as lp;
+fn rows(app: &mut HopeCutApp, ctx: &egui::Context, filter: &str) -> Vec<Row> {
+    use hopecut_pro_render::lumetri_presets as lp;
     let mut rows = Vec::new();
-    let defs = filmcraft_project::effect_defs();
-    for &top in filmcraft_project::vtransition::EFFECT_TOP_FOLDERS {
+    let defs = hopecut_pro_project::effect_defs();
+    for &top in hopecut_pro_project::vtransition::EFFECT_TOP_FOLDERS {
         if top == "Presets" {
             let matching = app.session.presets.all().iter().any(|p| crate::i18n::matches_query(&p.name, filter));
             if !filter.is_empty() && !matching {
@@ -126,13 +126,13 @@ fn rows(app: &mut FilmcraftApp, ctx: &egui::Context, filter: &str) -> Vec<Row> {
             }
             continue;
         }
-        if top == filmcraft_project::vtransition::COLOR_PRESETS_FOLDER_KEY {
+        if top == hopecut_pro_project::vtransition::COLOR_PRESETS_FOLDER_KEY {
             let presets: Vec<_> = lp::presets().into_iter().filter(|p| crate::i18n::matches_query(p.name, filter)).collect();
             if !filter.is_empty() && presets.is_empty() {
                 continue;
             }
             let open = is_open(app, top, filter);
-            rows.push(Row::folder(top.into(), filmcraft_project::vtransition::effect_folder_label(top).into(), 0, open, false));
+            rows.push(Row::folder(top.into(), hopecut_pro_project::vtransition::effect_folder_label(top).into(), 0, open, false));
             if !open {
                 continue;
             }
@@ -163,7 +163,7 @@ fn rows(app: &mut FilmcraftApp, ctx: &egui::Context, filter: &str) -> Vec<Row> {
             continue;
         }
         let open = is_open(app, top, filter);
-        rows.push(Row::folder(top.into(), filmcraft_project::vtransition::effect_folder_label(top).into(), 0, open, false));
+        rows.push(Row::folder(top.into(), hopecut_pro_project::vtransition::effect_folder_label(top).into(), 0, open, false));
         if !open {
             continue;
         }
@@ -187,7 +187,7 @@ fn rows(app: &mut FilmcraftApp, ctx: &egui::Context, filter: &str) -> Vec<Row> {
             for d in items.iter().filter(|d| d.category.get(1).copied().unwrap_or("") == sub) {
                 let mut row = Row::leaf(RowKind::Effect(d.id.into()), d.name.into(), if sub.is_empty() { 1 } else { 2 });
                 row.legacy = d.category.first() == Some(&"Legacy");
-                row.transition = matches!(d.kind, filmcraft_project::EffectKind::VideoTransition | filmcraft_project::EffectKind::AudioTransition);
+                row.transition = matches!(d.kind, hopecut_pro_project::EffectKind::VideoTransition | hopecut_pro_project::EffectKind::AudioTransition);
                 for (on, text, name) in [(d.yuv, "YUV", "YUV"), (d.float32, "32", "32-bit")] {
                     if on {
                         row.badges.push((text, name));
@@ -210,7 +210,7 @@ fn payload(kind: &RowKind) -> Option<crate::drag::DragPayload> {
     }
 }
 
-fn activate(app: &mut FilmcraftApp, ctx: &egui::Context, kind: &RowKind) {
+fn activate(app: &mut HopeCutApp, ctx: &egui::Context, kind: &RowKind) {
     let command = match kind {
         RowKind::Effect(id) => Some(("effects.apply", json!({"effect": id}))),
         RowKind::Lumetri(name) => Some(("lumetri.applyPreset", json!({"name": name}))),
@@ -237,7 +237,7 @@ fn menu_item(ui: &mut egui::Ui, action: &mut Option<(&'static str, String)>, lab
     }
 }
 
-fn menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, response: &egui::Response, kind: &RowKind, transition: bool) {
+fn menu(app: &mut HopeCutApp, ui: &mut egui::Ui, response: &egui::Response, kind: &RowKind, transition: bool) {
     let mut action: Option<(&str, String)> = None;
     Menu::context(tl!("Effects menu"), response).show(ui, |ui, _| match kind {
         RowKind::Effect(id) if transition => {
@@ -278,7 +278,7 @@ fn menu(app: &mut FilmcraftApp, ui: &mut egui::Ui, response: &egui::Response, ki
     }
 }
 
-fn set_folder_open(app: &mut FilmcraftApp, key: &str, open: bool) {
+fn set_folder_open(app: &mut HopeCutApp, key: &str, open: bool) {
     let was_open = app.ui.expanded_fx.iter().any(|saved| folder_key_matches(saved, key));
     if open == was_open {
         return;
@@ -302,13 +302,13 @@ fn set_folder_open(app: &mut FilmcraftApp, key: &str, open: bool) {
             Err(e) => app.ui.status = e.to_string(),
         }
     }
-    let prefix = format!("{}/", filmcraft_project::vtransition::COLOR_PRESETS_FOLDER_KEY);
+    let prefix = format!("{}/", hopecut_pro_project::vtransition::COLOR_PRESETS_FOLDER_KEY);
     if let Some(folder) = key.strip_prefix(&prefix) {
         app.ui.lumetri_grid_folder = Some(folder.to_string());
     }
 }
 
-fn pick_row(app: &mut FilmcraftApp, ctx: &egui::Context, key: &RowKind, filter: &str) {
+fn pick_row(app: &mut HopeCutApp, ctx: &egui::Context, key: &RowKind, filter: &str) {
     match key {
         RowKind::Action(cmd) => super::presets::run(app, ctx, cmd, ""),
         RowKind::Folder(key, _) if filter.is_empty() => set_folder_open(app, key, !is_open(app, key, filter)),
@@ -319,7 +319,7 @@ fn pick_row(app: &mut FilmcraftApp, ctx: &egui::Context, key: &RowKind, filter: 
 /// The width above which the Color Grading preset grid shows beside the tree.
 const WIDE_PANEL: f32 = 640.0;
 
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _rect: Rect) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, _rect: Rect) {
     Stack::new().fill().show(ui, |ui, _| {
         // Production's search spans the panel and says what it searches while it is empty.
         let mut search = TextField::search(tl!("Search effects"), Bind::bound(&mut app.ui.effects_search))
@@ -345,7 +345,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _rect: Rect) {
     });
 }
 
-fn list(app: &mut FilmcraftApp, ui: &mut egui::Ui, filter: &str) {
+fn list(app: &mut HopeCutApp, ui: &mut egui::Ui, filter: &str) {
     let entries = rows(app, ui.ctx(), filter);
     let source = TreeRows(&entries);
     let out = List::new(tl!("Effects")).tree(true).automation_key("effects.list").drag_payload(|drag: &ListDrag<RowKind>| payload(&drag.grabbed)).show_items(
@@ -374,9 +374,9 @@ fn list(app: &mut FilmcraftApp, ui: &mut egui::Ui, filter: &str) {
             // icon, as no bundled font draws a bolt glyph.
             for (badge, name) in &row.badges {
                 let name = crate::i18n::t(name).to_string();
-                let tag = craft::ui::display::Badge::new(*badge)
-                    .shape(craft::ui::display::BadgeShape::Tag)
-                    .variant(craft::ui::style::Variant::look(craft::theme::variant::Emphasis::Filled, Tone::Neutral))
+                let tag = webyt::ui::display::Badge::new(*badge)
+                    .shape(webyt::ui::display::BadgeShape::Tag)
+                    .variant(webyt::ui::style::Variant::look(webyt::theme::variant::Emphasis::Filled, Tone::Neutral))
                     .muted()
                     .tooltip(name.clone())
                     .description(name);
@@ -420,9 +420,9 @@ fn list(app: &mut FilmcraftApp, ui: &mut egui::Ui, filter: &str) {
     }
 }
 
-fn preset_grid(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+fn preset_grid(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let presets: Vec<_> =
-        filmcraft_render::lumetri_presets::presets().into_iter().filter(|p| app.ui.lumetri_grid_folder.as_deref() == Some(p.folder)).collect();
+        hopecut_pro_render::lumetri_presets::presets().into_iter().filter(|p| app.ui.lumetri_grid_folder.as_deref() == Some(p.folder)).collect();
     let textures: Vec<_> = presets.iter().map(|p| preset_texture(app, ui.ctx(), p, 160)).collect();
     let keys: Vec<String> = presets.iter().map(|p| p.name.to_string()).collect();
     let source = keyed(&keys, |key: &String| key.clone());
@@ -455,34 +455,34 @@ fn preset_grid(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 /// Whether the Effects panel's search shows `d` for `filter`: its label in the interface language,
 /// or a search alias (`"Lumetri"` still finds Color Grading, `"Color Mixer"` finds Channel Mix,
 /// `"Motion Tile"` finds Clone).
-fn matches_effect(d: &filmcraft_project::EffectDef, filter: &str) -> bool {
+fn matches_effect(d: &hopecut_pro_project::EffectDef, filter: &str) -> bool {
     let legacy = d.category.first() == Some(&"Legacy");
     let source_label = if legacy && !d.name.ends_with(" (Legacy)") { format!("{} (Legacy)", d.name) } else { d.name.to_string() };
     crate::i18n::matches_query(d.name, filter)
         || crate::i18n::matches_query(&source_label, filter)
         || crate::i18n::matches_query(&effect_display_label(d.name, true, legacy), filter)
-        || filmcraft_project::search_aliases(d).iter().any(|alias| crate::i18n::matches_query(alias, filter))
+        || hopecut_pro_project::search_aliases(d).iter().any(|alias| crate::i18n::matches_query(alias, filter))
 }
 
 fn folder_key_matches(saved: &str, key: &str) -> bool {
     if saved == key {
         return true;
     }
-    let Some(tail) = key.strip_prefix(filmcraft_project::vtransition::COLOR_PRESETS_FOLDER_KEY) else { return false };
+    let Some(tail) = key.strip_prefix(hopecut_pro_project::vtransition::COLOR_PRESETS_FOLDER_KEY) else { return false };
     (tail.is_empty() || tail.starts_with('/')) && ["Color Grade Presets", "Color Grading Presets"].iter().any(|alias| saved.strip_prefix(alias) == Some(tail))
 }
 
 /// A preset's thumbnail texture (rendered once per size, cached by name).
-fn preset_texture(app: &mut FilmcraftApp, ctx: &egui::Context, p: &filmcraft_render::lumetri_presets::LumetriPreset, w: usize) -> egui::TextureId {
+fn preset_texture(app: &mut HopeCutApp, ctx: &egui::Context, p: &hopecut_pro_render::lumetri_presets::LumetriPreset, w: usize) -> egui::TextureId {
     let name = format!("lumetri-preset-{}-{w}", p.name);
     if let Some((id, _)) = app.texture_existing(&name) {
         return id;
     }
     let h = (w * 9 / 16).max(1);
-    let img = filmcraft_render::lumetri_presets::thumbnail(p, w, h);
+    let img = hopecut_pro_render::lumetri_presets::thumbnail(p, w, h);
     let rgba = crate::frames::Rgba { w: img.w, h: img.h, px: img.over_black_rgba8() };
     let key = crate::frames::FrameKey {
-        target: crate::frames::Target::Item(filmcraft_project::ItemId(u64::MAX)),
+        target: crate::frames::Target::Item(hopecut_pro_project::ItemId(u64::MAX)),
         frame: 0,
         size: w as u32,
         revision: 0,
@@ -501,11 +501,11 @@ mod tests {
     fn effects_search_finds_grading_by_its_old_names() {
         let ctx = egui::Context::default();
         crate::framework::install_headless(&ctx);
-        let host = craft::ui::runtime::windows::WindowHost::of(&ctx);
+        let host = webyt::ui::runtime::windows::WindowHost::of(&ctx);
         host.keep_access_tree();
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         let rect = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(400.0, 600.0));
-        let shows = |app: &mut FilmcraftApp, query: &str| {
+        let shows = |app: &mut HopeCutApp, query: &str| {
             app.ui.effects_search = query.to_string();
             for _ in 0..3 {
                 // the preset thumbnails' uploads have no renderer here
@@ -526,12 +526,12 @@ mod tests {
         crate::i18n::in_english(|| {
             let ctx = egui::Context::default();
             crate::framework::install_headless(&ctx);
-            let host = craft::ui::runtime::windows::WindowHost::of(&ctx);
+            let host = webyt::ui::runtime::windows::WindowHost::of(&ctx);
             host.keep_access_tree();
-            let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+            let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
             app.ui.expanded_fx = vec!["Legacy".into(), "Legacy/Video Effects".into(), "Legacy/Video Transitions".into()];
             let rect = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(500.0, 800.0));
-            let show_query = |app: &mut FilmcraftApp, query: &str| {
+            let show_query = |app: &mut HopeCutApp, query: &str| {
                 app.ui.effects_search = query.to_string();
                 for _ in 0..3 {
                     ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui, rect)).textures_delta.clear();
@@ -590,11 +590,11 @@ mod tests {
     fn effects_search_finds_channel_mix_and_clone_by_their_current_names() {
         let ctx = egui::Context::default();
         crate::framework::install_headless(&ctx);
-        let host = craft::ui::runtime::windows::WindowHost::of(&ctx);
+        let host = webyt::ui::runtime::windows::WindowHost::of(&ctx);
         host.keep_access_tree();
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         let rect = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(400.0, 600.0));
-        let count = |app: &mut FilmcraftApp, query: &str, key: &str| {
+        let count = |app: &mut HopeCutApp, query: &str, key: &str| {
             app.ui.effects_search = query.to_string();
             for _ in 0..3 {
                 // the preset thumbnails' uploads have no renderer here
@@ -622,7 +622,7 @@ mod tests {
     /// and so do their translated display labels.
     #[test]
     fn effects_search_current_names_work_in_a_translated_ui() {
-        struct RestoreLang(egui::Context, craft::i18n::Lang);
+        struct RestoreLang(egui::Context, webyt::i18n::Lang);
         impl Drop for RestoreLang {
             fn drop(&mut self) {
                 crate::i18n::set_lang(&self.0, self.1);
@@ -631,7 +631,7 @@ mod tests {
 
         let ctx = egui::Context::default();
         crate::framework::install_headless(&ctx);
-        let host = craft::ui::runtime::windows::WindowHost::of(&ctx);
+        let host = webyt::ui::runtime::windows::WindowHost::of(&ctx);
         host.keep_access_tree();
         let prev = crate::i18n::lang();
         let _restore = RestoreLang(ctx.clone(), prev);
@@ -640,9 +640,9 @@ mod tests {
         assert_eq!(crate::i18n::t("Channel Mix"), "Mixage des canaux", "sanity check: Channel Mix is a French catalog key");
         assert_eq!(crate::i18n::t("Clone"), "Cloner", "sanity check: Clone is a French catalog key");
 
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         let rect = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(400.0, 600.0));
-        let count = |app: &mut FilmcraftApp, query: &str, key: &str| {
+        let count = |app: &mut HopeCutApp, query: &str, key: &str| {
             app.ui.effects_search = query.to_string();
             for _ in 0..3 {
                 ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui, rect)).textures_delta.clear();
@@ -664,7 +664,7 @@ mod tests {
     /// (such as `"Export"` in French) must stay verbatim, while built-in preset labels still translate.
     #[test]
     fn user_preset_leaves_stay_verbatim_in_translated_ui() {
-        struct RestoreLang(egui::Context, craft::i18n::Lang);
+        struct RestoreLang(egui::Context, webyt::i18n::Lang);
         impl Drop for RestoreLang {
             fn drop(&mut self) {
                 crate::i18n::set_lang(&self.0, self.1);
@@ -673,7 +673,7 @@ mod tests {
 
         let ctx = egui::Context::default();
         crate::framework::install_headless(&ctx);
-        let host = craft::ui::runtime::windows::WindowHost::of(&ctx);
+        let host = webyt::ui::runtime::windows::WindowHost::of(&ctx);
         host.keep_access_tree();
         let prev = crate::i18n::lang();
         let _restore = RestoreLang(ctx.clone(), prev);
@@ -682,7 +682,7 @@ mod tests {
         assert_eq!(crate::i18n::t("Export"), "Exporter", "sanity check: Export is a French catalog key");
 
         let data = tempfile::tempdir().unwrap();
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         session.presets.set_dir(data.path());
         let library = session.presets.library_dir().unwrap();
         let base = serde_json::to_value(&session.presets.all()[0]).unwrap();
@@ -696,7 +696,7 @@ mod tests {
         std::fs::write(library.join("client.json"), serde_json::to_vec(&file).unwrap()).unwrap();
         session.execute("presets.scan", json!({})).unwrap();
 
-        let mut app = FilmcraftApp::new(session, &ctx);
+        let mut app = HopeCutApp::new(session, &ctx);
         app.ui.expanded_fx = vec!["Presets".into(), "Presets/Client".into(), "Presets/Export".into()];
         let rect = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(400.0, 900.0));
         for _ in 0..3 {
@@ -726,9 +726,9 @@ mod naming_tests {
 
     #[test]
     fn color_preset_labels_do_not_change_saved_folder_identity() {
-        let key = filmcraft_project::vtransition::COLOR_PRESETS_FOLDER_KEY;
+        let key = hopecut_pro_project::vtransition::COLOR_PRESETS_FOLDER_KEY;
         assert_eq!(key, "Lumetri Presets");
-        assert_eq!(filmcraft_project::vtransition::effect_folder_label(key), "Color Grading Presets");
+        assert_eq!(hopecut_pro_project::vtransition::effect_folder_label(key), "Color Grading Presets");
         for saved in ["Lumetri Presets", "Color Grade Presets", "Color Grading Presets"] {
             assert!(folder_key_matches(saved, key));
             assert!(folder_key_matches(&format!("{saved}/Cinematic"), &format!("{key}/Cinematic")));

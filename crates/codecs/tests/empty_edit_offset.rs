@@ -12,8 +12,8 @@ mod common;
 
 use common::*;
 
-use filmcraft_media::FrameRequest;
-use filmcraft_time::Tick;
+use hopecut_pro_media::FrameRequest;
+use hopecut_pro_time::Tick;
 
 /// The issue's exact generator: 24 fps testsrc, B-frames, a 53 ms leading empty edit.
 fn late_fixture(ff: &std::path::Path) -> Option<std::path::PathBuf> {
@@ -53,12 +53,12 @@ fn presentation_times(f: &std::path::Path) -> Vec<f64> {
 
 #[test]
 fn leading_empty_edit_presents_at_the_edit_adjusted_time() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let Some(f) = late_fixture(&ff) else {
         eprintln!("SKIPPED: ffmpeg without libx264");
         return;
     };
-    let src = filmcraft_codecs::open_bytes("empty_edit_offset.mp4", bytes(&f)).unwrap();
+    let src = hopecut_pro_codecs::open_bytes("empty_edit_offset.mp4", bytes(&f)).unwrap();
     let times = presentation_times(&f);
     assert!(times.len() > 60, "the fixture presents many frames");
 

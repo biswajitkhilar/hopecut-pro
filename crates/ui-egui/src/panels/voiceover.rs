@@ -13,23 +13,23 @@
 
 use std::collections::HashMap;
 
-use craft::theme::variant::Tone;
-use craft::timeline::{ActionId, TrackAction};
-use craft::ui::contract::{Bind, Props as _};
-use craft::ui::display::StatusCard;
-use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::style::TypeRole;
-use filmcraft_project::{TrackId, TrackKind};
-use filmcraft_time::Tick;
+use webyt::theme::variant::Tone;
+use webyt::timeline::{ActionId, TrackAction};
+use webyt::ui::contract::{Bind, Props as _};
+use webyt::ui::display::StatusCard;
+use webyt::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::env::UnitKind;
+use webyt::ui::sections::{DialogRole, FooterButton};
+use webyt::ui::style::TypeRole;
+use hopecut_pro_project::{TrackId, TrackKind};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use super::command_forms::{self, Accepted, ActionDone, FormOwner};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Start recording on `track` (None = the engine's choice), or stop the recording in progress.
-pub fn toggle(app: &mut FilmcraftApp, track: Option<u64>) -> Result<Value, String> {
+pub fn toggle(app: &mut HopeCutApp, track: Option<u64>) -> Result<Value, String> {
     if app.session.voiceover.recording() {
         if app.playback.playing {
             app.stop(); // runs `audio.voiceover.stop` (see `on_stop`)
@@ -52,7 +52,7 @@ pub fn toggle(app: &mut FilmcraftApp, track: Option<u64>) -> Result<Value, Strin
     Ok(r)
 }
 
-fn stop(app: &mut FilmcraftApp) -> Result<Value, String> {
+fn stop(app: &mut HopeCutApp) -> Result<Value, String> {
     let t = app.session.playhead();
     let r = app.session.execute("audio.voiceover.stop", json!({"time": t.0})).map_err(|e| e.to_string())?;
     app.ui.status = match r["path"].as_str() {
@@ -63,7 +63,7 @@ fn stop(app: &mut FilmcraftApp) -> Result<Value, String> {
 }
 
 /// Playback (and the audio clock) really started: capture from here.
-pub fn on_play(app: &mut FilmcraftApp) {
+pub fn on_play(app: &mut HopeCutApp) {
     if app.session.voiceover.recording() {
         let t = app.session.playhead();
         if let Err(e) = app.session.execute("audio.voiceover.sync", json!({"time": t.0})) {
@@ -73,7 +73,7 @@ pub fn on_play(app: &mut FilmcraftApp) {
 }
 
 /// Playback stopped: finish the take.
-pub fn on_stop(app: &mut FilmcraftApp) {
+pub fn on_stop(app: &mut HopeCutApp) {
     if app.session.voiceover.recording()
         && let Err(e) = stop(app)
     {
@@ -82,11 +82,11 @@ pub fn on_stop(app: &mut FilmcraftApp) {
 }
 
 /// Countdown cue beeps of the recording in progress, for an output at `sr`: (start sample, tone).
-pub fn cues(s: &filmcraft_engine::Session, sr: u32) -> (Vec<i64>, Vec<f32>) {
+pub fn cues(s: &hopecut_pro_engine::Session, sr: u32) -> (Vec<i64>, Vec<f32>) {
     match &s.voiceover.rec {
         Some(rec) if s.prefs.voice_over.countdown_sound_cues => {
-            let at = filmcraft_engine::voiceover::cue_times(rec.capture_start, rec.record_start).into_iter().map(|t| t.to_units_floor(sr as i64)).collect();
-            (at, filmcraft_engine::voiceover::cue_tone(sr))
+            let at = hopecut_pro_engine::voiceover::cue_times(rec.capture_start, rec.record_start).into_iter().map(|t| t.to_units_floor(sr as i64)).collect();
+            (at, hopecut_pro_engine::voiceover::cue_tone(sr))
         }
         _ => (Vec::new(), Vec::new()),
     }
@@ -111,14 +111,14 @@ pub fn mix_cues(buf: &mut [f32], ch: usize, cursor: i64, cues: &(Vec<i64>, Vec<f
 /// UI commands `voiceover.recordToggle {track?}` and `voiceover.settingsDialog`. The settings
 /// dialog opens only for the menu (`dialogs`); from `engine.execute` (#1540) the command answers
 /// the voice-over settings instead, as `audio.voiceover.settings` does.
-pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, p: &Value, dialogs: bool) -> Option<Result<Value, String>> {
+pub fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, p: &Value, dialogs: bool) -> Option<Result<Value, String>> {
     match id {
         "voiceover.recordToggle" => {
             let track = match p.get("track") {
                 None => None,
                 Some(v) => {
                     let seq = app.session.active_sequence()?;
-                    match filmcraft_engine::mixer::strip_ref(seq, v) {
+                    match hopecut_pro_engine::mixer::strip_ref(seq, v) {
                         Some(t) => Some(t.0),
                         None => return Some(Err(format!("no audio track {v}"))),
                     }
@@ -153,7 +153,7 @@ impl SettingsOwner {
 }
 
 impl FormOwner for SettingsOwner {
-    fn edited(&mut self, _app: &mut FilmcraftApp, form: &mut HostedParamDialog, keys: &[String]) {
+    fn edited(&mut self, _app: &mut HopeCutApp, form: &mut HostedParamDialog, keys: &[String]) {
         if keys.iter().any(|key| key == "source") {
             let input = form.fields().text("input").and_then(|v| v.parse::<u16>().ok()).unwrap_or(0);
             let input = input.min(self.count(form.fields()) - 1);
@@ -161,7 +161,7 @@ impl FormOwner for SettingsOwner {
         }
     }
 
-    fn action(&mut self, app: &mut FilmcraftApp, form: &mut HostedParamDialog, id: &str) -> ActionDone {
+    fn action(&mut self, app: &mut HopeCutApp, form: &mut HostedParamDialog, id: &str) -> ActionDone {
         if id != "discard" {
             return ActionDone::Stay;
         }
@@ -182,7 +182,7 @@ impl FormOwner for SettingsOwner {
         }
     }
 
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let p = json!({
             "source": source_of(&self.sources, fields),
@@ -204,7 +204,7 @@ impl FormOwner for SettingsOwner {
 }
 
 /// Open the Voice-Over settings dialog.
-pub(crate) fn open_settings(app: &mut FilmcraftApp, ctx: &egui::Context) -> Result<Value, String> {
+pub(crate) fn open_settings(app: &mut HopeCutApp, ctx: &egui::Context) -> Result<Value, String> {
     let v = app.session.execute("audio.voiceover.settings", json!({})).map_err(|e| e.to_string())?;
     let prefs = app.session.prefs.voice_over.clone();
     let devices: Vec<String> = v["devices"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
@@ -263,7 +263,7 @@ pub(crate) fn open_settings(app: &mut FilmcraftApp, ctx: &egui::Context) -> Resu
 }
 
 /// Update the discard action on the open settings form.
-pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn poll(app: &mut HopeCutApp, ctx: &egui::Context) {
     super::dialogs::host(ctx).with(|host| {
         if let Some(id) = host.open_dialogs().into_iter().find(|dialog| dialog.key.as_deref() == Some("voiceover")).map(|dialog| dialog.id)
             && let Some(form) = host.get_dyn_mut(id).and_then(|dialog| dialog.downcast_mut::<HostedParamDialog>())
@@ -276,7 +276,7 @@ pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
 /// The voice-over record button as an owned `TrackAction`.
 pub(crate) struct TrackActionData {
     /// The action's id.
-    pub id: craft::timeline::ActionId,
+    pub id: webyt::timeline::ActionId,
     /// The action's icon.
     pub icon: &'static str,
     /// The action's label.
@@ -284,19 +284,19 @@ pub(crate) struct TrackActionData {
     /// Whether the action is on.
     pub on: Option<bool>,
     /// The one-item menu.
-    pub menu: [(craft::timeline::ActionId, &'static str); 1],
+    pub menu: [(webyt::timeline::ActionId, &'static str); 1],
 }
 
 impl TrackActionData {
     /// The borrowed action for `TrackInfo::actions`.
-    pub(crate) fn action(&self) -> craft::timeline::TrackAction<'_> {
-        let action = TrackAction::new(self.id, self.icon, self.label).menu(&self.menu).kind(craft::timeline::ActionKind::Record);
+    pub(crate) fn action(&self) -> webyt::timeline::TrackAction<'_> {
+        let action = TrackAction::new(self.id, self.icon, self.label).menu(&self.menu).kind(webyt::timeline::ActionKind::Record);
         if let Some(on) = self.on { action.on(on) } else { action }
     }
 }
 
 /// The voice-over record action of `track`.
-pub(crate) fn track_action(app: &FilmcraftApp, track: TrackId) -> Option<TrackActionData> {
+pub(crate) fn track_action(app: &HopeCutApp, track: TrackId) -> Option<TrackActionData> {
     if !app.session.active_sequence()?.track(track).is_some_and(|t| t.kind == TrackKind::Audio) {
         return None;
     }
@@ -312,7 +312,7 @@ pub(crate) fn track_action(app: &FilmcraftApp, track: TrackId) -> Option<TrackAc
 }
 
 /// Runs the reported action `action` of `track`.
-pub(crate) fn on_action(app: &mut FilmcraftApp, ctx: &egui::Context, track: TrackId, action: craft::timeline::ActionId) {
+pub(crate) fn on_action(app: &mut HopeCutApp, ctx: &egui::Context, track: TrackId, action: webyt::timeline::ActionId) {
     let result = if action == ActionId::new("voiceover") {
         toggle(app, Some(track.0))
     } else if action == ActionId::new("voiceover.settings") {
@@ -326,7 +326,7 @@ pub(crate) fn on_action(app: &mut FilmcraftApp, ctx: &egui::Context, track: Trac
 }
 
 /// Every frame: the countdown and the punch-out stop.
-pub(crate) fn step(app: &mut FilmcraftApp) {
+pub(crate) fn step(app: &mut HopeCutApp) {
     if app.holds.voiceover.is_some() {
         return;
     }
@@ -343,7 +343,7 @@ pub(crate) fn step(app: &mut FilmcraftApp) {
 }
 
 /// The countdown overlay at the top of the Program monitor, whose panel is `body`.
-pub(crate) fn overlay(app: &mut FilmcraftApp, ui: &mut egui::Ui, body: egui::Rect) {
+pub(crate) fn overlay(app: &mut HopeCutApp, ui: &mut egui::Ui, body: egui::Rect) {
     // The countdown's digit is large; the phase words are a title, as production's 20-point phase line.
     let (text, role) = if let Some(hold) = app.holds.voiceover {
         match hold.phase {

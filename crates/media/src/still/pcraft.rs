@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use craft_doc::{Limits, RenditionKind, rendition};
-use craft_image_codecs::{DecodeOptions, Format, decode_as_with};
+use webyt_doc::{Limits, RenditionKind, rendition};
+use webyt_image_codecs::{DecodeOptions, Format, decode_as_with};
 use image::metadata::Orientation;
 
 use super::{MAX_PIXELS, Raster};
@@ -19,13 +19,13 @@ pub(super) fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
         MediaError::Unsupported(format!("{name}: the PhotoCraft project has no full-size composite. Export it as a PNG in PhotoCraft and import the PNG."))
     })?;
     let max_alloc = image::Limits::default().max_alloc.unwrap_or(MAX_PIXELS * 4);
-    let limits = craft_image_codecs::Limits::new(u32::MAX, u32::MAX, MAX_PIXELS, max_alloc);
+    let limits = webyt_image_codecs::Limits::new(u32::MAX, u32::MAX, MAX_PIXELS, max_alloc);
     let options = DecodeOptions { limits, ..DecodeOptions::default() };
     let image = decode_as_with(Format::Png, &composite.bytes, &options)
         .map_err(|error| MediaError::Decode(format!("{name}: PhotoCraft full-size composite: {error}")))?;
     // The full-size PNG stores document-space samples. StillSource expects sRGB samples.
     let rgba = image
-        .to_display_rgba8(craft_cms::builtin::srgb(), craft_cms::TransformOptions::default(), &limits)
+        .to_display_rgba8(webyt_cms::builtin::srgb(), webyt_cms::TransformOptions::default(), &limits)
         .map_err(|error| MediaError::Decode(format!("{name}: PhotoCraft composite color: {error}")))?;
     Ok(Raster { width: image.width(), height: image.height(), rgba, has_alpha: image.layout().has_alpha(), orientation: Orientation::NoTransforms })
 }
@@ -34,9 +34,9 @@ pub(super) fn decode(name: &str, bytes: &[u8]) -> Result<Raster> {
 mod tests {
     use std::{path::Path, sync::Arc};
 
-    use craft_zip::{Compression, Writer};
-    use filmcraft_frame::PixelData;
-    use filmcraft_time::Tick;
+    use webyt_zip::{Compression, Writer};
+    use hopecut_pro_frame::PixelData;
+    use hopecut_pro_time::Tick;
     use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
 
     use crate::reader::{MemReader, open_reader};
@@ -55,7 +55,7 @@ mod tests {
     fn bundle(full: Option<&[u8]>) -> Arc<[u8]> {
         let mut writer = Writer::new();
         let declared = if full.is_some() { r#", "full_composite":"composite/full.png""# } else { "" };
-        let manifest = format!(r#"{{"format_version":1,"generator":"FilmCraft test","document":{{}},"composite":"composite/preview.png"{declared}}}"#);
+        let manifest = format!(r#"{{"format_version":1,"generator":"HopeCUT Pro test","document":{{}},"composite":"composite/preview.png"{declared}}}"#);
         writer.add("manifest.json", manifest.as_bytes(), Compression::Stored).unwrap();
         writer.add("composite/preview.png", &png(&[1, 2, 3, 255], 1, None), Compression::Stored).unwrap();
         if let Some(full) = full {
@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn photocraft_bundle_converts_display_p3_and_preserves_alpha() {
-        let profile = craft_cms::Builtin::DisplayP3.profile().to_bytes().to_vec();
+        let profile = webyt_cms::Builtin::DisplayP3.profile().to_bytes().to_vec();
         let composite = png(&[150, 100, 75, 128], 1, Some(profile));
         let source = open_reader("Title.pcraft", Arc::new(MemReader(bundle(Some(&composite)))), &[], &[]).unwrap();
         let frame = source.video_frame(FrameRequest::full(Tick::ZERO)).unwrap();

@@ -14,8 +14,8 @@
 //!   the one read before the open, so an open that began before the watcher read a replaced file
 //!   ([`crate::media_watch`]) never caches the old file, or why it failed, over the new one.
 //! - Media that can't be opened (missing, unreadable) or was made offline renders the offline
-//!   slate ([`filmcraft_render::offline`]) instead of failing; the reason is kept for the UI. So
-//!   do the frames of a file that opens but whose picture FilmCraft cannot decode (a codec or
+//!   slate ([`hopecut_pro_render::offline`]) instead of failing; the reason is kept for the UI. So
+//!   do the frames of a file that opens but whose picture HopeCUT Pro cannot decode (a codec or
 //!   profile without a decoder), and every frame of one whose picture it decodes but can't show
 //!   right (Dolby Vision profile 5, [`crate::dolby_vision::refusal`]), whose reason is kept as
 //!   the file is opened. The sound of both still plays. A frame of a source kept from before the
@@ -41,13 +41,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, Weak};
 
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_media::generators::GeneratorSource;
-use filmcraft_media::raw::RawSettings;
-use filmcraft_media::sequence::ImageSequenceRate;
-use filmcraft_media::{FrameRequest, MediaError, MediaInfo, MediaSource, Opener, SharedReader, SharedSource};
-use filmcraft_project::{FileRecord, FileStamp, ItemId, MediaClip, MediaRef, Project};
-use filmcraft_render::offline::OfflineReason;
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_media::generators::GeneratorSource;
+use hopecut_pro_media::raw::RawSettings;
+use hopecut_pro_media::sequence::ImageSequenceRate;
+use hopecut_pro_media::{FrameRequest, MediaError, MediaInfo, MediaSource, Opener, SharedReader, SharedSource};
+use hopecut_pro_project::{FileRecord, FileStamp, ItemId, MediaClip, MediaRef, Project};
+use hopecut_pro_render::offline::OfflineReason;
 
 use crate::Services;
 
@@ -139,7 +139,7 @@ impl Input {
                     return Err(MediaError::Io(format!("{}: {len} bytes is too large to read whole", self.file)));
                 }
                 let n = usize::try_from(len).map_err(|_| MediaError::Io(format!("{}: {len} bytes is too large to read whole", self.file)))?;
-                filmcraft_media::reader::read_range(&**r, 0, n).map_err(io_error)
+                hopecut_pro_media::reader::read_range(&**r, 0, n).map_err(io_error)
             }
             Bytes::Whole(b) => Ok(b.to_vec()),
         }
@@ -281,7 +281,7 @@ impl Default for MediaPool {
             offline: Arc::new(RwLock::new(HashMap::new())),
             use_proxies: AtomicBool::new(false),
             failures: Arc::default(),
-            openers: RwLock::new(filmcraft_codecs::openers()),
+            openers: RwLock::new(hopecut_pro_codecs::openers()),
             stored: RwLock::default(),
             picture_content: Mutex::default(),
         }
@@ -316,7 +316,7 @@ pub fn media_key(m: &MediaClip) -> String {
 /// made from another file than the one export reads.
 fn proxy_in_use(m: &MediaClip, on: bool) -> Option<&str> {
     match &m.proxy {
-        Some(MediaRef::File { path }) if on && !m.offline && !filmcraft_media::still::dng::is_camera_raw(&m.info) && !m.proxy_is_stale() => Some(path),
+        Some(MediaRef::File { path }) if on && !m.offline && !hopecut_pro_media::still::dng::is_camera_raw(&m.info) && !m.proxy_is_stale() => Some(path),
         _ => None,
     }
 }
@@ -325,7 +325,7 @@ fn proxy_in_use(m: &MediaClip, on: bool) -> Option<&str> {
 /// the highest present one, played at the embedded CinemaDNG rate or `rate`. Frames are listed
 /// with [`Services::list_dir`], or found by probing consecutive numbers (stopping after 100 missing
 /// in a row) when the host cannot list directories.
-pub fn open_image_sequence(first: &str, services: &dyn Services, rate: filmcraft_time::FrameRate, name: &str) -> Result<SharedSource, MediaError> {
+pub fn open_image_sequence(first: &str, services: &dyn Services, rate: hopecut_pro_time::FrameRate, name: &str) -> Result<SharedSource, MediaError> {
     open_image_sequence_with_rate(first, services, ImageSequenceRate::MetadataOr(rate), name)
 }
 
@@ -349,7 +349,7 @@ fn image_sequence_source(first: &str, services: &dyn Services, rate: ImageSequen
             Arc::new(move |p: &str| files.get(p).map(|b| b.to_vec()).ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, p.to_string())))
         }
     };
-    let loader: filmcraft_media::sequence::FrameLoader = match read {
+    let loader: hopecut_pro_media::sequence::FrameLoader = match read {
         // the source's first load is the first frame, as it opens; every later one reads the file
         Some(read) => {
             let read = Mutex::new(Some(read));
@@ -365,7 +365,7 @@ fn image_sequence_source(first: &str, services: &dyn Services, rate: ImageSequen
         }
         None => loader,
     };
-    Ok(Arc::new(filmcraft_media::sequence::ImageSequenceSource::with_rate(name, frames, rate, loader)?))
+    Ok(Arc::new(hopecut_pro_media::sequence::ImageSequenceSource::with_rate(name, frames, rate, loader)?))
 }
 
 /// The rate media `m`, an image sequence, plays at. The stored native rate is the effective playback
@@ -376,7 +376,7 @@ fn sequence_rate(m: &MediaClip) -> ImageSequenceRate {
 
 /// The frames of the image sequence starting at `first` (see [`open_image_sequence`]).
 pub fn image_sequence_frames(first: &str, services: &dyn Services) -> Result<Vec<Option<String>>, MediaError> {
-    use filmcraft_media::sequence::{Numbered, sequence_frames};
+    use hopecut_pro_media::sequence::{Numbered, sequence_frames};
     let n = Numbered::parse(first).ok_or_else(|| MediaError::Unsupported(format!("{first}: not a numbered still image")))?;
     let io = |e: std::io::Error| {
         if e.kind() == std::io::ErrorKind::NotFound { MediaError::Offline(format!("{first}: {e}")) } else { MediaError::Io(format!("{first}: {e}")) }
@@ -579,7 +579,7 @@ impl MediaPool {
     }
 
     /// `src` (opened from `path` for `item`) showing the unreadable slate for the frames it
-    /// cannot decode or FilmCraft can't show; the item's offline record that caching it writes
+    /// cannot decode or HopeCUT Pro can't show; the item's offline record that caching it writes
     /// ([`UnsupportedAsSlate::record`]); and its state, whose bound generation
     /// ([`SourceState::bound`]) caches bind through [`Self::replace`] and a source that opens
     /// without being taken into the cache binds to the generation its item had before it opened.
@@ -728,7 +728,7 @@ impl MediaPool {
     /// Open a file through the registered openers.
     pub fn open_bytes(&self, name: &str, bytes: Arc<[u8]>) -> Result<SharedSource, MediaError> {
         let openers = self.openers.read().unwrap_or_else(PoisonError::into_inner).clone();
-        filmcraft_media::open_bytes(name, bytes, &openers)
+        hopecut_pro_media::open_bytes(name, bytes, &openers)
     }
 
     /// Read and open a file through `services` (through its random-access reader when the host
@@ -752,7 +752,7 @@ impl MediaPool {
         match input.bytes {
             Bytes::Reader(r) => {
                 let openers = self.openers.read().unwrap_or_else(PoisonError::into_inner).clone();
-                filmcraft_media::reader::open_reader(&file_name(path), r, &filmcraft_codecs::reader_openers(), &openers)
+                hopecut_pro_media::reader::open_reader(&file_name(path), r, &hopecut_pro_codecs::reader_openers(), &openers)
             }
             Bytes::Whole(bytes) => self.open_bytes(&file_name(path), bytes),
         }
@@ -765,7 +765,7 @@ impl MediaPool {
         let Some(r) = services.reader(path) else { return self.open_file(path, services) };
         let r = r.map_err(io_error)?;
         let openers = self.openers.read().unwrap_or_else(PoisonError::into_inner).clone();
-        filmcraft_media::reader::open_reader_within(&file_name(path), r, &filmcraft_codecs::reader_openers(), &openers, PROBE_WHOLE_FILE_MAX)
+        hopecut_pro_media::reader::open_reader_within(&file_name(path), r, &hopecut_pro_codecs::reader_openers(), &openers, PROBE_WHOLE_FILE_MAX)
     }
 
     /// Resolve (and cache) the source for a project item, using proxies when they are enabled.
@@ -821,7 +821,7 @@ impl MediaPool {
 
     /// The size the file behind a still item decodes to, and the orientation its
     /// decoder applies, probed from the file's headers alone
-    /// ([`filmcraft_media::still::probe_geometry_reader`]): no picture is decoded and the
+    /// ([`hopecut_pro_media::still::probe_geometry_reader`]): no picture is decoded and the
     /// pool retains no source for the item, so a caller deciding from geometry alone (the
     /// load-time still migration) never pulls a decoded frame into the pool. `None`
     /// when the item is not a still, was made offline, or its file cannot be probed.
@@ -832,7 +832,7 @@ impl MediaPool {
     /// reader fall back to [`Services::read_file_bounded`] up to [`PROBE_WHOLE_FILE_MAX`].
     pub fn still_geometry(&self, p: &Project, item: ItemId, services: &dyn Services) -> Option<(u32, u32, image::metadata::Orientation)> {
         let (_, m, _) = p.resolve_media(item)?;
-        if m.offline || m.info.kind != filmcraft_media::MediaKind::Still {
+        if m.offline || m.info.kind != hopecut_pro_media::MediaKind::Still {
             return None;
         }
         match &m.media {
@@ -843,10 +843,10 @@ impl MediaPool {
                 let file = self.follow_media(path).ok()?;
                 if let Some(r) = services.reader(&file) {
                     let r = r.ok()?;
-                    filmcraft_media::still::probe_geometry_reader(&file_name(&file), &*r)
+                    hopecut_pro_media::still::probe_geometry_reader(&file_name(&file), &*r)
                 } else {
                     let bytes = services.read_file_bounded(&file, PROBE_WHOLE_FILE_MAX).ok()?;
-                    filmcraft_media::still::probe_geometry(&file_name(&file), &bytes)
+                    hopecut_pro_media::still::probe_geometry(&file_name(&file), &bytes)
                 }
             }
         }
@@ -905,7 +905,7 @@ impl MediaPool {
                 // Develop the refreshed or relinked file on first use. A numbered sequence still
                 // needs its own opener.
                 MediaRef::File { .. }
-                    if m.info.kind != filmcraft_media::MediaKind::ImageSequence
+                    if m.info.kind != hopecut_pro_media::MediaKind::ImageSequence
                         && let Some(opened) = reopened_file
                         && let Some(raw) = &m.interpret.raw
                         && let Some(developed) = opened.with_raw_settings(raw) =>
@@ -921,7 +921,7 @@ impl MediaPool {
                         state.bound.store(seen, Ordering::Relaxed);
                         (source, offline)
                     }
-                    Err(_) if filmcraft_media::pending::is_set() => {
+                    Err(_) if hopecut_pro_media::pending::is_set() => {
                         // the host is still fetching the file's bytes: show the slate for now, retry later
                         return Some(Arc::new(SlateSource::new(m.info.clone(), &file_name(path), OfflineReason::Missing)));
                     }
@@ -943,7 +943,7 @@ impl MediaPool {
 
     /// Open `file`, the file of media `m` (named `name`), as the pool reads it.
     fn open_media_file(&self, m: &MediaClip, file: &str, name: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
-        if m.info.kind == filmcraft_media::MediaKind::ImageSequence {
+        if m.info.kind == hopecut_pro_media::MediaKind::ImageSequence {
             open_image_sequence_with_rate(file, services, sequence_rate(m), name)
         } else {
             self.open_file(file, services)
@@ -962,7 +962,7 @@ impl MediaPool {
         services: &dyn Services,
         identify: Identify,
     ) -> Result<(SharedSource, FileRecord), MediaError> {
-        if m.info.kind == filmcraft_media::MediaKind::ImageSequence {
+        if m.info.kind == hopecut_pro_media::MediaKind::ImageSequence {
             // the first frame is decoded from the read the record is of, so the two describe the same bytes (#5863)
             let input = Input::open(file, services)?;
             // a host without lasting file access (the web) reads its files whole, within its limit
@@ -1023,7 +1023,7 @@ impl MediaPool {
     fn own_source(&self, p: &Project, item: ItemId, services: &dyn Services, as_of: u64) -> Option<OwnCopy> {
         let (item, m, _) = p.resolve_media(item)?;
         let MediaRef::File { path } = &m.media else { return None };
-        if m.offline || m.info.kind == filmcraft_media::MediaKind::ImageSequence || self.offline_status(item).is_some() {
+        if m.offline || m.info.kind == hopecut_pro_media::MediaKind::ImageSequence || self.offline_status(item).is_some() {
             return None;
         }
         // read before the file opens, as [`Self::open_copy`] does
@@ -1031,7 +1031,7 @@ impl MediaPool {
         let file = self.follow_media(path).ok()?;
         let reader = services.reader(&file)?.ok()?;
         let openers = self.openers.read().unwrap_or_else(PoisonError::into_inner).clone();
-        let src = filmcraft_media::reader::open_reader_within(&file_name(&file), reader, &filmcraft_codecs::reader_openers(), &openers, 0).ok()?;
+        let src = hopecut_pro_media::reader::open_reader_within(&file_name(&file), reader, &hopecut_pro_codecs::reader_openers(), &openers, 0).ok()?;
         let (source, state, _) = self.unsupported_as_slate(item, path, with_item_raw_settings(src, m, path));
         state.bound.store(seen, Ordering::Relaxed);
         Some(OwnCopy { source, state })
@@ -1071,7 +1071,7 @@ impl MediaPool {
                 Some(src)
             }
             Err(e) => {
-                // a missing proxy, or one whose picture FilmCraft can't show, falls back to the
+                // a missing proxy, or one whose picture HopeCUT Pro can't show, falls back to the
                 // full-resolution media
                 log::warn!("proxy offline: {path}: {e}");
                 None
@@ -1101,7 +1101,7 @@ fn with_item_raw_settings(s: SharedSource, m: &MediaClip, path: &str) -> SharedS
     }
 }
 
-/// Implements [`filmcraft_render::SourceProvider`] over the pool for one project snapshot.
+/// Implements [`hopecut_pro_render::SourceProvider`] over the pool for one project snapshot.
 pub struct PoolProvider {
     pub pool: Arc<MediaPool>,
     pub project: Arc<Project>,
@@ -1153,7 +1153,7 @@ impl PoolProvider {
         }
         let copy = self.pool.own_source(&self.project, media, &*self.services, self.as_of);
         // the host is still fetching the file's bytes (the browser): try again next time
-        if copy.is_some() || !filmcraft_media::pending::is_set() {
+        if copy.is_some() || !hopecut_pro_media::pending::is_set() {
             own.insert(media, copy.clone());
         }
         copy
@@ -1186,7 +1186,7 @@ impl PoolProvider {
     }
 }
 
-impl filmcraft_render::SourceProvider for PoolProvider {
+impl hopecut_pro_render::SourceProvider for PoolProvider {
     fn source(&self, item: ItemId) -> Option<SharedSource> {
         let media = self.project.resolve_media(item).map(|(media, _, _)| media);
         let own = media.and_then(|media| self.own_copy(media));
@@ -1232,7 +1232,7 @@ impl MediaSource for SlateSource {
     fn is_offline_slate(&self) -> bool {
         true
     }
-    fn video_frame(&self, req: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, req: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
         let v = self.info.video.as_ref().ok_or(MediaError::NoStream("video"))?;
         let s = req.scale.clamp(1.0 / 64.0, 1.0);
         let (w, h) = (((v.width as f32 * s).round() as u32).max(2), ((v.height as f32 * s).round() as u32).max(2));
@@ -1243,22 +1243,22 @@ impl MediaSource for SlateSource {
         {
             return Ok(Arc::new((**f).clone().with_pts(req.time)));
         }
-        let px = filmcraft_render::offline::slate_rgba8(w as usize, h as usize, &self.name, self.reason);
+        let px = hopecut_pro_render::offline::slate_rgba8(w as usize, h as usize, &self.name, self.reason);
         let f = Arc::new(VideoFrame::rgba8(w, h, px));
         *last = Some(f.clone());
         Ok(Arc::new((*f).clone().with_pts(req.time)))
     }
-    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         // the shape comes from the project's stored metadata (the media is offline)
         let channels = self.info.audio().map_or(2, |a| a.channels as usize);
-        filmcraft_media::validate_audio_buffer_shape(channels, frames)?;
+        hopecut_pro_media::validate_audio_buffer_shape(channels, frames)?;
         Ok(AudioBuffer::silence(sample_rate, channels, frames))
     }
 }
 
 /// A file's source whose picture shows the unreadable slate for each frame its decoder reports as
 /// unsupported (H.264 4:4:4, a codec without a decoder...), instead of no picture at all, and for
-/// every frame of a picture FilmCraft decodes but can't show right ([`crate::dolby_vision::refusal`]),
+/// every frame of a picture HopeCUT Pro decodes but can't show right ([`crate::dolby_vision::refusal`]),
 /// instead of wrong colours. It marks the item unreadable with the reason, so the monitors and the
 /// Project panel say why (#626). Its sound plays as before.
 ///
@@ -1271,7 +1271,7 @@ struct UnsupportedAsSlate {
     slate: SlateSource,
     item: ItemId,
     path: String,
-    /// Why no frame of the picture shows, when FilmCraft can't show it at all.
+    /// Why no frame of the picture shows, when HopeCUT Pro can't show it at all.
     refused: Option<String>,
     offline: Arc<RwLock<HashMap<ItemId, Option<OfflineStatus>>>>,
     /// The pool's cached sources, weak so that this wrapper — which that table owns when the pool
@@ -1356,9 +1356,9 @@ impl UnsupportedAsSlate {
         });
     }
 
-    /// A frame `decode` gives, or for a picture FilmCraft can't show, why: unsupported, as a frame
+    /// A frame `decode` gives, or for a picture HopeCUT Pro can't show, why: unsupported, as a frame
     /// its decoder can't decode is.
-    fn decode<T>(&self, decode: impl FnOnce() -> filmcraft_media::Result<T>) -> filmcraft_media::Result<T> {
+    fn decode<T>(&self, decode: impl FnOnce() -> hopecut_pro_media::Result<T>) -> hopecut_pro_media::Result<T> {
         match &self.refused {
             Some(why) => Err(MediaError::Unsupported(why.clone())),
             None => decode(),
@@ -1370,7 +1370,7 @@ impl MediaSource for UnsupportedAsSlate {
     fn info(&self) -> &MediaInfo {
         self.inner.info()
     }
-    fn video_frame(&self, req: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, req: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
         match self.decode(|| self.inner.video_frame(req)) {
             Err(MediaError::Unsupported(why)) => {
                 self.record_unreadable(why);
@@ -1381,13 +1381,13 @@ impl MediaSource for UnsupportedAsSlate {
     }
     /// The inner source's unturned frame; an unsupported one goes through [`Self::video_frame`]
     /// (the slate, upright).
-    fn video_frame_unturned(&self, req: FrameRequest) -> filmcraft_media::Result<(Arc<VideoFrame>, u8)> {
+    fn video_frame_unturned(&self, req: FrameRequest) -> hopecut_pro_media::Result<(Arc<VideoFrame>, u8)> {
         match self.decode(|| self.inner.video_frame_unturned(req)) {
             Err(MediaError::Unsupported(_)) => self.video_frame(req).map(|f| (f, 0)),
             r => r,
         }
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         self.inner.audio(start, frames, sample_rate)
     }
     /// The inner source's orientation: the wrapper only changes what a failed frame
@@ -1395,13 +1395,13 @@ impl MediaSource for UnsupportedAsSlate {
     fn still_orientation(&self) -> image::metadata::Orientation {
         self.inner.still_orientation()
     }
-    fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         self.inner.audio_stream(stream, start, frames, sample_rate)
     }
-    fn raw_info(&self) -> Option<filmcraft_media::raw::RawInfo> {
+    fn raw_info(&self) -> Option<hopecut_pro_media::raw::RawInfo> {
         self.inner.raw_info()
     }
-    fn with_raw_settings(&self, settings: &filmcraft_media::raw::RawSettings) -> Option<SharedSource> {
+    fn with_raw_settings(&self, settings: &hopecut_pro_media::raw::RawSettings) -> Option<SharedSource> {
         let inner = self.inner.with_raw_settings(settings)?;
         // The rewrap speaks for the same file: it shares this source's record, its binding and the
         // pool it checks that binding against.
@@ -1416,7 +1416,7 @@ pub const DAMAGED_AFTER: u32 = 3;
 
 /// See [`MediaPool::monitor_source`]. Counts `Decode` / `Io` failures per item; a successful frame
 /// resets the count. Data still on its way (the web build's pending reads, see
-/// [`filmcraft_media::pending`]) neither counts nor resets, and cancellation, absent video and
+/// [`hopecut_pro_media::pending`]) neither counts nor resets, and cancellation, absent video and
 /// unsupported frames (already the slate, #762) pass through.
 struct DamagedAsSlate {
     inner: SharedSource,
@@ -1429,7 +1429,7 @@ impl MediaSource for DamagedAsSlate {
     fn info(&self) -> &MediaInfo {
         self.inner.info()
     }
-    fn video_frame(&self, req: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, req: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
         let r = self.inner.video_frame(req);
         let mut failures = self.failures.lock().unwrap_or_else(PoisonError::into_inner);
         match r {
@@ -1437,7 +1437,7 @@ impl MediaSource for DamagedAsSlate {
                 failures.remove(&self.item);
                 Ok(f)
             }
-            Err(MediaError::Decode(_) | MediaError::Io(_)) if !filmcraft_media::pending::is_set() => {
+            Err(MediaError::Decode(_) | MediaError::Io(_)) if !hopecut_pro_media::pending::is_set() => {
                 let n = failures.entry(self.item).or_insert(0);
                 *n = n.saturating_add(1);
                 if *n >= DAMAGED_AFTER {
@@ -1451,7 +1451,7 @@ impl MediaSource for DamagedAsSlate {
     }
     /// The inner source's unturned frame. A success resets the failure count; a failure goes
     /// through [`Self::video_frame`], which counts it and draws the slate once the file is damaged.
-    fn video_frame_unturned(&self, req: FrameRequest) -> filmcraft_media::Result<(Arc<VideoFrame>, u8)> {
+    fn video_frame_unturned(&self, req: FrameRequest) -> hopecut_pro_media::Result<(Arc<VideoFrame>, u8)> {
         match self.inner.video_frame_unturned(req) {
             Ok(f) => {
                 self.failures.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.item);
@@ -1461,7 +1461,7 @@ impl MediaSource for DamagedAsSlate {
             Err(_) => self.video_frame(req).map(|f| (f, 0)),
         }
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         self.inner.audio(start, frames, sample_rate)
     }
     /// The inner source's orientation: the wrapper only changes what a failed frame
@@ -1469,7 +1469,7 @@ impl MediaSource for DamagedAsSlate {
     fn still_orientation(&self) -> image::metadata::Orientation {
         self.inner.still_orientation()
     }
-    fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         self.inner.audio_stream(stream, start, frames, sample_rate)
     }
 }
@@ -1488,7 +1488,7 @@ impl MediaSource for ProxySource {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, req: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, req: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
         let full = self.info.video.as_ref().ok_or(MediaError::NoStream("video"))?;
         let pv = self.proxy.info().video.as_ref().map(|v| (v.width, v.height)).unwrap_or((full.width, full.height));
         // ask the proxy for the scale relative to its own size
@@ -1509,13 +1509,13 @@ impl MediaSource for ProxySource {
         }
         Ok(Arc::new(VideoFrame::rgba8(w as u32, h as u32, out).with_pts(f.pts)))
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         self.audio_from.as_ref().unwrap_or(&self.proxy).audio(start, frames, sample_rate)
     }
-    fn audio_info(&self) -> Option<&filmcraft_media::AudioStreamInfo> {
+    fn audio_info(&self) -> Option<&hopecut_pro_media::AudioStreamInfo> {
         self.audio_from.as_ref().unwrap_or(&self.proxy).audio_info()
     }
-    fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+    fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
         self.audio_from.as_ref().unwrap_or(&self.proxy).audio_stream(stream, start, frames, sample_rate)
     }
 }
@@ -1523,7 +1523,7 @@ impl MediaSource for ProxySource {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filmcraft_project::ItemKind;
+    use hopecut_pro_project::ItemKind;
 
     /// A host whose whole-file read fails: opening must go through the reader.
     struct ReaderOnly(Arc<[u8]>);
@@ -1534,8 +1534,8 @@ mod tests {
         fn write_file(&self, _path: &str, _data: &[u8]) -> std::io::Result<()> {
             Ok(())
         }
-        fn reader(&self, _path: &str) -> Option<std::io::Result<filmcraft_media::SharedReader>> {
-            Some(Ok(Arc::new(filmcraft_media::reader::MemReader(self.0.clone()))))
+        fn reader(&self, _path: &str) -> Option<std::io::Result<hopecut_pro_media::SharedReader>> {
+            Some(Ok(Arc::new(hopecut_pro_media::reader::MemReader(self.0.clone()))))
         }
     }
 
@@ -1544,20 +1544,20 @@ mod tests {
         let mut project = Project::new("damaged references");
         let a = project.add_item(
             "A",
-            filmcraft_project::Label::Iris,
+            hopecut_pro_project::Label::Iris,
             ItemKind::Subclip {
                 parent: ItemId(999),
-                range: filmcraft_time::TimeRange::new(filmcraft_time::Tick::ZERO, filmcraft_time::Tick(1000)),
+                range: hopecut_pro_time::TimeRange::new(hopecut_pro_time::Tick::ZERO, hopecut_pro_time::Tick(1000)),
                 restrict_trims: false,
             },
             None,
         );
         let b = project.add_item(
             "B",
-            filmcraft_project::Label::Iris,
+            hopecut_pro_project::Label::Iris,
             ItemKind::Subclip {
                 parent: a,
-                range: filmcraft_time::TimeRange::new(filmcraft_time::Tick::ZERO, filmcraft_time::Tick(1000)),
+                range: hopecut_pro_time::TimeRange::new(hopecut_pro_time::Tick::ZERO, hopecut_pro_time::Tick(1000)),
                 restrict_trims: false,
             },
             None,
@@ -1569,10 +1569,10 @@ mod tests {
             assert!(pool.source_for(&project, a, &crate::FsServices).is_none());
             assert!(pool.full_res_source(&project, a, &crate::FsServices).is_none());
             assert!(crate::media_duration(&project, &pool, a).is_none());
-            assert!(filmcraft_render::source_size(&project, a).is_none());
+            assert!(hopecut_pro_render::source_size(&project, a).is_none());
             assert!(project.resolve_media(a).is_none());
-            assert!(filmcraft_render::colorman::override_of(&project, a).is_none());
-            assert!(filmcraft_render::colorman::source_peak_nits(&project, a).is_none());
+            assert!(hopecut_pro_render::colorman::override_of(&project, a).is_none());
+            assert!(hopecut_pro_render::colorman::source_peak_nits(&project, a).is_none());
             assert!(crate::sync::project_clip(&project, a).is_none());
             let mut session = crate::Session { project: Arc::new(project.clone()), ..Default::default() };
             session.state.project_selection = vec![a];
@@ -1602,12 +1602,12 @@ mod tests {
         fn write_file(&self, _path: &str, _data: &[u8]) -> std::io::Result<()> {
             Ok(())
         }
-        fn reader(&self, _path: &str) -> Option<std::io::Result<filmcraft_media::SharedReader>> {
+        fn reader(&self, _path: &str) -> Option<std::io::Result<hopecut_pro_media::SharedReader>> {
             if !self.1.swap(true, Ordering::Relaxed) {
-                filmcraft_media::pending::mark();
-                return Some(Err(filmcraft_media::pending::would_block()));
+                hopecut_pro_media::pending::mark();
+                return Some(Err(hopecut_pro_media::pending::would_block()));
             }
-            Some(Ok(Arc::new(filmcraft_media::reader::MemReader(self.0.clone()))))
+            Some(Ok(Arc::new(hopecut_pro_media::reader::MemReader(self.0.clone()))))
         }
     }
 
@@ -1615,15 +1615,15 @@ mod tests {
     /// the job reading the monitors' source to its end.
     #[test]
     fn own_sources_retry_a_file_still_being_fetched() {
-        use filmcraft_render::SourceProvider;
+        use hopecut_pro_render::SourceProvider;
         let movie = crate::media_test_util::tmp_dir("own-sources-pending").join("a.mp4");
-        crate::media_test_util::make_movie(&movie, filmcraft_media::DemoScene::Aurora, 64, 36, 12);
+        crate::media_test_util::make_movie(&movie, hopecut_pro_media::DemoScene::Aurora, 64, 36, 12);
         let (s, items, _) = crate::media_test_util::session_with(&[&movie]);
         let monitor = s.media.full_res_source(&s.project, items[0], &*s.services).unwrap();
         let host = Arc::new(FetchingFirst(std::fs::read(&movie).unwrap().into(), Default::default()));
         let job = s.media.full_res_provider(s.project.clone(), host).own_sources();
         assert!(job.source(items[0]).is_some_and(|x| Arc::ptr_eq(&x, &monitor)), "shared while the bytes are fetched");
-        assert!(filmcraft_media::pending::take());
+        assert!(hopecut_pro_media::pending::take());
         assert!(job.source(items[0]).is_some_and(|x| !Arc::ptr_eq(&x, &monitor)), "its own copy once they are there");
     }
 
@@ -1632,7 +1632,7 @@ mod tests {
     #[test]
     fn source_and_audio_path_names_the_opened_sources_file() {
         let movie = crate::media_test_util::tmp_dir("source-and-audio-path").join("a.mp4");
-        crate::media_test_util::make_movie(&movie, filmcraft_media::DemoScene::Aurora, 64, 36, 12);
+        crate::media_test_util::make_movie(&movie, hopecut_pro_media::DemoScene::Aurora, 64, 36, 12);
         let (s, items, _) = crate::media_test_util::session_with(&[&movie]);
         let (src, audio) = s.source_and_audio_path(items[0]).expect("the imported file opens");
         assert!(Arc::ptr_eq(&src, &s.source(items[0]).unwrap()), "the pool's cached source, opened once");
@@ -1643,9 +1643,9 @@ mod tests {
     /// and frames wherever the job reads. What cannot be copied is shared, as before.
     #[test]
     fn own_sources_read_their_own_copy_of_each_file() {
-        use filmcraft_render::SourceProvider;
+        use hopecut_pro_render::SourceProvider;
         let movie = crate::media_test_util::tmp_dir("own-sources").join("a.mp4");
-        crate::media_test_util::make_movie(&movie, filmcraft_media::DemoScene::Aurora, 64, 36, 12);
+        crate::media_test_util::make_movie(&movie, hopecut_pro_media::DemoScene::Aurora, 64, 36, 12);
         let (mut s, items, _) = crate::media_test_util::session_with(&[&movie]);
         let item = items[0];
         let monitor = s.media.source_for(&s.project, item, &*s.services).unwrap();
@@ -1653,7 +1653,7 @@ mod tests {
         let own = job.source(item).unwrap();
         assert!(!Arc::ptr_eq(&own, &monitor), "the job reads the monitors' source");
         assert!(Arc::ptr_eq(&own, &job.source(item).unwrap()), "one copy per job");
-        let req = FrameRequest { time: filmcraft_time::Tick::ZERO, scale: 1.0 };
+        let req = FrameRequest { time: hopecut_pro_time::Tick::ZERO, scale: 1.0 };
         assert_eq!(own.video_frame(req).unwrap().to_rgba8(), monitor.video_frame(req).unwrap().to_rgba8());
         assert!(s.media.full_res_provider(s.project.clone(), s.services.clone()).own_sources().source(item).is_some_and(|o| !Arc::ptr_eq(&o, &own)));
 
@@ -1676,7 +1676,7 @@ mod tests {
 
     #[test]
     fn open_file_prefers_the_hosts_reader() {
-        let wav = filmcraft_media::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
+        let wav = hopecut_pro_media::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
         let s = MediaPool::default().open_file("a.wav", &ReaderOnly(wav.into())).unwrap();
         assert!(s.info().has_audio());
     }
@@ -1685,10 +1685,10 @@ mod tests {
     #[cfg(any(unix, windows))]
     #[test]
     fn fs_services_open_media_through_a_file_reader() {
-        let dir = std::env::temp_dir().join(format!("filmcraft-pool-reader-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hopecut-pro-pool-reader-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.wav");
-        let wav = filmcraft_media::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
+        let wav = hopecut_pro_media::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
         std::fs::write(&path, &wav).unwrap();
         let p = path.to_string_lossy().to_string();
         let r = crate::FsServices.reader(&p).expect("a reader").unwrap();
@@ -1699,20 +1699,20 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// A file whose first frame decodes and whose later frames need a decoder FilmCraft lacks.
+    /// A file whose first frame decodes and whose later frames need a decoder HopeCUT Pro lacks.
     struct PartlyDecodable(MediaInfo);
     impl MediaSource for PartlyDecodable {
         fn info(&self) -> &MediaInfo {
             &self.0
         }
-        fn video_frame(&self, req: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+        fn video_frame(&self, req: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
             match req.time.0 {
                 0 => Ok(Arc::new(VideoFrame::rgba8(2, 2, vec![7; 16]))),
                 1 => Err(MediaError::Decode("damaged slice".into())),
                 _ => Err(MediaError::Unsupported("H.264: field pictures".into())),
             }
         }
-        fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+        fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
             Ok(AudioBuffer::silence(sample_rate, 3, frames))
         }
     }
@@ -1721,20 +1721,20 @@ mod tests {
     /// item says why; decodable frames, damaged ones and the sound are left alone.
     #[test]
     fn undecodable_frames_show_the_unreadable_slate() {
-        let info = GeneratorSource::new(filmcraft_media::Generator::ColorMatte { color: [0.0; 4] }, 16, 8, Default::default(), filmcraft_time::Tick(100))
+        let info = GeneratorSource::new(hopecut_pro_media::Generator::ColorMatte { color: [0.0; 4] }, 16, 8, Default::default(), hopecut_pro_time::Tick(100))
             .info()
             .clone();
         let pool = MediaPool::default();
         let item = ItemId(1);
         pool.insert_file(item, "/media/cam/a.mov", Arc::new(PartlyDecodable(info)));
         let src = pool.cached(item).unwrap();
-        let at = |t| src.video_frame(FrameRequest { time: filmcraft_time::Tick(t), scale: 1.0 });
+        let at = |t| src.video_frame(FrameRequest { time: hopecut_pro_time::Tick(t), scale: 1.0 });
         assert_eq!(at(0).unwrap().to_rgba8(), vec![7; 16]);
         assert!(matches!(at(1), Err(MediaError::Decode(_))));
         assert!(pool.offline_status(item).is_none(), "nothing unsupported yet");
         let f = at(2).unwrap();
         assert_eq!((f.width, f.height), (16, 8));
-        assert_eq!(f.to_rgba8(), filmcraft_render::offline::slate_rgba8(16, 8, "a.mov", OfflineReason::Unreadable));
+        assert_eq!(f.to_rgba8(), hopecut_pro_render::offline::slate_rgba8(16, 8, "a.mov", OfflineReason::Unreadable));
         let st = pool.offline_status(item).unwrap();
         assert_eq!((st.reason, st.path.as_str(), st.error.as_str()), (OfflineReason::Unreadable, "/media/cam/a.mov", "H.264: field pictures"));
         assert_eq!(src.audio(0, 4, 48_000).unwrap().channels.len(), 3);
@@ -1760,38 +1760,38 @@ mod tests {
         fn info(&self) -> &MediaInfo {
             &self.0
         }
-        fn video_frame(&self, _: FrameRequest) -> filmcraft_media::Result<Arc<VideoFrame>> {
+        fn video_frame(&self, _: FrameRequest) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
             Err(match self.1.load(Ordering::Relaxed) {
                 OK => return Ok(Arc::new(VideoFrame::rgba8(2, 2, vec![7; 16]))),
                 DAMAGED => MediaError::Decode("damaged slice".into()),
                 IO => MediaError::Io("short read".into()),
                 LOADING => {
                     // as the web build's WebCodecs / Blob sources do
-                    filmcraft_media::pending::mark();
+                    hopecut_pro_media::pending::mark();
                     MediaError::Decode("still decoding".into())
                 }
                 CANCELLED => MediaError::Cancelled,
                 _ => MediaError::NoStream("video"),
             })
         }
-        fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<AudioBuffer> {
+        fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<AudioBuffer> {
             Ok(AudioBuffer::silence(sample_rate, 1, frames))
         }
     }
 
     fn flaky() -> (MediaPool, ItemId, Arc<Flaky>) {
-        let info = GeneratorSource::new(filmcraft_media::Generator::ColorMatte { color: [0.0; 4] }, 16, 8, Default::default(), filmcraft_time::Tick(100))
+        let info = GeneratorSource::new(hopecut_pro_media::Generator::ColorMatte { color: [0.0; 4] }, 16, 8, Default::default(), hopecut_pro_time::Tick(100))
             .info()
             .clone();
         (MediaPool::default(), ItemId(1), Arc::new(Flaky(info, Default::default())))
     }
 
-    fn frame(src: &SharedSource) -> filmcraft_media::Result<Arc<VideoFrame>> {
-        src.video_frame(FrameRequest { time: filmcraft_time::Tick(0), scale: 1.0 })
+    fn frame(src: &SharedSource) -> hopecut_pro_media::Result<Arc<VideoFrame>> {
+        src.video_frame(FrameRequest { time: hopecut_pro_time::Tick(0), scale: 1.0 })
     }
 
-    fn is_slate(r: &filmcraft_media::Result<Arc<VideoFrame>>, name: &str) -> bool {
-        r.as_ref().is_ok_and(|f| f.to_rgba8() == filmcraft_render::offline::slate_rgba8(16, 8, name, OfflineReason::Unreadable))
+    fn is_slate(r: &hopecut_pro_media::Result<Arc<VideoFrame>>, name: &str) -> bool {
+        r.as_ref().is_ok_and(|f| f.to_rgba8() == hopecut_pro_render::offline::slate_rgba8(16, 8, name, OfflineReason::Unreadable))
     }
 
     /// #626 follow-up to #762: a damaged file (frames failing again and again) shows the
@@ -1833,7 +1833,7 @@ mod tests {
         src.set(LOADING);
         for _ in 0..DAMAGED_AFTER * 4 {
             assert!(frame(&mon).is_err());
-            assert!(filmcraft_media::pending::take());
+            assert!(hopecut_pro_media::pending::take());
         }
         // and they do not interrupt a run of real failures either way: a following damaged frame
         // is still only the first
@@ -1860,13 +1860,13 @@ mod tests {
         }
     }
 
-    /// #626 end to end: an H.264 profile FilmCraft does not decode yet (4:4:4) imports and shows
+    /// #626 end to end: an H.264 profile HopeCUT Pro does not decode yet (4:4:4) imports and shows
     /// the unreadable slate with the decoder's reason, instead of a black picture.
     #[test]
     fn ffmpeg_unsupported_h264_profile_shows_the_unreadable_slate() {
-        let Some(ffmpeg) = filmcraft_testkit::oracle::ffmpeg_or_skip("media_pool") else { return };
-        let path = filmcraft_testkit::fixtures_dir("engine/media_pool").join("h264_444_64x32.mp4");
-        let Some(path) = filmcraft_testkit::fixtures::generate(&path, |tmp| {
+        let Some(ffmpeg) = hopecut_pro_testkit::oracle::ffmpeg_or_skip("media_pool") else { return };
+        let path = hopecut_pro_testkit::fixtures_dir("engine/media_pool").join("h264_444_64x32.mp4");
+        let Some(path) = hopecut_pro_testkit::fixtures::generate(&path, |tmp| {
             std::process::Command::new(&ffmpeg)
                 .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=64x32:rate=24:duration=0.5"])
                 .args(["-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv444p"])
@@ -1880,8 +1880,8 @@ mod tests {
         let r = s.execute("file.import", serde_json::json!({"paths": [path.to_string_lossy()]})).unwrap();
         let item = ItemId(r["items"][0].as_u64().unwrap());
         let src = s.media.source_for(&s.project, item, &*s.services).unwrap();
-        let f = src.video_frame(FrameRequest { time: filmcraft_time::Tick::ZERO, scale: 1.0 }).unwrap();
-        assert_eq!(f.to_rgba8(), filmcraft_render::offline::slate_rgba8(64, 32, "h264_444_64x32.mp4", OfflineReason::Unreadable));
+        let f = src.video_frame(FrameRequest { time: hopecut_pro_time::Tick::ZERO, scale: 1.0 }).unwrap();
+        assert_eq!(f.to_rgba8(), hopecut_pro_render::offline::slate_rgba8(64, 32, "h264_444_64x32.mp4", OfflineReason::Unreadable));
         let st = s.media.offline_status(item).unwrap();
         assert_eq!(st.reason, OfflineReason::Unreadable);
         assert!(st.error.contains("H.264") && st.error.contains("chroma_format_idc 3"), "{}", st.error);

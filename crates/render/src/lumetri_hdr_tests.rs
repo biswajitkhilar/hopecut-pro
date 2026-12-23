@@ -1,9 +1,9 @@
 //! Color Grading in HDR working spaces (known cd/m² values through PQ and HLG) and HSL Secondary ▸
 //! Refine (Denoise, Blur of the key).
 
-use filmcraft_color::{GradeSpace, REFERENCE_WHITE_NITS, WorkingSpace};
-use filmcraft_project::{EffectInstance, ParamValue, find_effect};
-use filmcraft_time::Tick;
+use hopecut_pro_color::{GradeSpace, REFERENCE_WHITE_NITS, WorkingSpace};
+use hopecut_pro_project::{EffectInstance, ParamValue, find_effect};
+use hopecut_pro_time::Tick;
 
 use crate::Image;
 use crate::effects::{FxCtx, apply};
@@ -191,7 +191,7 @@ fn key(denoise: f64, blur: f64) -> Image {
 
 #[test]
 fn hsl_refine_denoise_removes_speckles() {
-    let m = |img: &Image, x: usize, y: usize| filmcraft_color::linear_to_srgb(img.get(x, y)[1]);
+    let m = |img: &Image, x: usize, y: usize| hopecut_pro_color::linear_to_srgb(img.get(x, y)[1]);
     let raw = key(0.0, 0.0);
     assert!(m(&raw, 3, 3) > 0.9 && m(&raw, 20, 20) > 0.9 && m(&raw, 8, 20) < 0.01, "the key: speckles and square");
     let clean = key(100.0, 0.0);
@@ -213,7 +213,7 @@ fn hsl_refine_blur_softens_the_key() {
     let n = soft(&blurred);
     assert!(n >= 6, "soft edge pixels: {n}");
     // the key's total is kept (blur only moves it around)
-    let total = |img: &Image| (0..40 * 40).map(|i| filmcraft_color::linear_to_srgb(img.px[i * 4 + 1])).sum::<f32>();
+    let total = |img: &Image| (0..40 * 40).map(|i| hopecut_pro_color::linear_to_srgb(img.px[i * 4 + 1])).sum::<f32>();
     assert!((total(&blurred) - total(&hard)).abs() / total(&hard) < 0.05);
     // the correction follows the refined key: a hue shift inside, soft at the edge
     let mut img = keyed_image();
@@ -236,7 +236,7 @@ fn hsl_key_limits_at_the_range_ends_include_the_ends() {
     let key = |sat_min: f64, luma_min: f64, luma_max: f64| {
         let mut img = Image::new(levels.len(), 1);
         for (i, v) in levels.iter().enumerate() {
-            let l = filmcraft_color::srgb_to_linear(*v);
+            let l = hopecut_pro_color::srgb_to_linear(*v);
             img.px[i * 4..i * 4 + 4].copy_from_slice(&[l, l, l, 1.0]);
         }
         let e = lumetri(&[
@@ -248,7 +248,7 @@ fn hsl_key_limits_at_the_range_ends_include_the_ends() {
             ("hsl_show_mask", ParamValue::Choice(3)),
         ]);
         apply(&mut img, &e, &cx(WorkingSpace::Rec709));
-        (0..levels.len()).map(|i| filmcraft_color::linear_to_srgb(img.get(i, 0)[1])).collect::<Vec<f32>>()
+        (0..levels.len()).map(|i| hopecut_pro_color::linear_to_srgb(img.get(i, 0)[1])).collect::<Vec<f32>>()
     };
     // the darks: black and the darkest greys are in, mid grey is out
     let dark = key(0.0, 0.0, 20.0);

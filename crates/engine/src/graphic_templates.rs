@@ -1,8 +1,8 @@
 //! Graphics templates, responsive design, per-character styles, source graphics and font
 //! replacement (M10.7).
 //!
-//! - **Templates** (`graphics.template.*`): FilmCraft's own `.fcgt` format
-//!   ([`filmcraft_project::gtemplate`]). Built-in templates are original designs in code; user
+//! - **Templates** (`graphics.template.*`): HopeCUT Pro's own `.fcgt` format
+//!   ([`hopecut_pro_project::gtemplate`]). Built-in templates are original designs in code; user
 //!   templates live in `<data dir>/Graphics Templates/*.fcgt`. Export As Motion Graphics Template
 //!   makes one from a graphic clip with chosen editable properties; Install copies a `.fcgt` into
 //!   the user folder (Adobe `.mogrt` files are refused without being opened); Apply places a new
@@ -17,16 +17,16 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use filmcraft_geom::{Affine, Vec2};
-use filmcraft_project::graphic::{self, layer_display_name, layer_indices};
-use filmcraft_project::graphic_design::{CharStyle, GraphicMeta, LayerExtra, Pin, PinTarget, RollMode, SourceGraphic, apply_char_style, clear_char_style};
-use filmcraft_project::gtemplate::{
+use hopecut_pro_geom::{Affine, Vec2};
+use hopecut_pro_project::graphic::{self, layer_display_name, layer_indices};
+use hopecut_pro_project::graphic_design::{CharStyle, GraphicMeta, LayerExtra, Pin, PinTarget, RollMode, SourceGraphic, apply_char_style, clear_char_style};
+use hopecut_pro_project::gtemplate::{
     self, ControlKind, FontResource, GraphicsTemplate, TEMPLATE_EXTENSION, TemplateControl, base64_decode, base64_encode, builtin_templates, ensure_uids,
     layer_uid,
 };
-use filmcraft_project::{ClipId, EffectInstance, ItemId, ItemKind, Label, ParamValue, Project, TrackItem};
-use filmcraft_render::graphic_clip::{item_layer_specs, layer_bounds};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{ClipId, EffectInstance, ItemId, ItemKind, Label, ParamValue, Project, TrackItem};
+use hopecut_pro_render::graphic_clip::{item_layer_specs, layer_bounds};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, merge_key_p, str_p, u64_p};
@@ -116,7 +116,7 @@ fn is_mogrt(path: &str) -> bool {
     path.to_ascii_lowercase().ends_with(".mogrt")
 }
 
-const MOGRT: &str = "FilmCraft does not open Adobe .mogrt files (or other applications' template packages); it reads only its own .fcgt graphics templates";
+const MOGRT: &str = "HopeCUT Pro does not open Adobe .mogrt files (or other applications' template packages); it reads only its own .fcgt graphics templates";
 
 /// Find a template by id, name (case-insensitive) or `.fcgt` path.
 pub fn find_template(s: &Session, key: &str) -> Result<LibraryEntry> {
@@ -145,7 +145,7 @@ fn register_fonts(t: &GraphicsTemplate) -> usize {
         let h = data.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3));
         let mut seen = SEEN.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
         if seen.insert(h) {
-            n += filmcraft_text::fonts::add_font_data(data).len();
+            n += hopecut_pro_text::fonts::add_font_data(data).len();
         }
     }
     n
@@ -174,13 +174,13 @@ pub fn thumbnail(t: &GraphicsTemplate, w: u32) -> (u32, u32, Vec<u8>) {
     let mut meta = t.graphic.clone();
     meta.roll.mode = RollMode::Off;
     let mut p = Project::new("thumb");
-    let rate = filmcraft_time::FrameRate::FPS_30;
+    let rate = hopecut_pro_time::FrameRate::FPS_30;
     let g = p.add_item("G", Label::Rose, ItemKind::Graphic { width: t.canvas[0], height: t.canvas[1], rate }, None);
     let Some(mut it) = p.make_track_item(
         g,
-        filmcraft_project::TrackKind::Video,
+        hopecut_pro_project::TrackKind::Video,
         Tick::ZERO,
-        filmcraft_time::TimeRange::new(Tick::ZERO, t.duration.max(rate.frame_duration())),
+        hopecut_pro_time::TimeRange::new(Tick::ZERO, t.duration.max(rate.frame_duration())),
         rate,
     ) else {
         return (w, h, vec![0; w as usize * h as usize * 4]);
@@ -188,11 +188,11 @@ pub fn thumbnail(t: &GraphicsTemplate, w: u32) -> (u32, u32, Vec<u8>) {
     it.effects.extend(t.layers.iter().cloned());
     it.graphic = Some(Box::new(meta));
     // a moment into the clip, so intro animations have settled a little
-    let at = Tick((t.duration.0 / 2).min(filmcraft_time::TICKS_PER_SECOND));
-    let mut img = filmcraft_render::image::Image::new(w as usize, h as usize);
+    let at = Tick((t.duration.0 / 2).min(hopecut_pro_time::TICKS_PER_SECOND));
+    let mut img = hopecut_pro_render::image::Image::new(w as usize, h as usize);
     // fit both sides: a capped height leaves `w / canvas width` too large for a tall canvas
     let k = (w as f64 / t.canvas[0].max(1) as f64).min(h as f64 / t.canvas[1].max(1) as f64);
-    filmcraft_render::graphic_clip::render_graphic(&it, at, (t.canvas[0], t.canvas[1]), &Affine::scale(k, k), &mut img);
+    hopecut_pro_render::graphic_clip::render_graphic(&it, at, (t.canvas[0], t.canvas[1]), &Affine::scale(k, k), &mut img);
     (w, h, img.to_rgba8())
 }
 
@@ -349,7 +349,7 @@ fn place_template(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     let meta2 = meta.clone();
     s.edit_sequence("Apply Graphics Template", move |q, _, _| {
-        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let (_, it) = q.find_item_mut(clip).ok_or(hopecut_pro_edit::EditError::NoItem(clip))?;
         it.graphic = Some(Box::new(meta2));
         Ok(())
     })?;
@@ -430,8 +430,8 @@ fn export_controls(it: &TrackItem, layers: &[EffectInstance], p: &Value) -> Resu
         });
         let (mut min, mut max) = (f64_p(c, "min"), f64_p(c, "max"));
         if kind == ControlKind::Slider && (min.is_none() || max.is_none()) {
-            let d = filmcraft_project::find_effect(&layer.effect).and_then(|d| d.param(&param)).map(|d| d.kind.clone());
-            if let Some(filmcraft_project::ParamKind::Float { soft_min, soft_max, .. }) = d {
+            let d = hopecut_pro_project::find_effect(&layer.effect).and_then(|d| d.param(&param)).map(|d| d.kind.clone());
+            if let Some(hopecut_pro_project::ParamKind::Float { soft_min, soft_max, .. }) = d {
                 min = min.or(Some(soft_min));
                 max = max.or(Some(soft_max));
             }
@@ -486,8 +486,8 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
                 Some(ParamValue::Text(f)) => f.clone(),
                 _ => "Regular".into(),
             };
-            let r = filmcraft_text::resolve(&fam, &st);
-            let face = filmcraft_text::fonts::face(r.face);
+            let r = hopecut_pro_text::resolve(&fam, &st);
+            let face = hopecut_pro_text::fonts::face(r.face);
             if r.missing || face.info.origin == "bundled" || !seen.insert(r.face) {
                 continue;
             }
@@ -540,7 +540,7 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
         // bookkeeping, not an edit the user undoes: it leaves no step, and a full history loses none to it
         let (steps, limit) = (s.history.undo.len(), std::mem::replace(&mut s.history.limit, usize::MAX));
         let _ = s.edit_sequence("Export Graphics Template", move |q, _, _| {
-            let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+            let (_, it) = q.find_item_mut(clip).ok_or(hopecut_pro_edit::EditError::NoItem(clip))?;
             for (ei, uid) in layer_indices(&it.effects).into_iter().zip(uids) {
                 it.effects[ei].layer.get_or_insert_with(Default::default).uid = uid;
             }
@@ -599,7 +599,7 @@ fn template_thumbnail(s: &mut Session, p: &Value) -> Result<Value> {
     let key = str_p(p, "template").ok_or_else(|| bad("graphics.template.thumbnail", "need `template`"))?;
     let e = find_template(s, key)?;
     let (w, h, rgba) = thumbnail(&e.template, u64_p(p, "width").unwrap_or(320) as u32);
-    let png = filmcraft_export::encode_png(rgba, w, h).map_err(|x| EngineError::Other(x.to_string()))?;
+    let png = hopecut_pro_export::encode_png(rgba, w, h).map_err(|x| EngineError::Other(x.to_string()))?;
     if let Some(path) = str_p(p, "path") {
         s.services.write_file(path, &png).map_err(|x| EngineError::Other(format!("{path}: {x}")))?;
         return Ok(json!({"width": w, "height": h, "path": path}));
@@ -643,7 +643,7 @@ fn edit_meta(
     f: impl FnOnce(&mut GraphicMeta, &TrackItem) -> Result<()>,
 ) -> Result<GraphicMeta> {
     s.edit_sequence_as(label, merge, |q, _, _| {
-        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let (_, it) = q.find_item_mut(clip).ok_or(hopecut_pro_edit::EditError::NoItem(clip))?;
         let mut m = it.graphic.as_deref().cloned().unwrap_or_default();
         f(&mut m, it)?;
         it.graphic = (!m.is_empty()).then(|| Box::new(m.clone()));
@@ -766,7 +766,7 @@ fn pin_layer(s: &mut Session, p: &Value) -> Result<Value> {
         Some(Some(t)) => Some((PinTarget::Layer(0), bounds_of(idx[t]).ok_or_else(|| bad("graphics.pin", "bad target"))?, Some(idx[t]))),
     };
     let r = s.edit_sequence("Responsive Design - Position", move |q, _, _| {
-        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let (_, it) = q.find_item_mut(clip).ok_or(hopecut_pro_edit::EditError::NoItem(clip))?;
         let li = layer_indices(&it.effects);
         let mut layers: Vec<EffectInstance> = li.iter().map(|&i| it.effects[i].clone()).collect();
         ensure_uids(&mut layers);
@@ -865,7 +865,7 @@ fn set_char_style(s: &mut Session, p: &Value) -> Result<Value> {
         s.history.merge_key = None;
     }
     let runs = s.edit_sequence_as("Character Style", merge.as_deref(), move |q, _, _| {
-        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let (_, it) = q.find_item_mut(clip).ok_or(hopecut_pro_edit::EditError::NoItem(clip))?;
         let mt = it.source_time_at(tl.clamp(it.start, it.end() - Tick(1)));
         let e = &mut it.effects[ei];
         if e.effect != graphic::TEXT_LAYER {
@@ -892,9 +892,9 @@ fn set_char_style(s: &mut Session, p: &Value) -> Result<Value> {
 // ------------------------------------------------------------------------------------------------
 
 /// Caption text with `<i>`/`<b>`/`<u>` → plain text and character style runs.
-fn caption_runs(text: &str) -> (String, Vec<filmcraft_project::StyleRun>) {
+fn caption_runs(text: &str) -> (String, Vec<hopecut_pro_project::StyleRun>) {
     let mut out = String::new();
-    let mut runs: Vec<filmcraft_project::StyleRun> = Vec::new();
+    let mut runs: Vec<hopecut_pro_project::StyleRun> = Vec::new();
     let (mut it, mut bo, mut ul) = (false, false, false);
     let mut rest = text;
     let mut n = 0usize;
@@ -966,19 +966,19 @@ fn upgrade_captions(s: &mut Session, p: &Value) -> Result<Value> {
         let lines = text.lines().count().max(1) as f64;
         let line_h = size * st.line_spacing as f64;
         let x = match st.align {
-            filmcraft_project::CaptionAlign::Left => w as f64 * 0.1,
-            filmcraft_project::CaptionAlign::Center => w as f64 / 2.0,
-            filmcraft_project::CaptionAlign::Right => w as f64 * 0.9,
+            hopecut_pro_project::CaptionAlign::Left => w as f64 * 0.1,
+            hopecut_pro_project::CaptionAlign::Center => w as f64 / 2.0,
+            hopecut_pro_project::CaptionAlign::Right => w as f64 * 0.9,
         };
         let margin = st.margin as f64 * h as f64;
         let first_baseline = match st.anchor {
-            filmcraft_project::CaptionAnchor::Bottom => h as f64 - margin - (lines - 1.0) * line_h - size * 0.25,
-            filmcraft_project::CaptionAnchor::Top => margin + size,
-            filmcraft_project::CaptionAnchor::Middle => h as f64 / 2.0 - (lines - 1.0) * line_h / 2.0 + size * 0.35,
+            hopecut_pro_project::CaptionAnchor::Bottom => h as f64 - margin - (lines - 1.0) * line_h - size * 0.25,
+            hopecut_pro_project::CaptionAnchor::Top => margin + size,
+            hopecut_pro_project::CaptionAnchor::Middle => h as f64 / 2.0 - (lines - 1.0) * line_h / 2.0 + size * 0.35,
         };
         let mut layer = graphic::new_text_layer(&text, Vec2::new(x, first_baseline), size);
         let set = |e: &mut EffectInstance, k: &str, v: ParamValue| {
-            e.params.insert(k.into(), filmcraft_project::Param::new(v));
+            e.params.insert(k.into(), hopecut_pro_project::Param::new(v));
         };
         let col = |c: [u8; 4]| [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, 1.0];
         set(&mut layer, "font", ParamValue::Text(st.font.clone()));
@@ -1011,7 +1011,7 @@ fn upgrade_captions(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let del: Vec<ClipId> = jobs.iter().map(|j| j.0.id).collect();
     s.edit_sequence("Upgrade Caption to Graphic", move |q, _, st| {
-        filmcraft_edit::captions::delete_captions(q, &del, false)?;
+        hopecut_pro_edit::captions::delete_captions(q, &del, false)?;
         st.caption_selection.clear();
         Ok(())
     })?;
@@ -1193,9 +1193,9 @@ fn replace_fonts(s: &mut Session, p: &Value) -> Result<Value> {
         for_each_layer(pr, |e| {
             let (fam, st) = (text_of(e, "font"), text_of(e, "font_style"));
             if matches(&fam, &st) {
-                e.params.insert("font".into(), filmcraft_project::Param::new(ParamValue::Text(to.clone())));
+                e.params.insert("font".into(), hopecut_pro_project::Param::new(ParamValue::Text(to.clone())));
                 if let Some(ts) = &to_style {
-                    e.params.insert("font_style".into(), filmcraft_project::Param::new(ParamValue::Text(ts.clone())));
+                    e.params.insert("font_style".into(), hopecut_pro_project::Param::new(ParamValue::Text(ts.clone())));
                 }
                 n += 1;
             }
@@ -1238,7 +1238,7 @@ fn list_fonts_used(s: &mut Session, _: &Value) -> Result<Value> {
         fonts_used(s)
             .into_iter()
             .map(|(f, st, n)| {
-                let missing = filmcraft_text::resolve(&f, &st).missing;
+                let missing = hopecut_pro_text::resolve(&f, &st).missing;
                 json!({"family": f, "style": st, "uses": n, "missing": missing})
             })
             .collect(),

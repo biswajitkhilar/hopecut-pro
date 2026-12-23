@@ -1,14 +1,14 @@
 //! Project Settings dialogs.
 
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Props as _, Show as _};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult, ParamTab, SharedRows};
-use craft::ui::runtime::{env::UnitKind, requests::PathKind};
-use filmcraft_time::TimeDisplay;
+use webyt::ui::buttons::Button;
+use webyt::ui::contract::{Bind, Props as _, Show as _};
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult, ParamTab, SharedRows};
+use webyt::ui::runtime::{env::UnitKind, requests::PathKind};
+use hopecut_pro_time::TimeDisplay;
 use serde_json::{Value, json};
 
 use super::command_forms::{self, Accepted, FormOwner};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// The scratch disks: the key and the translated label.
 fn disks() -> [(&'static str, &'static str); 4] {
@@ -20,16 +20,16 @@ fn disks() -> [(&'static str, &'static str); 4] {
     ]
 }
 
-fn choice(key: &str, label: &str, options: Vec<(String, craft::ui::runtime::env::Label)>, value: &Value) -> Param {
+fn choice(key: &str, label: &str, options: Vec<(String, webyt::ui::runtime::env::Label)>, value: &Value) -> Param {
     Param::new(key, label.to_owned(), ParamKind::choice(options, value.as_str().map(str::to_owned)))
 }
 
-fn pairs(values: &[(&str, &'static str)]) -> Vec<(String, craft::ui::runtime::env::Label)> {
+fn pairs(values: &[(&str, &'static str)]) -> Vec<(String, webyt::ui::runtime::env::Label)> {
     values.iter().map(|(id, label)| ((*id).to_owned(), (*label).into())).collect()
 }
 
 /// Open the Project Settings dialog the menu item `menu_id` names.
-pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context, menu_id: &str) -> Result<Value, String> {
+pub(crate) fn open(app: &mut HopeCutApp, ctx: &egui::Context, menu_id: &str) -> Result<Value, String> {
     let settings = app.session.project.settings.clone();
     let mut general = app.session.execute("file.projectSettings.general", json!({})).map_err(|e| e.to_string())?;
     // Show the same choice as Sequence Settings, including after a sequence-only change.
@@ -41,7 +41,7 @@ pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context, menu_id: &str) -
         None => (settings.video_display, TimeDisplay::ALL.as_slice()),
     };
     general["videoDisplay"] = json!(original_display.label());
-    let scratch = filmcraft_engine::project_tools::scratch_paths(&app.session);
+    let scratch = hopecut_pro_engine::project_tools::scratch_paths(&app.session);
     let ingest = serde_json::to_value(&settings.ingest).unwrap_or_default();
     let mut fields = DialogFields::new();
     for key in ["renderer", "videoDisplay", "audioDisplay", "captureFormat"] {
@@ -80,8 +80,8 @@ pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context, menu_id: &str) -
                 "renderer",
                 tl!("Renderer"),
                 pairs(&[
-                    (filmcraft_engine::project_tools::RENDERER_GPU, tl!("HopeCUT Pro GPU Acceleration (wgpu)")),
-                    (filmcraft_engine::project_tools::RENDERER_SOFTWARE, tl!("HopeCUT Pro Software Only (CPU)")),
+                    (hopecut_pro_engine::project_tools::RENDERER_GPU, tl!("HopeCUT Pro GPU Acceleration (wgpu)")),
+                    (hopecut_pro_engine::project_tools::RENDERER_SOFTWARE, tl!("HopeCUT Pro Software Only (CPU)")),
                 ]),
                 &general["renderer"],
             ),
@@ -180,11 +180,11 @@ struct ProjectSettingsForm {
     document_epoch: u64,
     /// The session's edit count when the dialog opened.
     revision: u64,
-    sequence: Option<filmcraft_engine::project::ItemId>,
+    sequence: Option<hopecut_pro_engine::project::ItemId>,
 }
 
 impl FormOwner for ProjectSettingsForm {
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> Accepted {
         // Sequence IDs can repeat across projects. Refuse before writing any settings.
         if self.document_epoch != app.session.document_epoch {
             return Accepted::Refused(tl!("The project changed. Cancel and open Project Settings again.").into());

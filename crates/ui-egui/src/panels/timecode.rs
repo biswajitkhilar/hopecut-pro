@@ -1,18 +1,18 @@
 //! Timecode readouts for the active, program and source monitors.
 
-use craft::timeline::ui::{TimecodePanel, TimecodePanelSettings, TimecodeShown, TimecodeSource, TimecodeText};
-use craft::ui::contract::Bind;
+use webyt::timeline::ui::{TimecodePanel, TimecodePanelSettings, TimecodeShown, TimecodeSource, TimecodeText};
+use webyt::ui::contract::Bind;
 use egui::Rect;
-use filmcraft_engine::clip_ops::source_view;
-use filmcraft_project::{MediaClip, marked_end};
-use filmcraft_time::{FrameRate, Tick, TimeDisplay, format_time};
+use hopecut_pro_engine::clip_ops::source_view;
+use hopecut_pro_project::{MediaClip, marked_end};
+use hopecut_pro_time::{FrameRate, Tick, TimeDisplay, format_time};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 use crate::panels::panel_state::{TcMode, TcSource, TimecodeRow};
 
 /// Resolves the monitor and media under its playhead for one readout.
-pub fn row_text(app: &FilmcraftApp, row: &TimecodeRow) -> TimecodeShown {
+pub fn row_text(app: &HopeCutApp, row: &TimecodeRow) -> TimecodeShown {
     let s = &app.session;
     let source = match row.source {
         TcSource::Active if matches!(app.ui.focused, PanelKind::Source) && s.state.source_item.is_some() => TcSource::Source,
@@ -92,14 +92,14 @@ pub fn row_text(app: &FilmcraftApp, row: &TimecodeRow) -> TimecodeShown {
 }
 
 /// Shows and saves the timecode panel's settings.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     let mut settings = TimecodePanelSettings::new(app.ui.panels.timecode.rows.iter().copied().map(Into::into).collect());
     settings.captions = app.ui.panels.timecode.show_name;
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     let output = TimecodePanel::new(tl!("Timecode"), Bind::bound(&mut settings), TimecodeText::new(|row| row_text(app, &(*row).into())))
         .automation_key("timecode")
         // Production's first row fills the panel's width.
-        .scale(craft::timeline::ui::TimecodeScale::FillWidth)
+        .scale(webyt::timeline::ui::TimecodeScale::FillWidth)
         .show(&mut child);
     if output.settings_changed {
         app.ui.panels.timecode.rows = settings.rows.into_iter().map(Into::into).collect();

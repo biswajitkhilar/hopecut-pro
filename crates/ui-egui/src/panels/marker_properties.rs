@@ -1,12 +1,12 @@
 //! Marker editing and project palette creation are separate, undoable operations.
-use crate::FilmcraftApp;
-use craft::timeline::interchange::MarkerKind as DialogKind;
-use craft::timeline::ui::{MarkerDialog, MarkerDialogAction, MarkerDraft, MarkerFields};
-use craft::timeline::{MarkerId, TimeFormat};
-use craft::ui::dialog::{DialogId, DialogResult};
-use craft::ui::runtime::env::Label as UiLabel;
-use filmcraft_project::{HexColor, Marker, MarkerKind};
-use filmcraft_time::Tick;
+use crate::HopeCutApp;
+use webyt::timeline::interchange::MarkerKind as DialogKind;
+use webyt::timeline::ui::{MarkerDialog, MarkerDialogAction, MarkerDraft, MarkerFields};
+use webyt::timeline::{MarkerId, TimeFormat};
+use webyt::ui::dialog::{DialogId, DialogResult};
+use webyt::ui::runtime::env::Label as UiLabel;
+use hopecut_pro_project::{HexColor, Marker, MarkerKind};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 use std::sync::Arc;
 
@@ -19,7 +19,7 @@ pub struct Held {
     pub project: Arc<()>,
     pub dialog: DialogId,
     /// The frame rate and drop-frame setting the dialog shows its times in.
-    pub format: (filmcraft_time::FrameRate, bool),
+    pub format: (hopecut_pro_time::FrameRate, bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -34,11 +34,11 @@ impl Owner {
             Self::Source(id) => json!({"target":"source","item":id}),
         }
     }
-    pub fn current(app: &FilmcraftApp, source: bool) -> Option<Self> {
+    pub fn current(app: &HopeCutApp, source: bool) -> Option<Self> {
         if source { app.session.state.source_item.map(|id| Self::Source(id.0)) } else { app.session.state.active_sequence.map(|id| Self::Sequence(id.0)) }
     }
-    pub fn details(self, app: &FilmcraftApp) -> Option<(String, filmcraft_time::FrameRate, bool, Vec<Marker>)> {
-        let id = filmcraft_project::ItemId(match self {
+    pub fn details(self, app: &HopeCutApp) -> Option<(String, hopecut_pro_time::FrameRate, bool, Vec<Marker>)> {
+        let id = hopecut_pro_project::ItemId(match self {
             Self::Sequence(id) | Self::Source(id) => id,
         });
         let item = app.session.project.item(id)?;
@@ -48,7 +48,7 @@ impl Owner {
                 Some((tlf!("Sequence: {name}", name = &item.name), q.settings.frame_rate, q.settings.drop_frame, q.markers.clone()))
             }
             Self::Source(_) => {
-                let v = filmcraft_engine::clip_ops::source_view(&app.session, id)?;
+                let v = hopecut_pro_engine::clip_ops::source_view(&app.session, id)?;
                 Some((
                     if v.media != id { tlf!("Source: {name} (shared source markers)", name = &item.name) } else { tlf!("Source: {name}", name = &item.name) },
                     v.rate,
@@ -61,14 +61,14 @@ impl Owner {
 }
 
 /// Opens Edit Marker on `marker` of the active sequence.
-pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context, marker: &Marker) {
+pub fn open(app: &mut HopeCutApp, ctx: &egui::Context, marker: &Marker) {
     if let Some(owner) = Owner::current(app, false) {
         open_owned(app, ctx, marker, owner);
     }
 }
 
 /// Opens Edit Marker on `marker` of `owner`.
-pub fn open_owned(app: &mut FilmcraftApp, ctx: &egui::Context, marker: &Marker, owner: Owner) {
+pub fn open_owned(app: &mut HopeCutApp, ctx: &egui::Context, marker: &Marker, owner: Owner) {
     open_with(app, ctx, marker, owner, None, None);
 }
 
@@ -117,7 +117,7 @@ fn draft_of(marker: &Marker) -> MarkerDraft {
 }
 
 /// Opens the dialog; `draft` and `error` carry a refused save back to the user.
-fn open_with(app: &mut FilmcraftApp, ctx: &egui::Context, marker: &Marker, owner: Owner, draft: Option<MarkerDraft>, error: Option<String>) {
+fn open_with(app: &mut HopeCutApp, ctx: &egui::Context, marker: &Marker, owner: Owner, draft: Option<MarkerDraft>, error: Option<String>) {
     let Some((title, rate, drop, markers)) = owner.details(app) else { return };
     let markers = sorted(markers);
     let index = markers.iter().position(|m| m.id.0 == marker.id.0);
@@ -131,13 +131,13 @@ fn open_with(app: &mut FilmcraftApp, ctx: &egui::Context, marker: &Marker, owner
     }
     let colors = colors.into_iter().map(|c| (UiLabel::from(super::custom_colors::name(app, c)), c.0)).collect();
     let display = match owner {
-        Owner::Sequence(id) => app.session.project.sequence(filmcraft_project::ItemId(id)),
+        Owner::Sequence(id) => app.session.project.sequence(hopecut_pro_project::ItemId(id)),
         Owner::Source(_) => app.session.active_sequence(),
     }
     .map(|sequence| sequence.settings.display)
     .unwrap_or_default();
     let format = TimeFormat::timecode(rate).drop_frame(drop).display(display);
-    let shown = craft::timeline::Marker {
+    let shown = webyt::timeline::Marker {
         id: MarkerId(marker.id.0),
         start: marker.start,
         duration: marker.duration,
@@ -152,7 +152,7 @@ fn open_with(app: &mut FilmcraftApp, ctx: &egui::Context, marker: &Marker, owner
         .custom_colors(colors)
         .owner(UiLabel::from(title))
         .neighbours(has_previous, has_next)
-        .link_rule(filmcraft_project::marker_web_url)
+        .link_rule(hopecut_pro_project::marker_web_url)
         .automation_key("markerProperties");
     if let Some(error) = error {
         dialog = dialog.error(UiLabel::from(error));
@@ -166,7 +166,7 @@ fn open_with(app: &mut FilmcraftApp, ctx: &egui::Context, marker: &Marker, owner
 /// second marker on it; returns the id of the marker it opened. `params` are Add Marker's, with
 /// `target` already set for the Source monitor. A time in them always adds. Add Marker reads a null
 /// or wrongly typed time as no time, so one of those opens the playhead's marker too.
-pub fn open_at_playhead(app: &mut FilmcraftApp, ctx: &egui::Context, params: &serde_json::Value) -> Option<u64> {
+pub fn open_at_playhead(app: &mut HopeCutApp, ctx: &egui::Context, params: &serde_json::Value) -> Option<u64> {
     let has = |k: &str, is: fn(&serde_json::Value) -> bool| params.get(k).is_some_and(is);
     if has("time", serde_json::Value::is_i64)
         || has("frame", serde_json::Value::is_i64)
@@ -187,7 +187,7 @@ pub fn open_at_playhead(app: &mut FilmcraftApp, ctx: &egui::Context, params: &se
 
 /// Whether the held dialog's marker can no longer be edited, and why: `Some(None)` when its project was closed or
 /// replaced, which closes the dialog without a word, as production's. Unrelated edits to other markers do not count.
-fn stale(app: &FilmcraftApp, held: &Held) -> Option<Option<&'static str>> {
+fn stale(app: &HopeCutApp, held: &Held) -> Option<Option<&'static str>> {
     if !Arc::ptr_eq(&held.project, &app.session.project_instance) {
         return Some(None);
     }
@@ -203,7 +203,7 @@ fn stale(app: &FilmcraftApp, held: &Held) -> Option<Option<&'static str>> {
 }
 
 /// Runs each pass: closes a dialog whose marker went stale, takes its answer, and serves its Add Color and Open Link requests.
-pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn poll(app: &mut HopeCutApp, ctx: &egui::Context) {
     // `UiState::marker_properties` is `Option<Held>`.
     let Some(held) = app.ui.marker_properties.clone() else { return };
     let host = super::dialogs::host(ctx);
@@ -233,7 +233,7 @@ pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
         if let Some(failure) = app.ui.failed_link.as_ref() {
             host.with(|h| {
                 if let Some(dialog) = h.get_mut_by_id::<MarkerDialog>(id)
-                    && filmcraft_project::marker_web_url(&dialog.draft_value().url).is_some_and(|address| address == failure.url)
+                    && hopecut_pro_project::marker_web_url(&dialog.draft_value().url).is_some_and(|address| address == failure.url)
                 {
                     dialog.set_error(Some(UiLabel::from(failure.error.clone())));
                 }
@@ -279,7 +279,7 @@ pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// Opens Add Custom Color over the held marker dialog.
-pub(crate) fn open_color(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn open_color(app: &mut HopeCutApp, ctx: &egui::Context) {
     let Some(id) = app.ui.marker_properties.as_ref().map(|held| held.dialog) else { return };
     if let Err(e) = super::custom_colors::open_add(app, ctx, super::custom_colors::ColorFor::Marker(id)) {
         app.ui.status = e;
@@ -287,7 +287,7 @@ pub(crate) fn open_color(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// Navigation commits only this marker; unchanged navigation does not dirty the project or Undo.
-fn save(app: &mut FilmcraftApp, held: &Held, draft: &MarkerDraft) -> Result<(), String> {
+fn save(app: &mut HopeCutApp, held: &Held, draft: &MarkerDraft) -> Result<(), String> {
     let params = edit_params(app, held, draft)?;
     let original = &held.original;
     let color = label_of(draft.color).unwrap_or(original.color);
@@ -307,7 +307,7 @@ fn save(app: &mut FilmcraftApp, held: &Held, draft: &MarkerDraft) -> Result<(), 
     Ok(())
 }
 
-fn edit_params(app: &FilmcraftApp, held: &Held, draft: &MarkerDraft) -> Result<serde_json::Value, String> {
+fn edit_params(app: &HopeCutApp, held: &Held, draft: &MarkerDraft) -> Result<serde_json::Value, String> {
     let Some((_, rate, _, _)) = held.owner.details(app) else {
         return Err(tl!("Marker owner is unavailable").into());
     };

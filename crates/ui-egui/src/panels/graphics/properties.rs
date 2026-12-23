@@ -1,30 +1,30 @@
 use super::{
-    ClipId, EffectInstance, FilmcraftApp, ParamValue, Rect, Tick, TrackItem, Value, graphic, is_graphic_clip, json, layer_display_name, layer_indices,
+    ClipId, EffectInstance, HopeCutApp, ParamValue, Rect, Tick, TrackItem, Value, graphic, is_graphic_clip, json, layer_display_name, layer_indices,
     selected_graphic, session,
 };
-use craft::behavior::{ColumnKey, ColumnWidth, DisplayOrder, EditEvent, IconId, ItemSource, Selection};
-use craft::color_ui::ui::{ColorPopover, PickedColor};
-use craft::font_catalog::Catalog;
-use craft::font_manager::picker::FontPicker;
-use craft::theme::{ControlSize, Srgba};
-use craft::timeline::ui::keyframes::AnimationToggle;
-use craft::ui::buttons::{IconButton, ToggleButton};
-use craft::ui::choice::{Checkbox, Segmented};
-use craft::ui::contract::{
+use webyt::behavior::{ColumnKey, ColumnWidth, DisplayOrder, EditEvent, IconId, ItemSource, Selection};
+use webyt::color_ui::ui::{ColorPopover, PickedColor};
+use webyt::font_catalog::Catalog;
+use webyt::font_manager::picker::FontPicker;
+use webyt::theme::{ControlSize, Srgba};
+use webyt::timeline::ui::keyframes::AnimationToggle;
+use webyt::ui::buttons::{IconButton, ToggleButton};
+use webyt::ui::choice::{Checkbox, Segmented};
+use webyt::ui::contract::{
     Bind, CollectionEvent, ColumnSpec, Entry, LabelKind, LabelScheme, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, SideLabel,
     Sizing, ToggleColumn,
 };
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow, ToggleCell};
-use craft::ui::notices::NoticeAction;
-use craft::ui::patterns::panels::Inspector;
-use craft::ui::pickers::Select;
-use craft::ui::primitives::IconSpec;
-use craft::ui::sections::Section;
-use craft::ui::style::GlyphRole;
-use craft::ui::text::{FieldLook, NumberField as CraftNumberField, TextField};
-use filmcraft_project::graphic_design::{CharStyle, char_style_at, range_styles};
+use webyt::ui::form::{Field, FieldGroup};
+use webyt::ui::layout_components::{Row, Stack};
+use webyt::ui::list::{List, ListRow, ToggleCell};
+use webyt::ui::notices::NoticeAction;
+use webyt::ui::patterns::panels::Inspector;
+use webyt::ui::pickers::Select;
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::sections::Section;
+use webyt::ui::style::GlyphRole;
+use webyt::ui::text::{FieldLook, NumberField as CraftNumberField, TextField};
+use hopecut_pro_project::graphic_design::{CharStyle, char_style_at, range_styles};
 
 // ---------------------------------------------------------------------------------------------
 // Properties / Essential Graphics
@@ -215,7 +215,7 @@ impl Ctx<'_> {
         let current = self.value(id).as_f64().unwrap_or(0.0);
         let out = CraftNumberField::new(label.to_owned(), Bind::given(Some(current)))
             .look(FieldLook::Inline)
-            .fit(craft::ui::text::NumberFit::Value)
+            .fit(webyt::ui::text::NumberFit::Value)
             .range(range.0..=range.1)
             .step(speed)
             .fixed_decimals(decimals)
@@ -234,7 +234,7 @@ impl Ctx<'_> {
                 for (axis, current, other) in [("x", point.x, point.y), ("y", point.y, point.x)] {
                     let out = CraftNumberField::new(format!("{label} {axis}"), Bind::given(Some(current)))
                         .look(FieldLook::Inline)
-                        .fit(craft::ui::text::NumberFit::Value)
+                        .fit(webyt::ui::text::NumberFit::Value)
                         .range(-100_000.0..=100_000.0)
                         .fixed_decimals(1)
                         .unit(axis.to_uppercase())
@@ -307,7 +307,7 @@ impl Ctx<'_> {
     /// A choice among a row's other controls (a stroke's position after its colour and width): fitted to the choice it
     /// shows, as production's, so the row keeps its controls on one line.
     fn choice_in(&mut self, ui: &mut egui::Ui, id: &str, label: &str, opts: &[&str]) {
-        self.select(ui, id, label, opts, |select| select.look(craft::ui::pickers::SelectLook::Fitted).sizing(Sizing::Content));
+        self.select(ui, id, label, opts, |select| select.look(webyt::ui::pickers::SelectLook::Fitted).sizing(Sizing::Content));
     }
 
     fn select(&mut self, ui: &mut egui::Ui, id: &str, label: &str, opts: &[&str], look: impl for<'s> FnOnce(Select<'s, u32>) -> Select<'s, u32>) {
@@ -333,10 +333,10 @@ pub(crate) fn section_rows(ui: &mut egui::Ui, mut body: impl FnMut(&mut egui::Ui
 /// A section of the Properties panel titled `title`. Production's property sections, Layers among them, are panel
 /// sections under a rule, their titles one heading size, taller than its section buttons.
 pub(crate) fn property_section<'a>(title: String) -> Section<'a> {
-    Section::new(title).strength(craft::ui::sections::HeaderStrength::Strong)
+    Section::new(title).strength(webyt::ui::sections::HeaderStrength::Strong)
 }
 
-fn show_section(ui: &mut egui::Ui, app: &mut FilmcraftApp, name: &str, mut body: impl FnMut(&mut egui::Ui)) {
+fn show_section(ui: &mut egui::Ui, app: &mut HopeCutApp, name: &str, mut body: impl FnMut(&mut egui::Ui)) {
     let key = format!("gfx:{name}");
     let mut open = !app.ui.collapsed_fx.contains(&key);
     property_section(crate::i18n::I18N.t(crate::i18n::lang(), name).to_owned())
@@ -381,7 +381,7 @@ impl ItemSource<usize> for LayerRows {
     }
 }
 
-fn layers_section(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, sel: Option<usize>) {
+fn layers_section(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, sel: Option<usize>) {
     let indices = layer_indices(&it.effects);
     let rows = LayerRows {
         order: (0..indices.len()).rev().collect(),
@@ -497,7 +497,7 @@ fn layers_section(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &
 /// then each other selected graphic clip whose layer `l` is the same kind of layer (text or
 /// shape), outside locked tracks. With several text clips selected, a Font or Font Size change
 /// sets that value on all of them.
-fn property_targets(app: &FilmcraftApp, clip: ClipId, it: &TrackItem, l: usize) -> Vec<u64> {
+fn property_targets(app: &HopeCutApp, clip: ClipId, it: &TrackItem, l: usize) -> Vec<u64> {
     let mut ids = vec![clip.0];
     let layer_kind = |it: &TrackItem| layer_indices(&it.effects).get(l).and_then(|&i| it.effects.get(i)).map(|e| e.effect.clone());
     let (Some(q), Some(kind)) = (app.session.active_sequence(), layer_kind(it)) else { return ids };
@@ -510,7 +510,7 @@ fn property_targets(app: &FilmcraftApp, clip: ClipId, it: &TrackItem, l: usize) 
     ids
 }
 
-pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn properties(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("gfx-props"));
     bui.set_clip_rect(rect);
     let Some((clip, it)) = selected_graphic(app) else {
@@ -529,7 +529,7 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let [r, g, b] = app.session.prefs.labels.rgb(it.label);
     // An inspector leaves its inset to its host: the docked Properties pads it by the panel padding, as production
     // kept its header and rows in from the panel's edges.
-    craft::ui::layout_components::Stack::new().pad(craft::ui::contract::Pad::Regular).sizing(craft::ui::contract::Sizing::Fill).show(&mut bui, |bui, _| {
+    webyt::ui::layout_components::Stack::new().pad(webyt::ui::contract::Pad::Regular).sizing(webyt::ui::contract::Sizing::Fill).show(&mut bui, |bui, _| {
         Inspector::new(tl!("Properties"))
             .target(clip.0)
             .header(it.name.clone())
@@ -543,7 +543,7 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                     crate::panels::graphics_templates::template_controls(app, ui, clip, &it, mt);
                     let Some(l) = sel else {
                         crate::panels::graphics_templates::responsive_time(app, ui, clip, &it);
-                        craft::ui::display::Text::new(tl!("Select a layer to edit its properties.")).shade(craft::ui::display::Shade::Faint).show(ui);
+                        webyt::ui::display::Text::new(tl!("Select a layer to edit its properties.")).shade(webyt::ui::display::Shade::Faint).show(ui);
                         return;
                     };
                     let e = &it.effects[idx[l]];
@@ -607,7 +607,7 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                             .controls(|ui, _| {
                                 wrench |= IconButton::new(IconSpec::svg(IconId::new("wrench")))
                                     .label(tl!("Text Properties"))
-                                    .tooltip(craft::ui::contract::TooltipSpec::new(tl!("Text Properties")))
+                                    .tooltip(webyt::ui::contract::TooltipSpec::new(tl!("Text Properties")))
                                     .size(ControlSize::Sm)
                                     .automation_key("graphics.textProperties")
                                     .show(ui)
@@ -625,7 +625,7 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                                     let text = TextField::new(tl!("Source Text"), Bind::given(s.clone()))
                                         .lines(2)
                                         .max_lines(usize::MAX)
-                                        .sizing(craft::ui::contract::Sizing::FillWidth)
+                                        .sizing(webyt::ui::contract::Sizing::FillWidth)
                                         .automation_key("graphics.sourceText")
                                         .show(ui);
                                     for event in text.events {
@@ -905,8 +905,8 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
 
 #[cfg(test)]
 mod tests {
-    use filmcraft_geom::Vec2;
-    use filmcraft_project::graphic_design::{CharStyle, LayerExtra, apply_char_style};
+    use hopecut_pro_geom::Vec2;
+    use hopecut_pro_project::graphic_design::{CharStyle, LayerExtra, apply_char_style};
 
     use super::*;
 
@@ -954,7 +954,7 @@ mod tests {
         assert_eq!(color_hex([255, 0, 16, 255], true), "#ff0010");
         assert_eq!(color_hex([255, 0, 16, 128], false), "#ff0010");
         // what the control writes parses back to the same half-transparent stop
-        let c = filmcraft_color::parse_hex(&color_hex([255, 0, 0, 128], true)).unwrap_or_default();
+        let c = hopecut_pro_color::parse_hex(&color_hex([255, 0, 0, 128], true)).unwrap_or_default();
         assert!((c[3] - 128.0 / 255.0).abs() < 1e-6 && c[0] == 1.0);
     }
 }

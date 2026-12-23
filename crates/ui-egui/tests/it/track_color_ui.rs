@@ -1,7 +1,7 @@
 //! Headless UI test of track colour labels (#1186): the track header's colour strip opens the
 //! label menu; the label tints the header and the lane and is an undoable track setting.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write `track-color-*.png`.
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write `track-color-*.png`.
 
 #![allow(dead_code)]
 

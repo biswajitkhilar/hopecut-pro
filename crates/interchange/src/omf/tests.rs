@@ -1,10 +1,10 @@
 //! Structural checks of written OMF files: the Bento label and TOC, and the required properties of
-//! the OMF Interchange 2.0 classes FilmCraft writes.
+//! the OMF Interchange 2.0 classes HopeCUT Pro writes.
 
 use std::collections::HashMap;
 
-use filmcraft_project::{Project, SequenceSettings, TrackKind, TransitionAlign, TransitionId, find_effect};
-use filmcraft_time::{FrameRate, TimeRange};
+use hopecut_pro_project::{Project, SequenceSettings, TrackKind, TransitionAlign, TransitionId, find_effect};
+use hopecut_pro_time::{FrameRate, TimeRange};
 
 use super::bento::{self, Container};
 use super::*;
@@ -12,12 +12,12 @@ use crate::essence::{AudioEssence, EssenceData, NeedOptions, audio_needs};
 
 fn project() -> (Project, ItemId) {
     let mut p = Project::new("t");
-    let info = filmcraft_media::MediaInfo {
+    let info = hopecut_pro_media::MediaInfo {
         name: "a.wav".into(),
-        kind: filmcraft_media::MediaKind::AudioOnly,
+        kind: hopecut_pro_media::MediaKind::AudioOnly,
         duration: FrameRate::FPS_25.tick_of(2500),
         video: None,
-        audio_streams: vec![filmcraft_media::AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: String::new(), bits_per_sample: Some(16) }],
+        audio_streams: vec![hopecut_pro_media::AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: String::new(), bits_per_sample: Some(16) }],
         container: String::new(),
         start_timecode: None,
         drop_frame_timecode: false,
@@ -25,9 +25,9 @@ fn project() -> (Project, ItemId) {
     };
     let a = p.add_item(
         "a.wav",
-        filmcraft_project::Label::Iris,
-        filmcraft_project::ItemKind::Media(Box::new(filmcraft_project::MediaClip {
-            media: filmcraft_project::MediaRef::File { path: "/m/a.wav".into() },
+        hopecut_pro_project::Label::Iris,
+        hopecut_pro_project::ItemKind::Media(Box::new(hopecut_pro_project::MediaClip {
+            media: hopecut_pro_project::MediaRef::File { path: "/m/a.wav".into() },
             info,
             interpret: Default::default(),
             mark_in: None,
@@ -51,7 +51,7 @@ fn project() -> (Project, ItemId) {
     }
     let id = TransitionId(p.alloc_id());
     let q = p.sequence_mut(s).unwrap();
-    q.audio_tracks[0].transitions.push(filmcraft_project::Transition {
+    q.audio_tracks[0].transitions.push(hopecut_pro_project::Transition {
         id,
         effect: find_effect("constant_power").unwrap().instance(),
         start: r.tick_of(45),

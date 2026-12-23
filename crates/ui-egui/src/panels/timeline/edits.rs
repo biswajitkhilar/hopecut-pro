@@ -4,16 +4,16 @@
 //! channel. Gestures with a running value go through `value_edit::run`, which owns the undo mark. Nothing is stored
 //! across passes: a pass applies only the edits it received.
 
-use craft::behavior::{ColumnWidth, EditEvent, SelectionChange};
-use craft::timeline::ui::{DragEvent, LineOwner, MarkerEdit, TimelineEdit, TrackSwitch, TransitionEdit, ValueLineEdit};
-use craft::timeline::{ClipEdge, ClipEdit, TrimKind};
-use filmcraft_project::mixer::LANE_VOLUME;
-use filmcraft_project::{ClipId, ItemKind, Sequence, TrackId, TrackKind, TransitionId};
-use filmcraft_time::Tick;
+use webyt::behavior::{ColumnWidth, EditEvent, SelectionChange};
+use webyt::timeline::ui::{DragEvent, LineOwner, MarkerEdit, TimelineEdit, TrackSwitch, TransitionEdit, ValueLineEdit};
+use webyt::timeline::{ClipEdge, ClipEdit, TrimKind};
+use hopecut_pro_project::mixer::LANE_VOLUME;
+use hopecut_pro_project::{ClipId, ItemKind, Sequence, TrackId, TrackKind, TransitionId};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use super::preview::shift_track;
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 use crate::panels::mixer::{FADER_RANGE, FADER_SCALE};
 use crate::panels::timeline_volume::VolumesDrag;
@@ -31,7 +31,7 @@ use crate::state::Tool;
 /// row-edge drag exactly one. A `Set` (a double click on the header toggling the height, the
 /// toolbar's height actions) has no drag and always applies, as does an edit with no pointer
 /// behind it.
-pub(crate) fn apply(app: &mut FilmcraftApp, ctx: &egui::Context, edits: Vec<TimelineEdit>, header_right: f32, panel_right: f32) {
+pub(crate) fn apply(app: &mut HopeCutApp, ctx: &egui::Context, edits: Vec<TimelineEdit>, header_right: f32, panel_right: f32) {
     let pointer = ctx.input(|i| i.pointer.interact_pos());
     let in_header = pointer.is_none_or(|pos| pos.x < header_right);
     let on_scroll_bar = pointer.is_some_and(|pos| pos.x >= panel_right - SCROLL_BAR_ZONE);
@@ -48,7 +48,7 @@ pub(crate) fn apply(app: &mut FilmcraftApp, ctx: &egui::Context, edits: Vec<Time
 }
 
 /// The strip a docked scroll bar occupies at the pane's right edge: craft-libs' docked bar is
-/// one standard icon wide (`tokens.size.icon.md`; FilmCraft's slim bar the mean of the small
+/// one standard icon wide (`tokens.size.icon.md`; HopeCUT Pro's slim bar the mean of the small
 /// and standard icons), so 16 pt covers it.
 const SCROLL_BAR_ZONE: f32 = 16.0;
 
@@ -77,7 +77,7 @@ fn filter_height_drags(edits: Vec<TimelineEdit>, in_header: bool, on_scroll_bar:
     edits.into_iter().filter(|edit| !is_height_drag(edit) || apply).collect()
 }
 
-fn apply_one(app: &mut FilmcraftApp, ctx: &egui::Context, edit: &TimelineEdit) {
+fn apply_one(app: &mut HopeCutApp, ctx: &egui::Context, edit: &TimelineEdit) {
     match edit {
         TimelineEdit::Clip(event) => clip(app, event),
         TimelineEdit::Playhead(event) => playhead(app, event),
@@ -114,7 +114,7 @@ fn apply_one(app: &mut FilmcraftApp, ctx: &egui::Context, edit: &TimelineEdit) {
         TimelineEdit::Switch { track, switch, value, exclusive, .. } => switch_track(app, *track, *switch, *value, *exclusive),
         TimelineEdit::Label { track, label, .. } => {
             // A `MarkerColor` is an index into `Label::ALL`.
-            let name = label.and_then(|c| filmcraft_project::Label::ALL.get(c.0 as usize).map(|l| l.name())).unwrap_or("");
+            let name = label.and_then(|c| hopecut_pro_project::Label::ALL.get(c.0 as usize).map(|l| l.name())).unwrap_or("");
             exec(app, "timeline.setTrack", json!({"track": track.0, "label": name}));
         }
         // A cancelled drag goes back to the height the track had before it.
@@ -183,7 +183,7 @@ fn apply_one(app: &mut FilmcraftApp, ctx: &egui::Context, edit: &TimelineEdit) {
 }
 
 /// Runs one engine command; its error goes to the status line.
-fn exec(app: &mut FilmcraftApp, command: &str, params: Value) {
+fn exec(app: &mut HopeCutApp, command: &str, params: Value) {
     if let Err(e) = app.session.execute(command, params) {
         app.ui.status = e.to_string();
     }
@@ -211,7 +211,7 @@ fn split_captions(seq: Option<&Sequence>, ids: impl IntoIterator<Item = u64>) ->
     ids.into_iter().partition(|id| !seq.is_some_and(|s| is_caption(s, *id)))
 }
 
-fn clip(app: &mut FilmcraftApp, event: &EditEvent<ClipEdit>) {
+fn clip(app: &mut HopeCutApp, event: &EditEvent<ClipEdit>) {
     match event {
         // a running drag is previewed, not applied
         EditEvent::Begin { .. } | EditEvent::Update { .. } | EditEvent::Cancel { .. } => {
@@ -322,7 +322,7 @@ fn clip(app: &mut FilmcraftApp, event: &EditEvent<ClipEdit>) {
 }
 
 /// Replaces the selection with `ids`; the caption ids go to the caption selection.
-fn set_selection(app: &mut FilmcraftApp, ids: Vec<u64>, unlinked: bool) {
+fn set_selection(app: &mut HopeCutApp, ids: Vec<u64>, unlinked: bool) {
     let (clips, captions) = split_captions(app.session.active_sequence(), ids);
     // Each command replaces the other kind of selection (`captions.select` without `add` clears the clips), so the clips
     // go first, and the captions join them.
@@ -334,7 +334,7 @@ fn set_selection(app: &mut FilmcraftApp, ids: Vec<u64>, unlinked: bool) {
     }
 }
 
-fn select(app: &mut FilmcraftApp, change: &SelectionChange<craft::timeline::ClipId>, unlinked: bool) {
+fn select(app: &mut HopeCutApp, change: &SelectionChange<webyt::timeline::ClipId>, unlinked: bool) {
     match change {
         SelectionChange::Set(ids) => set_selection(app, ids.iter().map(|c| c.0).collect(), unlinked),
         SelectionChange::Toggle(id) => {
@@ -350,7 +350,7 @@ fn select(app: &mut FilmcraftApp, change: &SelectionChange<craft::timeline::Clip
     }
 }
 
-fn open_clip(app: &mut FilmcraftApp, clip: craft::timeline::ClipId) {
+fn open_clip(app: &mut HopeCutApp, clip: webyt::timeline::ClipId) {
     let Some(seq) = app.session.active_sequence() else { return };
     if is_caption(seq, clip.0) {
         app.show_panel(PanelKind::Text);
@@ -371,7 +371,7 @@ fn open_clip(app: &mut FilmcraftApp, clip: craft::timeline::ClipId) {
     }
 }
 
-fn playhead(app: &mut FilmcraftApp, event: &EditEvent<Tick>) {
+fn playhead(app: &mut HopeCutApp, event: &EditEvent<Tick>) {
     match event {
         EditEvent::Begin { .. } => {
             // the Source monitor runs on its own clock; `stop_for_scrub` leaves it alone
@@ -392,7 +392,7 @@ fn playhead(app: &mut FilmcraftApp, event: &EditEvent<Tick>) {
     }
 }
 
-fn work_area(app: &mut FilmcraftApp, event: &DragEvent<craft::timeline::TimeRange>) {
+fn work_area(app: &mut HopeCutApp, event: &DragEvent<webyt::timeline::TimeRange>) {
     let Some(end_limit) = app.session.active_sequence().map(|seq| seq.duration()) else { return };
     let (range, clamp) = match event {
         DragEvent::Commit(r) => (r, false),
@@ -406,7 +406,7 @@ fn work_area(app: &mut FilmcraftApp, event: &DragEvent<craft::timeline::TimeRang
     }
 }
 
-fn master_volume(app: &mut FilmcraftApp, event: &EditEvent<f32>) {
+fn master_volume(app: &mut HopeCutApp, event: &EditEvent<f32>) {
     let now = app.session.playhead();
     match event {
         EditEvent::Update { value, .. } => exec(app, "mixer.touch", json!({"strip": "Mix", "lane": LANE_VOLUME, "value": value, "time": now.0})),
@@ -418,7 +418,7 @@ fn master_volume(app: &mut FilmcraftApp, event: &EditEvent<f32>) {
     }
 }
 
-fn transition(app: &mut FilmcraftApp, event: &EditEvent<TransitionEdit>) {
+fn transition(app: &mut HopeCutApp, event: &EditEvent<TransitionEdit>) {
     let Some(edit) = committed(event) else { return };
     match edit {
         TransitionEdit::Span { id, span, .. } => {
@@ -441,7 +441,7 @@ fn transition(app: &mut FilmcraftApp, event: &EditEvent<TransitionEdit>) {
     }
 }
 
-fn switch_track(app: &mut FilmcraftApp, track: craft::timeline::TrackId, switch: TrackSwitch, value: bool, exclusive: bool) {
+fn switch_track(app: &mut HopeCutApp, track: webyt::timeline::TrackId, switch: TrackSwitch, value: bool, exclusive: bool) {
     let Some(seq) = app.session.active_sequence() else { return };
     if seq.caption_tracks.iter().any(|t| t.id.0 == track.0) {
         let key = match switch {
@@ -478,8 +478,8 @@ fn switch_track(app: &mut FilmcraftApp, track: craft::timeline::TrackId, switch:
 /// A drag of a clip's Volume line, or of one of its keyframes, that began with Shift held (`shift`) on one of several
 /// selected audio clips: their levels move together by the decibels the pointer moved, as one undo step. Whether `event`
 /// is of such a drag.
-fn volumes(app: &mut FilmcraftApp, owner: LineOwner, event: &EditEvent<ValueLineEdit>, shift: bool) -> bool {
-    use craft::behavior::Mixed;
+fn volumes(app: &mut HopeCutApp, owner: LineOwner, event: &EditEvent<ValueLineEdit>, shift: bool) -> bool {
+    use webyt::behavior::Mixed;
     let db = |position: f32| FADER_SCALE.value_at(&FADER_RANGE, f64::from(position));
     let position = |edit: &ValueLineEdit| match edit {
         ValueLineEdit::Level { position, .. } | ValueLineEdit::MoveKey { position, .. } => Some(*position),
@@ -521,13 +521,13 @@ fn volumes(app: &mut FilmcraftApp, owner: LineOwner, event: &EditEvent<ValueLine
 }
 
 /// A value line's gesture: the engine command that sets what the line shows, as one undo step.
-fn line(app: &mut FilmcraftApp, owner: LineOwner, event: &EditEvent<ValueLineEdit>) {
+fn line(app: &mut HopeCutApp, owner: LineOwner, event: &EditEvent<ValueLineEdit>) {
     let db = |position: f32| FADER_SCALE.value_at(&FADER_RANGE, f64::from(position));
     match (owner, event) {
         // a drag between two keyframes moves both by the change of the level under the pointer
         (
             LineOwner::Clip(clip),
-            EditEvent::Begin { id, before: craft::behavior::Mixed::Same(ValueLineEdit::Level { between: Some((a, b)), position, .. }), .. },
+            EditEvent::Begin { id, before: webyt::behavior::Mixed::Same(ValueLineEdit::Level { between: Some((a, b)), position, .. }), .. },
         ) => {
             let keys = app
                 .session
@@ -537,7 +537,7 @@ fn line(app: &mut FilmcraftApp, owner: LineOwner, event: &EditEvent<ValueLineEdi
             app.line_grabs.insert(*id, (db(*position), keys.unwrap_or_default()));
         }
         // a dragged key: the media time it sits at now, which each update moves on from
-        (LineOwner::Clip(clip), EditEvent::Begin { id, before: craft::behavior::Mixed::Same(ValueLineEdit::MoveKey { from, position, .. }), .. }) => {
+        (LineOwner::Clip(clip), EditEvent::Begin { id, before: webyt::behavior::Mixed::Same(ValueLineEdit::MoveKey { from, position, .. }), .. }) => {
             let keys = app
                 .session
                 .active_sequence()
@@ -551,7 +551,7 @@ fn line(app: &mut FilmcraftApp, owner: LineOwner, event: &EditEvent<ValueLineEdi
             EditEvent::Begin {
                 id,
                 before:
-                    craft::behavior::Mixed::Same(
+                    webyt::behavior::Mixed::Same(
                         ValueLineEdit::Level { between: Some((a, b)), position, .. } | ValueLineEdit::MoveKey { from: a @ b, position, .. },
                     ),
                 ..

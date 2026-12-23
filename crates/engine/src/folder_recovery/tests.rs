@@ -1,5 +1,5 @@
 use super::*;
-use filmcraft_project::Project;
+use hopecut_pro_project::Project;
 use std::{fs, path::PathBuf};
 
 fn fixture(dir: &Path) -> (PathBuf, ItemId) {
@@ -7,9 +7,9 @@ fn fixture(dir: &Path) -> (PathBuf, ItemId) {
     let bin = p.add_bin("Cuts", None);
     let seq = p.new_sequence("Reel", Default::default(), 1, 1, Some(bin));
     let file = dir.join("feature.fcproj");
-    fs::write(&file, filmcraft_format::encode(&p, false)).unwrap();
+    fs::write(&file, hopecut_pro_format::encode(&p, false)).unwrap();
     let folder = dir.join("modular");
-    storage::pack(&file, &folder, filmcraft_format::atomic_write_new).unwrap();
+    storage::pack(&file, &folder, hopecut_pro_format::atomic_write_new).unwrap();
     (folder.join(storage::ROOT), seq)
 }
 fn open(path: &Path) -> Session {
@@ -121,7 +121,7 @@ fn changed_nested_source_refuses_restore_without_touching_the_edit() {
     let source = s
         .edit("Add nested source", |p, _| {
             let source = p.new_sequence("Source", Default::default(), 1, 0, None);
-            p.sequence_mut(id).unwrap().merged = Some(filmcraft_project::MergedClip { video: Some(source), ..Default::default() });
+            p.sequence_mut(id).unwrap().merged = Some(hopecut_pro_project::MergedClip { video: Some(source), ..Default::default() });
             Ok(source)
         })
         .unwrap();

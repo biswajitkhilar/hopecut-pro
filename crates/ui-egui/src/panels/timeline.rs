@@ -3,19 +3,19 @@
 //! The panel itself is the framework's `Timeline`; this module maps the app's sequence, saved view
 //! values and settings onto it each pass and applies the edits it reports, as engine commands.
 
-use craft::behavior::columns::ColumnWidth;
-use craft::timeline::FollowMode;
-use craft::timeline::ui::LabelPalette;
-use craft::timeline::ui::ruler::SplitMarks as UiSplitMarks;
-use craft::timeline::ui::ruler::{RenderBarState, RenderSpan};
-use craft::timeline::ui::stack;
-use craft::timeline::ui::view::WheelScroll;
-use craft::timeline::ui::{Timeline, TimelineTool};
+use webyt::behavior::columns::ColumnWidth;
+use webyt::timeline::FollowMode;
+use webyt::timeline::ui::LabelPalette;
+use webyt::timeline::ui::ruler::SplitMarks as UiSplitMarks;
+use webyt::timeline::ui::ruler::{RenderBarState, RenderSpan};
+use webyt::timeline::ui::stack;
+use webyt::timeline::ui::view::WheelScroll;
+use webyt::timeline::ui::{Timeline, TimelineTool};
 use egui::Rect;
-use filmcraft_project::{ItemId, Label, Sequence};
-use filmcraft_time::TimeRange;
+use hopecut_pro_project::{ItemId, Label, Sequence};
+use hopecut_pro_time::TimeRange;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::labels;
 use crate::state::Tool;
 
@@ -43,8 +43,8 @@ pub type PeakKey = (ItemId, usize);
 #[derive(Default)]
 pub struct TlState {
     /// Retain only the last sequence's render spans, without keeping the project alive.
-    bar_project: std::sync::Weak<filmcraft_project::Project>,
-    bar: craft_preview_policy::snapshot::Snapshot<(ItemId, u64), filmcraft_engine::previews::BarSpan>,
+    bar_project: std::sync::Weak<hopecut_pro_project::Project>,
+    bar: webyt_preview_policy::snapshot::Snapshot<(ItemId, u64), hopecut_pro_engine::previews::BarSpan>,
     /// The active sequence's clip metadata and lazily sampled volume lines.
     clip_index: std::cell::RefCell<Option<std::sync::Arc<model::ClipIndex>>>,
     waveforms: std::cell::RefCell<waveforms::Meshes>,
@@ -59,11 +59,11 @@ pub struct TlState {
     /// The open Timeline menu.
     pub menus: menus::TimelineMenus,
     /// Last frame's rows, for the control channel's point queries.
-    pub rows: Vec<craft::timeline::ui::TimelineRow>,
+    pub rows: Vec<webyt::timeline::ui::TimelineRow>,
     /// Last frame's time axis.
-    pub axis: Option<craft::timeline::ui::TimeAxis>,
+    pub axis: Option<webyt::timeline::ui::TimeAxis>,
     /// Last frame's edge zones, `None` before the first shown pass.
-    pub zones: Option<craft::timeline::EdgeZones>,
+    pub zones: Option<webyt::timeline::EdgeZones>,
     /// The sequence the cached rows, axis and zones lay out.
     pub laid_out: Option<ItemId>,
     /// The image sequence length of the numbered still being dragged.
@@ -96,14 +96,14 @@ impl TlState {
 #[derive(Default)]
 pub(crate) struct HeaderWheel {
     last: Option<(egui::ViewportId, u64, egui::LayerId, ItemId)>,
-    headers: Vec<(Rect, craft::timeline::TrackKind)>,
+    headers: Vec<(Rect, webyt::timeline::TrackKind)>,
     pointer: Option<egui::Pos2>,
-    pending: Vec<(craft::timeline::TrackKind, f32)>,
+    pending: Vec<(webyt::timeline::TrackKind, f32)>,
 }
 
 impl egui::Plugin for HeaderWheel {
     fn debug_name(&self) -> &'static str {
-        "filmcraft.timeline.header_wheel"
+        "hopecut-pro.timeline.header_wheel"
     }
 
     fn on_begin_pass(&mut self, ui: &mut egui::Ui) {
@@ -156,7 +156,7 @@ impl egui::Plugin for HeaderWheel {
 }
 
 impl HeaderWheel {
-    fn apply(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, seq: ItemId) {
+    fn apply(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, seq: ItemId) {
         use super::keyboard::{HEIGHT_STEP, MAX_TRACK_H, MIN_TRACK_H};
         if !self.last.is_some_and(|(v, _, _, id)| v == ctx.viewport_id() && id == seq) || app.control_input_only {
             return;
@@ -164,8 +164,8 @@ impl HeaderWheel {
         for (kind, lines) in self.pending.drain(..) {
             let view = &mut app.ui.timeline;
             let height = match kind {
-                craft::timeline::TrackKind::Video => &mut view.video_track_h,
-                craft::timeline::TrackKind::Audio => &mut view.audio_track_h,
+                webyt::timeline::TrackKind::Video => &mut view.video_track_h,
+                webyt::timeline::TrackKind::Audio => &mut view.audio_track_h,
                 _ => continue,
             };
             *height = (*height + HEIGHT_STEP * lines).clamp(MIN_TRACK_H, MAX_TRACK_H);
@@ -194,7 +194,7 @@ pub(super) fn timeline_tool(tool: Tool) -> TimelineTool {
 }
 
 /// The user's label colours in `Label::ALL` order, which tracks and clips tint with.
-fn label_palette(app: &FilmcraftApp) -> LabelPalette {
+fn label_palette(app: &HopeCutApp) -> LabelPalette {
     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     let prefs = &app.session.prefs.labels;
     LabelPalette::new(std::array::from_fn(|i| {
@@ -218,15 +218,15 @@ fn refit_after_first_clip(v: &mut crate::state::TimelineView, empty: bool) {
 fn work_area_tip(seq: &Sequence) -> String {
     let Some(area) = seq.work_area else { return tl!("Work Area Bar").into() };
     let settings = &seq.settings;
-    let fmt = |tick| filmcraft_time::format_time(tick, settings.frame_rate, settings.drop_frame, settings.display, 48000);
+    let fmt = |tick| hopecut_pro_time::format_time(tick, settings.frame_rate, settings.drop_frame, settings.display, 48000);
     [tlf!("Start: {tc}", tc = fmt(area.start)), tlf!("End: {tc}", tc = fmt(area.end())), tlf!("Duration: {tc}", tc = fmt(area.duration))].join("\n")
 }
 
 /// The render bar under the ruler: the engine's render state of each stretch of `seq` (or the one a control hold
 /// set), green for a rendered preview, yellow for one that should play in real time and red for one that needs
 /// rendering. A stretch that plays natively draws nothing.
-fn render_bar(app: &mut FilmcraftApp, seq: ItemId) -> Vec<RenderSpan> {
-    use filmcraft_engine::previews::BarState;
+fn render_bar(app: &mut HopeCutApp, seq: ItemId) -> Vec<RenderSpan> {
+    use hopecut_pro_engine::previews::BarState;
     let project = &app.session.project;
     let owner = std::sync::Arc::downgrade(project);
     if !app.tl.bar_project.ptr_eq(&owner) {
@@ -254,7 +254,7 @@ fn render_bar(app: &mut FilmcraftApp, seq: ItemId) -> Vec<RenderSpan> {
 
 /// Draw the Timeline over `rect` and apply what the user did. With no (or a damaged) active
 /// sequence it shows the empty state.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     let ctx = ui.ctx().clone();
     clips::pump(app, &ctx);
     drops::pump_probes(app, &ctx);
@@ -273,7 +273,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let render_bar = render_bar(app, seq_id);
     let storage = model::Storage::new(app, seq);
     let (output, (view, v_scroll, a_scroll)) = {
-        let shared: &FilmcraftApp = app;
+        let shared: &HopeCutApp = app;
         let mut model = model::SequenceModel::new(shared, seq, &storage);
         let tv = &shared.ui.timeline;
         let prefs = &shared.session.prefs;
@@ -290,13 +290,13 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         let nest_on = !shared.session.state.sequences_as_clips;
         // A sequence with no saved view is fitted when it is first shown.
         let fit = tv.fit_requested;
-        let output = craft::ui::runtime::env::with_env(
+        let output = webyt::ui::runtime::env::with_env(
             ui,
             |scope| {
                 scope.values.set(palette);
                 // Tracks scrolled under the ruler or over the Mix row show a thin line and the slightest shade at that
                 // edge, so the clips there stay clear.
-                scope.values.set(craft::ui::style::ScrollFades::Slight);
+                scope.values.set(webyt::ui::style::ScrollFades::Slight);
             },
             |ui| {
                 let timeline = Timeline::new(tl!("Timeline"), &mut model)
@@ -319,7 +319,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                     .work_area_tooltip(work_area_tip(seq))
                     .gesture_bands(drops::move_bands(shared.tl.preview.new_tracks()))
                     .drops::<crate::drag::DragPayload>(drops::rule(shared))
-                    .drops::<craft::ui::runtime::drag::OsFiles>(drops::files_rule(shared));
+                    .drops::<webyt::ui::runtime::drag::OsFiles>(drops::files_rule(shared));
                 match tip {
                     Some(tip) => timeline.drag_tip(tip),
                     None => timeline,
@@ -347,7 +347,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         wheel.headers.clear();
         let clip = rect.intersect(ui.clip_rect());
         wheel.headers.extend(output.rows.iter().filter_map(|row| {
-            if !matches!(row.kind, craft::timeline::TrackKind::Video | craft::timeline::TrackKind::Audio) {
+            if !matches!(row.kind, webyt::timeline::TrackKind::Video | webyt::timeline::TrackKind::Audio) {
                 return None;
             }
             let mut header = row.visible.intersect(clip);
@@ -360,7 +360,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         for row in output
             .rows
             .iter()
-            .filter(|row| matches!(row.kind, craft::timeline::TrackKind::Video | craft::timeline::TrackKind::Audio) && row.visible.is_positive())
+            .filter(|row| matches!(row.kind, webyt::timeline::TrackKind::Video | webyt::timeline::TrackKind::Audio) && row.visible.is_positive())
         {
             let y = row.visible.bottom();
             if y >= clip.top() && y <= clip.bottom() {
@@ -378,7 +378,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         toolbar::settings(app, ui, &toolbar.settings);
     }
     if let Some(error) = &output.timecode_error {
-        app.ui.status = craft::ui::runtime::env::Env::of(ui).words::<craft::timeline::ui::TimecodeWords>().message(error);
+        app.ui.status = webyt::ui::runtime::env::Env::of(ui).words::<webyt::timeline::ui::TimecodeWords>().message(error);
     }
     // The Timeline Tracks begin past the track headers: a track-height drag counts from the
     // header side, or from a scroll-bar zoom at the panel's right edge (see `edits::apply`).

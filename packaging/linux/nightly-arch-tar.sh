@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage the FilmCraft Nightly-only handoff for the Arch packager.
+# Stage the HopeCUT Pro Nightly-only handoff for the Arch packager.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -11,9 +11,9 @@ stage="$work/$basename"
 
 mkdir -p "$work"
 cp -R "$source_tree" "$stage"
-mkdir "$stage/bin/.filmcraft-nightly"
-mv "$stage/bin/filmcraft" "$stage/bin/.filmcraft-nightly/filmcraft"
-cp "$here/nightly-arch-launch.sh" "$stage/bin/filmcraft"
-chmod 755 "$stage/bin/filmcraft"
+mkdir "$stage/bin/.hopecut-pro-nightly"
+mv "$stage/bin/hopecut-pro" "$stage/bin/.hopecut-pro-nightly/hopecut-pro"
+cp "$here/nightly-arch-launch.sh" "$stage/bin/hopecut-pro"
+chmod 755 "$stage/bin/hopecut-pro"
 tar -C "$work" -czf "$destination/$basename.tar.gz" "$basename"
 echo "wrote $destination/$basename.tar.gz"

@@ -3,22 +3,22 @@
 //! newest request used to replace the other's waiting or running decode (one "view" per target
 //! and size), so while the monitor kept asking for both they cancelled each other until one
 //! decode happened to finish within a refresh. Each picture now has its own view. The real
-//! `FilmcraftApp` under `egui_kittest`.
+//! `HopeCutApp` under `egui_kittest`.
 
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use crate::support::{bars_and_subclip, builder, demo_session, launch};
 use egui_kittest::Harness;
-use filmcraft_engine::Session;
-use filmcraft_project::ItemId;
-use filmcraft_time::Tick;
-use filmcraft_ui_egui::FilmcraftApp;
-use filmcraft_ui_egui::control::ControlRequest;
+use hopecut_pro_engine::Session;
+use hopecut_pro_project::ItemId;
+use hopecut_pro_time::Tick;
+use hopecut_pro_ui_egui::HopeCutApp;
+use hopecut_pro_ui_egui::control::ControlRequest;
 use serde_json::{Value, json};
 
 struct Driver {
-    harness: Harness<'static, FilmcraftApp>,
+    harness: Harness<'static, HopeCutApp>,
     _tx: Sender<ControlRequest>,
 }
 
@@ -49,7 +49,7 @@ impl Driver {
     /// The media frames the Trim Monitor's outgoing and incoming pictures should show now.
     fn wanted(&self) -> (i64, i64) {
         let app = self.harness.state();
-        let info = filmcraft_engine::trim::monitor_info(&app.session);
+        let info = hopecut_pro_engine::trim::monitor_info(&app.session);
         let frame = |side: &Value| {
             let item = ItemId(side["item"].as_u64().expect("item"));
             let rate = app.session.project.item_rate(item);
@@ -138,7 +138,7 @@ fn a_subclip_side_shows_the_frame_and_size_its_movie_shows() {
         // pictures smaller than the default frame, so a side sized as one shows
         let (mut session, bars, subclip) = bars_and_subclip((640, 360), (0, 100), true);
         let rate = session.project.item_rate(bars);
-        assert_ne!(rate, filmcraft_time::FrameRate::default(), "the movie carries a rate of its own");
+        assert_ne!(rate, hopecut_pro_time::FrameRate::default(), "the movie carries a rate of its own");
         let mut place = |item: ItemId, at: i64, source_in: i64| {
             let p = json!({"item": item.0, "track": "V1", "audio": false, "time": rate.tick_of(at).0, "sourceIn": rate.tick_of(source_in).0, "duration": rate.tick_of(25).0});
             session.execute("timeline.place", p).unwrap()["clips"][0].as_u64().unwrap()
@@ -162,7 +162,7 @@ fn movie_4k(codec: &str, gop: u32) -> Option<std::path::PathBuf> {
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("4k_{}_g{gop}.mp4", if codec == "libx265" { "hevc" } else { "h264" }));
     if !path.exists() {
-        let ffmpeg = std::env::var_os("FILMCRAFT_FFMPEG").unwrap_or_else(|| "ffmpeg".into());
+        let ffmpeg = std::env::var_os("HOPECUT_PRO_FFMPEG").unwrap_or_else(|| "ffmpeg".into());
         let ok = std::process::Command::new(ffmpeg)
             .args(["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=3840x2160:rate=25:duration=20"])
             .args(["-c:v", codec, "-pix_fmt", "yuv420p", "-g", &gop.to_string(), "-preset", "veryfast"])
@@ -180,7 +180,7 @@ fn movie_4k(codec: &str, gop: u32) -> Option<std::path::PathBuf> {
 /// point is selected and after a burst of roll steps (one per refresh, as holding a trim key
 /// does), and how many frame jobs finished (a cancelled one too), and were cancelled or dropped
 /// before starting, meanwhile. Prints the numbers:
-/// `cargo test --release -p filmcraft-ui-egui --test it trim_monitor_frames_ui::perf_ -- --ignored --nocapture`
+/// `cargo test --release -p hopecut-pro-ui-egui --test it trim_monitor_frames_ui::perf_ -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn perf_trim_monitor_4k_through_edit() {

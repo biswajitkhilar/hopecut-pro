@@ -5,33 +5,33 @@
 
 use std::sync::{Arc, Mutex};
 
-use craft::timeline::ui::{AngleCell, AngleGrid};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::{Picture, PictureSize, Text};
-use craft::ui::layout_components::Row;
-use craft::ui::list::{ThumbAspect, ThumbSize};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, PagerStep, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::env::{Env, UnitKind};
-use craft::ui::text::TextField;
+use webyt::timeline::ui::{AngleCell, AngleGrid};
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::display::{Picture, PictureSize, Text};
+use webyt::ui::layout_components::Row;
+use webyt::ui::list::{ThumbAspect, ThumbSize};
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, PagerStep, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::env::{Env, UnitKind};
+use webyt::ui::text::TextField;
 use egui::{Rect, TextureId, Vec2, pos2, vec2};
-use filmcraft_project::ItemId;
-use filmcraft_time::Tick;
+use hopecut_pro_project::ItemId;
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Target};
 use crate::panels::command_forms::{self, Accepted, ActionDone, FormOwner};
 
 /// Menu and shortcut entry points for the dialogs and view toggles.
-pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
     match id {
         "multicam.toggleView" => {
             app.ui.program.multicam = params.get("enabled").and_then(Value::as_bool).unwrap_or(!app.ui.program.multicam);
             return Some(Ok(json!({"multicam": app.ui.program.multicam})));
         }
         "multicam.editCamerasDialog" => {
-            let Some(src) = filmcraft_engine::multicam::multicam_clip_at(&app.session, app.session.playhead()).map(|c| c.1.item) else {
+            let Some(src) = hopecut_pro_engine::multicam::multicam_clip_at(&app.session, app.session.playhead()).map(|c| c.1.item) else {
                 return Some(Err("no multi-camera clip at the playhead".into()));
             };
             let Some(sequence) = app.session.project.sequence(src) else {
@@ -72,10 +72,10 @@ pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, param
         "clip.createMulticam" => ("multicam", "mcam", tl!("Create Multi-Camera Source Sequence")),
         _ => return None,
     };
-    if let Err(e) = filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session)) {
+    if let Err(e) = hopecut_pro_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session)) {
         return Some(Err(e));
     }
-    let selected = filmcraft_engine::multicam::selected_items(&app.session);
+    let selected = hopecut_pro_engine::multicam::selected_items(&app.session);
     let items: Vec<u64> = selected.iter().map(|i| i.0).collect();
     // Synchronize moves the timeline clips selected now, not those selected when OK is pressed.
     let clips: Vec<u64> = app.session.state.selection.iter().map(|c| c.0).collect();
@@ -91,7 +91,7 @@ pub(crate) fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, param
         // Production accented OK after Cancel; its Create Multi-Camera window stood 438 px wide, the three Camera Names
         // options on one row.
         let form = ParamDialog::new(key, title, rows.clone()).values(Bind::bound(fields)).accent_ok(true);
-        if kind == "multicam" { form.shaped(command_forms::width(craft::ui::contract::LeastWidth::Points(422))) } else { form }
+        if kind == "multicam" { form.shaped(command_forms::width(webyt::ui::contract::LeastWidth::Points(422))) } else { form }
     });
     // The reply names the dialog by its command's kind, as it did before the forms had keys.
     Some(command_forms::open(app, ctx, form, Box::new(SyncOwner { kind, items, clips })).map(|_| json!({"dialog": kind})))
@@ -101,7 +101,7 @@ fn methods() -> [(&'static str, &'static str); 5] {
     [("in", tl!("In Points")), ("out", tl!("Out Points")), ("timecode", tl!("Timecode")), ("marker", tl!("Clip Marker")), ("audio", tl!("Audio"))]
 }
 
-fn options(values: &[(&str, &'static str)]) -> Vec<(String, craft::ui::runtime::env::Label)> {
+fn options(values: &[(&str, &'static str)]) -> Vec<(String, webyt::ui::runtime::env::Label)> {
     values.iter().map(|(id, label)| ((*id).into(), (*label).into())).collect()
 }
 
@@ -187,7 +187,7 @@ struct SyncOwner {
 }
 
 impl FormOwner for SyncOwner {
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let mut p = json!({"method": fields.text("method").unwrap_or("audio"), "offset": fields.int("offset").unwrap_or(0), "ignoreHours": fields.bool("ignoreHours").unwrap_or(false)});
         if let Some(marker) = fields.text("marker").filter(|s| !s.is_empty()) {
@@ -264,7 +264,7 @@ fn camera_rows(video: &[bool], aspect: ThumbAspect, thumbs: Thumbs) -> Vec<Param
                             paint.picture(texture, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), 0.0);
                         } else if !has_video {
                             paint.with_draw(|draw| {
-                                draw.text(rect, &craft::ui::primitives::TextRun::new(tl!("Audio")));
+                                draw.text(rect, &webyt::ui::primitives::TextRun::new(tl!("Audio")));
                             });
                         }
                     })
@@ -297,12 +297,12 @@ struct EditCamerasOwner {
 }
 
 impl FormOwner for EditCamerasOwner {
-    fn each_pass(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, _: &mut HostedParamDialog) -> ActionDone {
+    fn each_pass(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, _: &mut HostedParamDialog) -> ActionDone {
         let Some(q) = app.session.project.sequence(self.src).cloned() else {
             return ActionDone::Close;
         };
         let rate = q.settings.frame_rate;
-        let time = filmcraft_engine::multicam::inspect_at(&app.session, app.session.playhead())["sourceTime"].as_i64().unwrap_or(0);
+        let time = hopecut_pro_engine::multicam::inspect_at(&app.session, app.session.playhead())["sourceTime"].as_i64().unwrap_or(0);
         let frame = rate.frame_at(Tick(time));
         let rev = grid_revision(app, self.src);
         let thumb_width = Env::of_root(ctx).tokens.size.thumb.lg;
@@ -326,7 +326,7 @@ impl FormOwner for EditCamerasOwner {
         ActionDone::Stay
     }
 
-    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, _: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let cameras: Vec<Value> = (0..self.count).map(|a| json!({"angle": a, "name": fields.text(&format!("name.{a}")).unwrap_or(""), "enabled": fields.bool(&format!("enabled.{a}")).unwrap_or(true)})).collect();
         match app.session.execute("multicam.editCameras", json!({"sequence": self.src.0, "cameras": cameras})) {
@@ -337,7 +337,7 @@ impl FormOwner for EditCamerasOwner {
 }
 
 /// A revision that follows the source and its media, rather than live cuts.
-fn grid_revision(app: &FilmcraftApp, src: ItemId) -> u64 {
+fn grid_revision(app: &HopeCutApp, src: ItemId) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     if let Some(q) = app.session.project.sequence(src) {
@@ -352,8 +352,8 @@ fn grid_revision(app: &FilmcraftApp, src: ItemId) -> u64 {
 }
 
 /// Show the multi-camera angle grid.
-pub(crate) fn grid(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    let info = filmcraft_engine::multicam::inspect_at(&app.session, app.session.playhead());
+pub(crate) fn grid(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    let info = hopecut_pro_engine::multicam::inspect_at(&app.session, app.session.playhead());
     let Some(src) = info["source"].as_u64().map(ItemId) else {
         let room = ui.available_rect_before_wrap();
         crate::panels::monitor::empty_monitor(ui, room, tl!("No multi-camera clip at the playhead"));
@@ -441,10 +441,10 @@ pub(crate) fn grid(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 }
 
 /// Start a recording pass when playback starts in the Multi-Camera view.
-pub fn on_play(app: &mut FilmcraftApp) {
+pub fn on_play(app: &mut HopeCutApp) {
     if app.ui.program.multicam && app.ui.multicam_record && !app.session.mcrec.active() && (app.playback.speed - 1.0).abs() < 1e-9 {
         let t = app.session.playhead();
-        if filmcraft_engine::multicam::multicam_clip_at(&app.session, t).is_some() {
+        if hopecut_pro_engine::multicam::multicam_clip_at(&app.session, t).is_some() {
             let _ = app.session.execute("multicam.recordStart", json!({"time": t.0}));
         }
     }
@@ -456,7 +456,7 @@ const HELD_PASS_MAX_FRAMES: u64 = 60;
 /// End the recording pass when playback stops. When playback stopped by itself (its end or a stop
 /// point), the pass is held open for the camera keys pressed before the stop showed (a slow frame
 /// can carry the clock to the end first); [`after_input`] ends it once they ran.
-pub fn on_stop(app: &mut FilmcraftApp) {
+pub fn on_stop(app: &mut HopeCutApp) {
     if !app.session.mcrec.active() {
         return;
     }
@@ -483,27 +483,27 @@ pub fn on_stop(app: &mut FilmcraftApp) {
 /// run. The stopping frame's own keys fire in its UI pass and run in a later frame's first logic
 /// pass; keys automation injected wait until no injected step is queued or awaits its pass (they
 /// fired in that pass, and ran just now).
-pub fn after_input(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub fn after_input(app: &mut HopeCutApp, ctx: &egui::Context) {
     let Some(since) = app.playback.held_since else { return };
     if !app.session.mcrec.held() {
         app.playback.held_since = None;
         return;
     }
     let frame = ctx.cumulative_frame_nr();
-    let idle = craft::ui::runtime::windows::WindowHost::of(ctx).injected_idle();
+    let idle = webyt::ui::runtime::windows::WindowHost::of(ctx).injected_idle();
     if (frame > since && idle) || frame >= since + HELD_PASS_MAX_FRAMES {
         end_pass(app);
     }
 }
 
 /// End a pass held open at a stop now (playback starts again).
-pub fn end_held_pass(app: &mut FilmcraftApp) {
+pub fn end_held_pass(app: &mut HopeCutApp) {
     if app.session.mcrec.held() {
         end_pass(app);
     }
 }
 
-fn end_pass(app: &mut FilmcraftApp) {
+fn end_pass(app: &mut HopeCutApp) {
     app.playback.held_since = None;
     let held_end = app.playback.held_end.take();
     // a held pass ends at the time it was held at, or at the end of the range it was held in

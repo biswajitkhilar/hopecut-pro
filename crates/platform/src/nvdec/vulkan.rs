@@ -1,7 +1,7 @@
 //! Linux NVDEC pictures handed to the Program Monitor's Vulkan device.
 
 use ash::{khr, vk};
-use filmcraft_frame::{Nv12Surface, PixelData, VideoFrame};
+use hopecut_pro_frame::{Nv12Surface, PixelData, VideoFrame};
 use std::{
     ffi::c_void,
     os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd},
@@ -511,7 +511,7 @@ pub(super) fn receive(transfer: &mut Transfer, source: u64, pitch: u32, coded: (
             data: PixelData::Nv12(Arc::new(surface)),
             color: geometry.color,
             par: geometry.par,
-            pts: filmcraft_time::Tick::ZERO,
+            pts: hopecut_pro_time::Tick::ZERO,
         }),
         Err(err) => {
             if bridge.enabled.swap(false, Ordering::Relaxed) {
@@ -571,7 +571,7 @@ impl Bridge {
         scratch.released += 2;
         transfer.0 = Some(scratch);
         let textures =
-            filmcraft_gpu::Nv12Textures { device: self.device.clone(), y: y.create_view(&Default::default()), uv: uv.create_view(&Default::default()) };
+            hopecut_pro_gpu::Nv12Textures { device: self.device.clone(), y: y.create_view(&Default::default()), uv: uv.create_view(&Default::default()) };
         Ok(Resident { textures, y, uv, queue: self.queue.clone(), geometry, cpu: OnceLock::new() })
     }
 
@@ -591,7 +591,7 @@ impl Bridge {
 
 #[derive(Debug)]
 struct Resident {
-    textures: filmcraft_gpu::Nv12Textures,
+    textures: hopecut_pro_gpu::Nv12Textures,
     y: wgpu::Texture,
     uv: wgpu::Texture,
     queue: wgpu::Queue,

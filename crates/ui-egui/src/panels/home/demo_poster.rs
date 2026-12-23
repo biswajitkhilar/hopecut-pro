@@ -4,7 +4,7 @@
 //! program at the playhead the command leaves, so the card shows what the project opens on. The session has its own
 //! media pool: the demo's generator sources never enter the open project's pool, whose sources are keyed by item id.
 
-use craft::ui::primitives::textures::{LoadFailure, LoadedPicture, Revision, ThumbRender, ThumbRequest, ThumbSource};
+use webyt::ui::primitives::textures::{LoadFailure, LoadedPicture, Revision, ThumbRender, ThumbRequest, ThumbSource};
 use serde_json::json;
 
 /// The key of the one demo picture.
@@ -29,7 +29,7 @@ impl ThumbSource<DemoPoster> for PosterSource {
 /// The demo sequence's opening frame as a 16:9 picture, its width at most `side` pixels: a sequence of another shape
 /// is cropped about its centre, never letterboxed or stretched.
 pub(super) fn render(side: u32) -> Option<egui::ColorImage> {
-    let mut session = filmcraft_engine::Session::default();
+    let mut session = hopecut_pro_engine::Session::default();
     session.execute("file.openDemoProject", json!({})).ok()?;
     let settings = &session.active_sequence()?.settings;
     let (crop_w, _) = crop_16_9(settings.width as usize, settings.height as usize);

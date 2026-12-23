@@ -1,5 +1,5 @@
 [package]
-name = "filmcraft-golden"
+name = "hopecut-pro-golden"
 description = "Golden-image tests for the CPU renderer/compositor and GPU-vs-CPU parity (test-only crate)"
 version.workspace = true
 edition.workspace = true
@@ -15,14 +15,14 @@ workspace = true
 [dependencies]
 
 [dev-dependencies]
-filmcraft-testkit = { workspace = true }
-filmcraft-color = { workspace = true }
-filmcraft-frame = { workspace = true }
-filmcraft-time = { workspace = true }
-filmcraft-geom = { workspace = true }
-filmcraft-media = { workspace = true }
-filmcraft-project = { workspace = true }
-filmcraft-render = { workspace = true }
-filmcraft-gpu = { workspace = true }
+hopecut-pro-testkit = { workspace = true }
+hopecut-pro-color = { workspace = true }
+hopecut-pro-frame = { workspace = true }
+hopecut-pro-time = { workspace = true }
+hopecut-pro-geom = { workspace = true }
+hopecut-pro-media = { workspace = true }
+hopecut-pro-project = { workspace = true }
+hopecut-pro-render = { workspace = true }
+hopecut-pro-gpu = { workspace = true }
 pollster = "1"
 wgpu = { version = "30", features = ["wgsl", "metal", "vulkan", "dx12", "gles"] }

@@ -1,9 +1,9 @@
 {
   "id": "hopecut-pro",
-  "name": "HopeCut Pro",
+  "name": "HopeCUT Pro",
   "upgradeCode": "22F80C59-91BB-4724-8FC0-3E4C5933AF21",
   "sources": [
-    "filmcraft.wxs"
+    "hopecut-pro.wxs"
   ],
   "icon": "assets/app-icon/hopecut-pro.ico",
   "localization": [],

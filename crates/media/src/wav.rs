@@ -1,21 +1,21 @@
-//! Range-backed WAV source. RIFF parsing and PCM conversion use `craft_audio::wav_range`;
-//! FilmCraft maps its metadata and resamples the requested audio into the project timeline.
+//! Range-backed WAV source. RIFF parsing and PCM conversion use `webyt_audio::wav_range`;
+//! HopeCUT Pro maps its metadata and resamples the requested audio into the project timeline.
 
 use std::sync::Arc;
 
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_time::Tick;
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_time::Tick;
 
 use crate::reader::{MemReader, SharedReader};
 use crate::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, Result};
 
-pub use craft_audio::wav_range::{sniff, write_wav16};
+pub use webyt_audio::wav_range::{sniff, write_wav16};
 
 const BLOCK_FRAMES: usize = 4096;
-const MAX_SPAN_BYTES: u64 = craft_audio::wav_range::MAX_RANGE_BYTES;
+const MAX_SPAN_BYTES: u64 = webyt_audio::wav_range::MAX_RANGE_BYTES;
 
 struct Reader(SharedReader);
-impl craft_media::ByteSource for Reader {
+impl webyt_media::ByteSource for Reader {
     fn len(&self) -> u64 {
         self.0.len()
     }
@@ -27,7 +27,7 @@ impl craft_media::ByteSource for Reader {
 /// A WAV file read in place, with sample ranges decoded on demand.
 pub struct WavSource {
     info: MediaInfo,
-    wav: craft_audio::wav_range::WavRange<Reader>,
+    wav: webyt_audio::wav_range::WavRange<Reader>,
 }
 
 impl WavSource {
@@ -40,7 +40,7 @@ impl WavSource {
     pub fn open(name: &str, reader: SharedReader) -> Result<Self> {
         let len = reader.len();
         let wav =
-            craft_audio::wav_range::WavRange::open(Reader(reader), crate::MAX_AUDIO_CHANNELS, crate::MAX_AUDIO_SAMPLE_RATE).map_err(|e| wav_error(name, e))?;
+            webyt_audio::wav_range::WavRange::open(Reader(reader), crate::MAX_AUDIO_CHANNELS, crate::MAX_AUDIO_SAMPLE_RATE).map_err(|e| wav_error(name, e))?;
         let mut info = MediaInfo {
             name: name.into(),
             kind: MediaKind::AudioOnly,
@@ -72,10 +72,10 @@ impl WavSource {
     }
 }
 
-fn wav_error(name: &str, error: craft_audio::AudioError) -> MediaError {
+fn wav_error(name: &str, error: webyt_audio::AudioError) -> MediaError {
     match error {
-        craft_audio::AudioError::Io(e) => MediaError::Io(format!("{name}: {e}")),
-        craft_audio::AudioError::Unsupported(e) => MediaError::Unsupported(format!("{name}: {e}")),
+        webyt_audio::AudioError::Io(e) => MediaError::Io(format!("{name}: {e}")),
+        webyt_audio::AudioError::Unsupported(e) => MediaError::Unsupported(format!("{name}: {e}")),
         e => MediaError::Decode(format!("{name}: {e}")),
     }
 }
@@ -210,7 +210,7 @@ mod tests {
         bext[342..346].copy_from_slice(&((tr >> 32) as u32).to_le_bytes());
         let src = WavSource::parse("bwf.wav", with_chunk(&wav, b"bext", &bext).into()).unwrap();
         assert_eq!(src.time_reference(), Some(tr));
-        assert_eq!(src.info().frame_rate(), filmcraft_time::FrameRate::FPS_23_976);
+        assert_eq!(src.info().frame_rate(), hopecut_pro_time::FrameRate::FPS_23_976);
         assert_eq!(src.info().start_timecode, Some(86_400));
         assert_eq!(src.info().container, "Broadcast WAV");
         // the audio is unaffected

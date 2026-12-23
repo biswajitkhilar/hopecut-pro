@@ -148,7 +148,7 @@ pub fn column_text(p: &Project, it: &ProjectItem, column: &str) -> String {
             let rate = p.item_rate(it.id);
             // in the media's own count, as the Project panel shows it
             let drop_frame = media.is_some_and(|m| m.info.drop_frame_timecode);
-            filmcraft_time::format_timecode_frames(rate.frame_at(it.duration()), rate, drop_frame)
+            hopecut_pro_time::format_timecode_frames(rate.frame_at(it.duration()), rate, drop_frame)
         }
         "video info" => media
             .and_then(|m| m.info.video.as_ref())
@@ -226,7 +226,7 @@ mod tests {
     use super::*;
     use crate::tests::add_generator_clip;
     use crate::{FrameRate, Generator, Label, Project, Tick, TimeRange};
-    use filmcraft_media::generators::GeneratorSource;
+    use hopecut_pro_media::generators::GeneratorSource;
 
     /// A subclip of a subclip shows its media's values in the columns: the streams from the media,
     /// frame rate and duration at the media's rate, as every panel reads them.

@@ -11,10 +11,10 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
-use filmcraft_isobmff::{Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
-use filmcraft_matroska::{LacingMode, MkvWriter, MuxOptions, TrackKind, TrackSpec};
-use filmcraft_media::MediaSource;
-use filmcraft_media::reader::MemReader;
+use hopecut_pro_isobmff::{Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+use hopecut_pro_matroska::{LacingMode, MkvWriter, MuxOptions, TrackKind, TrackSpec};
+use hopecut_pro_media::MediaSource;
+use hopecut_pro_media::reader::MemReader;
 
 use crate::audio::PacketDecoder;
 use crate::tests::FetchingOnce;
@@ -25,7 +25,7 @@ use crate::{MkvSource, Mp4Source};
 fn aac(rate: u32) -> (Vec<u8>, Vec<Vec<u8>>) {
     let tone = |hz: f32| (0..rate as usize).map(|i| 0.5 * (std::f32::consts::TAU * hz * i as f32 / rate as f32).sin()).collect::<Vec<f32>>();
     let (l, r) = (tone(440.0), tone(660.0));
-    let mut enc = craft_audio::aac::Encoder::new(craft_audio::aac::EncoderConfig::cbr(rate, 2, 160_000)).unwrap();
+    let mut enc = webyt_audio::aac::Encoder::new(webyt_audio::aac::EncoderConfig::cbr(rate, 2, 160_000)).unwrap();
     let mut units = enc.encode(&[&l, &r]);
     units.extend(enc.flush());
     (enc.audio_specific_config(), units)
@@ -121,7 +121,7 @@ fn matroska_millisecond_stamps_play_back_to_back() {
         let frames = units.len().saturating_sub(1) * 1024;
         for lacing in [LacingMode::None, LacingMode::Xiph] {
             let bytes = mkv(&asc, rate, &units, lacing, usize::MAX, 0);
-            let laced = filmcraft_matroska::open(&bytes[..]).unwrap().tracks.iter().any(|t| t.samples.iter().any(|s| s.lace > 0));
+            let laced = hopecut_pro_matroska::open(&bytes[..]).unwrap().tracks.iter().any(|t| t.samples.iter().any(|s| s.lace > 0));
             assert_eq!(laced, !matches!(lacing, LacingMode::None), "{rate} Hz, {lacing:?}: laced blocks");
             let src = MkvSource::open("tone.mkv", bytes.clone()).unwrap();
             let got = played(&src, rate, frames);
@@ -199,7 +199,7 @@ fn matroska_pcm_blocks_play_back_to_back() {
         })
         .flat_map(i16::to_le_bytes)
         .collect();
-    let cfg = filmcraft_isobmff::PcmConfig { bits: 16, float: false, big_endian: false, signed: true, channels: 2, sample_rate: f64::from(rate) };
+    let cfg = hopecut_pro_isobmff::PcmConfig { bits: 16, float: false, big_endian: false, signed: true, channels: 2, sample_rate: f64::from(rate) };
     let want = crate::audio::decode_pcm(&pcm, &cfg);
     let mut spec = TrackSpec::new(TrackKind::Audio, "A_PCM/INT/LIT");
     spec.audio = Some((f64::from(rate), 2, Some(16)));
@@ -218,7 +218,7 @@ const FLAC_FRAMES: usize = 47 * 1024;
 /// [`FLAC_FRAMES`] of stereo 16-bit FLAC from craft-audio's encoder in frames of 1024, muxed into
 /// Matroska stamped to the millisecond as ffmpeg stamps them, and the frames decoded back to back.
 fn flac_mkv(rate: u32) -> (Arc<[u8]>, Vec<Vec<f32>>) {
-    use craft_audio::flac::{Encoder, EncoderConfig};
+    use webyt_audio::flac::{Encoder, EncoderConfig};
     // neighbouring samples differ, so a frame out of place shows
     let left: Vec<i32> = (0..FLAC_FRAMES).map(|k| i32::from((k * 37 % 65_536) as u16 as i16)).collect();
     let right: Vec<i32> = left.iter().map(|v| -v / 2).collect();
@@ -416,7 +416,7 @@ fn matroska_vorbis_first_packet_stamped_with_the_second() {
 fn matroska_vorbis_codec_delay_with_coarse_timestamps() {
     for (rate, half_block_before) in [(48_000u32, true), (44_100, true), (96_000, true), (48_000, false)] {
         let (mkv, want) = vorbis_mkv(rate, half_block_before, 10_000_000);
-        let pts: Vec<i64> = filmcraft_matroska::open(&mkv[..]).unwrap().tracks[0].samples.iter().take(2).map(|s| s.pts).collect();
+        let pts: Vec<i64> = hopecut_pro_matroska::open(&mkv[..]).unwrap().tracks[0].samples.iter().take(2).map(|s| s.pts).collect();
         assert_eq!(pts[0], pts[1], "{rate} Hz: the first two packets share a tick");
         let src = MkvSource::open("vorbis.mkv", mkv).unwrap();
         let (n, first) = mismatches(&played(&src, rate, want[0].len()), &want, 0);
@@ -432,12 +432,12 @@ fn matroska_vorbis_codec_delay_with_coarse_timestamps() {
 fn matroska_flac_open_waits_for_a_frame_header_being_fetched() {
     let rate = 48_000;
     let (mkv, want) = flac_mkv(rate);
-    let index = filmcraft_matroska::open(crate::Src(Arc::new(MemReader(mkv.clone())))).unwrap();
+    let index = hopecut_pro_matroska::open(crate::Src(Arc::new(MemReader(mkv.clone())))).unwrap();
     let at = index.tracks[0].samples[10].offset;
     let reader = Arc::new(FetchingOnce::new(mkv, at));
-    let _ = filmcraft_media::pending::take();
+    let _ = hopecut_pro_media::pending::take();
     assert!(MkvSource::open_reader("flac.mkv", reader.clone()).is_err(), "opened while a frame header was being fetched");
-    assert!(filmcraft_media::pending::take(), "the deferred read is left for the caller to retry");
+    assert!(hopecut_pro_media::pending::take(), "the deferred read is left for the caller to retry");
     let src = MkvSource::open_reader("flac.mkv", reader).unwrap();
     let (n, first) = mismatches(&played(&src, rate, FLAC_FRAMES), &want, 0);
     assert_eq!(n, 0, "{n} samples differ from the frames decoded back to back, first (channel, sample) {first:?}");
@@ -450,11 +450,11 @@ fn matroska_flac_open_waits_for_a_frame_header_being_fetched() {
 fn matroska_vorbis_open_waits_for_a_packet_being_fetched() {
     let rate = 48_000;
     let (mkv, want) = vorbis_mkv(rate, true, 1_000_000);
-    let at = filmcraft_matroska::open(&mkv[..]).unwrap().tracks[0].samples[10].offset;
+    let at = hopecut_pro_matroska::open(&mkv[..]).unwrap().tracks[0].samples[10].offset;
     let reader = Arc::new(FetchingOnce::new(mkv, at));
-    let _ = filmcraft_media::pending::take();
+    let _ = hopecut_pro_media::pending::take();
     assert!(MkvSource::open_reader("vorbis.mkv", reader.clone()).is_err(), "opened while a packet was being fetched");
-    assert!(filmcraft_media::pending::take(), "the deferred read is left for the caller to retry");
+    assert!(hopecut_pro_media::pending::take(), "the deferred read is left for the caller to retry");
     let src = MkvSource::open_reader("vorbis.mkv", reader).unwrap();
     let (n, first) = mismatches(&played(&src, rate, want[0].len()), &want, 0);
     assert_eq!(n, 0, "{n} samples differ from the packets decoded back to back, first (channel, sample) {first:?}");

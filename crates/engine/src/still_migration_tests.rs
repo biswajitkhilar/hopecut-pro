@@ -9,12 +9,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
-use filmcraft_dng::tiff::tags;
-use filmcraft_dng::writer::{Compression, Options, Value, write};
-use filmcraft_geom::Vec2;
-use filmcraft_media::{ByteReader, DemoScene, SharedReader};
-use filmcraft_project::{ItemId, ItemKind, Keyframe, Param, ParamValue};
-use filmcraft_time::{FrameRate, Tick};
+use hopecut_pro_dng::tiff::tags;
+use hopecut_pro_dng::writer::{Compression, Options, Value, write};
+use hopecut_pro_geom::Vec2;
+use hopecut_pro_media::{ByteReader, DemoScene, SharedReader};
+use hopecut_pro_project::{ItemId, ItemKind, Keyframe, Param, ParamValue};
+use hopecut_pro_time::{FrameRate, Tick};
 use serde_json::json;
 
 use crate::media_test_util::{make_movie, tmp_dir};
@@ -56,7 +56,7 @@ fn placed_anchor(s: &Session, item: ItemId) -> (f64, f64) {
         ItemKind::Sequence(q) => Some(q),
         _ => None,
     }) {
-        for t in q.tracks(filmcraft_project::TrackKind::Video).iter().chain(q.tracks(filmcraft_project::TrackKind::Audio)) {
+        for t in q.tracks(hopecut_pro_project::TrackKind::Video).iter().chain(q.tracks(hopecut_pro_project::TrackKind::Audio)) {
             for ti in &t.items {
                 if ti.item == item {
                     let m = ti.effect("motion").unwrap();
@@ -135,7 +135,7 @@ fn set_anchor(s: &mut Session, placed: ItemId, x: f64, y: f64, kx: f64, ky: f64)
     s.edit("set a noncentre anchor", |p, _| {
         for it in p.items.values_mut() {
             let ItemKind::Sequence(q) = &mut it.kind else { continue };
-            for t in std::sync::Arc::make_mut(q).tracks_mut(filmcraft_project::TrackKind::Video) {
+            for t in std::sync::Arc::make_mut(q).tracks_mut(hopecut_pro_project::TrackKind::Video) {
                 for ti in &mut t.items {
                     if ti.item != placed {
                         continue;
@@ -161,7 +161,7 @@ fn set_anchor_value(s: &mut Session, placed: ItemId, x: f64, y: f64) {
     s.edit("set an anchor value", |p, _| {
         for it in p.items.values_mut() {
             let ItemKind::Sequence(q) = &mut it.kind else { continue };
-            for t in std::sync::Arc::make_mut(q).tracks_mut(filmcraft_project::TrackKind::Video) {
+            for t in std::sync::Arc::make_mut(q).tracks_mut(hopecut_pro_project::TrackKind::Video) {
                 for ti in &mut t.items {
                     if ti.item != placed {
                         continue;
@@ -186,7 +186,7 @@ fn placed_anchor_keyframes(s: &Session, item: ItemId) -> Vec<(f64, f64)> {
         ItemKind::Sequence(q) => Some(q),
         _ => None,
     }) {
-        for t in q.tracks(filmcraft_project::TrackKind::Video).iter().chain(q.tracks(filmcraft_project::TrackKind::Audio)) {
+        for t in q.tracks(hopecut_pro_project::TrackKind::Video).iter().chain(q.tracks(hopecut_pro_project::TrackKind::Audio)) {
             for ti in &t.items {
                 if ti.item == item {
                     let m = ti.effect("motion").unwrap();
@@ -211,7 +211,7 @@ fn placed_motion_param(s: &Session, item: ItemId, name: &str) -> Param {
         ItemKind::Sequence(q) => Some(q),
         _ => None,
     }) {
-        for t in q.tracks(filmcraft_project::TrackKind::Video).iter().chain(q.tracks(filmcraft_project::TrackKind::Audio)) {
+        for t in q.tracks(hopecut_pro_project::TrackKind::Video).iter().chain(q.tracks(hopecut_pro_project::TrackKind::Audio)) {
             for ti in &t.items {
                 if ti.item == item {
                     return ti.effect("motion").unwrap().param(name).unwrap().clone();
@@ -228,7 +228,7 @@ fn placed_anchors_all(s: &Session, item: ItemId) -> Vec<(f64, f64)> {
         ItemKind::Sequence(q) => Some(q),
         _ => None,
     }) {
-        for t in q.tracks(filmcraft_project::TrackKind::Video).iter().chain(q.tracks(filmcraft_project::TrackKind::Audio)) {
+        for t in q.tracks(hopecut_pro_project::TrackKind::Video).iter().chain(q.tracks(hopecut_pro_project::TrackKind::Audio)) {
             for ti in &t.items {
                 if ti.item == item {
                     let m = ti.effect("motion").unwrap();
@@ -247,7 +247,7 @@ fn set_position(s: &mut Session, placed: ItemId, x: f64, y: f64) {
     s.edit("set position", |p, _| {
         for it in p.items.values_mut() {
             let ItemKind::Sequence(q) = &mut it.kind else { continue };
-            for t in std::sync::Arc::make_mut(q).tracks_mut(filmcraft_project::TrackKind::Video) {
+            for t in std::sync::Arc::make_mut(q).tracks_mut(hopecut_pro_project::TrackKind::Video) {
                 for ti in &mut t.items {
                     if ti.item != placed {
                         continue;
@@ -630,7 +630,7 @@ fn large_tiff_and_bounded_header_read_do_not_decode_full_pixels() {
     let item = ItemId(r["items"][0].as_u64().unwrap());
     s.edit("make 6000x4000 legacy tiff", |p, _| {
         let m = p.item_mut(item).and_then(|i| i.as_media_mut()).unwrap();
-        m.media = filmcraft_project::MediaRef::File { path: large_tiff.to_string_lossy().into_owned() };
+        m.media = hopecut_pro_project::MediaRef::File { path: large_tiff.to_string_lossy().into_owned() };
         let v = m.info.video.as_mut().unwrap();
         (v.width, v.height) = (6000, 4000);
         Ok(())
@@ -708,14 +708,14 @@ fn replacing_still_with_normal_orientation_swapped_dimensions_does_not_migrate_m
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn folder_save_publishes_legacy_still_size_and_edited_anchor_together() {
-    use filmcraft_format::project_folder::{ROOT, pack};
+    use hopecut_pro_format::project_folder::{ROOT, pack};
     let temp = tempfile::tempdir().unwrap();
     let (mut original, item) = legacy_built(temp.path(), 6);
     set_anchor(&mut original, item, 4.0, 6.0, 30.0, 15.0);
     let source = temp.path().join("legacy.fcproj");
     original.execute("file.save", json!({"path":source})).unwrap();
     let folder = temp.path().join("folder");
-    pack(&source, &folder, filmcraft_format::atomic_write_new).unwrap();
+    pack(&source, &folder, hopecut_pro_format::atomic_write_new).unwrap();
     let open = || {
         let mut s = Session::local_folder_editor();
         s.execute("file.open", json!({"path":folder.join(ROOT)})).unwrap();
@@ -725,7 +725,7 @@ fn folder_save_publishes_legacy_still_size_and_edited_anchor_together() {
     assert_eq!(placed_anchor(&s, item), turned_anchor(6, 4.0, 6.0));
     set_anchor_value(&mut s, item, 7.0, 12.0);
     s.execute("file.save", json!({})).unwrap();
-    let (_, stored) = filmcraft_format::project_folder::FolderSnapshot::open(&folder.join(ROOT)).unwrap();
+    let (_, stored) = hopecut_pro_format::project_folder::FolderSnapshot::open(&folder.join(ROOT)).unwrap();
     let video = stored.project.item(item).unwrap().as_media().unwrap().info.video.as_ref().unwrap();
     assert_eq!((video.width, video.height), (20, 40));
     let mut reopened = open();

@@ -1,4 +1,4 @@
-//! Matroska/WebM media source (`filmcraft-matroska` demux, GOP-aware video via [`crate::gop`]).
+//! Matroska/WebM media source (`hopecut-pro-matroska` demux, GOP-aware video via [`crate::gop`]).
 //!
 //! Video codecs are mapped onto ISO-BMFF sample entries so the same decoder factories serve both
 //! containers (H.264, HEVC, VP9, AV1, ProRes, MJPEG). Audio: AAC and Opus
@@ -17,13 +17,13 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use craft_media::dolby_vision::DolbyVisionSummary;
-use filmcraft_color::{ColorInfo, Transfer};
-use filmcraft_frame::{AudioBuffer, VideoFrame};
-use filmcraft_isobmff::{AvcConfig, CodecConfig, FourCc, HevcConfig, PcmConfig, SampleEntry, VpcConfig};
-use filmcraft_matroska::{Codec, MkvFile, TrackKind};
-use filmcraft_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
-use filmcraft_time::{FrameRate, Tick};
+use webyt_media::dolby_vision::DolbyVisionSummary;
+use hopecut_pro_color::{ColorInfo, Transfer};
+use hopecut_pro_frame::{AudioBuffer, VideoFrame};
+use hopecut_pro_isobmff::{AvcConfig, CodecConfig, FourCc, HevcConfig, PcmConfig, SampleEntry, VpcConfig};
+use hopecut_pro_matroska::{Codec, MkvFile, TrackKind};
+use hopecut_pro_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
+use hopecut_pro_time::{FrameRate, Tick};
 
 use crate::audio::{PacketDecoder, decode_pcm};
 use crate::gop::{GopCache, VideoSamples};
@@ -91,7 +91,7 @@ pub struct MkvSource {
 ///
 /// Packet I/O errors on the Opus and first-packet sizing paths fail the open. Fails also while a
 /// FLAC frame header or the start of a Vorbis packet is still being fetched (a `WouldBlock` read,
-/// see [`filmcraft_media::pending`]), so that opening fails and is retried.
+/// see [`hopecut_pro_media::pending`]), so that opening fails and is retried.
 fn audio_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, rate: i64, channels: u32) -> crate::Result<Vec<i64>> {
     use crate::audio::{FixedFrames, PacketTime, contiguous_starts, fixed_packet_samples};
     let Some(t) = file.tracks.get(ti) else { return Ok(Vec::new()) };
@@ -115,7 +115,7 @@ fn audio_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, rate: i64, channe
         // frame after it starts at its stamp. Every frame of a track without a STREAMINFO at `rate`
         // starts at its stamp. A header still being fetched (`WouldBlock`) fails the open instead, so
         // that it is opened again once the bytes are there.
-        let flac = craft_audio::TrackDecoder::new(&t.codec_params(), &[]).ok();
+        let flac = webyt_audio::TrackDecoder::new(&t.codec_params(), &[]).ok();
         let flac = flac.filter(|d| d.flac_stream_info().is_some_and(|s| i64::from(s.sample_rate) == rate));
         let frames = |i: usize| {
             let Some(d) = &flac else { return Ok(None) };
@@ -134,9 +134,9 @@ fn audio_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, rate: i64, channe
         // A packet still being fetched (`WouldBlock`) fails the open instead, so that it is opened
         // again once the bytes are there.
         let modes = match headers.as_slice() {
-            [id, _, setup] => craft_media::ogg::VorbisInfo::parse(id)
+            [id, _, setup] => webyt_media::ogg::VorbisInfo::parse(id)
                 .filter(|info| i64::from(info.sample_rate) == rate)
-                .and_then(|_| craft_media::ogg::VorbisModes::parse(id, setup)),
+                .and_then(|_| webyt_media::ogg::VorbisModes::parse(id, setup)),
             _ => None,
         };
         let block = |i: usize| {
@@ -155,7 +155,7 @@ fn audio_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, rate: i64, channe
     let first = || -> crate::Result<Vec<u8>> {
         match file.read_sample(bytes, ti, 0) {
             Ok(v) => Ok(v),
-            Err(filmcraft_matroska::Error::NoSuchSample(0) | filmcraft_matroska::Error::Unsupported(_)) => Ok(Vec::new()),
+            Err(hopecut_pro_matroska::Error::NoSuchSample(0) | hopecut_pro_matroska::Error::Unsupported(_)) => Ok(Vec::new()),
             Err(e) => Err(CodecError::Container(e.to_string())),
         }
     };
@@ -218,7 +218,7 @@ fn vorbis_first_packet(packets: &mut [crate::audio::PacketTime], delayed: bool) 
 /// Starts are accumulated from each packet's TOC duration, resynchronising to the timestamp only
 /// across real gaps (more than two ticks off). Pre-skip is the exact `CodecDelay` (or the header's
 /// pre-skip when it is absent).
-fn opus_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, head: &craft_audio::opus::OpusHead, rate: i64) -> crate::Result<Vec<i64>> {
+fn opus_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, head: &webyt_audio::opus::OpusHead, rate: i64) -> crate::Result<Vec<i64>> {
     let Some(t) = file.tracks.get(ti) else { return Ok(Vec::new()) };
     let skip = if t.codec_delay_ns > 0 { codec_delay_samples(t, rate) } else { head.pre_skip as i64 };
     let at = stamp_to_samples(t, rate, skip);
@@ -231,7 +231,7 @@ fn opus_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, head: &craft_audio
                 Ok(p) => crate::audio::opus_packet_samples(&p).map(|k| k as i64),
                 // A compressed or encrypted audio track cannot be read; its timestamps still say
                 // where packets start, and a valid video track must still open.
-                Err(filmcraft_matroska::Error::Unsupported(_)) => None,
+                Err(hopecut_pro_matroska::Error::Unsupported(_)) => None,
                 Err(e) => return Err(CodecError::Container(e.to_string())),
             };
             Ok(start(crate::audio::PacketTime { stamp: at(s.pts), stamped: own_stamp(s), samples }))
@@ -244,7 +244,7 @@ fn opus_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, head: &craft_audio
 /// `CodecDelay` is rarely a whole number of ticks (1024 AAC samples at 48 kHz are 21.333 ms, 256
 /// AC-3 samples at 44.1 kHz 5.805 ms), so starting the first packet at the rounded delay played the
 /// whole track up to 16 samples late.
-fn stamp_to_samples(t: &filmcraft_matroska::Track, rate: i64, skip: i64) -> impl Fn(i64) -> i64 {
+fn stamp_to_samples(t: &hopecut_pro_matroska::Track, rate: i64, skip: i64) -> impl Fn(i64) -> i64 {
     let (n, d) = tb(t);
     let delay_ticks = codec_delay_ticks(t);
     move |pts: i64| {
@@ -256,22 +256,22 @@ fn stamp_to_samples(t: &filmcraft_matroska::Track, rate: i64, skip: i64) -> impl
 
 /// `CodecDelay` in sample frames at `rate`, rounded to the nearest (the element holds whole
 /// nanoseconds: 1024 samples at 48 kHz are stored as 21 333 333 ns).
-fn codec_delay_samples(t: &filmcraft_matroska::Track, rate: i64) -> i64 {
+fn codec_delay_samples(t: &hopecut_pro_matroska::Track, rate: i64) -> i64 {
     let ns = (t.codec_delay_ns as i128).saturating_mul(rate.max(0) as i128);
     i64::try_from(ns.saturating_add(500_000_000) / 1_000_000_000).unwrap_or(i64::MAX)
 }
 
 /// `CodecDelay` in timestamp ticks, rounded as the demuxer rounds it (half away from zero) before
 /// subtracting it from every timestamp of the track.
-fn codec_delay_ticks(t: &filmcraft_matroska::Track) -> i64 {
+fn codec_delay_ticks(t: &hopecut_pro_matroska::Track) -> i64 {
     let (n, d) = tb(t);
     let scale_ns = (n as i128 * 1_000_000_000 / d as i128).max(1);
     i64::try_from((t.codec_delay_ns as i128 + scale_ns / 2) / scale_ns).unwrap_or(i64::MAX)
 }
 
 /// The stream description of an audio track, `None` when its advertised sample rate or channel
-/// count is out of range (see [`filmcraft_media::bounded_audio_dimensions`]).
-fn audio_info(t: &filmcraft_matroska::Track) -> Option<AudioStreamInfo> {
+/// count is out of range (see [`hopecut_pro_media::bounded_audio_dimensions`]).
+fn audio_info(t: &hopecut_pro_matroska::Track) -> Option<AudioStreamInfo> {
     let a = t.audio.clone().unwrap_or_default();
     let mut rate = a.output_sampling_frequency.unwrap_or(a.sampling_frequency).round().max(1.0) as u32;
     let mut channels = (a.channels as u32).max(1);
@@ -279,7 +279,7 @@ fn audio_info(t: &filmcraft_matroska::Track) -> Option<AudioStreamInfo> {
         rate = crate::audio::OPUS_RATE;
         channels = h.channels as u32;
     }
-    let (rate, channels) = filmcraft_media::bounded_audio_dimensions(rate, channels).ok()?;
+    let (rate, channels) = hopecut_pro_media::bounded_audio_dimensions(rate, channels).ok()?;
     // an audio codec without a decoder plays silent: say so in the media info, as MPEG / MXF do (#1422)
     let codec = if audio_decodable(&t.codec) { codec_label(&t.codec) } else { format!("{} (unsupported)", codec_label(&t.codec)) };
     Some(AudioStreamInfo { sample_rate: rate, channels, codec, bits_per_sample: a.bit_depth.map(|b| b as u32) })
@@ -312,21 +312,21 @@ fn rebase(file: &mut MkvFile, origin: i64) {
 }
 
 /// End of the last sample of track `i`, in its timebase.
-fn track_end(file: &MkvFile, i: usize) -> Option<(i64, &filmcraft_matroska::Track)> {
+fn track_end(file: &MkvFile, i: usize) -> Option<(i64, &hopecut_pro_matroska::Track)> {
     let t = file.tracks.get(i)?;
     Some((t.samples.iter().map(|s| s.pts.saturating_add(i64::try_from(s.duration).unwrap_or(i64::MAX))).max().unwrap_or(0), t))
 }
 
 /// Two timestamp ticks in sample frames at `rate`, plus one: how far a packet's Matroska timestamp
 /// can be from its exact start.
-fn stamp_tolerance(t: &filmcraft_matroska::Track, rate: i64) -> i64 {
+fn stamp_tolerance(t: &hopecut_pro_matroska::Track, rate: i64) -> i64 {
     let (n, d) = tb(t);
     i64::try_from(2 * n as i128 * rate as i128 / d as i128).unwrap_or(i64::MAX).saturating_add(1)
 }
 
 /// Whether a sample's timestamp is its own: frames after the first in a laced block without a
 /// duration repeat the block's timestamp.
-fn own_stamp(s: &filmcraft_matroska::Sample) -> bool {
+fn own_stamp(s: &hopecut_pro_matroska::Sample) -> bool {
     s.lace == 0 || s.duration > 0
 }
 
@@ -351,19 +351,19 @@ fn sample_head(file: &MkvFile, bytes: &crate::Src, ti: usize, i: usize, n: usize
 }
 
 /// The parsed `OpusHead` of an `A_OPUS` track.
-fn opus_head(c: &Codec) -> Option<craft_audio::opus::OpusHead> {
+fn opus_head(c: &Codec) -> Option<webyt_audio::opus::OpusHead> {
     match c {
-        Codec::Opus { head } => craft_audio::opus::OpusHead::parse(head).ok(),
+        Codec::Opus { head } => webyt_audio::opus::OpusHead::parse(head).ok(),
         _ => None,
     }
 }
 
 /// Seconds per track timestamp unit as a rational.
-fn tb(t: &filmcraft_matroska::Track) -> (i64, i64) {
+fn tb(t: &hopecut_pro_matroska::Track) -> (i64, i64) {
     (t.timebase.0.max(1) as i64, t.timebase.1.max(1) as i64)
 }
 
-fn to_tick(t: &filmcraft_matroska::Track, pts: i64) -> Tick {
+fn to_tick(t: &hopecut_pro_matroska::Track, pts: i64) -> Tick {
     let (n, d) = tb(t);
     Tick::from_rational(pts, n, d)
 }
@@ -372,15 +372,15 @@ fn to_tick(t: &filmcraft_matroska::Track, pts: i64) -> Tick {
 /// round frame times to `TimestampScale` (usually 1 ms). Flooring skipped every frame whose
 /// timestamp was rounded up (every third frame at 30 fps). See [`crate::gop::lookup_time`] for
 /// `snap`, timestamp units as long as a frame.
-fn from_tick(t: &filmcraft_matroska::Track, rate: FrameRate, time: Tick, snap: bool) -> i64 {
+fn from_tick(t: &hopecut_pro_matroska::Track, rate: FrameRate, time: Tick, snap: bool) -> i64 {
     let (n, d) = tb(t);
     crate::gop::lookup_time(time, n, d, rate, snap)
 }
 
 /// VP9 configuration from the Matroska `CodecPrivate` feature list (ID / length / value triples:
 /// 1 profile, 2 level, 3 bit depth, 4 chroma subsampling) and the track's `Colour`.
-fn vp9_config(private: &[u8], v: Option<&filmcraft_matroska::VideoInfo>) -> VpcConfig {
-    let features = filmcraft_matroska::vp9_features(private);
+fn vp9_config(private: &[u8], v: Option<&hopecut_pro_matroska::VideoInfo>) -> VpcConfig {
+    let features = hopecut_pro_matroska::vp9_features(private);
     let mut c = VpcConfig {
         profile: features.profile,
         level: features.level,
@@ -406,12 +406,12 @@ fn vp9_config(private: &[u8], v: Option<&filmcraft_matroska::VideoInfo>) -> VpcC
     c
 }
 
-fn sample_entry(c: &Codec, private: &[u8], v: Option<&filmcraft_matroska::VideoInfo>, w: u16, h: u16) -> Option<SampleEntry> {
+fn sample_entry(c: &Codec, private: &[u8], v: Option<&hopecut_pro_matroska::VideoInfo>, w: u16, h: u16) -> Option<SampleEntry> {
     Some(match c {
         Codec::Vp8 => SampleEntry::video(FourCc(*b"vp08"), CodecConfig::Unknown { fourcc: FourCc(*b"vp08"), raw: Vec::new() }, w, h),
         Codec::Vp9 { private } => SampleEntry::video(FourCc(*b"vp09"), CodecConfig::Vp9(vp9_config(private, v)), w, h),
-        Codec::Av1 { av1c } => SampleEntry::video(FourCc(*b"av01"), CodecConfig::Av1(filmcraft_isobmff::Av1Config::parse(av1c).unwrap_or_default()), w, h),
-        Codec::Apv { apvc } => SampleEntry::apv(filmcraft_isobmff::ApvConfig::parse(apvc).unwrap_or_default(), w, h),
+        Codec::Av1 { av1c } => SampleEntry::video(FourCc(*b"av01"), CodecConfig::Av1(hopecut_pro_isobmff::Av1Config::parse(av1c).unwrap_or_default()), w, h),
+        Codec::Apv { apvc } => SampleEntry::apv(hopecut_pro_isobmff::ApvConfig::parse(apvc).unwrap_or_default(), w, h),
         Codec::Avc { avcc } => SampleEntry::avc(AvcConfig::parse(avcc).ok()?, w, h),
         Codec::Hevc { hvcc } => SampleEntry::hevc(HevcConfig::parse(hvcc).ok()?, w, h),
         Codec::ProRes { fourcc } => SampleEntry::prores(FourCc(fourcc.unwrap_or(*b"apcn")), w, h),
@@ -425,12 +425,12 @@ fn sample_entry(c: &Codec, private: &[u8], v: Option<&filmcraft_matroska::VideoI
 }
 
 /// HDR static metadata from the Matroska `Colour` element.
-fn hdr_metadata(c: &filmcraft_matroska::Color) -> Option<filmcraft_color::HdrMetadata> {
+fn hdr_metadata(c: &hopecut_pro_matroska::Color) -> Option<hopecut_pro_color::HdrMetadata> {
     if c.mastering.is_none() && c.max_cll.is_none() && c.max_fall.is_none() {
         return None;
     }
     let nz = |v: f64| (v > 0.0).then_some(v as f32);
-    Some(filmcraft_color::HdrMetadata {
+    Some(hopecut_pro_color::HdrMetadata {
         mastering_max_nits: c.mastering.as_ref().and_then(|m| nz(m.luminance_max)),
         mastering_min_nits: c.mastering.as_ref().map(|m| m.luminance_min as f32),
         max_cll: c.max_cll.and_then(|v| nz(v as f64)),
@@ -445,14 +445,14 @@ fn hdr_metadata(c: &filmcraft_matroska::Color) -> Option<filmcraft_color::HdrMet
 /// `dolby_vision` names; the rest defaults by frame size, as the second value says. The flag says
 /// whether `Colour` or the record signals anything that overrides the decoder.
 fn color_of(
-    v: &filmcraft_matroska::VideoInfo,
+    v: &hopecut_pro_matroska::VideoInfo,
     w: u32,
     h: u32,
-    entry: Option<&filmcraft_isobmff::SampleEntry>,
+    entry: Option<&hopecut_pro_isobmff::SampleEntry>,
     dolby_vision: Option<DolbyVisionSummary>,
     first_sample_size: u64,
     first_sample: impl FnOnce() -> std::io::Result<Vec<u8>>,
-) -> crate::Result<(ColorInfo, filmcraft_color::ColorAssumed, bool)> {
+) -> crate::Result<(ColorInfo, hopecut_pro_color::ColorAssumed, bool)> {
     // H.273 code points; `Range`: 1 broadcast (limited), 2 full, 0 / 3 not signalled here
     let code = |c: Option<u64>| c.unwrap_or(2);
     let container = v.color.as_ref().map(|col| {
@@ -488,7 +488,7 @@ fn codec_label(c: &Codec) -> String {
         Codec::Vp8 => "VP8".into(),
         Codec::Vp9 { .. } => "VP9".into(),
         Codec::Av1 { .. } => "AV1".into(),
-        Codec::Apv { apvc } => match filmcraft_isobmff::ApvConfig::parse(apvc).ok().and_then(|a| craft_video::apv::Profile::from_idc(a.profile_idc)) {
+        Codec::Apv { apvc } => match hopecut_pro_isobmff::ApvConfig::parse(apvc).ok().and_then(|a| webyt_video::apv::Profile::from_idc(a.profile_idc)) {
             Some(p) => p.name().into(),
             None => "APV".into(),
         },
@@ -523,13 +523,13 @@ fn audio_decodable(c: &Codec) -> bool {
 
 impl MkvSource {
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
-        Self::open_reader(name, Arc::new(filmcraft_media::reader::MemReader(bytes)))
+        Self::open_reader(name, Arc::new(hopecut_pro_media::reader::MemReader(bytes)))
     }
 
     /// Open from a random-access reader: only the index is read now, samples on demand.
-    pub fn open_reader(name: &str, reader: filmcraft_media::SharedReader) -> crate::Result<Self> {
+    pub fn open_reader(name: &str, reader: hopecut_pro_media::SharedReader) -> crate::Result<Self> {
         let bytes = crate::Src(reader);
-        let mut file = filmcraft_matroska::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
+        let mut file = hopecut_pro_matroska::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
         let vtrack = file.tracks.iter().position(|t| t.kind == TrackKind::Video && !t.samples.is_empty());
         // every audio track is a stream (the track count comes from the file: capped)
         let atracks: Vec<usize> = file
@@ -540,7 +540,7 @@ impl MkvSource {
             // `info.audio_streams[k]` stay the same track.
             .filter(|(_, t)| t.kind == TrackKind::Audio && !t.samples.is_empty() && audio_info(t).is_some())
             .map(|(i, _)| i)
-            .take(filmcraft_media::MAX_AUDIO_STREAMS)
+            .take(hopecut_pro_media::MAX_AUDIO_STREAMS)
             .collect();
         if vtrack.is_none() && atracks.is_empty() {
             return Err(CodecError::Unsupported("no playable tracks".into()));
@@ -590,7 +590,7 @@ impl MkvSource {
             let first_sample_size = t.sample_size(0).unwrap_or(0);
             let first_sample = || {
                 file.read_sample(&bytes, i, 0).map_err(|e| match e {
-                    filmcraft_matroska::Error::Io(e) => e,
+                    hopecut_pro_matroska::Error::Io(e) => e,
                     e => std::io::Error::other(e.to_string()),
                 })
             };
@@ -684,7 +684,7 @@ impl MkvSource {
         use symphonia::core::codecs::{CODEC_TYPE_FLAC, CODEC_TYPE_MP3, CODEC_TYPE_VORBIS};
         match c {
             Codec::Aac { asc } => PacketDecoder::aac(asc, rate),
-            Codec::Opus { head } => PacketDecoder::opus(craft_audio::opus::OpusHead::parse(head).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?),
+            Codec::Opus { head } => PacketDecoder::opus(webyt_audio::opus::OpusHead::parse(head).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?),
             Codec::Mp3 => PacketDecoder::new(CODEC_TYPE_MP3, rate, None),
             Codec::Mp2 => PacketDecoder::mpeg_audio(2, rate),
             Codec::Mp1 => PacketDecoder::mpeg_audio(1, rate),
@@ -696,7 +696,7 @@ impl MkvSource {
                 extra.extend_from_slice(&headers[2]);
                 PacketDecoder::new(CODEC_TYPE_VORBIS, rate, Some(extra))
             }
-            other => Err(CodecError::Unsupported(format!("{} audio (FilmCraft has no decoder for it)", codec_label(other)))),
+            other => Err(CodecError::Unsupported(format!("{} audio (HopeCUT Pro has no decoder for it)", codec_label(other)))),
         }
     }
 
@@ -847,7 +847,7 @@ impl MediaSource for MkvSource {
         let t = req.time.max(Tick::ZERO);
         let rate = self.info.video.as_ref().map(|v| v.frame_rate).unwrap_or_default();
         let target = from_tick(&self.file.tracks[ti], rate, t, self.snap);
-        let late = filmcraft_media::cancel::catch_up().map(|m| from_tick(&self.file.tracks[ti], rate, t - m, self.snap));
+        let late = hopecut_pro_media::cancel::catch_up().map(|m| from_tick(&self.file.tracks[ti], rate, t - m, self.snap));
         Ok(self.video.frame_late(&MkvVideo { src: self, track: ti }, target, late)?)
     }
 
@@ -857,7 +857,7 @@ impl MediaSource for MkvSource {
         let t = req.time.max(Tick::ZERO);
         let rate = self.info.video.as_ref().map(|v| v.frame_rate).unwrap_or_default();
         let target = from_tick(&self.file.tracks[ti], rate, t, self.snap);
-        let late = filmcraft_media::cancel::catch_up().map(|m| from_tick(&self.file.tracks[ti], rate, t - m, self.snap));
+        let late = hopecut_pro_media::cancel::catch_up().map(|m| from_tick(&self.file.tracks[ti], rate, t - m, self.snap));
         Ok(self.video.frame_late_unturned(&MkvVideo { src: self, track: ti }, target, late)?)
     }
 
@@ -871,10 +871,10 @@ impl MediaSource for MkvSource {
         let ainfo = self.info.audio_streams.get(stream).ok_or(MediaError::NoStream("audio"))?;
         let src_rate = ainfo.sample_rate;
         let ch = ainfo.channels.max(1) as usize;
-        let source_frames = filmcraft_media::resample_source_frames(frames, src_rate, sample_rate)?;
+        let source_frames = hopecut_pro_media::resample_source_frames(frames, src_rate, sample_rate)?;
         let need = source_frames.checked_add(2).ok_or_else(|| MediaError::Decode("audio source window overflows".into()))?;
-        filmcraft_media::validate_audio_buffer_shape(ch, need)?;
-        filmcraft_media::validate_audio_buffer_shape(ch, frames)?;
+        hopecut_pro_media::validate_audio_buffer_shape(ch, need)?;
+        hopecut_pro_media::validate_audio_buffer_shape(ch, frames)?;
         let ratio = src_rate as f64 / sample_rate as f64;
         let s0 = (start as f64 * ratio).floor() as i64;
         let need_i64 = i64::try_from(need).unwrap_or(i64::MAX);
@@ -900,7 +900,7 @@ impl MediaSource for MkvSource {
         }
         drop(st);
         let mut out = AudioBuffer::silence(sample_rate, ch, frames);
-        filmcraft_media::resample_window_into(&src, s0, src_rate, start, sample_rate, &mut out.channels);
+        hopecut_pro_media::resample_window_into(&src, s0, src_rate, start, sample_rate, &mut out.channels);
         Ok(out)
     }
 }
@@ -912,8 +912,8 @@ pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, Media
     Some(MkvSource::open(name, bytes).map(|s| Arc::new(s) as SharedSource).map_err(Into::into))
 }
 
-/// [`filmcraft_media::ReaderOpener`] for Matroska/WebM.
-pub fn reader_opener(name: &str, head: &[u8], reader: &filmcraft_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
+/// [`hopecut_pro_media::ReaderOpener`] for Matroska/WebM.
+pub fn reader_opener(name: &str, head: &[u8], reader: &hopecut_pro_media::SharedReader) -> Option<Result<SharedSource, MediaError>> {
     if !sniff(head) {
         return None;
     }
@@ -922,8 +922,8 @@ pub fn reader_opener(name: &str, head: &[u8], reader: &filmcraft_media::SharedRe
 
 #[cfg(test)]
 mod multi_audio_tests {
-    use filmcraft_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
-    use filmcraft_media::MediaSource;
+    use hopecut_pro_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
+    use hopecut_pro_media::MediaSource;
 
     #[test]
     fn every_audio_track_is_inspected_and_decoded_independently() {
@@ -957,25 +957,25 @@ mod multi_audio_tests {
         let mut t = TrackSpec::new(TrackKind::Audio, "A_PCM/FLOAT/IEEE");
         t.audio = Some((48_000.0, 1, Some(32)));
         let mut writer = MkvWriter::new(std::io::Cursor::new(Vec::new()), vec![t], MuxOptions::default()).unwrap();
-        let signs = filmcraft_testkit::cuts::signs(filmcraft_testkit::cuts::SOURCE_SAMPLES, 1);
+        let signs = hopecut_pro_testkit::cuts::signs(hopecut_pro_testkit::cuts::SOURCE_SAMPLES, 1);
         for (k, second) in signs.chunks(48_000).enumerate() {
             let pcm: Vec<u8> = second.iter().flat_map(|v| v.to_le_bytes()).collect();
             let ns = i64::try_from(k).unwrap() * 1_000_000_000;
             writer.write_frame(0, ns, true, &pcm, Some(1_000_000_000)).unwrap();
         }
         let source = super::MkvSource::open("tone.mkv", writer.finish().unwrap().into_inner().into()).unwrap();
-        filmcraft_testkit::cuts::assert_cut_independent("mkv 48 kHz at 1999 Hz", 1_000, filmcraft_testkit::cuts::FRAMES, |s, n| {
-            source.audio(s, n, filmcraft_testkit::cuts::RATE).unwrap().channels
+        hopecut_pro_testkit::cuts::assert_cut_independent("mkv 48 kHz at 1999 Hz", 1_000, hopecut_pro_testkit::cuts::FRAMES, |s, n| {
+            source.audio(s, n, hopecut_pro_testkit::cuts::RATE).unwrap().channels
         });
     }
 }
 
 #[cfg(test)]
 mod origin_tests {
-    use filmcraft_frame::PixelData;
-    use filmcraft_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
-    use filmcraft_media::{FrameRequest, MediaSource};
-    use filmcraft_time::Tick;
+    use hopecut_pro_frame::PixelData;
+    use hopecut_pro_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
+    use hopecut_pro_media::{FrameRequest, MediaSource};
+    use hopecut_pro_time::Tick;
 
     /// A flat grey Motion-JPEG picture: its level says which frame it is.
     fn picture(k: u8) -> Vec<u8> {
@@ -1033,7 +1033,7 @@ mod vp9_feature_compat_tests {
     fn audio_mkv(codec: &str, head: &[u8], data: &[u8]) -> (Arc<[u8]>, u64) {
         use std::io;
 
-        use craft_media::matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
+        use webyt_media::matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
 
         let mut track = TrackSpec::new(TrackKind::Audio, codec);
         track.codec_private = head.to_vec();
@@ -1041,7 +1041,7 @@ mod vp9_feature_compat_tests {
         let mut w = MkvWriter::new(io::Cursor::new(Vec::new()), vec![track], MuxOptions::default()).unwrap();
         w.write_frame(0, 0, true, data, Some(10_000_000)).unwrap();
         let bytes: Arc<[u8]> = w.finish().unwrap().into_inner().into();
-        let offset = filmcraft_matroska::open(&bytes[..]).unwrap().tracks[0].samples[0].offset;
+        let offset = hopecut_pro_matroska::open(&bytes[..]).unwrap().tracks[0].samples[0].offset;
         (bytes, offset)
     }
 
@@ -1050,7 +1050,7 @@ mod vp9_feature_compat_tests {
         data: Arc<[u8]>,
         fail_on: Option<u64>,
     }
-    impl filmcraft_media::ByteReader for FailingReader {
+    impl hopecut_pro_media::ByteReader for FailingReader {
         fn len(&self) -> u64 {
             self.data.len() as u64
         }
@@ -1087,12 +1087,12 @@ mod vp9_feature_compat_tests {
     /// reset state like a fresh source would.
     #[test]
     fn a_failed_packet_is_returned_not_cached_and_retries_from_reset() {
-        use filmcraft_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
-        use filmcraft_media::MediaSource as _;
+        use hopecut_pro_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
+        use hopecut_pro_media::MediaSource as _;
 
         let head = b"OpusHead\x01\x01\x00\x00\x80\xbb\x00\x00\x00\x00\x00";
         let mut data = vec![0xF8];
-        data.extend(filmcraft_testkit::cuts::noise(120, 6).iter().map(|v| (v * 127.0 + 128.0) as u8));
+        data.extend(hopecut_pro_testkit::cuts::noise(120, 6).iter().map(|v| (v * 127.0 + 128.0) as u8));
         let mut track = TrackSpec::new(TrackKind::Audio, "A_OPUS");
         track.codec_private = head.to_vec();
         track.audio = Some((48_000.0, 1, None));

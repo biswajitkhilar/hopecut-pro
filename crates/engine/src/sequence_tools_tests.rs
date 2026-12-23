@@ -1,7 +1,7 @@
 //! Sequence / Markers menu commands (`sequence_tools`).
 
 use super::*;
-use filmcraft_project::{AudioChannels, Label, MarkerKind, TrackKind};
+use hopecut_pro_project::{AudioChannels, Label, MarkerKind, TrackKind};
 use serde_json::json;
 
 fn demo() -> Session {
@@ -149,7 +149,7 @@ fn demo_with_empty_sequence() -> (Session, u64, u64) {
         .project
         .items
         .values()
-        .filter(|i| i.as_media().is_some_and(|m| m.info.kind == filmcraft_media::MediaKind::Movie && m.info.video.is_some()))
+        .filter(|i| i.as_media().is_some_and(|m| m.info.kind == hopecut_pro_media::MediaKind::Movie && m.info.video.is_some()))
         .map(|i| i.id.0)
         .collect();
     movies.sort();
@@ -231,7 +231,7 @@ fn duplicate_frame_markers_follow_speed_reverse_and_holds() {
     // at 200 % from media frame 24, timeline frames 100–112 show media frames 24, 26 … 46
     place(&mut s, forest, "V2", 100, 24, 24);
     let (a, b) = (video_clip_at(&s, 0, 0), video_clip_at(&s, 1, 100));
-    let set = |s: &mut Session, clip: u64, change: fn(&mut filmcraft_project::TrackItem)| {
+    let set = |s: &mut Session, clip: u64, change: fn(&mut hopecut_pro_project::TrackItem)| {
         s.edit_sequence("test", |q, _, _| {
             change(q.find_item_mut(ClipId(clip)).unwrap().1);
             Ok(())
@@ -266,9 +266,9 @@ fn duplicate_frame_markers_follow_speed_reverse_and_holds() {
             .unwrap()
             .params
             .entry("speed".into())
-            .or_insert_with(|| filmcraft_project::Param::new(filmcraft_project::ParamValue::Float(100.0)));
-        p.keyframes.push(filmcraft_project::Keyframe::new(Tick::ZERO, filmcraft_project::ParamValue::Float(100.0)));
-        p.keyframes.push(filmcraft_project::Keyframe::new(Tick(1), filmcraft_project::ParamValue::Float(50.0)));
+            .or_insert_with(|| hopecut_pro_project::Param::new(hopecut_pro_project::ParamValue::Float(100.0)));
+        p.keyframes.push(hopecut_pro_project::Keyframe::new(Tick::ZERO, hopecut_pro_project::ParamValue::Float(100.0)));
+        p.keyframes.push(hopecut_pro_project::Keyframe::new(Tick(1), hopecut_pro_project::ParamValue::Float(50.0)));
     });
     assert!(duplicates(&mut s).is_empty());
     // parameters of the wrong type are ignored: `on` that is not a boolean toggles
@@ -636,7 +636,7 @@ fn an_l_cut_moves_the_playhead_to_the_end_of_its_sound() {
 fn a_subclip_split_points_give_the_ranges_its_movie_gives() {
     let (mut s, media, direct, nested) = crate::media_test_util::subclip_chain(10, 90);
     let rate = s.project.item_rate(media);
-    assert_ne!(rate, filmcraft_time::FrameRate::default(), "the movie carries a rate of its own");
+    assert_ne!(rate, hopecut_pro_time::FrameRate::default(), "the movie carries a rate of its own");
     let full = TimeRange::from_bounds(rate.tick_of(10), rate.tick_of(90));
     let ranges = |s: &mut Session, item: ItemId| {
         s.execute("source.open", json!({"item": item.0})).unwrap();
@@ -714,7 +714,7 @@ fn a_split_edit_shorter_than_a_sequence_frame_moves_the_playhead_past_it() {
     for audio_back in [0, 1] {
         let (mut s, media, subclip, _) = crate::media_test_util::subclip_chain(10, 90);
         std::sync::Arc::make_mut(&mut s.project).item_mut(media).and_then(|i| i.as_media_mut()).unwrap().interpret.frame_rate =
-            Some(filmcraft_time::FrameRate::FPS_119_88);
+            Some(hopecut_pro_time::FrameRate::FPS_119_88);
         let (rate, fd) = (s.project.item_rate(subclip), s.sequence_rate().frame_duration());
         assert_eq!(s.sequence_rate().snap_nearest(Tick(2 * rate.frame_duration().0)), Tick::ZERO, "two movie frames round to no sequence frame");
         let (_, _, range) = s.project.resolve_media(subclip).unwrap();
@@ -958,14 +958,14 @@ fn selection_follows_playhead() {
 fn go_to_in_out_without_marks_go_to_the_sequence_ends() {
     let mut s = demo();
     let end = s.active_sequence().unwrap().duration();
-    let mid = filmcraft_time::Tick(end.0 / 2);
+    let mid = hopecut_pro_time::Tick(end.0 / 2);
     s.execute("playhead.set", json!({"time": mid.0})).unwrap();
     s.execute("markers.goToIn", json!({})).unwrap();
-    assert_eq!(s.playhead(), filmcraft_time::Tick::ZERO, "the start");
+    assert_eq!(s.playhead(), hopecut_pro_time::Tick::ZERO, "the start");
     s.execute("markers.goToOut", json!({})).unwrap();
     assert_eq!(s.playhead(), end, "the end");
     // with marks, the marks
-    let at = filmcraft_time::Tick(end.0 / 4);
+    let at = hopecut_pro_time::Tick(end.0 / 4);
     s.execute("playhead.set", json!({"time": at.0})).unwrap();
     s.execute("markers.markIn", json!({})).unwrap();
     s.execute("playhead.set", json!({"time": mid.0})).unwrap();

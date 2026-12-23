@@ -3,7 +3,7 @@
 //! A project file is UTF-8 JSON with an explicit schema version:
 //!
 //! ```json
-//! { "format": "filmcraft.project", "schema_version": 2, "generator": "FilmCraft 0.1.0", "project": { … } }
+//! { "format": "filmcraft.project", "schema_version": 2, "generator": "HopeCUT Pro 0.1.0", "project": { … } }
 //! ```
 //!
 //! - **Versioning.** [`SCHEMA_VERSION`] is the version this build writes. Older files are upgraded on
@@ -56,13 +56,13 @@ pub mod autosave;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod project_folder;
 
-use filmcraft_project::{Project, ProjectView};
+use hopecut_pro_project::{Project, ProjectView};
 #[cfg(test)]
 use serde_json::Value;
 
 pub use atomic::{atomic_write, atomic_write_new, atomic_write_no_follow, atomic_write_with};
 
-pub use craft_fcproj_format::{FORMAT_ID, FormatError, MIGRATIONS, Migration, OLDEST_SCHEMA, SCHEMA_VERSION, detect_version, migrate_with};
+pub use webyt_fcproj_format::{FORMAT_ID, FormatError, MIGRATIONS, Migration, OLDEST_SCHEMA, SCHEMA_VERSION, detect_version, migrate_with};
 
 /// Largest project file this build will read (256 MiB). Project JSON is read whole, so
 /// larger files would commit several times their size in memory before validation.
@@ -90,10 +90,10 @@ impl Loaded {
 
 /// Writer identification stored in the envelope.
 pub fn generator() -> String {
-    format!("FilmCraft {}", env!("CARGO_PKG_VERSION"))
+    format!("HopeCUT Pro {}", env!("CARGO_PKG_VERSION"))
 }
 
-fn loaded(env: craft_fcproj_format::EnvelopeIn<Project>, schema_version: u32) -> Loaded {
+fn loaded(env: webyt_fcproj_format::EnvelopeIn<Project>, schema_version: u32) -> Loaded {
     let view = env.view.and_then(|v| serde_json::from_value(v).ok());
     Loaded { project: env.project, schema_version, generator: env.generator, view }
 }
@@ -108,7 +108,7 @@ pub fn encode(project: &Project, pretty: bool) -> Vec<u8> {
 /// outside the schema's promises: builds that do not know it ignore it, and it is dropped rather
 /// than migrated when it cannot be read.
 pub fn encode_with_view(project: &Project, view: Option<&ProjectView>, pretty: bool) -> Vec<u8> {
-    craft_fcproj_format::encode(project, view, generator(), pretty)
+    webyt_fcproj_format::encode(project, view, generator(), pretty)
 }
 
 /// Read a project file (any supported schema).
@@ -116,23 +116,23 @@ pub fn decode(bytes: &[u8]) -> Result<Loaded, FormatError> {
     if bytes.len() as u64 > MAX_PROJECT_BYTES {
         return Err(FormatError::Corrupt(format!("project file is {} bytes, over the {MAX_PROJECT_BYTES} byte limit", bytes.len())));
     }
-    let (env, found) = craft_fcproj_format::decode::<Project>(bytes)?;
+    let (env, found) = webyt_fcproj_format::decode::<Project>(bytes)?;
     validate_loaded(loaded(env, found))
 }
 
 /// Refuse an item that can't be opened.
-fn check_item(item: &filmcraft_project::ProjectItem) -> Result<(), FormatError> {
+fn check_item(item: &hopecut_pro_project::ProjectItem) -> Result<(), FormatError> {
     let name = &item.name;
     match &item.kind {
-        filmcraft_project::ItemKind::Media(media) => match &media.info.video {
+        hopecut_pro_project::ItemKind::Media(media) => match &media.info.video {
             Some(video) if (video.width, video.height) != (0, 0) => {
-                filmcraft_project::validate_frame_size(video.width, video.height).map_err(|e| FormatError::Corrupt(format!("media `{name}`: {e}")))
+                hopecut_pro_project::validate_frame_size(video.width, video.height).map_err(|e| FormatError::Corrupt(format!("media `{name}`: {e}")))
             }
             _ => Ok(()),
         },
-        filmcraft_project::ItemKind::Sequence(sequence) => sequence.check_bounds().map_err(|e| FormatError::Corrupt(format!("sequence `{name}`: {e}"))),
-        filmcraft_project::ItemKind::Script(doc) => doc.validate().map_err(|e| FormatError::Corrupt(format!("script `{name}`: {e}"))),
-        filmcraft_project::ItemKind::Subclip { .. } | filmcraft_project::ItemKind::Graphic { .. } | filmcraft_project::ItemKind::AdjustmentLayer { .. } => {
+        hopecut_pro_project::ItemKind::Sequence(sequence) => sequence.check_bounds().map_err(|e| FormatError::Corrupt(format!("sequence `{name}`: {e}"))),
+        hopecut_pro_project::ItemKind::Script(doc) => doc.validate().map_err(|e| FormatError::Corrupt(format!("script `{name}`: {e}"))),
+        hopecut_pro_project::ItemKind::Subclip { .. } | hopecut_pro_project::ItemKind::Graphic { .. } | hopecut_pro_project::ItemKind::AdjustmentLayer { .. } => {
             Ok(())
         }
     }
@@ -147,7 +147,7 @@ fn validate_loaded(mut loaded: Loaded) -> Result<Loaded, FormatError> {
     // Embedded LUT text is rendered on the hot path. Drop oversize entries at load time so a
     // hostile project cannot retain an unrenderable multi-megabyte source or repeatedly offer it
     // to renderers. Clips that refer to one simply have no LUT, like a deleted library entry.
-    let max_lut = filmcraft_project::MAX_LUT_TEXT_BYTES;
+    let max_lut = hopecut_pro_project::MAX_LUT_TEXT_BYTES;
     loaded.project.luts.retain(|lut| {
         let keep = lut.text.len() <= max_lut;
         if !keep {
@@ -158,24 +158,24 @@ fn validate_loaded(mut loaded: Loaded) -> Result<Loaded, FormatError> {
     // Out-of-range audio stream data is repaired, not refused: failing the load would lose the
     // whole project over one bad index. A media item keeps its first `MAX_AUDIO_STREAMS` streams; a
     // clip pointing past that plays stream 0.
-    let max = filmcraft_media::MAX_AUDIO_STREAMS;
+    let max = hopecut_pro_media::MAX_AUDIO_STREAMS;
     for item in loaded.project.items.values_mut() {
         let name = item.name.clone();
         match &mut item.kind {
-            filmcraft_project::ItemKind::Media(m) => {
+            hopecut_pro_project::ItemKind::Media(m) => {
                 if m.info.audio_streams.len() > max {
                     log::warn!("media `{name}`: {} audio streams, keeping the first {max}", m.info.audio_streams.len());
                     m.info.audio_streams.truncate(max);
                 }
             }
-            filmcraft_project::ItemKind::Sequence(sequence) => {
+            hopecut_pro_project::ItemKind::Sequence(sequence) => {
                 let sequence = std::sync::Arc::make_mut(sequence);
                 // Old Hard Limiters always shared gain. Materialize the switch so it can also be edited.
                 let tracks = sequence.audio_tracks.iter_mut().chain(&mut sequence.submix_tracks);
                 let effects = tracks.flat_map(|track| track.effects.iter_mut().chain(track.items.iter_mut().flat_map(|clip| &mut clip.effects)));
                 for fx in effects.chain(&mut sequence.master_effects) {
                     if fx.effect == "hard_limiter" && !fx.params.contains_key("link") {
-                        fx.params.insert("link".into(), filmcraft_project::Param::new(filmcraft_project::ParamValue::Bool(true)));
+                        fx.params.insert("link".into(), hopecut_pro_project::Param::new(hopecut_pro_project::ParamValue::Bool(true)));
                     }
                 }
                 for clip in sequence.audio_tracks.iter_mut().flat_map(|t| t.items.iter_mut()) {
@@ -197,9 +197,9 @@ fn validate_loaded(mut loaded: Loaded) -> Result<Loaded, FormatError> {
         .copied()
         .filter(|source| {
             loaded.project.item(*source).is_some_and(|linked| match &linked.kind {
-                filmcraft_project::ItemKind::Media(_) => true,
-                filmcraft_project::ItemKind::Subclip { .. } => loaded.project.resolve_media(*source).is_some(),
-                filmcraft_project::ItemKind::Sequence(sequence) => sequence.multicam.is_some(),
+                hopecut_pro_project::ItemKind::Media(_) => true,
+                hopecut_pro_project::ItemKind::Subclip { .. } => loaded.project.resolve_media(*source).is_some(),
+                hopecut_pro_project::ItemKind::Sequence(sequence) => sequence.multicam.is_some(),
                 _ => false,
             })
         })
@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn a_7_1_audio_master_is_refused_rather_than_dropped() {
         let mut p = Project::new("Surround");
-        let id = p.new_sequence("Mix", filmcraft_project::SequenceSettings::default(), 1, 1, None);
+        let id = p.new_sequence("Mix", hopecut_pro_project::SequenceSettings::default(), 1, 1, None);
         let mut file: Value = serde_json::from_slice(&encode(&p, false)).unwrap();
         assert!(decode(&serde_json::to_vec(&file).unwrap()).is_ok());
         let settings = &mut file["project"]["items"][id.0.to_string()]["kind"]["Sequence"]["settings"];
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn damaged_sequence_settings_are_rejected_before_rendering() {
         let mut p = Project::new("Invalid sequence");
-        let id = p.new_sequence("Bad", filmcraft_project::SequenceSettings::default(), 1, 1, None);
+        let id = p.new_sequence("Bad", hopecut_pro_project::SequenceSettings::default(), 1, 1, None);
         for (width, height, sample_rate) in [(0, 90, 48000), (160, 0, 48000), (160, 90, 0), (65536, 90, 48000), (32768, 16384, 48000)] {
             let settings = &mut p.sequence_mut(id).unwrap().settings;
             (settings.width, settings.height, settings.sample_rate) = (width, height, sample_rate);
@@ -285,13 +285,13 @@ mod tests {
     /// opens, as it did before; and 16K sequences are not "too large".
     #[test]
     fn structural_rule_breaks_still_open() {
-        use filmcraft_project::{ItemKind, SequenceSettings, TrackKind};
-        use filmcraft_time::{FrameRate, Tick, TimeRange};
+        use hopecut_pro_project::{ItemKind, SequenceSettings, TrackKind};
+        use hopecut_pro_time::{FrameRate, Tick, TimeRange};
         let mut p = Project::new("Legacy");
         let rate = FrameRate::FPS_24;
         let layer = p.add_item(
             "Layer",
-            filmcraft_project::Label::Iris,
+            hopecut_pro_project::Label::Iris,
             ItemKind::AdjustmentLayer { width: 1920, height: 1080, rate, duration: rate.tick_of(48) },
             None,
         );
@@ -310,14 +310,14 @@ mod tests {
 
     #[test]
     fn legacy_limiter_link_is_editable_on_every_mixer_strip_after_reopen() {
-        use filmcraft_project::{ParamValue, SequenceSettings, Track, TrackId, TrackKind};
+        use hopecut_pro_project::{ParamValue, SequenceSettings, Track, TrackId, TrackKind};
 
         let mut p = Project::new("Limiter inserts");
         let seq = p.new_sequence("Mix", SequenceSettings::default(), 1, 1, None);
         let submix = Track::new(TrackId(p.alloc_id()), TrackKind::Audio, "Submix".into());
         let mix = p.sequence_mut(seq).unwrap();
         mix.submix_tracks.push(submix);
-        let mut legacy = filmcraft_project::find_effect("hard_limiter").unwrap().instance();
+        let mut legacy = hopecut_pro_project::find_effect("hard_limiter").unwrap().instance();
         legacy.params.remove("link");
         for id in mix.strip_ids() {
             mix.with_strip_mut(id, |track| track.effects.push(legacy.clone())).unwrap();
@@ -342,8 +342,8 @@ mod tests {
 
     #[test]
     fn limiter_link_is_per_clip_and_legacy_clips_open_linked() {
-        use filmcraft_project::{ParamValue, SequenceSettings, TrackKind};
-        use filmcraft_time::{FrameRate, Tick, TimeRange};
+        use hopecut_pro_project::{ParamValue, SequenceSettings, TrackKind};
+        use hopecut_pro_time::{FrameRate, Tick, TimeRange};
 
         let mut p = Project::new("Limiter");
         let rate = FrameRate::FPS_25;
@@ -351,7 +351,7 @@ mod tests {
         let seq = p.new_sequence("Mix", SequenceSettings::default(), 1, 1, None);
         for i in 0..3 {
             let mut clip = p.make_track_item(source, TrackKind::Audio, rate.tick_of(i * 25), TimeRange::new(Tick::ZERO, rate.tick_of(25)), rate).unwrap();
-            let mut fx = filmcraft_project::find_effect("hard_limiter").unwrap().instance();
+            let mut fx = hopecut_pro_project::find_effect("hard_limiter").unwrap().instance();
             if i == 0 {
                 fx.params.remove("link");
             } else if i == 1 {
@@ -372,9 +372,9 @@ mod tests {
     /// with its keyframes; a new instance keeps the flag.
     #[test]
     fn vr_projection_pan_direction_survives_save_and_reopen() {
-        use filmcraft_project::{Keyframe, ParamValue, SequenceSettings, TrackKind};
-        use filmcraft_time::{FrameRate, Tick, TimeRange};
-        // the flag's name as files store it (`filmcraft_project::effect::REFERENCE_SIGN`)
+        use hopecut_pro_project::{Keyframe, ParamValue, SequenceSettings, TrackKind};
+        use hopecut_pro_time::{FrameRate, Tick, TimeRange};
+        // the flag's name as files store it (`hopecut_pro_project::effect::REFERENCE_SIGN`)
         const REFERENCE_SIGN: &str = "reference_sign";
 
         let mut p = Project::new("VR");
@@ -382,7 +382,7 @@ mod tests {
         let source = p.new_sequence("Source", SequenceSettings::default(), 1, 1, None);
         let seq = p.new_sequence("Sequence 01", SequenceSettings::default(), 1, 1, None);
         let mut clip = p.make_track_item(source, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(50)), rate).unwrap();
-        let mut new = filmcraft_project::find_effect("vr_projection").unwrap().instance();
+        let mut new = hopecut_pro_project::find_effect("vr_projection").unwrap().instance();
         new.param_mut("pan").unwrap().keyframes =
             vec![Keyframe::new(Tick::ZERO, ParamValue::Float(0.0)), Keyframe::new(rate.tick_of(25), ParamValue::Float(90.0))];
         let mut old = new.clone();
@@ -405,9 +405,9 @@ mod tests {
     /// keyframes; a new instance keeps the flag.
     #[test]
     fn rotate_3d_tilt_survives_save_and_reopen() {
-        use filmcraft_project::{Keyframe, ParamValue, SequenceSettings, TrackKind};
-        use filmcraft_time::{FrameRate, Tick, TimeRange};
-        // the flag's name as files store it (`filmcraft_project::effect::REFERENCE_SIGN`)
+        use hopecut_pro_project::{Keyframe, ParamValue, SequenceSettings, TrackKind};
+        use hopecut_pro_time::{FrameRate, Tick, TimeRange};
+        // the flag's name as files store it (`hopecut_pro_project::effect::REFERENCE_SIGN`)
         const REFERENCE_SIGN: &str = "reference_sign";
 
         let mut p = Project::new("3D Rotate");
@@ -415,7 +415,7 @@ mod tests {
         let source = p.new_sequence("Source", SequenceSettings::default(), 1, 1, None);
         let seq = p.new_sequence("Sequence 01", SequenceSettings::default(), 1, 1, None);
         let mut clip = p.make_track_item(source, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(50)), rate).unwrap();
-        let mut new = filmcraft_project::find_effect("rotate_3d").unwrap().instance();
+        let mut new = hopecut_pro_project::find_effect("rotate_3d").unwrap().instance();
         for axis in ["rot_x", "rot_y"] {
             new.param_mut(axis).unwrap().keyframes =
                 vec![Keyframe::new(Tick::ZERO, ParamValue::Float(0.0)), Keyframe::new(rate.tick_of(25), ParamValue::Float(30.0))];
@@ -440,20 +440,20 @@ mod tests {
     /// geometry, different text) can no longer be confused after a reorder.
     #[test]
     fn opening_a_legacy_project_assigns_unique_graphic_layer_uids() {
-        use filmcraft_project::graphic::{layer_indices, new_text_layer};
-        use filmcraft_project::{ItemKind, SequenceSettings, TrackKind};
-        use filmcraft_time::{FrameRate, Tick, TimeRange};
+        use hopecut_pro_project::graphic::{layer_indices, new_text_layer};
+        use hopecut_pro_project::{ItemKind, SequenceSettings, TrackKind};
+        use hopecut_pro_time::{FrameRate, Tick, TimeRange};
         let mut p = Project::new("Legacy graphics");
         let rate = FrameRate::FPS_25;
         let seq = p.new_sequence("Sequence 01", SequenceSettings::default(), 1, 1, None);
-        let graphic = p.add_item("Graphic", filmcraft_project::Label::Rose, ItemKind::Graphic { width: 1920, height: 1080, rate }, None);
+        let graphic = p.add_item("Graphic", hopecut_pro_project::Label::Rose, ItemKind::Graphic { width: 1920, height: 1080, rate }, None);
         let mut item = p.make_track_item(graphic, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(100)), rate).unwrap();
         item.effects = vec![new_text_layer("one", Default::default(), 100.0), new_text_layer("two", Default::default(), 100.0)];
-        assert!(item.effects.iter().all(|e| filmcraft_project::gtemplate::layer_uid(e) == 0));
+        assert!(item.effects.iter().all(|e| hopecut_pro_project::gtemplate::layer_uid(e) == 0));
         p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![item];
         let loaded = decode(&encode(&p, false)).expect("an old project still opens");
         let item = &loaded.project.sequence(seq).unwrap().video_tracks[0].items[0];
-        let uids: Vec<u64> = layer_indices(&item.effects).into_iter().map(|i| filmcraft_project::gtemplate::layer_uid(&item.effects[i])).collect();
+        let uids: Vec<u64> = layer_indices(&item.effects).into_iter().map(|i| hopecut_pro_project::gtemplate::layer_uid(&item.effects[i])).collect();
         assert_eq!(uids.len(), 2);
         assert!(uids.iter().all(|uid| *uid != 0), "opening assigned uids: {uids:?}");
         assert_ne!(uids[0], uids[1], "identical geometry and different text still get distinct identities");
@@ -465,16 +465,16 @@ mod tests {
     /// version (the optional field needs no schema step of its own), and a file without it still opens.
     #[test]
     fn warp_stabilizer_analysis_round_trips_without_a_schema_step() {
-        use filmcraft_project::TrackMethod;
-        use filmcraft_project::effect::{StabilizerAnalysis, pack_steps};
-        use filmcraft_project::{ItemKind, SequenceSettings, TrackKind};
-        use filmcraft_time::{FrameRate, Tick, TimeRange};
+        use hopecut_pro_project::TrackMethod;
+        use hopecut_pro_project::effect::{StabilizerAnalysis, pack_steps};
+        use hopecut_pro_project::{ItemKind, SequenceSettings, TrackKind};
+        use hopecut_pro_time::{FrameRate, Tick, TimeRange};
         let mut p = Project::new("Stabilized");
         let rate = FrameRate::FPS_25;
         let seq = p.new_sequence("Sequence 01", SequenceSettings::default(), 1, 1, None);
-        let graphic = p.add_item("Graphic", filmcraft_project::Label::Rose, ItemKind::Graphic { width: 1920, height: 1080, rate }, None);
+        let graphic = p.add_item("Graphic", hopecut_pro_project::Label::Rose, ItemKind::Graphic { width: 1920, height: 1080, rate }, None);
         let mut item = p.make_track_item(graphic, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(100)), rate).unwrap();
-        let mut fx = filmcraft_project::find_effect("warp_stabilizer").expect("Warp Stabilizer is a built-in effect").instance();
+        let mut fx = hopecut_pro_project::find_effect("warp_stabilizer").expect("Warp Stabilizer is a built-in effect").instance();
         let steps = pack_steps(&[[1.0, -2.0, 0.01, 0.0], [0.5, 0.25, -0.02, 0.001]]);
         let analysis = StabilizerAnalysis {
             clip: 42,
@@ -483,7 +483,7 @@ mod tests {
             height: 270,
             method: TrackMethod::Position,
             detailed: false,
-            identity: filmcraft_project::effect::steps_identity(&steps),
+            identity: hopecut_pro_project::effect::steps_identity(&steps),
             steps,
         };
         fx.analysis = Some(analysis.clone());
@@ -529,7 +529,7 @@ mod tests {
 
     #[test]
     fn damaged_script_ids_are_rejected_and_missing_links_are_unbound_on_load() {
-        use filmcraft_project::{ItemId, ItemKind, Label, ScriptColor, ScriptDocument, ScriptSlate, ScriptSlateId, ScriptTake, ScriptTakeId};
+        use hopecut_pro_project::{ItemId, ItemKind, Label, ScriptColor, ScriptDocument, ScriptSlate, ScriptSlateId, ScriptTake, ScriptTakeId};
         use std::sync::Arc;
         let mut p = Project::new("script validation");
         let doc = ScriptDocument::from_text("one\ntwo").unwrap();
@@ -590,12 +590,12 @@ mod tests {
     #[test]
     fn oversized_embedded_luts_are_dropped_on_load() {
         let mut p = Project::new("LUT limit");
-        p.luts.push(filmcraft_project::ProjectLut {
+        p.luts.push(hopecut_pro_project::ProjectLut {
             id: "huge".into(),
             name: "huge".into(),
             source_path: None,
             format: "cube".into(),
-            text: "#".repeat(filmcraft_project::MAX_LUT_TEXT_BYTES + 1).into(),
+            text: "#".repeat(hopecut_pro_project::MAX_LUT_TEXT_BYTES + 1).into(),
         });
         let loaded = decode(&encode(&p, false)).unwrap();
         assert!(loaded.project.luts.is_empty());
@@ -605,7 +605,7 @@ mod tests {
     /// read, opens all the same.
     #[test]
     fn the_view_is_kept_beside_the_project_and_never_stops_a_file_from_opening() {
-        use filmcraft_project::{ItemId, SequenceSettings, SequenceView};
+        use hopecut_pro_project::{ItemId, SequenceSettings, SequenceView};
         let mut p = Project::new("Tabs");
         let seq = p.new_sequence("Sequence 01", SequenceSettings::default(), 1, 1, None);
         let view = ProjectView {
@@ -613,7 +613,7 @@ mod tests {
             open_sequences: vec![seq],
             active_sequence: Some(seq),
             sequences: [(seq, SequenceView { pps: 80.0, scroll: 1.5, v_scroll: 0.0, a_scroll: 4.0, video_track_h: 60.0, audio_track_h: 56.0 })].into(),
-            playheads: [(seq, filmcraft_time::Tick(3 * filmcraft_time::TICKS_PER_SECOND))].into(),
+            playheads: [(seq, hopecut_pro_time::Tick(3 * hopecut_pro_time::TICKS_PER_SECOND))].into(),
         };
         for pretty in [true, false] {
             let l = decode(&encode_with_view(&p, Some(&view), pretty)).unwrap();
@@ -638,12 +638,12 @@ mod tests {
     /// used to be refused as damaged; it opens, and the points are still "auto".
     #[test]
     fn auto_points_written_as_null_open_again() {
-        use filmcraft_project::{ItemKind, SequenceSettings, TrackKind};
-        use filmcraft_time::{FrameRate, Tick, TimeRange};
+        use hopecut_pro_project::{ItemKind, SequenceSettings, TrackKind};
+        use hopecut_pro_time::{FrameRate, Tick, TimeRange};
         let mut p = Project::new("Imported");
         let layer = p.add_item(
             "Layer",
-            filmcraft_project::Label::Iris,
+            hopecut_pro_project::Label::Iris,
             ItemKind::AdjustmentLayer { width: 3840, height: 2160, rate: FrameRate::FPS_24, duration: FrameRate::FPS_24.tick_of(48) },
             None,
         );
@@ -681,7 +681,7 @@ mod tests {
         v["schema_version"] = Value::from(SCHEMA_VERSION + 1);
         let e = decode(&serde_json::to_vec(&v).unwrap()).unwrap_err();
         assert!(matches!(e, FormatError::TooNew { .. }));
-        assert!(e.to_string().contains("newer version of FilmCraft"), "{e}");
+        assert!(e.to_string().contains("newer version of HopeCUT Pro"), "{e}");
     }
 
     #[test]

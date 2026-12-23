@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The launcher inside the plain Nightly tarball (packaging/linux/nightly-launch.sh), which is the
-# canonical shared template from craft-common-actions: a launch starts `filmcraft-bin` beside the
+# canonical shared template from craft-common-actions: a launch starts `hopecut-pro-bin` beside the
 # script with the Launcher's private profile under the Nightly package identity, a version query
 # reaches the GUI as one plain `--version`, and every other argument is a file argument. The distro
 # tarball's own launcher (packaging/linux/nightly-package-launch.sh) is pinned by
@@ -13,19 +13,19 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/tree"
 
 # An argv recorder stands in for the GUI. It never opens a window.
-cat >"$work/tree/filmcraft-bin" <<'RECORDER'
+cat >"$work/tree/hopecut-pro-bin" <<'RECORDER'
 #!/bin/sh
 printf '<%s>\n' "$@"
 RECORDER
-chmod 755 "$work/tree/filmcraft-bin"
-cp "$HERE/nightly-launch.sh" "$work/tree/filmcraft"
+chmod 755 "$work/tree/hopecut-pro-bin"
+cp "$HERE/nightly-launch.sh" "$work/tree/hopecut-pro"
 
-identity=ai.storyteller.filmcraft.nightly
+identity=com.webyt.hopecutpro.nightly
 profile="${XDG_DATA_HOME:-${HOME:-}/.local/share}/$identity"
 expect() {
   expected="$1"
   shift
-  actual=$("$work/tree/filmcraft" "$@")
+  actual=$("$work/tree/hopecut-pro" "$@")
   [[ "$actual" == "$expected" ]] || {
     printf 'expected:\n%s\nactual:\n%s\n' "$expected" "$actual" >&2
     exit 1
@@ -45,7 +45,7 @@ expect "$(launch -- --version)" -- --version
 # Both version spellings reach the GUI as one plain `--version`.
 expect "$(printf '<%s>\n' --launch-profile nightly-v1 --profile-root "$profile" --version)" --version
 expect "$(printf '<%s>\n' --launch-profile nightly-v1 --profile-root "$profile" --version)" -V
-# The ArtCraft Launcher starts the entry point with its own profile pair and per-install root; the
+# The WebYT Launcher starts the entry point with its own profile pair and per-install root; the
 # template hands that line to the GUI unchanged.
 expect "$(printf '<%s>\n' --launch-profile nightly-v1 --profile-root '/launcher profile' -- a.fcproj)" \
   --launch-profile nightly-v1 --profile-root '/launcher profile' -- a.fcproj
@@ -55,13 +55,13 @@ expect "$(launch --profile-root /launcher/profile --)" --profile-root /launcher/
 # XDG_DATA_HOME decides the root when it is set.
 XDG_DATA_HOME="$work/xdg with space" expect "$(printf '<%s>\n' --launch-profile nightly-v1 --profile-root "$work/xdg with space/$identity" -- b.fcproj)" b.fcproj
 # Nothing but the GUI beside the script is started, and no data folder means no launch.
-mv "$work/tree/filmcraft-bin" "$work/moved"
-if "$work/tree/filmcraft" a.fcproj >/dev/null 2>&1; then
+mv "$work/tree/hopecut-pro-bin" "$work/moved"
+if "$work/tree/hopecut-pro" a.fcproj >/dev/null 2>&1; then
   echo "FAIL: the launcher started without its GUI beside it" >&2
   exit 1
 fi
-mv "$work/moved" "$work/tree/filmcraft-bin"
-if env -u XDG_DATA_HOME -u HOME "$work/tree/filmcraft" a.fcproj >/dev/null 2>&1; then
+mv "$work/moved" "$work/tree/hopecut-pro-bin"
+if env -u XDG_DATA_HOME -u HOME "$work/tree/hopecut-pro" a.fcproj >/dev/null 2>&1; then
   echo "FAIL: the launcher started without a data folder" >&2
   exit 1
 fi

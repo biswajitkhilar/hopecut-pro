@@ -4,11 +4,11 @@
 
 use std::sync::LazyLock;
 
-use craft::behavior::IconId;
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{AboutColumn, AboutDialog, AboutImage, AboutInfo, AboutLayout, AboutLink, Contributor, Credits, ModelCredit};
+use webyt::behavior::IconId;
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{AboutColumn, AboutDialog, AboutImage, AboutInfo, AboutLayout, AboutLink, Contributor, Credits, ModelCredit};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::links;
 
 /// A contributor row of the generated table: commit stats and, only when that person chose them
@@ -72,7 +72,7 @@ static NO_CREDITS: LazyLock<Credits> = LazyLock::new(Credits::default);
 
 /// Draws the dialog while it is open; true while it stays open (OK, Enter, Escape and the close
 /// box close it).
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) -> bool {
+pub(crate) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) -> bool {
     let info = info();
     let credits = if app.holds.credits_empty { &*NO_CREDITS } else { credits() };
     let mut open = true;
@@ -87,14 +87,14 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) -> bool {
     open && out.closed.is_none()
 }
 
-/// The HopeCut Pro wordmark, dark text on a light interface and white on a dark one: the one
+/// The HopeCUT Pro wordmark, dark text on a light interface and white on a dark one: the one
 /// source of it, for the About dialog and the Home screen.
 pub(crate) fn wordmark() -> AboutImage {
-    AboutImage::svg("HopeCut Pro", include_bytes!("../../../../docs/brand/hopecut-pro-logo.svg"))
+    AboutImage::svg("HopeCUT Pro", include_bytes!("../../../../docs/brand/hopecut-pro-logo.svg"))
         .dark(include_bytes!("../../../../docs/brand/hopecut-pro-logo-white.svg"))
 }
 
-/// The name, version and links the dialog shows: the HopeCut Pro wordmark, then the project
+/// The name, version and links the dialog shows: the HopeCUT Pro wordmark, then the project
 /// links, then the licence line. The HopeCUT panel only shows WebYT-owned project links.
 pub(crate) fn info() -> AboutInfo {
     let code = || IconId::new("code");

@@ -1,11 +1,11 @@
-use craft::automation::ControlRequest;
-use craft::automation::control::ControlResponse;
-use craft::automation::screenshot::DocumentId;
-use craft::ui::runtime::motion;
-use craft::ui::runtime::windows::WindowHost;
+use webyt::automation::ControlRequest;
+use webyt::automation::control::ControlResponse;
+use webyt::automation::screenshot::DocumentId;
+use webyt::ui::runtime::motion;
+use webyt::ui::runtime::windows::WindowHost;
 use serde_json::{Value, json};
 
-use super::FilmcraftApp;
+use super::HopeCutApp;
 use crate::control;
 
 /// The reason every waiting reply gets when the app quits.
@@ -14,7 +14,7 @@ const QUITTING: &str = "the app is quitting";
 #[cfg(not(target_arch = "wasm32"))]
 const AGENTS_STOPPED: &str = "the agent connection closed: the WebYT Launcher's switch or Settings › AI Integrations changed";
 
-impl FilmcraftApp {
+impl HopeCutApp {
     // ---------------------------------------------------------------- control channel
 
     /// Make the UI pass run for a control request without stealing the user's keyboard focus: an
@@ -53,7 +53,7 @@ impl FilmcraftApp {
                 self.control = None;
             }
             if let Some(requests) = update.requests {
-                self.control = Some(craft::automation::ControlChannel::new(requests));
+                self.control = Some(webyt::automation::ControlChannel::new(requests));
             }
         }
         // A running `ui.drag` advances one step at a time, obeying the pointer hold's
@@ -94,7 +94,7 @@ impl FilmcraftApp {
             // a pass that drew the new layout, rather than read the access tree drawn before it.
             let changes_layout = matches!(req.method.as_str(), "ui.set" | "ui.panel.show" | "ui.panel.close");
             let reply = control::handle(self, ctx, &req);
-            channel.settle(req, reply, Some(self.control_document()), craft::automation::screenshot::settle_ms(ctx.global_style().animation_time));
+            channel.settle(req, reply, Some(self.control_document()), webyt::automation::screenshot::settle_ms(ctx.global_style().animation_time));
             if changes_layout {
                 host.paint_while_hidden();
                 ctx.request_repaint();
@@ -128,7 +128,7 @@ impl FilmcraftApp {
         if self.control_drag.is_none() {
             if self.control_drag_withdrawn {
                 self.control_drag_withdrawn = false;
-                channel.input_cancelled(craft::automation::synthetic::TARGET_CHANGED);
+                channel.input_cancelled(webyt::automation::synthetic::TARGET_CHANGED);
             } else {
                 channel.poll_input(&host);
             }
@@ -250,15 +250,15 @@ fn write_png(_path: &str, _bytes: &[u8]) -> Result<(), String> {
 mod tests {
     use serde_json::json;
 
-    use crate::FilmcraftApp;
+    use crate::HopeCutApp;
 
     /// A screenshot's document changes with the active sequence and with an edit, so the framework fails a capture
     /// admitted before either; passes that change neither keep it.
     #[test]
     fn the_screenshot_document_follows_the_sequence_and_the_revision() {
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         session.execute("file.openDemoProject", json!({})).unwrap();
-        let mut app = FilmcraftApp::new(session, &egui::Context::default());
+        let mut app = HopeCutApp::new(session, &egui::Context::default());
         let first = app.control_document();
         assert!(first.same_document(app.control_document()), "nothing changed");
         let a = app.session.state.active_sequence.unwrap();

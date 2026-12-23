@@ -1,23 +1,23 @@
 #!/bin/sh
-# FilmCraft AppImage entry point (packaging/linux/AppRun; installed by package.sh).
+# HopeCUT Pro AppImage entry point (packaging/linux/AppRun; installed by package.sh).
 #
 # On Wayland the compositor resolves a window's dock icon by taking the window's app_id
-# (ai.storyteller.filmcraft) and looking up an installed .desktop file. An AppImage installs
+# (com.hopecut.pro) and looking up an installed .desktop file. An AppImage installs
 # nothing, so every AppImage run would otherwise show the generic "Wayland" icon. Best-effort
 # desktop integration: on first run (and whenever the AppImage's path changes) install the
 # .desktop entry and the hicolor icons into $XDG_DATA_HOME, then launch. Every failure here must
-# leave the launch untouched. Opt out with FILMCRAFT_NO_DESKTOP_INTEGRATION=1.
+# leave the launch untouched. Opt out with HOPECUT_PRO_NO_DESKTOP_INTEGRATION=1.
 
 set -u
 
 APPDIR="$(dirname "$(readlink -f "$0")")"
-DESK_ID=ai.storyteller.filmcraft
+DESK_ID=com.hopecut.pro
 # package.sh rewrites this line (and DESK_ID) for a Nightly AppImage, which starts the app with the
 # Launcher's private profile exactly as the deb, rpm, Arch, Flatpak and tarball launchers do.
 CHANNEL=stable
 
 integrate() {
-  case "${FILMCRAFT_NO_DESKTOP_INTEGRATION:-}" in
+  case "${HOPECUT_PRO_NO_DESKTOP_INTEGRATION:-}" in
     1 | true | yes) return 0 ;;
   esac
   # The AppImage runtime exports $APPIMAGE; without it (an extracted AppDir) there
@@ -75,7 +75,7 @@ integrate
 # The Launcher's own protocol, a bare version query and the usage screen pass through untouched:
 # the first already names its profile, the others must answer without one.
 case "${1-}" in
-  --launch-profile | --profile-root | --version | -V | --help | -h) exec "$APPDIR/usr/bin/filmcraft" "$@" ;;
+  --launch-profile | --profile-root | --version | -V | --help | -h) exec "$APPDIR/usr/bin/hopecut-pro" "$@" ;;
 esac
 if [ "$CHANNEL" = nightly-v1 ]; then
   # A caller-written `--` already separates the files from the options: drop it, so the launcher's
@@ -88,7 +88,7 @@ if [ "$CHANNEL" = nightly-v1 ]; then
   case "$data" in
     /*) if [ -n "${XDG_DATA_HOME:-}${HOME:-}" ] && mkdir -p -- "$data" 2>/dev/null && real="$(CDPATH='' cd -P -- "$data" 2>/dev/null && pwd -P)"; then data="$real"; fi ;;
   esac
-  profile="$data/filmcraft-nightly/profile"
-  exec "$APPDIR/usr/bin/filmcraft" --launch-profile nightly-v1 --profile-root "$profile" -- "$@"
+  profile="$data/hopecut-pro-nightly/profile"
+  exec "$APPDIR/usr/bin/hopecut-pro" --launch-profile nightly-v1 --profile-root "$profile" -- "$@"
 fi
-exec "$APPDIR/usr/bin/filmcraft" "$@"
+exec "$APPDIR/usr/bin/hopecut-pro" "$@"

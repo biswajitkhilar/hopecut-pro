@@ -2,10 +2,10 @@
 
 use std::path::PathBuf;
 
-use craft::ui::runtime::drag::DragPreview;
-use filmcraft_project::{BinId, ItemId};
+use webyt::ui::runtime::drag::DragPreview;
+use hopecut_pro_project::{BinId, ItemId};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::source_drag::SourceDrag;
 
 /// Prefix of an effect payload that names a Color Grading preset rather than an effect id.
@@ -34,7 +34,7 @@ pub(crate) enum DragPayload {
 
 impl DragPayload {
     /// The ghost text beside the pointer, as a badge.
-    pub(crate) fn preview(&self, app: &FilmcraftApp) -> DragPreview {
+    pub(crate) fn preview(&self, app: &HopeCutApp) -> DragPreview {
         let text = match self {
             DragPayload::Item(items) => match items.as_slice() {
                 [one] => app.session.project.item(*one).map(|item| item.name.clone()).unwrap_or_default(),
@@ -60,14 +60,14 @@ impl DragPayload {
                 let secs = format!("{:.2}", source.range.duration.seconds());
                 tlf!("{name} · {mode} · {secs} s", name, mode, secs).to_string()
             }
-            DragPayload::Template(id) => filmcraft_engine::graphic_templates::library(&app.session)
+            DragPayload::Template(id) => hopecut_pro_engine::graphic_templates::library(&app.session)
                 .into_iter()
                 .find(|entry| entry.template.id == *id)
                 .map_or_else(|| id.clone(), |entry| entry.template.name),
             DragPayload::Effect(effect) => match (effect.strip_prefix(PRESET_PREFIX), effect.strip_prefix(LUMETRI_PRESET_PREFIX)) {
                 (Some(name), _) => name.to_string(),
                 (_, Some(name)) => crate::i18n::I18N.t(crate::i18n::lang(), name).to_string(),
-                _ => filmcraft_project::find_effect(effect).map(|def| def.name.to_string()).unwrap_or_default(),
+                _ => hopecut_pro_project::find_effect(effect).map(|def| def.name.to_string()).unwrap_or_default(),
             },
             DragPayload::Files(paths) => {
                 let n = paths.len();

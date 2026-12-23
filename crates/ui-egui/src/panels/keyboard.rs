@@ -1,7 +1,7 @@
 //! Keyboard-only UI commands from Premiere's default keyboard (M3.12): frame maximize / full
 //! screen, panel cycling, monitor zoom, track heights, Project panel and Text panel keyboard
 //! navigation, play-to-Out variants. The project-changing keyboard commands are engine commands
-//! (`filmcraft_engine::keyboard`); these only change what the UI shows.
+//! (`hopecut_pro_engine::keyboard`); these only change what the UI shows.
 //!
 //! | Id | Premiere command | Default key (scope) |
 //! |---|---|---|
@@ -26,17 +26,17 @@
 //! | `help.filmcraftHelp` | Help (Premiere Help…) | F1 |
 //! | `app.quit` | Quit | Cmd+Q |
 
-use filmcraft_project::marked_end;
+use hopecut_pro_project::marked_end;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 use crate::menus::UiCommand;
-use craft::behavior::doc_key::DocKey;
-use craft::text::ui::editor::TextSelection;
-use craft::ui::docking::DockTargets;
-use craft::ui::runtime::focus::{FocusTarget, request as request_focus};
+use webyt::behavior::doc_key::DocKey;
+use webyt::text::ui::editor::TextSelection;
+use webyt::ui::docking::DockTargets;
+use webyt::ui::runtime::focus::{FocusTarget, request as request_focus};
 
 /// Keyboard-only view state.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -56,7 +56,7 @@ macro_rules! uic {
 }
 
 /// Frontend commands added for keyboard parity. Panel-scoped keys are in the shortcut tables
-/// (`FILMCRAFT_PANEL`), so they have no application-wide default here.
+/// (`HOPECUT_PRO_PANEL`), so they have no application-wide default here.
 pub const COMMANDS: &[UiCommand] = &[
     uic!("window.maximizeFrame", "Maximize or Restore Active Frame", [], Some("Shift+`")),
     uic!("window.maximizeFrameUnderCursor", "Maximize or Restore Frame Under Cursor", [], Some("`")),
@@ -150,7 +150,7 @@ pub(crate) const MIN_TRACK_H: f32 = 24.0;
 pub(crate) const MAX_TRACK_H: f32 = 240.0;
 
 /// Run a keyboard UI command; None when `id` is not one of them.
-pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+pub fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
     if !COMMANDS.iter().any(|c| c.id == id) {
         return None;
     }
@@ -263,7 +263,7 @@ fn fullscreen_pending_key(panel: PanelKind) -> egui::Id {
 /// Monitor, then float the panel into its own window and full screen it there. A command with
 /// `display` set (the chooser, or automation) skips the question; `enabled: false` leaves full
 /// screen.
-fn toggle_monitor_fullscreen(app: &mut FilmcraftApp, ctx: &egui::Context, params: &Value) -> Result<Value, String> {
+fn toggle_monitor_fullscreen(app: &mut HopeCutApp, ctx: &egui::Context, params: &Value) -> Result<Value, String> {
     let which = crate::panels::monitor_view::which_of(app, params);
     if params.get("enabled").and_then(Value::as_bool) == Some(false) {
         return leave_monitor_fullscreen(app, ctx, which);
@@ -340,10 +340,10 @@ fn system_displays() -> Result<Vec<crate::state::MonitorChoice>, String> {
 }
 
 /// Float the monitor and full screen its window on `display`'s index.
-fn show_monitor_fullscreen(app: &mut FilmcraftApp, ctx: &egui::Context, which: crate::panels::monitor::Which, display: usize) -> Result<Value, String> {
+fn show_monitor_fullscreen(app: &mut HopeCutApp, ctx: &egui::Context, which: crate::panels::monitor::Which, display: usize) -> Result<Value, String> {
     use crate::dock::LayoutExt as _;
-    use craft_behavior::DockSide;
-    use craft_behavior::dock::{Action, DockPlacement};
+    use webyt_behavior::DockSide;
+    use webyt_behavior::dock::{Action, DockPlacement};
     let panel = if which == crate::panels::monitor::Which::Program { PanelKind::Program } else { PanelKind::Source };
     // A closed monitor comes back first: Full Screen on Monitor must always have a panel to float,
     // not fail with "could not be floated" because the user closed it earlier.
@@ -370,7 +370,7 @@ fn show_monitor_fullscreen(app: &mut FilmcraftApp, ctx: &egui::Context, which: c
     }
     // A monitor floating in a window with other panels would put the whole window full screen: take
     // it out into a window of its own first.
-    let alone = |app: &FilmcraftApp| app.ui.dock.floating.iter().any(|window| window.contains(&panel) && window.panels().count() == 1);
+    let alone = |app: &HopeCutApp| app.ui.dock.floating.iter().any(|window| window.contains(&panel) && window.panels().count() == 1);
     if !alone(app)
         && let Some(rect) = app.ui.dock.floating.iter().find(|window| window.contains(&panel)).map(|window| window.rect)
     {
@@ -398,7 +398,7 @@ pub(crate) enum ChooseError {
 /// out of date (a display unplugged or rearranged while the chooser was open), so the pick is found
 /// again by what it is (name, place and size) and the full screen goes to its current index.
 pub(crate) fn choose_monitor_fullscreen(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ctx: &egui::Context,
     source: bool,
     choice: &crate::state::MonitorChoice,
@@ -413,7 +413,7 @@ pub(crate) fn choose_monitor_fullscreen(
 }
 
 /// Take a monitor out of full screen, leaving its window where it is.
-fn leave_monitor_fullscreen(app: &mut FilmcraftApp, ctx: &egui::Context, which: crate::panels::monitor::Which) -> Result<Value, String> {
+fn leave_monitor_fullscreen(app: &mut HopeCutApp, ctx: &egui::Context, which: crate::panels::monitor::Which) -> Result<Value, String> {
     let panel = if which == crate::panels::monitor::Which::Program { PanelKind::Program } else { PanelKind::Source };
     if !app.ui.dock.floating.iter().any(|window| window.contains(&panel)) {
         return Ok(json!({"monitor": crate::panels::monitor_view::prefix(which), "fullScreen": false, "floating": false}));
@@ -431,9 +431,9 @@ fn leave_monitor_fullscreen(app: &mut FilmcraftApp, ctx: &egui::Context, which: 
 /// one docked elsewhere moves to its startup frame, with the workspace's own split size (in some
 /// workspaces the preview is not merely right of the Source but sits left of the Lumetri Color
 /// column, or shares a nested split with it).
-pub(crate) fn restore_program_monitor(app: &mut FilmcraftApp, ctx: &egui::Context) -> Result<Value, String> {
-    use craft_behavior::DockSide;
-    use craft_behavior::dock::{Action, DockPlacement, SplitSize};
+pub(crate) fn restore_program_monitor(app: &mut HopeCutApp, ctx: &egui::Context) -> Result<Value, String> {
+    use webyt_behavior::DockSide;
+    use webyt_behavior::dock::{Action, DockPlacement, SplitSize};
     let panel = PanelKind::Program;
     if app.ui.dock.floating.iter().any(|window| window.contains(&panel)) {
         if let Some(viewport) = panel_viewport(app, panel) {
@@ -493,7 +493,7 @@ pub(crate) fn restore_program_monitor(app: &mut FilmcraftApp, ctx: &egui::Contex
             app.show_panel(anchor);
         }
     }
-    let place = |app: &mut FilmcraftApp, anchor: PanelKind| -> Result<(), String> {
+    let place = |app: &mut HopeCutApp, anchor: PanelKind| -> Result<(), String> {
         if app.ui.dock.contains(&panel) {
             match app.apply_dock(Action::move_beside(panel, anchor, placement.clone())) {
                 Ok(()) => Ok(()),
@@ -533,10 +533,10 @@ pub(crate) fn restore_program_monitor(app: &mut FilmcraftApp, ctx: &egui::Contex
 
 /// The Program Monitor's slot in a startup layout: the panel to dock beside (a shown tab of the
 /// group on the other side), the side the preview takes, and the split's size.
-fn startup_program_slot(layout: &crate::dock::Layout) -> Option<(PanelKind, craft_behavior::DockSide, craft_behavior::dock::SplitSize)> {
-    use craft_behavior::Axis;
-    use craft_behavior::DockSide;
-    use craft_behavior::dock::{Node, SplitSize};
+fn startup_program_slot(layout: &crate::dock::Layout) -> Option<(PanelKind, webyt_behavior::DockSide, webyt_behavior::dock::SplitSize)> {
+    use webyt_behavior::Axis;
+    use webyt_behavior::DockSide;
+    use webyt_behavior::dock::{Node, SplitSize};
     fn shown(node: &Node<PanelKind>) -> Option<PanelKind> {
         match node {
             Node::Tabs { panels, active, .. } => panels.get(*active).or_else(|| panels.first()).copied(),
@@ -566,7 +566,7 @@ fn startup_program_slot(layout: &crate::dock::Layout) -> Option<(PanelKind, craf
 /// group to dock beside, the tab it comes before (none when it is the last), and the group's
 /// shown tab.
 fn startup_program_tab(layout: &crate::dock::Layout) -> Option<(Vec<PanelKind>, Option<PanelKind>, PanelKind)> {
-    use craft_behavior::dock::Node;
+    use webyt_behavior::dock::Node;
     fn walk(node: &Node<PanelKind>) -> Option<(Vec<PanelKind>, Option<PanelKind>, PanelKind)> {
         match node {
             Node::Tabs { panels, active, .. } if panels.len() > 1 => {
@@ -585,8 +585,8 @@ fn startup_program_tab(layout: &crate::dock::Layout) -> Option<(Vec<PanelKind>, 
     walk(layout.root.as_ref()?)
 }
 
-fn is_program_group(node: &craft_behavior::dock::Node<PanelKind>) -> bool {
-    matches!(node, craft_behavior::dock::Node::Tabs { panels, .. } if panels.contains(&PanelKind::Program))
+fn is_program_group(node: &webyt_behavior::dock::Node<PanelKind>) -> bool {
+    matches!(node, webyt_behavior::dock::Node::Tabs { panels, .. } if panels.contains(&PanelKind::Program))
 }
 
 /// Is the preview a direct child of the startup layout's root split? Then its sibling is a whole
@@ -594,14 +594,14 @@ fn is_program_group(node: &craft_behavior::dock::Node<PanelKind>) -> bool {
 fn program_splits_the_root(layout: &crate::dock::Layout) -> bool {
     matches!(
         layout.root.as_ref(),
-        Some(craft_behavior::dock::Node::Split { first, second, .. })
+        Some(webyt_behavior::dock::Node::Split { first, second, .. })
             if is_program_group(first) || is_program_group(second)
     )
 }
 
 /// The path from the root to the split whose child is the Program Monitor's group, if any.
-fn program_split_path(root: Option<&craft_behavior::dock::Node<PanelKind>>) -> Option<Vec<bool>> {
-    use craft_behavior::dock::Node;
+fn program_split_path(root: Option<&webyt_behavior::dock::Node<PanelKind>>) -> Option<Vec<bool>> {
+    use webyt_behavior::dock::Node;
     fn walk(node: &Node<PanelKind>, path: &mut Vec<bool>) -> Option<Vec<bool>> {
         let Node::Split { first, second, .. } = node else { return None };
         if is_program_group(first) || is_program_group(second) {
@@ -639,19 +639,19 @@ struct PendingFullscreen {
 }
 
 /// The native window the dock area showed `panel`'s floating window in last pass.
-fn panel_viewport(app: &FilmcraftApp, panel: PanelKind) -> Option<egui::ViewportId> {
+fn panel_viewport(app: &HopeCutApp, panel: PanelKind) -> Option<egui::ViewportId> {
     app.dock_windows.iter().find(|(p, _)| *p == panel).map(|(_, viewport)| *viewport)
 }
 
 /// Re-send a pending monitor fullscreen request for a few frames until its native window exists
 /// and reports the requested state (or the platform refuses it).
-pub fn apply_pending_monitor_fullscreen(app: &FilmcraftApp, ctx: &egui::Context) {
+pub fn apply_pending_monitor_fullscreen(app: &HopeCutApp, ctx: &egui::Context) {
     for panel in [PanelKind::Program, PanelKind::Source] {
         apply_pending_monitor_fullscreen_for(app, ctx, panel);
     }
 }
 
-fn apply_pending_monitor_fullscreen_for(app: &FilmcraftApp, ctx: &egui::Context, panel: PanelKind) {
+fn apply_pending_monitor_fullscreen_for(app: &HopeCutApp, ctx: &egui::Context, panel: PanelKind) {
     let key = fullscreen_pending_key(panel);
     let Some(mut pending) = ctx.data(|d| d.get_temp::<PendingFullscreen>(key)) else { return };
     let floating = app.ui.dock.floating.iter().any(|window| window.contains(&pending.panel));
@@ -691,12 +691,12 @@ fn apply_pending_monitor_fullscreen_for(app: &FilmcraftApp, ctx: &egui::Context,
 /// Maximize `p`, or restore the layout when a panel is maximized (also the panel menu's Maximize /
 /// Restore Frame). Only a docked panel maximizes; a maximized panel that has since been closed or
 /// floated counts as restored.
-pub(crate) fn toggle_maximize(app: &mut FilmcraftApp, p: PanelKind) -> Value {
+pub(crate) fn toggle_maximize(app: &mut HopeCutApp, p: PanelKind) -> Value {
     use crate::dock::LayoutExt as _;
     let current = app.ui.keys.maximized.filter(|q| app.ui.dock.is_docked(*q));
     app.ui.keys.maximized = if current.is_some() || !app.ui.dock.is_docked(p) { None } else { Some(p) };
     if let Some(p) = app.ui.keys.maximized {
-        let _ = app.apply_dock(craft::behavior::dock::Action::activate(p));
+        let _ = app.apply_dock(webyt::behavior::dock::Action::activate(p));
         app.ui.focused = p;
     }
     json!({"maximized": app.ui.keys.maximized.map(|p| p.context_name())})
@@ -704,7 +704,7 @@ pub(crate) fn toggle_maximize(app: &mut FilmcraftApp, p: PanelKind) -> Value {
 
 /// The visible panel under the pointer, from the dock's own hit query: the window holding the pointer answers with
 /// the panel of the group on its top layer there.
-fn panel_under_pointer(app: &FilmcraftApp, ctx: &egui::Context) -> Option<PanelKind> {
+fn panel_under_pointer(app: &HopeCutApp, ctx: &egui::Context) -> Option<PanelKind> {
     let dock = app.dock_id?;
     let viewports = std::iter::once(egui::ViewportId::ROOT).chain(app.dock_windows.iter().map(|(_, viewport)| *viewport));
     let at = viewports.into_iter().find_map(|viewport| ctx.input_for(viewport, |i| i.pointer.latest_pos()))?;
@@ -713,14 +713,14 @@ fn panel_under_pointer(app: &FilmcraftApp, ctx: &egui::Context) -> Option<PanelK
 
 /// Visible panels in layout order (the active tab of each frame), without the narrow Tools and
 /// Audio Meters strips, which panel cycling skips.
-fn visible_panels(app: &FilmcraftApp) -> Vec<PanelKind> {
+fn visible_panels(app: &HopeCutApp) -> Vec<PanelKind> {
     use crate::dock::LayoutExt as _;
     let mut v = app.ui.dock.visible_panels();
     v.retain(|p| !matches!(p, PanelKind::Tools | PanelKind::AudioMeters));
     v
 }
 
-fn cycle_panel(app: &mut FilmcraftApp, next: bool) -> Value {
+fn cycle_panel(app: &mut HopeCutApp, next: bool) -> Value {
     let v = visible_panels(app);
     if v.is_empty() {
         return Value::Null;
@@ -735,16 +735,16 @@ fn cycle_panel(app: &mut FilmcraftApp, next: bool) -> Value {
 /// `Props::doc_key`, and Select Find Box focuses the field by it. The Export mode's preset search has its own key.
 pub(crate) fn find_key(panel: PanelKind) -> Option<DocKey> {
     match panel {
-        PanelKind::Project => Some(DocKey::new("filmcraft.find-project")),
-        PanelKind::Effects => Some(DocKey::new("filmcraft.find-effects")),
-        PanelKind::Text => Some(DocKey::new("filmcraft.find-text")),
+        PanelKind::Project => Some(DocKey::new("hopecut-pro.find-project")),
+        PanelKind::Effects => Some(DocKey::new("hopecut-pro.find-effects")),
+        PanelKind::Text => Some(DocKey::new("hopecut-pro.find-text")),
         _ => None,
     }
 }
 
 /// The document key of the Export mode's preset search field.
 pub(crate) fn export_presets_find_key() -> DocKey {
-    DocKey::new("filmcraft.find-export-presets")
+    DocKey::new("hopecut-pro.find-export-presets")
 }
 
 /// Moves key focus to the search field of `panel`, or of the Export presets in Export mode; the reply says whether
@@ -757,32 +757,32 @@ fn focus_find_box(ctx: &egui::Context, mode: crate::state::Mode, panel: PanelKin
 
 /// Scrolls the timeline by one screen of its time area, forward or back. With no timeline row shown there is no
 /// screen to page by: nothing changes and the result says so.
-fn screen_page(app: &mut FilmcraftApp, forward: bool) -> Result<Value, String> {
+fn screen_page(app: &mut HopeCutApp, forward: bool) -> Result<Value, String> {
     let Some(row) = app.tl.rows.first() else { return Err("the timeline is not shown".into()) };
     let width = f64::from(row.rect.right() - row.lane_left);
     let tv = &mut app.ui.timeline;
-    let page = craft::timeline::Tick::from_seconds_f64(width / tv.time.points_per_second.max(1e-6));
-    tv.time.start = if forward { tv.time.start.saturating_add(page) } else { tv.time.start.saturating_sub(page).max(craft::timeline::Tick::ZERO) };
+    let page = webyt::timeline::Tick::from_seconds_f64(width / tv.time.points_per_second.max(1e-6));
+    tv.time.start = if forward { tv.time.start.saturating_add(page) } else { tv.time.start.saturating_sub(page).max(webyt::timeline::Tick::ZERO) };
     Ok(json!({"scroll": tv.time.start.seconds()}))
 }
 
 // ------------------------------------------------------------------ playback and timeline
 
-fn play_range(app: &mut FilmcraftApp, preroll: bool) -> Result<Value, String> {
+fn play_range(app: &mut HopeCutApp, preroll: bool) -> Result<Value, String> {
     let seq = app.session.active_sequence().ok_or("no sequence is open")?;
     let fd = seq.settings.frame_rate.frame_duration();
     let end = marked_end(seq.mark_out, seq.settings.frame_rate).unwrap_or(seq.duration());
     let start = if preroll {
-        let i = seq.mark_in.unwrap_or(filmcraft_time::Tick::ZERO);
-        let pre = filmcraft_time::Tick::from_seconds_f64(app.session.prefs.playback.preroll_seconds);
-        (i - pre).max(filmcraft_time::Tick::ZERO)
+        let i = seq.mark_in.unwrap_or(hopecut_pro_time::Tick::ZERO);
+        let pre = hopecut_pro_time::Tick::from_seconds_f64(app.session.prefs.playback.preroll_seconds);
+        (i - pre).max(hopecut_pro_time::Tick::ZERO)
     } else {
         app.session.playhead()
     };
-    let stop = if preroll { end + filmcraft_time::Tick::from_seconds_f64(app.session.prefs.playback.postroll_seconds) } else { end };
+    let stop = if preroll { end + hopecut_pro_time::Tick::from_seconds_f64(app.session.prefs.playback.postroll_seconds) } else { end };
     // Plain marked playback includes Out but stops after its frame. Extended
     // preroll/postroll playback retains its existing boundary behavior.
-    let rest_at = if preroll { None } else { Some(seq.mark_out.unwrap_or((end - fd).max(filmcraft_time::Tick::ZERO))) };
+    let rest_at = if preroll { None } else { Some(seq.mark_out.unwrap_or((end - fd).max(hopecut_pro_time::Tick::ZERO))) };
     app.session.set_playhead(start);
     app.play(1.0);
     app.playback.stop_at = Some(stop);
@@ -790,7 +790,7 @@ fn play_range(app: &mut FilmcraftApp, preroll: bool) -> Result<Value, String> {
     Ok(json!({"from": start.0, "to": stop.0}))
 }
 
-fn all_heights(app: &mut FilmcraftApp, expand: bool) -> Value {
+fn all_heights(app: &mut HopeCutApp, expand: bool) -> Value {
     let tv = &mut app.ui.timeline;
     let target = if expand { 120.0 } else { MIN_TRACK_H };
     let at_target = tv.video_track_h == target && tv.audio_track_h == target;
@@ -810,7 +810,7 @@ fn all_heights(app: &mut FilmcraftApp, expand: bool) -> Value {
     json!({"videoTrackHeight": tv.video_track_h, "audioTrackHeight": tv.audio_track_h})
 }
 
-fn begin_text_editing(app: &mut FilmcraftApp) -> Result<Value, String> {
+fn begin_text_editing(app: &mut HopeCutApp) -> Result<Value, String> {
     let list = app.session.execute("graphics.list", json!({})).map_err(|e| e.to_string())?;
     let layers = list["layers"].as_array().cloned().unwrap_or_default();
     let is_text = |l: &Value| l["kind"] == json!("text");
@@ -833,7 +833,7 @@ fn begin_text_editing(app: &mut FilmcraftApp) -> Result<Value, String> {
 
 // ------------------------------------------------------------------ Text panel (transcript)
 
-fn text_panel(app: &mut FilmcraftApp, op: &str) -> Result<Value, String> {
+fn text_panel(app: &mut HopeCutApp, op: &str) -> Result<Value, String> {
     if op == "showProgramTranscript" {
         app.show_panel(PanelKind::Text);
         app.ui.text_tab = "Transcript".into();
@@ -898,22 +898,22 @@ mod transcript_selection_tests {
 
     #[test]
     fn prev_word_after_the_transcript_shrank_under_the_selection_does_not_panic() {
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         session.execute("file.openDemoProject", json!({})).unwrap();
         let a = session.active_sequence().unwrap().audio_tracks[0].items[0].clone();
-        let tk = |s: f64| a.source_in.0 + (s * filmcraft_time::TICKS_PER_SECOND as f64) as i64;
+        let tk = |s: f64| a.source_in.0 + (s * hopecut_pro_time::TICKS_PER_SECOND as f64) as i64;
         let words: Vec<Value> = ["one", "two", "three", "four"]
             .iter()
             .enumerate()
             .map(|(i, w)| json!({"text": w, "start": tk(0.5 + i as f64 * 0.5), "end": tk(0.9 + i as f64 * 0.5)}))
             .collect();
         session.execute("transcript.set", json!({"item": a.item.0, "transcript": {"language": "en", "words": words}})).unwrap();
-        let mut app = crate::FilmcraftApp::new(session, &egui::Context::default());
+        let mut app = crate::HopeCutApp::new(session, &egui::Context::default());
         app.ui.text_tab = "Transcript".into();
         app.ui.transcript_sel = Some((3, 3));
         // the transcript shrinks behind the panel's back, as with `transcript.extract` over the control channel
         app.session.execute("transcript.extract", json!({"from": 0, "to": 1})).unwrap();
-        assert_eq!(filmcraft_engine::transcript::sequence_words(&app.session).len(), 2);
+        assert_eq!(hopecut_pro_engine::transcript::sequence_words(&app.session).len(), 2);
         let r = super::text_panel(&mut app, "prevWord").unwrap();
         let (sa, sb) = app.ui.transcript_sel.unwrap();
         assert!(sa < 2 && sb < 2, "selection {sa}..{sb} outside the 2-word transcript");

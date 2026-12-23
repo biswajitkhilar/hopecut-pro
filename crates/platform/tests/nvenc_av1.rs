@@ -1,28 +1,28 @@
 //! AV1 NVENC Main 10 regression: bit depth, colour signaling, references and keyframes.
 #![cfg(target_os = "windows")]
-use filmcraft_platform::nvenc::{Config, Nvenc, Profile, Signal};
+use hopecut_pro_platform::nvenc::{Config, Nvenc, Profile, Signal};
 
 #[test]
 fn av1_export_round_trips_mp4_sdr_pq_and_hlg() {
-    use filmcraft_export::{ExportSettings, Format, Multiplexer, Progress, export};
-    use filmcraft_media::generators::GeneratorSource;
-    use filmcraft_media::{DemoScene, FrameRequest, Generator, MediaSource};
-    use filmcraft_project::{ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
-    use filmcraft_time::{FrameRate, Tick, TimeRange};
+    use hopecut_pro_export::{ExportSettings, Format, Multiplexer, Progress, export};
+    use hopecut_pro_media::generators::GeneratorSource;
+    use hopecut_pro_media::{DemoScene, FrameRequest, Generator, MediaSource};
+    use hopecut_pro_project::{ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
+    use hopecut_pro_time::{FrameRate, Tick, TimeRange};
     use std::sync::Arc;
 
-    filmcraft_platform::register();
-    if !filmcraft_platform::nvenc::av1_available() {
+    hopecut_pro_platform::register();
+    if !hopecut_pro_platform::nvenc::av1_available() {
         eprintln!("SKIPPED: no NVENC AV1 encoder");
         return;
     }
-    let ffmpeg = filmcraft_testkit::require_ffmpeg!();
-    let ffprobe = filmcraft_testkit::require_ffprobe!();
+    let ffmpeg = hopecut_pro_testkit::require_ffmpeg!();
+    let ffprobe = hopecut_pro_testkit::require_ffprobe!();
     let rate = FrameRate::FPS_24;
     for (working, transfer, pixel_format) in [
-        (filmcraft_color::WorkingSpace::Rec709, "bt709", "yuv420p"),
-        (filmcraft_color::WorkingSpace::Rec2100Pq, "smpte2084", "yuv420p10le"),
-        (filmcraft_color::WorkingSpace::Rec2100Hlg, "arib-std-b67", "yuv420p10le"),
+        (hopecut_pro_color::WorkingSpace::Rec709, "bt709", "yuv420p"),
+        (hopecut_pro_color::WorkingSpace::Rec2100Pq, "smpte2084", "yuv420p10le"),
+        (hopecut_pro_color::WorkingSpace::Rec2100Hlg, "arib-std-b67", "yuv420p10le"),
     ] {
         let mut p = Project::new("AV1 regression");
         let g = GeneratorSource::new(Generator::Demo(DemoScene::OceanSunset), 320, 180, rate, rate.tick_of(8));
@@ -45,15 +45,15 @@ fn av1_export_round_trips_mp4_sdr_pq_and_hlg() {
             })),
             None,
         );
-        let color = filmcraft_color::ColorPipeline { working, ..filmcraft_color::ColorPipeline::REC709 };
+        let color = hopecut_pro_color::ColorPipeline { working, ..hopecut_pro_color::ColorPipeline::REC709 };
         let seq = p.new_sequence("s", SequenceSettings { width: 320, height: 180, frame_rate: rate, color, ..Default::default() }, 1, 1, None);
         let v = p.make_track_item(clip, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(8)), rate).unwrap();
         p.sequence_mut(seq).unwrap().video_tracks[0].items.push(v);
-        let mut sources = filmcraft_render::SourceMap::default();
+        let mut sources = hopecut_pro_render::SourceMap::default();
         sources.0.insert(clip, Arc::new(g));
         let p = Arc::new(p);
         for (multiplexer, ext) in [(Multiplexer::Mp4, "mp4")] {
-            let path = filmcraft_testkit::temp_path(&filmcraft_testkit::fixtures_dir("nvenc-av1").join(format!("{}.{ext}", working.id())));
+            let path = hopecut_pro_testkit::temp_path(&hopecut_pro_testkit::fixtures_dir("nvenc-av1").join(format!("{}.{ext}", working.id())));
             let settings = ExportSettings {
                 format: Format::Av1,
                 multiplexer,
@@ -77,7 +77,7 @@ fn av1_export_round_trips_mp4_sdr_pq_and_hlg() {
             let out = std::process::Command::new(&ffmpeg).args(["-v", "error", "-xerror", "-i"]).arg(&path).args(["-f", "null", "-"]).output().unwrap();
             assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
             let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-            let src = filmcraft_codecs::open_bytes(&settings.path, bytes).unwrap();
+            let src = hopecut_pro_codecs::open_bytes(&settings.path, bytes).unwrap();
             for i in [7, 0, 4, 2] {
                 let frame = src.video_frame(FrameRequest::full(rate.tick_of(i))).unwrap();
                 assert_eq!((frame.width, frame.height), (320, 180));
@@ -88,20 +88,20 @@ fn av1_export_round_trips_mp4_sdr_pq_and_hlg() {
 
 #[test]
 fn av1_default_export_preserves_frame_order_and_timestamps() {
-    use filmcraft_export::{ExportSettings, Format, Multiplexer, Progress, export};
-    use filmcraft_media::generators::GeneratorSource;
-    use filmcraft_media::{FrameRequest, Generator, MediaSource};
-    use filmcraft_project::{ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
-    use filmcraft_time::{FrameRate, Tick, TimeRange};
+    use hopecut_pro_export::{ExportSettings, Format, Multiplexer, Progress, export};
+    use hopecut_pro_media::generators::GeneratorSource;
+    use hopecut_pro_media::{FrameRequest, Generator, MediaSource};
+    use hopecut_pro_project::{ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
+    use hopecut_pro_time::{FrameRate, Tick, TimeRange};
     use std::sync::Arc;
 
-    filmcraft_platform::register();
-    if !filmcraft_platform::nvenc::av1_available() {
+    hopecut_pro_platform::register();
+    if !hopecut_pro_platform::nvenc::av1_available() {
         eprintln!("SKIPPED: no NVENC AV1 encoder");
         return;
     }
-    let ffmpeg = filmcraft_testkit::require_ffmpeg!();
-    let ffprobe = filmcraft_testkit::require_ffprobe!();
+    let ffmpeg = hopecut_pro_testkit::require_ffmpeg!();
+    let ffprobe = hopecut_pro_testkit::require_ffprobe!();
     let rate = FrameRate::FPS_24;
     let mut p = Project::new("AV1 default B-frame order");
     let g = GeneratorSource::new(Generator::CountingLeader, 320, 180, rate, rate.tick_of(12));
@@ -128,11 +128,11 @@ fn av1_default_export_preserves_frame_order_and_timestamps() {
     let v = p.make_track_item(clip, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(12)), rate).unwrap();
     p.sequence_mut(seq).unwrap().video_tracks[0].items.push(v);
     let expected: Vec<Vec<u8>> = (0..12).map(|i| g.video_frame(FrameRequest::full(rate.tick_of(i))).unwrap().to_rgba8()).collect();
-    let mut sources = filmcraft_render::SourceMap::default();
+    let mut sources = hopecut_pro_render::SourceMap::default();
     sources.0.insert(clip, Arc::new(g));
     let p = Arc::new(p);
 
-    let path = filmcraft_testkit::temp_path(&filmcraft_testkit::fixtures_dir("nvenc-av1").join("default_order.mp4"));
+    let path = hopecut_pro_testkit::temp_path(&hopecut_pro_testkit::fixtures_dir("nvenc-av1").join("default_order.mp4"));
     // Default AV1 settings: keyframe_distance: None (keyint 48 > 2, so bframes: true in nvenc::export::config)
     let settings =
         ExportSettings { format: Format::Av1, multiplexer: Multiplexer::Mp4, path: path.to_string_lossy().into(), include_audio: false, ..Default::default() };
@@ -170,7 +170,7 @@ fn av1_default_export_preserves_frame_order_and_timestamps() {
     assert!(ff_out.status.success(), "{}", String::from_utf8_lossy(&ff_out.stderr));
 
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = filmcraft_codecs::open_bytes(&settings.path, bytes).unwrap();
+    let src = hopecut_pro_codecs::open_bytes(&settings.path, bytes).unwrap();
     let sad = |a: &[u8], b: &[u8]| -> f64 {
         a.as_chunks::<4>()
             .0
@@ -190,7 +190,7 @@ fn av1_default_export_preserves_frame_order_and_timestamps() {
 
 #[test]
 fn main10_encodes_hdr_signal_and_repeated_keyframes() {
-    if !filmcraft_platform::nvenc::av1_available() {
+    if !hopecut_pro_platform::nvenc::av1_available() {
         eprintln!("SKIPPED: no NVENC AV1 encoder");
         return;
     }
@@ -217,8 +217,8 @@ fn main10_encodes_hdr_signal_and_repeated_keyframes() {
         transfer: 16,
         matrix: 9,
         sei: vec![
-            filmcraft_platform::nvenc::Sei { payload_type: 137, payload: filmcraft_isobmff::MasteringDisplay::bt2020(1000.0, 0.005).to_bytes() },
-            filmcraft_platform::nvenc::Sei { payload_type: 144, payload: [1000u16.to_be_bytes(), 400u16.to_be_bytes()].concat() },
+            hopecut_pro_platform::nvenc::Sei { payload_type: 137, payload: hopecut_pro_isobmff::MasteringDisplay::bt2020(1000.0, 0.005).to_bytes() },
+            hopecut_pro_platform::nvenc::Sei { payload_type: 144, payload: [1000u16.to_be_bytes(), 400u16.to_be_bytes()].concat() },
         ],
     };
     // A Main10 session must open on the test machine with AV1 10-bit support;
@@ -226,7 +226,7 @@ fn main10_encodes_hdr_signal_and_repeated_keyframes() {
     let mut enc = Nvenc::with_signal(&cfg, &signal).expect("AV1 Main10 encoder");
     let config = enc.av1_config().expect("av1C");
     assert!(config.high_bitdepth);
-    let mut dec = craft_video::av1::decode::Decoder::with_threads(1);
+    let mut dec = webyt_video::av1::decode::Decoder::with_threads(1);
     assert!(!config.seq_tier_0);
     dec.decode(&config.config_obus).unwrap();
     let color = &dec.sequence_header().unwrap().color;
@@ -239,8 +239,8 @@ fn main10_encodes_hdr_signal_and_repeated_keyframes() {
     }
     packets.extend(enc.flush().unwrap());
     assert_eq!(packets.len(), 12);
-    let ffprobe = filmcraft_testkit::require_ffprobe!();
-    let path = filmcraft_testkit::temp_path(&filmcraft_testkit::fixtures_dir("nvenc-av1").join("main10.obu"));
+    let ffprobe = hopecut_pro_testkit::require_ffprobe!();
+    let path = hopecut_pro_testkit::temp_path(&hopecut_pro_testkit::fixtures_dir("nvenc-av1").join("main10.obu"));
     std::fs::write(&path, packets.iter().flat_map(|p| p.data.iter().copied()).collect::<Vec<_>>()).unwrap();
     let output = std::process::Command::new(ffprobe).args(["-v", "error", "-show_frames", "-of", "json"]).arg(&path).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
@@ -251,7 +251,7 @@ fn main10_encodes_hdr_signal_and_repeated_keyframes() {
     assert!(info.contains("\"max_average\": 400"), "{info}");
     for i in [0, 4, 8] {
         assert!(packets[i].key, "keyframe {i}");
-        assert!(craft_video::av1::decode::is_key_frame_unit(&packets[i].data), "repeat sequence header {i}");
+        assert!(webyt_video::av1::decode::is_key_frame_unit(&packets[i].data), "repeat sequence header {i}");
     }
     let mut pictures = Vec::new();
     for packet in &packets {

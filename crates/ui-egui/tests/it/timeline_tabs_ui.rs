@@ -3,7 +3,7 @@
 //! project reopens with its tabs. Premiere's behaviour was observed in Premiere Pro 26.5.2.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, save_snapshot, with_snapshots};
-use filmcraft_engine::project::ItemId;
+use hopecut_pro_engine::project::ItemId;
 use serde_json::json;
 
 driver! {
@@ -45,7 +45,7 @@ impl Driver {
     }
 
     /// (zoom, scroll, video track height) the Timeline panel is showing.
-    fn view(&mut self) -> (f64, filmcraft_time::Tick, f32) {
+    fn view(&mut self) -> (f64, hopecut_pro_time::Tick, f32) {
         let v = &self.app().ui.timeline;
         (v.time.points_per_second, v.time.start, v.video_track_h)
     }
@@ -138,7 +138,7 @@ fn a_tab_dragged_past_its_neighbours_changes_places_with_them() {
 
 #[test]
 fn a_reopened_project_shows_its_tabs_as_they_were_left() {
-    let dir = std::env::temp_dir().join(format!("filmcraft-tabs-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-tabs-ui-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("tabs.fcproj").to_string_lossy().to_string();

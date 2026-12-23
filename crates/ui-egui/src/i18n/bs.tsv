@@ -4,7 +4,7 @@
 # Original clean-room translations from the meaning of HopeCUT Pro's English labels, using standard
 # Bosnian video-editing vocabulary (sekvenca, glava za reprodukciju, radno područje). No proprietary
 # localization resources were used. AI-assisted, not yet reviewed by a native speaker;
-# the wording is shared with storytold/craft-i18n (locales/bs/filmcraft.tsv and common.tsv).
+# the wording is shared with storytold/craft-i18n (locales/bs/hopecut-pro.tsv and common.tsv).
 
 	About HopeCUT Pro	O HopeCUT Prou
 	Add Audio Submix Track	Dodaj audio podmiks traku
@@ -3601,7 +3601,7 @@
 	Shows the version, community links and credits in a HopeCUT Pro window.	Prikazuje verziju, veze zajednice i zasluge u HopeCUT Pro prozoru.
 	Couldn't open your web browser	Nije moguće otvoriti vaš web preglednik
 	Open this address in your browser yourself:	Sami otvorite ovu adresu u svom pregledniku:
-	The control server is disabled: FILMCRAFT_CONTROL_TOKEN must contain 64 random hex characters (see docs/control-protocol.md)	Kontrolni server je onemogućen: FILMCRAFT_CONTROL_TOKEN mora sadržavati 64 nasumična heksadecimalna znaka (pogledajte docs/control-protocol.md)
+	The control server is disabled: HOPECUT_PRO_CONTROL_TOKEN must contain 64 random hex characters (see docs/control-protocol.md)	Kontrolni server je onemogućen: HOPECUT_PRO_CONTROL_TOKEN mora sadržavati 64 nasumična heksadecimalna znaka (pogledajte docs/control-protocol.md)
 	Delete Redoable Actions	Izbriši radnje koje se mogu ponoviti
 	Clear History	Očisti historiju
 	Delete the dimmed actions after the current state? They cannot be redone.	Izbrisati zatamnjene radnje nakon trenutnog stanja? Neće se moći ponoviti.

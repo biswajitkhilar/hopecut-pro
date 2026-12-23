@@ -1,23 +1,23 @@
 use super::{
-    AudioCodec, BitrateMode, ExportSettings, ExrCompression, FieldOrder, FilmcraftApp, Format, FrameRate, GpuRendering, H264Profile, HardwareEncoding,
+    AudioCodec, BitrateMode, ExportSettings, ExrCompression, FieldOrder, HopeCutApp, Format, FrameRate, GpuRendering, H264Profile, HardwareEncoding,
     Multiplexer, MxfVideoCodec, Placement, SampleFormat, TextOverlay, UncompressedPixelFormat, apply_preset,
 };
-use craft::host::PickRequest;
-use craft::theme::variant::Tone;
-use craft::ui::buttons::{Button, Link};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::clicked;
-use craft::ui::contract::{Bind, Entry, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing, UncaptionedRows};
-use craft::ui::display::Text;
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::Row;
-use craft::ui::patterns::form_dialogs::PathRow;
-use craft::ui::patterns::presets::{PickerField, PresetFns, PresetKey, PresetListStyle, PresetPicker, PresetRow, PresetSource, PresetView};
-use craft::ui::pickers::Select;
-use craft::ui::runtime::env::Env;
-use craft::ui::sections::Section;
-use craft::ui::style::TypeRole;
-use craft::ui::text::{NumberField, TextField};
+use webyt::host::PickRequest;
+use webyt::theme::variant::Tone;
+use webyt::ui::buttons::{Button, Link};
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::clicked;
+use webyt::ui::contract::{Bind, Entry, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing, UncaptionedRows};
+use webyt::ui::display::Text;
+use webyt::ui::form::{Field, FieldGroup};
+use webyt::ui::layout_components::Row;
+use webyt::ui::patterns::form_dialogs::PathRow;
+use webyt::ui::patterns::presets::{PickerField, PresetFns, PresetKey, PresetListStyle, PresetPicker, PresetRow, PresetSource, PresetView};
+use webyt::ui::pickers::Select;
+use webyt::ui::runtime::env::Env;
+use webyt::ui::sections::Section;
+use webyt::ui::style::TypeRole;
+use webyt::ui::text::{NumberField, TextField};
 use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------------------------------------
@@ -120,7 +120,7 @@ fn select_enabled(
 /// software encoder: without a hardware one (NVENC on NVIDIA, VideoToolbox on macOS) they are
 /// greyed out with the reason, instead of failing at export time.
 fn unavailable_why(format: Format) -> Option<&'static str> {
-    if filmcraft_engine::export::available(format) {
+    if hopecut_pro_engine::export::available(format) {
         return None;
     }
     Some(match format {
@@ -175,14 +175,14 @@ pub(crate) const PARS: [(&str, Option<(u32, u32)>); 6] = [
     ("Anamorphic 2:1 (2.0)", Some((2, 1))),
 ];
 
-#[derive(craft::ui::contract::MemoProps)]
+#[derive(webyt::ui::contract::MemoProps)]
 struct PresetInputs {
     entries: Vec<(String, String, bool)>,
 }
 
 /// Which row of the preset picker a preset is: a favourite is listed twice, in Favorites and in its category, and
 /// each copy needs a key of its own.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, craft::ui::contract::MemoProps)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, webyt::ui::contract::MemoProps)]
 pub(super) enum PresetCopy {
     /// The copy in the Favorites group.
     Favorite(String),
@@ -221,7 +221,7 @@ fn preset_rows(inputs: &PresetInputs, _: &Env) -> Vec<PresetRow<PresetKey<Preset
     rows
 }
 
-pub(super) fn settings_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(super) fn settings_column(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let mut open_manager = false;
     let mut chosen_preset: Option<String> = None;
     let (seq_w, seq_h, seq_sr) =
@@ -239,14 +239,14 @@ pub(super) fn settings_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     // uncaptioned rows (More presets…, Render at Maximum Depth, Export Audio) stand in the control column, under the
     // controls, as production's did, apart from the app's dialogs, whose rows start under their captions.
     // Production wrote the captions bare ("Format"), centred in their column.
-    let column = |overrides: &mut craft::ui::runtime::env::Overrides| {
+    let column = |overrides: &mut webyt::ui::runtime::env::Overrides| {
         overrides.values.set(UncaptionedRows::ControlColumn);
-        overrides.values.set(craft::ui::contract::CaptionAlign::Centre);
-        overrides.values.set(craft::ui::contract::CaptionColon::Bare);
+        overrides.values.set(webyt::ui::contract::CaptionAlign::Centre);
+        overrides.values.set(webyt::ui::contract::CaptionColon::Bare);
         // Production's caption column stood about 140 points wide, its values well clear of the longest caption.
-        overrides.values.set(craft::ui::contract::FormLabelColumn::at_least(EXPORT_CAPTIONS));
+        overrides.values.set(webyt::ui::contract::FormLabelColumn::at_least(EXPORT_CAPTIONS));
     };
-    craft::ui::runtime::env::with_env(ui, column, |ui| {
+    webyt::ui::runtime::env::with_env(ui, column, |ui| {
         FieldGroup::new(tl!("Media File")).show(ui, |ui, _| {
             Field::new(tl!("File Name")).show(ui, |ui, _| {
                 TextField::with_codec(tl!("File Name"), Bind::bound(&mut ex.file_name), super::NonBlank)
@@ -386,7 +386,7 @@ pub(super) fn settings_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 // Production's effect switches (Image Overlay, Video Limiter…) stood at the form's start, not under the
                 // controls as its Export Audio box did.
                 let open = &mut ex.open_sections;
-                craft::ui::runtime::env::with_env(
+                webyt::ui::runtime::env::with_env(
                     ui,
                     |overrides| {
                         overrides.values.set(UncaptionedRows::Start);
@@ -529,7 +529,7 @@ fn video_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_w: u32, seq_h: u
                     });
                 } else {
                     // the hardware encoder writes Main (8-bit 4:2:0), or Main 10 for HDR sequences where it can; level chosen by the encoder
-                    let label = match (filmcraft_engine::export::hdr_available(Format::Hevc), seq_hdr && !s.sdr) {
+                    let label = match (hopecut_pro_engine::export::hdr_available(Format::Hevc), seq_hdr && !s.sdr) {
                         (true, true) => tl!("Main 10 (10-bit, HDR)"),
                         (true, false) => tl!("Main (8-bit; Main 10 for HDR sequences)"),
                         (false, _) => tl!("Main (8-bit)"),
@@ -591,7 +591,7 @@ fn video_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_w: u32, seq_h: u
             });
             if s.bitrate_mode == BitrateMode::Crf {
                 Field::new(tl!("Quality (CRF)")).show(ui, |ui, _| {
-                    let crf = if s.crf.is_finite() { f64::from(s.crf) } else { f64::from(filmcraft_engine::export::DEFAULT_CRF) };
+                    let crf = if s.crf.is_finite() { f64::from(s.crf) } else { f64::from(hopecut_pro_engine::export::DEFAULT_CRF) };
                     let field = NumberField::new(tl!("Quality"), Bind::given(Some(crf)))
                         .range(0.0..=51.0)
                         .scrub_step(0.1)
@@ -814,7 +814,7 @@ fn video_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_w: u32, seq_h: u
         }
         _ => {}
     }
-    // Composite the picture on the GPU (filmcraft-gpu) instead of the CPU reference renderer;
+    // Composite the picture on the GPU (hopecut-pro-gpu) instead of the CPU reference renderer;
     // Auto falls back to the CPU wherever the GPU cannot render the frame.
     Field::new(tl!("GPU Rendering")).show(ui, |ui, _| {
         Row::new().show(ui, |ui, _| {
@@ -839,7 +839,7 @@ fn video_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_w: u32, seq_h: u
 fn offers_hw_rate_control(s: &ExportSettings, seq_hdr: bool) -> bool {
     let hevc = s.video_format() != Format::H264;
     let h264_declined_by_hw = !hevc && (s.h264_profile == H264Profile::High10 || s.h264_intra_only || (seq_hdr && !s.sdr));
-    (hevc || s.hardware_encoding == HardwareEncoding::Auto) && !h264_declined_by_hw && filmcraft_engine::export::cqp_available(s.format)
+    (hevc || s.hardware_encoding == HardwareEncoding::Auto) && !h264_declined_by_hw && hopecut_pro_engine::export::cqp_available(s.format)
 }
 
 fn audio_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_sr: u32) {
@@ -978,11 +978,11 @@ const EXPORT_CAPTIONS: f32 = 140.0;
 
 /// A row's value written as text, centred in a control's height as production's grid stood its read-only values level
 /// with the selects of the rows round them.
-fn readout(ui: &mut egui::Ui, text: impl Into<craft::ui::runtime::env::Label>) {
-    let text: craft::ui::runtime::env::Label = text.into();
+fn readout(ui: &mut egui::Ui, text: impl Into<webyt::ui::runtime::env::Label>) {
+    let text: webyt::ui::runtime::env::Label = text.into();
     // A control's pad above and below the text, so the row stands as high as the selects round it and its caption
     // level with the text.
-    craft::ui::layout_components::Stack::new().pad(craft::ui::contract::Pad::Control).pad_edges(craft::ui::contract::PadEdges::Block).show(ui, |ui, _| {
+    webyt::ui::layout_components::Stack::new().pad(webyt::ui::contract::Pad::Control).pad_edges(webyt::ui::contract::PadEdges::Block).show(ui, |ui, _| {
         Text::new(text.clone()).show(ui);
     });
 }
@@ -1111,7 +1111,7 @@ mod switch_tests {
         switch_format(&mut s, Format::Wav);
         assert!(s.validate().is_ok());
         assert_ne!(s.multiplexer, Multiplexer::Mkv);
-        let summary = s.summary(64, 36, filmcraft_time::FrameRate::FPS_24, 48_000, filmcraft_time::Tick(filmcraft_time::TICKS_PER_SECOND));
+        let summary = s.summary(64, 36, hopecut_pro_time::FrameRate::FPS_24, 48_000, hopecut_pro_time::Tick(hopecut_pro_time::TICKS_PER_SECOND));
         assert!(!summary.format.contains("Matroska"), "{}", summary.format);
     }
 }

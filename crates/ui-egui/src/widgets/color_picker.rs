@@ -4,13 +4,13 @@
 use std::any::Any;
 use std::{cell::RefCell, rc::Rc};
 
-use craft::color_ui::ui::{ColorPicker, ColorPickerLayout, ColorPickerOutput, PanelSession, PickedColor, SystemPanel};
-use craft::theme::{Rgba, Srgba};
-use craft::ui::contract::Bind;
-use craft::ui::runtime::windows::WindowHost;
-use filmcraft_project::HexColor;
+use webyt::color_ui::ui::{ColorPicker, ColorPickerLayout, ColorPickerOutput, PanelSession, PickedColor, SystemPanel};
+use webyt::theme::{Rgba, Srgba};
+use webyt::ui::contract::Bind;
+use webyt::ui::runtime::windows::WindowHost;
+use hopecut_pro_project::HexColor;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// The source of the app's system colour panel.
 #[derive(Clone, Default)]
@@ -41,7 +41,7 @@ impl ColorPanelSource {
     /// system panel, the editor shows inline, as production's did off macOS.
     pub fn layout(&self) -> ColorPickerLayout {
         match self {
-            ColorPanelSource::System if craft::window::color_panel::available() => ColorPickerLayout::SystemPanel,
+            ColorPanelSource::System if webyt::window::color_panel::available() => ColorPickerLayout::SystemPanel,
             ColorPanelSource::System | ColorPanelSource::Off => ColorPickerLayout::Compact,
             ColorPanelSource::Scripted(_) => ColorPickerLayout::SystemPanel,
         }
@@ -132,7 +132,7 @@ impl ColorEditorEvent {
 /// edit of a pass always wins over the panel's reading. `poll` runs inside the dialog host's lock: it reaches the app
 /// through `app`, never through the dialog host.
 pub(crate) trait HostedColorEditor {
-    fn poll(&mut self, app: &mut FilmcraftApp, ui: &mut egui::Ui) -> Option<ColorEditorEvent>;
+    fn poll(&mut self, app: &mut HopeCutApp, ui: &mut egui::Ui) -> Option<ColorEditorEvent>;
 
     /// The system panel could not open or stopped answering with `error`: an editor that can falls back to its
     /// inline picker and says why, as production's did.
@@ -140,7 +140,7 @@ pub(crate) trait HostedColorEditor {
 }
 
 /// The colour the app-held panel reported this pass for the editor [`poll_hosted`] is polling.
-pub(crate) fn take_panel_color(app: &mut FilmcraftApp) -> Option<PickedColor> {
+pub(crate) fn take_panel_color(app: &mut HopeCutApp) -> Option<PickedColor> {
     app.hosted_color_panel.color.take()
 }
 
@@ -165,7 +165,7 @@ fn hosted_editor(dialog: &mut dyn Any) -> Option<&mut dyn HostedColorEditor> {
     dialog.downcast_mut::<PaletteManagerDialog>().map(|editor| editor as &mut dyn HostedColorEditor)
 }
 
-fn close_panel(app: &mut FilmcraftApp) {
+fn close_panel(app: &mut HopeCutApp) {
     if let Some(panel) = app.color_panel_slot.as_mut() {
         panel.close();
     }
@@ -175,7 +175,7 @@ fn close_panel(app: &mut FilmcraftApp) {
 /// Syncs the top hosted colour editor and the app-held panel, once per pass: the editor's Choose press opens the
 /// panel from `app.color_panel`, its edits set the open panel, the panel's colour goes back to it, and the panel
 /// closes when its editor is no longer the top dialog. A failure shows in the status bar.
-pub(crate) fn poll_hosted(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn poll_hosted(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let dialogs = crate::panels::dialogs::host(ui.ctx());
     let failed = dialogs.with(|host| {
         let top = host.stack().top();
@@ -187,7 +187,7 @@ pub(crate) fn poll_hosted(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     }
 }
 
-fn sync(app: &mut FilmcraftApp, ui: &mut egui::Ui, editor: Option<(egui::Id, &mut dyn HostedColorEditor)>) -> Result<(), String> {
+fn sync(app: &mut HopeCutApp, ui: &mut egui::Ui, editor: Option<(egui::Id, &mut dyn HostedColorEditor)>) -> Result<(), String> {
     let Some((id, editor)) = editor else {
         close_panel(app);
         return Ok(());

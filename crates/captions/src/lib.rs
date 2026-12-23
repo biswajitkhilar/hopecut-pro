@@ -1,26 +1,26 @@
-//! FilmCraft captions.
+//! HopeCUT Pro captions.
 //!
 //! - **Files:** SubRip, WebVTT, Scenarist SCC, MacCaption MCC, EBU STL and TTML / DFXP come from
-//!   [`craft_captions`] in craft-libs, re-exported here (`filmcraft_captions::srt`, [`parse`],
+//!   [`craft_captions`] in craft-libs, re-exported here (`hopecut_pro_captions::srt`, [`parse`],
 //!   [`write`], [`Document`] and the rest). Format fixes go there.
 //! - **Model:** [`track_from_document`] / [`document_from_track`] convert to and from the project's
 //!   [`CaptionTrack`]; [`track_format`] names the track format a file maps to.
-//! - **Writing:** [`write_options`] fills in FilmCraft's name as the creating program (MCC, EBU STL).
+//! - **Writing:** [`write_options`] fills in HopeCUT Pro's name as the creating program (MCC, EBU STL).
 //! - **Burn-in:** [`burn`] lays a caption out with the track style and draws it with the
-//!   `filmcraft-text` engine (Inter SemiBold, shaped and kerned).
+//!   `hopecut-pro-text` engine (Inter SemiBold, shaped and kerned).
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
 pub mod burn;
 
-pub use craft_captions::*;
+pub use webyt_captions::*;
 
-use filmcraft_project::{Caption, CaptionFormat, CaptionTrack, ClipId, TrackId};
+use hopecut_pro_project::{Caption, CaptionFormat, CaptionTrack, ClipId, TrackId};
 
-/// The creating program FilmCraft's MCC and EBU STL files name.
-pub const PROGRAM: &str = "FilmCraft";
+/// The creating program HopeCUT Pro's MCC and EBU STL files name.
+pub const PROGRAM: &str = "HopeCUT Pro";
 
-/// Write options with FilmCraft as the creating program.
+/// Write options with HopeCUT Pro as the creating program.
 pub fn write_options(drop_frame: bool, rate: Option<FrameRate>) -> WriteOptions {
     WriteOptions { drop_frame, rate, program: PROGRAM, ..WriteOptions::default() }
 }
@@ -49,8 +49,8 @@ pub fn track_from_document(doc: &Document, id: TrackId, name: &str, format: Capt
         .filter(|c| c.end > c.start)
         .map(|c| Caption {
             id: ClipId(alloc()),
-            start: filmcraft_time::Tick(c.start.0),
-            duration: filmcraft_time::Tick((c.end - c.start).0),
+            start: hopecut_pro_time::Tick(c.start.0),
+            duration: hopecut_pro_time::Tick((c.end - c.start).0),
             text: c.text.clone(),
             speaker: c.speaker.clone(),
             cue_id: c.id.clone(),
@@ -63,15 +63,15 @@ pub fn track_from_document(doc: &Document, id: TrackId, name: &str, format: Capt
 
 /// The document for a caption track (for export). `offset` is subtracted from every time (export
 /// of a range starting later than zero).
-pub fn document_from_track(t: &CaptionTrack, offset: filmcraft_time::Tick) -> Document {
+pub fn document_from_track(t: &CaptionTrack, offset: hopecut_pro_time::Tick) -> Document {
     Document {
         cues: t
             .captions
             .iter()
             .filter(|c| c.end() > offset)
             .map(|c| Cue {
-                start: craft_captions::Tick((c.start - offset).max(filmcraft_time::Tick::ZERO).0),
-                end: craft_captions::Tick((c.end() - offset).0),
+                start: webyt_captions::Tick((c.start - offset).max(hopecut_pro_time::Tick::ZERO).0),
+                end: webyt_captions::Tick((c.end() - offset).0),
                 text: c.text.clone(),
                 speaker: c.speaker.clone(),
                 id: c.cue_id.clone(),
@@ -89,13 +89,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn filmcraft_names_itself_in_mcc_and_stl() {
+    fn hopecut_pro_names_itself_in_mcc_and_stl() {
         let doc = Document {
-            cues: vec![Cue { start: Tick(0), end: Tick(filmcraft_time::TICKS_PER_SECOND), text: "Hi".into(), ..Default::default() }],
+            cues: vec![Cue { start: Tick(0), end: Tick(hopecut_pro_time::TICKS_PER_SECOND), text: "Hi".into(), ..Default::default() }],
             ..Default::default()
         };
         let mcc = String::from_utf8(write(&doc, Format::Mcc, write_options(true, None))).unwrap();
-        assert!(mcc.contains("Creation Program=FilmCraft"), "{mcc}");
+        assert!(mcc.contains("Creation Program=HopeCUT Pro"), "{mcc}");
         let stl = write(&doc, Format::Stl, write_options(false, None));
         assert!(stl.windows(PROGRAM.len()).any(|w| w == PROGRAM.as_bytes()));
     }

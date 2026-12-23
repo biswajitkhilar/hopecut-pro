@@ -4,11 +4,11 @@
 //! Automation keys: `script.tabs`, `script.tab.<item>` (`script.tab.help` for Help) and its close button
 //! `script.tab.<item>.close`.
 
-use craft::ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent, TabCloses};
-use filmcraft_project::ItemId;
+use webyt::ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent, TabCloses};
+use hopecut_pro_project::ItemId;
 use serde::{Deserialize, Serialize};
 
-use super::{FilmcraftApp, ScriptUi, practice};
+use super::{HopeCutApp, ScriptUi, practice};
 
 /// One open document's view: what it keeps while another tab is shown.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -32,7 +32,7 @@ impl ScriptUi {
 
 /// Shows `item`'s tab, or Help's for `None` (a fresh practice script unless Help already shows), and records the
 /// open tabs in the project's view.
-pub(crate) fn activate(app: &mut FilmcraftApp, item: Option<u64>) {
+pub(crate) fn activate(app: &mut HopeCutApp, item: Option<u64>) {
     if item.is_some() {
         app.ui.script.open_document(item);
     } else if !app.ui.script.practicing {
@@ -42,7 +42,7 @@ pub(crate) fn activate(app: &mut FilmcraftApp, item: Option<u64>) {
 }
 
 /// The open tabs and the shown one, in the project's view, which is saved beside the project.
-fn remember_tabs(app: &mut FilmcraftApp) {
+fn remember_tabs(app: &mut HopeCutApp) {
     let state = &app.ui.script;
     let view = &mut app.session.state.script_tabs;
     view.open.clear();
@@ -52,7 +52,7 @@ fn remember_tabs(app: &mut FilmcraftApp) {
 
 /// Drops the tabs of scripts that are gone. When the shown script went with them, shows the last remaining tab (Help
 /// when that is Help's tab, or when no tab remains); Help stays shown only when it was shown and its tab is open.
-pub(super) fn reconcile(app: &mut FilmcraftApp) {
+pub(super) fn reconcile(app: &mut HopeCutApp) {
     let project = &app.session.project;
     let exists = |id| project.item(ItemId(id)).is_some_and(|item| item.as_script().is_some());
     let state = &mut app.ui.script;
@@ -74,7 +74,7 @@ pub(super) fn reconcile(app: &mut FilmcraftApp) {
 }
 
 /// Closes `item`'s tab; closing the shown one shows the tab that took its place, else the last.
-fn close(app: &mut FilmcraftApp, item: Option<u64>) {
+fn close(app: &mut HopeCutApp, item: Option<u64>) {
     let state = &mut app.ui.script;
     let Some(index) = state.tabs.iter().position(|tab| tab.item == item) else { return };
     state.tabs.remove(index);
@@ -89,7 +89,7 @@ fn close(app: &mut FilmcraftApp, item: Option<u64>) {
 /// The tab strip over the panel: select, close (the shown tab's close button sits before its title), and reorder by
 /// drag or the framework strip's Cmd+] and Cmd+[ (Ctrl off macOS), the framework's tab-move keys. A switch away from a row being edited
 /// first commits the row, and stays put when that fails.
-pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(super) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     // Help closes only while another tab stays open to show.
     let can_close_help = app.ui.script.tabs.len() > 1;
     let tabs: Vec<DocumentTab<Option<u64>>> = app

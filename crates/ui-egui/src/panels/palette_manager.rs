@@ -2,23 +2,23 @@
 
 use std::{borrow::Cow, cell::Cell, sync::Arc};
 
-use craft::behavior::{DisplayOrder, ItemSource, Selection};
-use craft::theme::variant::Tone;
-use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, CollectionEvent, FieldLayout, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
-use craft::ui::list::{List, ListRow, RowEvent, ThumbSize};
-use craft::ui::primitives::WellFill;
-use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::style::UiTokens;
-use craft::ui::text::TextField;
-use filmcraft_project::HexColor;
+use webyt::behavior::{DisplayOrder, ItemSource, Selection};
+use webyt::theme::variant::Tone;
+use webyt::ui::buttons::Button;
+use webyt::ui::contract::{Bind, CollectionEvent, FieldLayout, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use webyt::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::form::Field;
+use webyt::ui::list::{List, ListRow, RowEvent, ThumbSize};
+use webyt::ui::primitives::WellFill;
+use webyt::ui::sections::{DialogRole, FooterButton};
+use webyt::ui::style::UiTokens;
+use webyt::ui::text::TextField;
+use hopecut_pro_project::HexColor;
 use serde_json::json;
 
 use crate::{
-    FilmcraftApp,
+    HopeCutApp,
     widgets::color_picker::{self, ColorEditorEvent, HostedColorEditor},
 };
 
@@ -57,9 +57,9 @@ pub(crate) struct PaletteManagerDialog {
     old: Option<HexColor>,
     name: String,
     /// The value the editor and the app-held system panel share.
-    color: craft::color_ui::ui::PickedColor,
+    color: webyt::color_ui::ui::PickedColor,
     /// The picker layout of the app's colour panel source, pushed by the hosted-panel driver's `poll`.
-    layout: craft::color_ui::ui::ColorPickerLayout,
+    layout: webyt::color_ui::ui::ColorPickerLayout,
     /// What the last pass reported, for the hosted-panel driver.
     event: Option<ColorEditorEvent>,
     edited: bool,
@@ -93,16 +93,16 @@ impl PaletteManagerDialog {
 }
 
 impl HostedColorEditor for PaletteManagerDialog {
-    fn poll(&mut self, app: &mut FilmcraftApp, _: &mut egui::Ui) -> Option<ColorEditorEvent> {
+    fn poll(&mut self, app: &mut HopeCutApp, _: &mut egui::Ui) -> Option<ColorEditorEvent> {
         self.layout = match self.panel_error {
-            Some(_) => craft::color_ui::ui::ColorPickerLayout::Compact,
+            Some(_) => webyt::color_ui::ui::ColorPickerLayout::Compact,
             None => app.color_panel.layout(),
         };
         if let Some(event) = self.event.take() {
             return Some(event);
         }
         // The system panel opens with the editor, as production's did; Choose Color brings it back.
-        if self.editing && !self.panel_asked && self.layout == craft::color_ui::ui::ColorPickerLayout::SystemPanel {
+        if self.editing && !self.panel_asked && self.layout == webyt::color_ui::ui::ColorPickerLayout::SystemPanel {
             self.panel_asked = true;
             return Some(ColorEditorEvent::Choose(self.color));
         }
@@ -144,7 +144,7 @@ impl StackDialog for PaletteManagerDialog {
         } else {
             vec![FooterButton::new("+", DialogRole::Other).key("add").stays_open(true), FooterButton::new(tl!("Done"), DialogRole::Accept).key("close")]
         };
-        let reason = self.error.clone().map(craft::ui::runtime::env::Label::from);
+        let reason = self.error.clone().map(webyt::ui::runtime::env::Label::from);
         let title = match (was_editing, self.old) {
             (false, _) => tl!("Project Colors"),
             (true, Some(_)) => tl!("Edit Custom Color"),
@@ -159,7 +159,7 @@ impl StackDialog for PaletteManagerDialog {
         let mut dialog = Dialog::new(title).automation_key("palette").buttons(buttons).refusal(move || reason.clone());
         if was_editing {
             // Production's editor focused nothing at the open.
-            dialog = dialog.initial_focus(craft::ui::runtime::focus::Initial::Keep).settle_buttons(|_, buttons| {
+            dialog = dialog.initial_focus(webyt::ui::runtime::focus::Initial::Keep).settle_buttons(|_, buttons| {
                 if let Some(save) = buttons.first_mut()
                     && !parsed.get()
                 {
@@ -168,7 +168,7 @@ impl StackDialog for PaletteManagerDialog {
             });
         }
         // Production's was a plain modal: its bold heading at the start, no title bar.
-        let shown = craft::ui::runtime::env::with_env(ui, super::custom_colors::plain_modal, |ui| {
+        let shown = webyt::ui::runtime::env::with_env(ui, super::custom_colors::plain_modal, |ui| {
             dialog.show(ui, |ui, _| {
                 if self.editing {
                     // The name's caption stands over its field, as production's.
@@ -192,7 +192,7 @@ impl StackDialog for PaletteManagerDialog {
                     if let Some(event) = ColorEditorEvent::of(&picker, self.color) {
                         self.event = Some(event);
                     }
-                    parsed.set(craft::ui::runtime::focus::open_scope(ui.ctx()).is_none_or(|scope| craft::ui::contract::drafts_parse(ui.ctx(), scope)));
+                    parsed.set(webyt::ui::runtime::focus::open_scope(ui.ctx()).is_none_or(|scope| webyt::ui::contract::drafts_parse(ui.ctx(), scope)));
                 } else {
                     let rows = Rows(&self.entries);
                     let events = List::new(tl!("Project Colors"))
@@ -260,7 +260,7 @@ impl StackDialog for PaletteManagerDialog {
 }
 
 /// Opens the palette for the current project.
-pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub fn open(app: &mut HopeCutApp, ctx: &egui::Context) {
     let dialog = PaletteManagerDialog {
         project: app.session.project_instance.clone(),
         entries: Vec::new(),
@@ -281,7 +281,7 @@ pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// Updates the list and runs each pending engine command once.
-pub(crate) fn poll(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn poll(app: &mut HopeCutApp, ctx: &egui::Context) {
     let host = super::dialogs::host(ctx);
     // `None` while the palette is closed: no rows to build
     let Some(stale) = host.with(|h| h.get::<PaletteManagerDialog>().map(|d| (!Arc::ptr_eq(&d.project, &app.session.project_instance)).then(|| d.id()))) else {

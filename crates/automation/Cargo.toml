@@ -1,6 +1,6 @@
 [package]
-name = "filmcraft-automation"
-description = "MCP server (rmcp) over the FilmCraft engine, plus a bridge to the running app's control channel"
+name = "hopecut-pro-automation"
+description = "MCP server (rmcp) over the HopeCUT Pro engine, plus a bridge to the running app's control channel"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,11 +10,11 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-# The open window through the ArtCraft Launcher's switch (`control-agents`: the connection file, the switch and the
+# The open window through the WebYT Launcher's switch (`control-agents`: the connection file, the switch and the
 # shared live client) and the control channel's challenge handshake (`automation`).
-craft = { workspace = true, features = ["automation", "jsonrpc-async-lines", "control-protocol", "control-agents"] }
-filmcraft-engine = { workspace = true }
-filmcraft-time = { workspace = true }
+webyt = { workspace = true, features = ["automation", "jsonrpc-async-lines", "control-protocol", "control-agents"] }
+hopecut-pro-engine = { workspace = true }
+hopecut-pro-time = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

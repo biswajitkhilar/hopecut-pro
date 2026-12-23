@@ -3,19 +3,19 @@
 //! `app.ui.tool` with this pass's layers; the tools never change the document themselves, and
 //! `finish`, after the host ran, carries out what they asked for in the same pass.
 
-use craft::behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
-use craft::behavior::{CancelReason, Cursor, CursorIcon, EditEvent};
-use craft::draw::ui::pen::{PenEvent, PenMode, PenShape, PenTool};
-use craft::draw::ui::shape_drag::{ShapeDragEvent, ShapeDragOptions, ShapeDragTool, ShapeKind};
-use craft::keymap::Mods;
-use craft::text::ui::editor::TextSelection;
-use craft::theme::variant::Tone;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft::ui::primitives::{Draw, PaintShape, StrokeWidth};
+use webyt::behavior::kurbo::{Point, Rect as DocRect, Vec2 as DocVec};
+use webyt::behavior::{CancelReason, Cursor, CursorIcon, EditEvent};
+use webyt::draw::ui::pen::{PenEvent, PenMode, PenShape, PenTool};
+use webyt::draw::ui::shape_drag::{ShapeDragEvent, ShapeDragOptions, ShapeDragTool, ShapeKind};
+use webyt::keymap::Mods;
+use webyt::text::ui::editor::TextSelection;
+use webyt::theme::variant::Tone;
+use webyt::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use webyt::ui::primitives::{Draw, PaintShape, StrokeWidth};
 
 use super::canvas::{canvas_target, to_canvas, unscale, visible_layers};
 use super::overlay::{deselect_on_monitor, new_text_action, program_doc, run_actions};
-use super::{Affine, ClipId, FilmcraftApp, LayerView, Pos2, Rect, Tool, Value, Vec2, json, pos2, selected_graphic, text_layout, text_of};
+use super::{Affine, ClipId, HopeCutApp, LayerView, Pos2, Rect, Tool, Value, Vec2, json, pos2, selected_graphic, text_layout, text_of};
 
 /// The graphics tools (`app.graphics_tools`): each keeps its own gesture between passes.
 pub(crate) struct GraphicsTools {
@@ -32,7 +32,7 @@ impl Default for GraphicsTools {
         let mut pen = PenTool::new();
         // a graphic's path is a closed outline of corner points, drawn with a rubber band from the last anchor to the
         // pointer, as production's pen always showed
-        let mut options = craft::draw::ui::pen::PathOptionsSettings::default();
+        let mut options = webyt::draw::ui::pen::PathOptionsSettings::default();
         options.rubber_band = true;
         pen.mode(PenMode::Corners).shape(PenShape::closed(3)).path_options(options);
         GraphicsTools { selection: SelectionTool::default(), text: TypeTool::default(), shape: ShapeDragTool::new(), pen, canvas: None }
@@ -70,24 +70,24 @@ impl GraphicsTools {
 /// Selects `tool`, the one tool-switch path (Tools panel, its keys, `ui.set {tool}`). Leaving the Pen ends its draft
 /// through `ToolHost::switch_from`, as the Pen documents: a draft of three points or more is kept, closed, and becomes
 /// a path in the next pass (`finish`); a shorter one is dropped.
-pub(crate) fn select_tool(app: &mut FilmcraftApp, ctx: &egui::Context, tool: Tool) {
+pub(crate) fn select_tool(app: &mut HopeCutApp, ctx: &egui::Context, tool: Tool) {
     if app.ui.tool == Tool::Pen
         && tool != Tool::Pen
         && let Some(canvas) = app.graphics_tools.canvas
     {
-        craft::ui::canvas::ToolHost::new().switch_from(ctx, canvas, &mut app.graphics_tools.pen);
+        webyt::ui::canvas::ToolHost::new().switch_from(ctx, canvas, &mut app.graphics_tools.pen);
     }
     app.ui.tool = tool;
     // Shortcuts and commands can switch tools while the rail is hidden.
     let rail = &mut app.ui.tool_rail;
-    if let Some(last_used) = craft::ui::rails::remembered(&rail.slots, &tool, &rail.last_used) {
+    if let Some(last_used) = webyt::ui::rails::remembered(&rail.slots, &tool, &rail.last_used) {
         *rail.last_used = last_used;
     }
 }
 
 /// The tool of `app.ui.tool` among the graphics tools (Selection, Type, Vertical Type, Rectangle,
 /// Ellipse, Pen) for the Program canvas `canvas`, holding this pass's layers; `None` for the other tools.
-pub(crate) fn active_tool(app: &mut FilmcraftApp, canvas: egui::Id) -> Option<&mut dyn CanvasTool> {
+pub(crate) fn active_tool(app: &mut HopeCutApp, canvas: egui::Id) -> Option<&mut dyn CanvasTool> {
     app.graphics_tools.canvas = Some(canvas);
     let tool = app.ui.tool;
     let scene = if matches!(tool, Tool::Selection | Tool::Type | Tool::VerticalType) { Scene::of(app) } else { Scene::default() };
@@ -114,7 +114,7 @@ pub(crate) fn active_tool(app: &mut FilmcraftApp, canvas: egui::Id) -> Option<&m
 /// Carries out what the graphics tools asked for this pass, after the Program canvas's tool host
 /// ran. A switch away from the Pen ends its draft through `ToolHost::switch_from` at the one
 /// tool-switch path (`select_tool`), which keeps a draft of three points or more, closed.
-pub(crate) fn finish(app: &mut FilmcraftApp) {
+pub(crate) fn finish(app: &mut HopeCutApp) {
     let actions = app.graphics_tools.take_actions();
     if actions.is_empty() {
         return;
@@ -145,7 +145,7 @@ enum Action {
     NewPath(Vec<Point>),
 }
 
-fn apply(app: &mut FilmcraftApp, doc: Rect, frame: (u32, u32), action: Action) {
+fn apply(app: &mut HopeCutApp, doc: Rect, frame: (u32, u32), action: Action) {
     match action {
         Action::Run(command, params) => run_actions(app, vec![(command, params)]),
         Action::EndEdit => super::session::end(app),
@@ -215,7 +215,7 @@ struct Scene {
 }
 
 impl Scene {
-    fn of(app: &FilmcraftApp) -> Self {
+    fn of(app: &HopeCutApp) -> Self {
         let Some((doc, frame)) = program_doc(app) else { return Self::default() };
         Scene { layers: visible_layers(app, doc, frame), clip: selected_graphic(app).map(|(c, _)| c), selected: app.session.state.graphic_layers.clone() }
     }

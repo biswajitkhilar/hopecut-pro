@@ -8,13 +8,13 @@
 use crate::common;
 
 use common::*;
-use filmcraft_codecs::hw::{FrameStreamInfo, NalStreamInfo, StreamInfo};
-use filmcraft_codecs::{DecodedFrame, Result, VideoDecoder};
-use filmcraft_platform::HybridDecoder;
+use hopecut_pro_codecs::hw::{FrameStreamInfo, NalStreamInfo, StreamInfo};
+use hopecut_pro_codecs::{DecodedFrame, Result, VideoDecoder};
+use hopecut_pro_platform::HybridDecoder;
 
 /// The stream info the decoder factories would make for `entry`: NAL codecs first, then the
 /// frame codecs (`vp09` / `av01`).
-fn stream_info(entry: &filmcraft_isobmff::SampleEntry) -> StreamInfo {
+fn stream_info(entry: &hopecut_pro_isobmff::SampleEntry) -> StreamInfo {
     if let Some(info) = NalStreamInfo::from_entry(entry).transpose().expect("a NAL sample entry parses") {
         return StreamInfo::Nal(info);
     }
@@ -37,7 +37,7 @@ impl VideoDecoder for Failing {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
         self.fed += 1;
         if self.fed > self.fail_after {
-            return Err(filmcraft_codecs::CodecError::Decode("session invalidated (test)".into()));
+            return Err(hopecut_pro_codecs::CodecError::Decode("session invalidated (test)".into()));
         }
         self.inner.decode(sample, pts)
     }
@@ -54,7 +54,7 @@ impl VideoDecoder for Failing {
 
 fn hybrid(s: &Stream, fail_after: usize) -> HybridDecoder {
     let info = stream_info(&s.entry);
-    let inner = filmcraft_codecs::software_video_decoder(&s.entry).unwrap();
+    let inner = hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap();
     HybridDecoder::new(Box::new(Failing { inner, fail_after, fed: 0 }), s.entry.clone(), info)
 }
 
@@ -63,11 +63,11 @@ fn hybrid(s: &Stream, fail_after: usize) -> HybridDecoder {
 /// is counted as omitted.
 #[test]
 fn a_mid_stream_failure_is_reported_with_its_reason() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let Some(path) = named(&ff, FIXTURES[0].0) else { return };
     let s = read_stream(&path);
     let reported = || {
-        let d = filmcraft_codecs::hw::hw_declines();
+        let d = hopecut_pro_codecs::hw::hw_declines();
         let mine = d
             .causes
             .iter()
@@ -75,18 +75,18 @@ fn a_mid_stream_failure_is_reported_with_its_reason() {
         (mine.map(|c| c.count).sum::<u64>(), d.omitted)
     };
     let (listed, omitted) = reported();
-    let fallbacks = filmcraft_codecs::hw::hw_stats().fallbacks;
+    let fallbacks = hopecut_pro_codecs::hw::hw_stats().fallbacks;
     let mut d = hybrid(&s, 3);
     decode_all(&mut d, &s.samples);
     assert!(!d.is_hardware(), "fell back");
-    assert!(filmcraft_codecs::hw::hw_stats().fallbacks > fallbacks, "counted as before");
+    assert!(hopecut_pro_codecs::hw::hw_stats().fallbacks > fallbacks, "counted as before");
     let (listed_after, omitted_after) = reported();
     assert!(listed_after > listed || omitted_after > omitted, "the failure is reported with its reason, or as omitted");
 }
 
 #[test]
 fn failures_anywhere_continue_with_the_software_output() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     for (name, _) in FIXTURES {
         let Some(path) = named(&ff, name) else { continue };
         let s = read_stream(&path);
@@ -95,7 +95,7 @@ fn failures_anywhere_continue_with_the_software_output() {
         // The stream up to a few samples into its last GOP: past the last failure point the
         // hybrid only passes the software decoder's output on.
         let samples = &s.samples[..(last + 6).min(s.samples.len())];
-        let reference = decode_all(filmcraft_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), samples);
+        let reference = decode_all(hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), samples);
         // The hybrid's paths differ by what the replay log holds and what the hardware had
         // pending: in the first GOP (nothing out yet, then pictures held for reordering), at and
         // just after the second restart point (the log starts over, or an HEVC CRA keeps the GOP
@@ -110,7 +110,7 @@ fn failures_anywhere_continue_with_the_software_output() {
         }
         // a failure after a seek (reset) into the second GOP
         let tail = &samples[k..];
-        let expect = decode_all(filmcraft_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), tail);
+        let expect = decode_all(hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), tail);
         let mut d = hybrid(&s, k + 4);
         decode_all(&mut d, &samples[..k]);
         d.reset();
@@ -120,7 +120,7 @@ fn failures_anywhere_continue_with_the_software_output() {
 
 #[test]
 fn changed_in_band_parameter_sets_switch_to_software() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let Some(path) = named(&ff, "h264_high.mp4") else { return };
     let s = read_stream(&path);
     let info = NalStreamInfo::from_entry(&s.entry).unwrap().unwrap();
@@ -136,7 +136,7 @@ fn changed_in_band_parameter_sets_switch_to_software() {
     let mut d = hybrid(&s, usize::MAX);
     let out = decode_all(&mut d, &same);
     assert!(d.is_hardware());
-    assert_same("repeated SPS", &out, &decode_all(filmcraft_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), &same));
+    assert_same("repeated SPS", &out, &decode_all(hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), &same));
     // a different SPS (same values, another nal_ref_idc: a trailing zero byte is not a change) at
     // the second sync sample: software
     let mut changed_sps = sps.clone();
@@ -146,7 +146,7 @@ fn changed_in_band_parameter_sets_switch_to_software() {
     let mut d = hybrid(&s, usize::MAX);
     let out = decode_all(&mut d, &changed);
     assert!(!d.is_hardware(), "changed SPS: software");
-    assert_same("changed SPS", &out, &decode_all(filmcraft_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), &changed));
+    assert_same("changed SPS", &out, &decode_all(hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), &changed));
 }
 
 /// Like [`Failing`], but tolerant of one damaged sample the way a GPU can be: at `damaged_at` it
@@ -164,7 +164,7 @@ impl VideoDecoder for Tolerant {
         let i = self.fed;
         self.fed += 1;
         if self.fed > self.fail_after {
-            return Err(filmcraft_codecs::CodecError::Decode("session invalidated (test)".into()));
+            return Err(hopecut_pro_codecs::CodecError::Decode("session invalidated (test)".into()));
         }
         self.inner.decode(if i == self.damaged_at { &self.intact } else { sample }, pts)
     }
@@ -209,7 +209,7 @@ fn damaged(sample: &[u8], nal_header: usize) -> Vec<u8> {
 /// software decoder's.
 #[test]
 fn a_sample_software_rejects_during_the_replay_loses_no_pictures() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
     let (mut checked, mut nal) = (0, 0);
     for (name, _) in FIXTURES {
         let Some(path) = named(&ff, name) else { continue };
@@ -228,14 +228,14 @@ fn a_sample_software_rejects_during_the_replay_loses_no_pictures() {
         let end = (next + 1..s.samples.len()).find(|&i| s.sync[i]).unwrap_or(s.samples.len());
         let mut stream = s.samples[..end].to_vec();
         stream[d].0 = damaged(&s.samples[d].0, header);
-        let (reference, rejected) = decode_lenient(filmcraft_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), &stream);
+        let (reference, rejected) = decode_lenient(hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap().as_mut(), &stream);
         assert_eq!(rejected, [d], "{name}: the software decoder rejects the damaged sample (and only it)");
         let restart = stream[next..].iter().map(|x| x.1).min().unwrap();
         // failing at the damaged sample itself (the software decoder rejects the failed sample
         // too), and after the hardware had decoded it
         for fail_after in [d, d + 1, d + 2, next - 1] {
             let tolerant = Tolerant {
-                inner: filmcraft_codecs::software_video_decoder(&s.entry).unwrap(),
+                inner: hopecut_pro_codecs::software_video_decoder(&s.entry).unwrap(),
                 intact: s.samples[d].0.clone(),
                 damaged_at: d,
                 fail_after,

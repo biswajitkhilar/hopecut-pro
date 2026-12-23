@@ -1,15 +1,15 @@
 //! Headless UI tests of applied transitions in the Timeline (#430, #224): click one to select it
 //! and see it in Effect Controls, Delete it, drag its end or its middle, double-click it for Set
-//! Transition Duration. The real `FilmcraftApp` under `egui_kittest`, driven over the control
+//! Transition Duration. The real `HopeCutApp` under `egui_kittest`, driven over the control
 //! channel by automation id.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
 //! `transition-*.png` there; without it no GPU is needed.
 
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, demo_session, driver, save_snapshot, start};
-use filmcraft_ui_egui::FilmcraftApp;
+use hopecut_pro_ui_egui::HopeCutApp;
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -28,17 +28,17 @@ impl Driver {
         Self::with_session(demo_session())
     }
 
-    fn with_session(session: filmcraft_engine::Session) -> Self {
+    fn with_session(session: hopecut_pro_engine::Session) -> Self {
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
-        let snapshots = std::env::var_os("FILMCRAFT_UI_SNAPSHOT_DIR").map(std::path::PathBuf::from);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
+        let snapshots = std::env::var_os("HOPECUT_PRO_UI_SNAPSHOT_DIR").map(std::path::PathBuf::from);
         // 60 fps steps, so a double-click's two clicks fall within egui's double-click time
         let mut b = crate::support::harness().with_size(egui::vec2(1600.0, 980.0)).with_step_dt(1.0 / 60.0).with_max_steps(10_000);
         if snapshots.is_some() {
             b = b.wgpu();
         }
         let harness = b.build_eframe(move |cc| {
-            filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+            hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
             app
         });
         let mut d = start(Driver { harness, tx });
@@ -55,7 +55,7 @@ impl Driver {
         Some((r[0], r[1], r[2], r[3], e["label"].as_str().unwrap_or_default().to_string()))
     }
 
-    /// With `FILMCRAFT_UI_SNAPSHOT_DIR` set, render the whole window offscreen to `<name>.png`.
+    /// With `HOPECUT_PRO_UI_SNAPSHOT_DIR` set, render the whole window offscreen to `<name>.png`.
     fn snapshot(&mut self, name: &str) {
         save_snapshot(self, 2, &format!("{name}.png"));
     }
@@ -235,10 +235,10 @@ fn click_selects_a_transition_and_delete_removes_it() {
     assert_eq!(q["selection"], json!([]), "a transition replaces the clip selection");
     // Effect Controls shows it: duration as timecode, its alignment, Reverse
     let (num, den) = d.rate();
-    let rate = filmcraft_engine::time::FrameRate { num, den };
+    let rate = hopecut_pro_engine::time::FrameRate { num, den };
     let frames = c.duration / frame_ticks((num, den));
-    assert_eq!(d.value("effectControls.transition.duration"), Some(filmcraft_engine::time::format_timecode_frames(frames, rate, false)));
-    assert_eq!(d.value("effectControls.transition.alignment").as_deref(), Some(filmcraft_edit::transitions::Alignment::Center.label()));
+    assert_eq!(d.value("effectControls.transition.duration"), Some(hopecut_pro_engine::time::format_timecode_frames(frames, rate, false)));
+    assert_eq!(d.value("effectControls.transition.alignment").as_deref(), Some(hopecut_pro_edit::transitions::Alignment::Center.label()));
     assert_eq!(d.toggled("effectControls.transition.reverse"), Some(egui::accesskit::Toggled::False));
     d.snapshot("transition-selected");
     let clips_before = q["video"].as_array().unwrap().iter().map(|t| t["items"].as_array().unwrap().len()).sum::<usize>();
@@ -342,7 +342,7 @@ fn set_transition_duration_and_alignment_menu() {
     d.click("effectControls.transition.alignment.option.start");
     let x = d.transition(c.id).unwrap();
     assert_eq!((x["start"].as_i64(), x["duration"].as_i64(), x["align"].as_str()), (Some(c.cut), Some(10 * frame), Some("start")));
-    assert_eq!(d.value("effectControls.transition.alignment").as_deref(), Some(filmcraft_edit::transitions::Alignment::Start.label()));
+    assert_eq!(d.value("effectControls.transition.alignment").as_deref(), Some(hopecut_pro_edit::transitions::Alignment::Start.label()));
     // Reverse
     d.click("effectControls.transition.reverse");
     assert_eq!(d.transition(c.id).unwrap()["reverse"], json!(true));
@@ -350,7 +350,7 @@ fn set_transition_duration_and_alignment_menu() {
 
 #[test]
 fn flicker_resets_hold_and_blend_separately_in_both_editors() {
-    use filmcraft_engine::project::{EffectKind, vtransition::find_transition};
+    use hopecut_pro_engine::project::{EffectKind, vtransition::find_transition};
     let mut session = demo_session();
     let seq = std::sync::Arc::make_mut(&mut session.project).sequence_mut(session.state.active_sequence.unwrap()).unwrap();
     let tr = seq.video_tracks.iter_mut().flat_map(|t| &mut t.transitions).find(|t| t.from.is_some() && t.to.is_some()).unwrap();
@@ -383,7 +383,7 @@ fn flicker_resets_hold_and_blend_separately_in_both_editors() {
 
 #[test]
 fn liquid_dissolve_resets_without_changing_the_warp() {
-    use filmcraft_engine::project::{EffectKind, vtransition::find_transition};
+    use hopecut_pro_engine::project::{EffectKind, vtransition::find_transition};
     let mut session = demo_session();
     let seq = std::sync::Arc::make_mut(&mut session.project).sequence_mut(session.state.active_sequence.unwrap()).unwrap();
     let tr = seq.video_tracks.iter_mut().flat_map(|t| &mut t.transitions).find(|t| t.from.is_some() && t.to.is_some()).unwrap();
@@ -415,7 +415,7 @@ fn liquid_dissolve_resets_without_changing_the_warp() {
 /// Fractional seeds in old projects must still identify the same pattern until deliberately edited.
 #[test]
 fn both_transition_editors_show_the_rendered_seed_and_commit_whole_numbers() {
-    use filmcraft_engine::project::{EffectKind, ParamValue, vtransition::find_transition};
+    use hopecut_pro_engine::project::{EffectKind, ParamValue, vtransition::find_transition};
     let mut session = demo_session();
     let seq = std::sync::Arc::make_mut(&mut session.project).sequence_mut(session.state.active_sequence.unwrap()).unwrap();
     let tr = seq.video_tracks.iter_mut().flat_map(|t| &mut t.transitions).find(|t| t.from.is_some() && t.to.is_some()).unwrap();
@@ -451,7 +451,7 @@ fn both_transition_editors_show_the_rendered_seed_and_commit_whole_numbers() {
 
 #[test]
 fn roll_style_keeps_cube_edits_and_whole_passes() {
-    use filmcraft_engine::project::{EffectKind, vtransition::find_transition};
+    use hopecut_pro_engine::project::{EffectKind, vtransition::find_transition};
     let mut session = demo_session();
     let seq = std::sync::Arc::make_mut(&mut session.project).sequence_mut(session.state.active_sequence.unwrap()).unwrap();
     let tr = seq.video_tracks.iter_mut().flat_map(|t| &mut t.transitions).find(|t| t.from.is_some() && t.to.is_some()).unwrap();
@@ -486,13 +486,13 @@ fn roll_style_keeps_cube_edits_and_whole_passes() {
 
 #[test]
 fn plateau_style_preserves_step_settings_and_resets_only_one_lift() {
-    use filmcraft_engine::project::{EffectKind, vtransition::find_transition};
+    use hopecut_pro_engine::project::{EffectKind, vtransition::find_transition};
     let mut session = demo_session();
     let seq = std::sync::Arc::make_mut(&mut session.project).sequence_mut(session.state.active_sequence.unwrap()).unwrap();
     let tr = seq.video_tracks.iter_mut().flat_map(|t| &mut t.transitions).find(|t| t.from.is_some() && t.to.is_some()).unwrap();
     let id = tr.id.0;
     tr.effect = find_transition("plateau_wipe", EffectKind::VideoTransition).unwrap().instance();
-    tr.effect.params.retain(|k, _| filmcraft_engine::project::vtransition::plateau_step_field(k));
+    tr.effect.params.retain(|k, _| hopecut_pro_engine::project::vtransition::plateau_step_field(k));
     let mut d = Driver::with_session(session);
     d.click(&format!("timeline.transition.{id}"));
     let style = "effectControls.transition.param.style";
@@ -523,7 +523,7 @@ fn plateau_style_preserves_step_settings_and_resets_only_one_lift() {
 
 #[test]
 fn stretch_wipe_custom_angle_survives_direction_changes() {
-    use filmcraft_engine::project::{EffectKind, vtransition::find_transition};
+    use hopecut_pro_engine::project::{EffectKind, vtransition::find_transition};
     let mut session = demo_session();
     let seq = std::sync::Arc::make_mut(&mut session.project).sequence_mut(session.state.active_sequence.unwrap()).unwrap();
     let tr = seq.video_tracks.iter_mut().flat_map(|t| &mut t.transitions).find(|t| t.from.is_some() && t.to.is_some()).unwrap();
@@ -580,14 +580,14 @@ fn transition_settings_in_effect_controls() {
     d.click("effectControls.transition.param.direction.option.0");
     assert_eq!(d.transition(id).unwrap()["params"]["direction"], json!({"Choice": 0}));
     d.click("effectControls.transition.reset");
-    let def = filmcraft_engine::project::vtransition::find_transition("push", filmcraft_engine::project::EffectKind::VideoTransition).unwrap();
+    let def = hopecut_pro_engine::project::vtransition::find_transition("push", hopecut_pro_engine::project::EffectKind::VideoTransition).unwrap();
     let want = serde_json::to_value(&def.instance().params.get("direction").unwrap().value).unwrap();
     assert_eq!(d.transition(id).unwrap()["params"]["direction"], want, "Reset puts Push's own defaults back");
 }
 
 #[test]
 fn kaleidoscope_edits_one_center_axis_at_a_time_in_both_editors() {
-    use filmcraft_engine::project::{EffectKind, vtransition::find_transition};
+    use hopecut_pro_engine::project::{EffectKind, vtransition::find_transition};
     let mut session = demo_session();
     let seq = std::sync::Arc::make_mut(&mut session.project).sequence_mut(session.state.active_sequence.unwrap()).unwrap();
     let mid_y = f64::from(seq.settings.height) / 2.0;
@@ -685,10 +685,10 @@ fn transition_timeline_in_effect_controls() {
     assert_eq!(s1, c.start, "the start stays where it was");
     assert_eq!((d1 - c.duration) % frame, 0, "by whole frames");
     let (num, den) = d.rate();
-    let rate = filmcraft_engine::time::FrameRate { num, den };
+    let rate = hopecut_pro_engine::time::FrameRate { num, den };
     assert_eq!(
         d.value("effectControls.transition.duration"),
-        Some(filmcraft_engine::time::format_timecode_frames(d1 / frame, rate, false)),
+        Some(hopecut_pro_engine::time::format_timecode_frames(d1 / frame, rate, false)),
         "the Duration field follows"
     );
     // its middle: slide it left (more than egui's click tolerance)
@@ -791,9 +791,9 @@ fn the_cut_is_grabbed_over_the_clips_and_stops_at_the_rolls_limit() {
     assert!(moved > 0, "the cut moved right: {cut0} -> {cut1}");
     assert_eq!(start1, cut1, "the transition still starts at the cut");
     // far to the right: the cut stops at the roll's limit
-    let far = filmcraft_time::Tick(3600 * filmcraft_time::TICKS_PER_SECOND);
+    let far = hopecut_pro_time::Tick(3600 * hopecut_pro_time::TICKS_PER_SECOND);
     let limit =
-        filmcraft_engine::commands::roll_delta(&d.harness.state().session, filmcraft_project::ClipId(from), filmcraft_project::ClipId(to), far).unwrap();
+        hopecut_pro_engine::commands::roll_delta(&d.harness.state().session, hopecut_pro_project::ClipId(from), hopecut_pro_project::ClipId(to), far).unwrap();
     assert!(0 < limit.0 && limit < far, "the roll has a limit: {limit:?}");
     drag_cut(&mut d, limit.0 as f64 / moved as f64 * 20.0 + 200.0);
     assert_eq!(cut_of(&mut d), cut1 + limit.0, "stopped at the limit");
@@ -830,7 +830,7 @@ fn set_as_default_transition_from_the_effects_panel_feeds_cmd_d() {
 
 #[test]
 fn radial_style_preserves_corner_and_resets_center_and_roundness_independently() {
-    use filmcraft_engine::project::{EffectKind, vtransition::find_transition};
+    use hopecut_pro_engine::project::{EffectKind, vtransition::find_transition};
     let mut session = demo_session();
     let seq = std::sync::Arc::make_mut(&mut session.project).sequence_mut(session.state.active_sequence.unwrap()).unwrap();
     let mid = json!({"Vec2":{"x":f64::from(seq.settings.width)/2.0,"y":f64::from(seq.settings.height)/2.0}});

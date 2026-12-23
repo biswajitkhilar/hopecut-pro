@@ -1,8 +1,8 @@
 //! Tests of the M3.11 File / Edit / Clip commands (`project_tools`).
 
-use filmcraft_media::DemoScene;
-use filmcraft_project::{ItemId, ItemKind};
-use filmcraft_time::Tick;
+use hopecut_pro_media::DemoScene;
+use hopecut_pro_project::{ItemId, ItemKind};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
 use crate::Session;
@@ -78,7 +78,7 @@ fn file_edit_clip_menu_order_and_shortcuts_match_premiere() {
         ("file.close", "Close", Some("Cmd+W")),
         ("file.importFromMediaBrowser", "Import from Media Browser", Some("Cmd+Alt+I")),
         ("file.mediaProperties", "Selection…", Some("Cmd+Shift+H")),
-        ("file.exportSelectionProject", "Selection as FilmCraft Project…", None),
+        ("file.exportSelectionProject", "Selection as HopeCUT Pro Project…", None),
         ("file.exportAle", "Avid Log Exchange…", None),
         ("edit.find", "Find…", Some("Cmd+F")),
         ("edit.editOriginal", "Edit Original", Some("Cmd+E")),
@@ -119,7 +119,7 @@ fn search_bins_update_live() {
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.search_bins.len(), 1);
     // saved with the project
-    let back = filmcraft_format::decode(&filmcraft_format::encode(&s.project, false)).unwrap().project;
+    let back = hopecut_pro_format::decode(&hopecut_pro_format::encode(&s.project, false)).unwrap().project;
     assert_eq!(back.search_bins, s.project.search_bins);
     assert!(s.execute("file.newSearchBin", json!({"text": ""})).is_err());
     assert!(s.execute("file.newSearchBin", json!({"text": "x", "operator": "near"})).is_err());
@@ -151,7 +151,7 @@ fn find_and_find_next_in_the_project_and_timeline() {
     assert!(s.execute("edit.find", json!({"text": "zzz"})).is_err());
     // timeline: clip names, then markers
     let r = s.execute("edit.find", json!({"scope": "timeline", "text": "city"})).unwrap();
-    let c = filmcraft_project::ClipId(r["clip"].as_u64().unwrap());
+    let c = hopecut_pro_project::ClipId(r["clip"].as_u64().unwrap());
     assert_eq!(s.state.selection, vec![c]);
     assert_eq!(s.playhead(), s.active_sequence().unwrap().find_item(c).unwrap().1.start);
     assert_eq!(r["matches"], 2, "video and audio clip: {r}");
@@ -194,7 +194,7 @@ fn export_selection_project_and_ale() {
     let dir = tmp_dir("export-sel");
     let path = dir.join("Main Only.fcproj").to_string_lossy().to_string();
     let r = s.execute("file.exportSelectionProject", json!({"path": path})).unwrap();
-    let p = filmcraft_format::decode(&std::fs::read(&path).unwrap()).unwrap().project;
+    let p = hopecut_pro_format::decode(&std::fs::read(&path).unwrap()).unwrap().project;
     assert_eq!(p.name, "Main Only");
     assert!(p.item(main).is_some());
     // the six scenes used by Main Edit come along; Rough Cut, the score, bars and leader don't
@@ -213,7 +213,7 @@ fn export_selection_project_and_ale() {
     let ale = dir.join("log.ale").to_string_lossy().to_string();
     s.execute("project.select", json!({"items": []})).unwrap();
     let r = s.execute("file.exportAle", json!({"path": ale})).unwrap();
-    let doc = filmcraft_interchange::ale::parse(&std::fs::read_to_string(&ale).unwrap()).unwrap();
+    let doc = hopecut_pro_interchange::ale::parse(&std::fs::read_to_string(&ale).unwrap()).unwrap();
     assert_eq!(r["clips"].as_u64().unwrap() as usize, doc.rows.len());
     assert!(doc.rows.len() >= 9, "{}", doc.rows.len());
     assert_eq!(doc.heading("FPS"), Some("23.976"));
@@ -229,7 +229,7 @@ fn export_selection_project_of_a_bin_exports_its_contents() {
         .children
         .iter()
         .find_map(|c| match c {
-            filmcraft_project::BinEntry::Bin(b) if b.name == "Footage" => {
+            hopecut_pro_project::BinEntry::Bin(b) if b.name == "Footage" => {
                 let mut items = Vec::new();
                 b.all_items(&mut items);
                 Some((b.id.0, items))
@@ -244,7 +244,7 @@ fn export_selection_project_of_a_bin_exports_its_contents() {
     let dir = tmp_dir("export-bin");
     let path = dir.join("Footage.fcproj").to_string_lossy().to_string();
     let r = s.execute("file.exportSelectionProject", json!({"path": path})).unwrap();
-    let p = filmcraft_format::decode(&std::fs::read(&path).unwrap()).unwrap().project;
+    let p = hopecut_pro_format::decode(&std::fs::read(&path).unwrap()).unwrap().project;
     assert_eq!(r["items"].as_array().unwrap().len(), p.items.len(), "reported items match the saved project");
     let reported: std::collections::BTreeSet<ItemId> = r["items"].as_array().unwrap().iter().map(|v| ItemId(v.as_u64().unwrap())).collect();
     assert_eq!(reported, bin_items.iter().copied().collect(), "the bin's items are the exported items");
@@ -259,7 +259,7 @@ fn export_selection_project_of_a_bin_exports_its_contents() {
     // A mixed bin + item request must not report the bin id, which names no item in the output.
     let explicit = dir.join("Mixed.fcproj").to_string_lossy().to_string();
     let r = s.execute("file.exportSelectionProject", json!({"items": [footage_bin, bin_items[0].0], "path": explicit})).unwrap();
-    let p = filmcraft_format::decode(&std::fs::read(&explicit).unwrap()).unwrap().project;
+    let p = hopecut_pro_format::decode(&std::fs::read(&explicit).unwrap()).unwrap().project;
     for v in r["items"].as_array().unwrap() {
         let id = ItemId(v.as_u64().unwrap());
         assert!(p.item(id).is_some(), "reported item {id:?} is in the output");
@@ -275,7 +275,7 @@ fn export_selection_project_of_a_bin_exports_its_contents() {
 
 #[test]
 fn project_display_reapplies_to_only_the_active_sequence_and_roundtrips() {
-    use filmcraft_time::TimeDisplay;
+    use hopecut_pro_time::TimeDisplay;
 
     let mut s = Session::default();
     let general = "file.projectSettings.general";
@@ -329,7 +329,7 @@ fn media_properties_settings_and_scratch_disks() {
     .unwrap();
     let st = &s.project.settings;
     assert_eq!(st.renderer, crate::project_tools::RENDERER_SOFTWARE);
-    assert_eq!(st.video_display, filmcraft_time::TimeDisplay::Frames);
+    assert_eq!(st.video_display, hopecut_pro_time::TimeDisplay::Frames);
     assert!(!st.audio_display_samples);
     assert_eq!((st.title_safe, st.capture_format.as_str()), ((15.0, 12.0), "HDV"));
     assert_eq!(s.history.undo.len(), n + 1);
@@ -344,7 +344,7 @@ fn media_properties_settings_and_scratch_disks() {
     // Scratch Disks: previews follow the Video Previews folder once the project is saved
     let proj = dir.join("Show.fcproj").to_string_lossy().to_string();
     s.execute("file.saveAs", json!({"path": proj})).unwrap();
-    assert_eq!(crate::project_tools::previews_dir(&s).unwrap(), dir.join("FilmCraft Previews").join("Show"));
+    assert_eq!(crate::project_tools::previews_dir(&s).unwrap(), dir.join("HopeCUT Pro Previews").join("Show"));
     let scratch = dir.join("scratch").to_string_lossy().to_string();
     let r = s.execute("file.projectSettings.scratchDisks", json!({"videoPreviews": scratch, "autoSave": scratch})).unwrap();
     assert_eq!(crate::project_tools::previews_dir(&s).unwrap(), dir.join("scratch").join("Show"));
@@ -386,7 +386,7 @@ fn edit_original_opens_media_files_only() {
     let bat = d.join("run.bat").to_string_lossy().into_owned();
     s.edit("relink", |pr, _| {
         if let Some(ItemKind::Media(m)) = pr.item_mut(id).map(|it| &mut it.kind) {
-            m.media = filmcraft_project::MediaRef::File { path: bat };
+            m.media = hopecut_pro_project::MediaRef::File { path: bat };
         }
         Ok(())
     })
@@ -446,7 +446,7 @@ fn edit_original_and_update_metadata_refuse_a_stored_path_media_access_refuses()
     let url = "jar:take.mp4".to_string();
     s.edit("relink", |pr, _| {
         if let Some(ItemKind::Media(m)) = pr.item_mut(id).map(|it| &mut it.kind) {
-            m.media = filmcraft_project::MediaRef::File { path: url.clone() };
+            m.media = hopecut_pro_project::MediaRef::File { path: url.clone() };
         }
         Ok(())
     })
@@ -589,7 +589,7 @@ fn system_report_lists_the_build() {
     assert_eq!(r["os"], std::env::consts::OS);
     assert!(r["cpuThreads"].as_u64().unwrap() >= 1);
     assert!(r["decoders"].as_array().unwrap().iter().any(|d| d.as_str().unwrap().contains("H.264")));
-    assert_eq!(r["exportFormats"].as_array().unwrap().len(), filmcraft_export::Format::ALL.len());
+    assert_eq!(r["exportFormats"].as_array().unwrap().len(), hopecut_pro_export::Format::ALL.len());
 }
 
 #[test]
@@ -607,20 +607,20 @@ fn clear_deletes_a_bin_with_everything_in_it() {
     // an empty bin, by its id: gone, nothing else touched
     let r = s.execute("project.delete", json!({"items": [empty]})).unwrap();
     assert_eq!(r, json!({"items": 0, "bins": 1, "offline": 0}));
-    assert!(s.project.root.find_bin(filmcraft_project::BinId(empty)).is_none());
+    assert!(s.project.root.find_bin(hopecut_pro_project::BinId(empty)).is_none());
     assert_eq!(s.project.items.len(), before);
     // a bin holding a sub-bin holding a clip: all three go
     select(&mut s);
     let r = s.execute("project.delete", json!({"items": [outer]})).unwrap();
     assert_eq!(r, json!({"items": 1, "bins": 1, "offline": 0}));
-    assert!(s.project.root.find_bin(filmcraft_project::BinId(outer)).is_none());
-    assert!(s.project.root.find_bin(filmcraft_project::BinId(inner)).is_none());
+    assert!(s.project.root.find_bin(hopecut_pro_project::BinId(outer)).is_none());
+    assert!(s.project.root.find_bin(hopecut_pro_project::BinId(inner)).is_none());
     assert!(s.project.item(ocean).is_none());
     assert_eq!(s.project.items.len(), before - 1);
     // undo puts the bins and the clip back where they were
     s.execute("edit.undo", json!({})).unwrap();
-    assert!(s.project.root.find_bin(filmcraft_project::BinId(inner)).is_some());
-    assert_eq!(s.project.root.parent_of(ocean), Some(filmcraft_project::BinId(inner)));
+    assert!(s.project.root.find_bin(hopecut_pro_project::BinId(inner)).is_some());
+    assert_eq!(s.project.root.parent_of(ocean), Some(hopecut_pro_project::BinId(inner)));
     // the clip, its bin and the bin around it all named: each counted once
     select(&mut s);
     let r = s.execute("project.delete", json!({"items": [ocean.0, inner, outer]})).unwrap();
@@ -665,10 +665,10 @@ fn deleting_media_used_on_the_timeline_makes_it_offline() {
 /// A 6-frame 29.97 MXF OP1a (ProRes) movie of a demo scene whose timecode starts at frame `start`,
 /// counted drop-frame or not: made by our own encoders.
 fn make_ntsc_mxf(path: &std::path::Path, start: i64, drop_frame: bool) {
-    use filmcraft_media::generators::GeneratorSource;
-    use filmcraft_media::{Generator, MediaSource};
-    use filmcraft_project::{Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
-    use filmcraft_time::{FrameRate, TimeRange};
+    use hopecut_pro_media::generators::GeneratorSource;
+    use hopecut_pro_media::{Generator, MediaSource};
+    use hopecut_pro_project::{Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
+    use hopecut_pro_time::{FrameRate, TimeRange};
     let rate = FrameRate::FPS_29_97;
     let dur = rate.tick_of(6);
     let demo = Generator::Demo(DemoScene::Aurora);
@@ -694,16 +694,16 @@ fn make_ntsc_mxf(path: &std::path::Path, start: i64, drop_frame: bool) {
     let q = p.sequence_mut(seq).unwrap();
     q.start_timecode = start;
     q.video_tracks[0].items.push(v);
-    let settings = filmcraft_export::ExportSettings {
-        format: filmcraft_export::Format::MxfOp1a,
-        mxf_video_codec: filmcraft_export::MxfVideoCodec::ProRes,
+    let settings = hopecut_pro_export::ExportSettings {
+        format: hopecut_pro_export::Format::MxfOp1a,
+        mxf_video_codec: hopecut_pro_export::MxfVideoCodec::ProRes,
         path: path.to_string_lossy().into_owned(),
         include_audio: false,
         ..Default::default()
     };
-    let shared: filmcraft_media::SharedSource = std::sync::Arc::new(src);
+    let shared: hopecut_pro_media::SharedSource = std::sync::Arc::new(src);
     let provider = move |id: ItemId| (id == item).then(|| shared.clone());
-    filmcraft_export::export(&std::sync::Arc::new(p), seq, &settings, &provider, &Default::default()).unwrap();
+    hopecut_pro_export::export(&std::sync::Arc::new(p), seq, &settings, &provider, &Default::default()).unwrap();
 }
 
 /// A drop-frame source shows its timecode drop-frame, 01;00;00;00, in the file's
@@ -718,11 +718,11 @@ fn drop_frame_sources_show_their_timecode_drop_frame() {
         make_ntsc_mxf(&dir.join(name), start, df);
         files.push((dir.join(name), want));
     }
-    if let Some(ff) = filmcraft_testkit::oracle::ffmpeg_or_skip("drop-frame timecode") {
+    if let Some(ff) = hopecut_pro_testkit::oracle::ffmpeg_or_skip("drop-frame timecode") {
         // a MOV `tmcd` track, and MPEG-2 GOP headers in an elementary, a program and a transport stream
         for (name, encoder) in [("df.mov", "libx264"), ("df.m2v", "mpeg2video"), ("df.mpg", "mpeg2video"), ("df.ts", "mpeg2video")] {
-            if !filmcraft_testkit::oracle::ffmpeg_has_encoder(&ff, encoder) {
-                filmcraft_testkit::oracle::skip("drop-frame timecode", &format!("ffmpeg has no {encoder} for {name}"));
+            if !hopecut_pro_testkit::oracle::ffmpeg_has_encoder(&ff, encoder) {
+                hopecut_pro_testkit::oracle::skip("drop-frame timecode", &format!("ffmpeg has no {encoder} for {name}"));
                 continue;
             }
             let path = dir.join(name);
@@ -748,14 +748,14 @@ fn drop_frame_sources_show_their_timecode_drop_frame() {
         let it = s.project.item(items[0]).unwrap();
         assert_eq!(crate::project_panel::cell(&s.project, it, "Media Start").0, want, "{name}: Project panel");
         let duration = crate::project_panel::cell(&s.project, it, "Media Duration").0;
-        assert_eq!(filmcraft_project::find::column_text(&s.project, it, "Media Duration"), duration, "{name}: Find matches the Project panel");
+        assert_eq!(hopecut_pro_project::find::column_text(&s.project, it, "Media Duration"), duration, "{name}: Find matches the Project panel");
         // so does a subclip of it, which counts at the media's rate
         let mut p = (*s.project).clone();
-        let range = filmcraft_time::TimeRange::new(Tick::ZERO, filmcraft_time::FrameRate::FPS_29_97.tick_of(3));
-        let sub = p.add_item("sub", filmcraft_project::Label::Iris, ItemKind::Subclip { parent: items[0], range, restrict_trims: false }, None);
+        let range = hopecut_pro_time::TimeRange::new(Tick::ZERO, hopecut_pro_time::FrameRate::FPS_29_97.tick_of(3));
+        let sub = p.add_item("sub", hopecut_pro_project::Label::Iris, ItemKind::Subclip { parent: items[0], range, restrict_trims: false }, None);
         let sub = p.item(sub).unwrap();
         assert_eq!(
-            filmcraft_project::find::column_text(&p, sub, "Media Duration"),
+            hopecut_pro_project::find::column_text(&p, sub, "Media Duration"),
             crate::project_panel::cell(&p, sub, "Media Duration").0,
             "{name}: a subclip"
         );
@@ -764,7 +764,7 @@ fn drop_frame_sources_show_their_timecode_drop_frame() {
         assert_eq!(s.project.item(items[0]).unwrap().as_media().unwrap().info.start_timecode, start, "{name}: Modify Timecode, unchanged");
         let ale = dir.join(format!("{name}.ale"));
         s.execute("file.exportAle", json!({"path": ale.to_string_lossy(), "items": [items[0].0]})).unwrap();
-        let doc = filmcraft_interchange::ale::parse(&std::fs::read_to_string(&ale).unwrap()).unwrap();
+        let doc = hopecut_pro_interchange::ale::parse(&std::fs::read_to_string(&ale).unwrap()).unwrap();
         assert_eq!(doc.rows[0][2], want, "{name}: ALE Start");
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -816,11 +816,11 @@ fn offline_files_keep_a_drop_frame_timecode() {
 
 #[test]
 fn project_subset_drops_source_graphics_of_items_left_behind() {
-    let mut p = filmcraft_project::Project::new("P");
-    let kept = p.new_sequence("kept", filmcraft_project::SequenceSettings::default(), 1, 0, None);
-    let dropped = p.new_sequence("dropped", filmcraft_project::SequenceSettings::default(), 1, 0, None);
+    let mut p = hopecut_pro_project::Project::new("P");
+    let kept = p.new_sequence("kept", hopecut_pro_project::SequenceSettings::default(), 1, 0, None);
+    let dropped = p.new_sequence("dropped", hopecut_pro_project::SequenceSettings::default(), 1, 0, None);
     for id in [kept, dropped] {
-        p.source_graphics.insert(id, filmcraft_project::SourceGraphic::default());
+        p.source_graphics.insert(id, hopecut_pro_project::SourceGraphic::default());
     }
     let sub = crate::project_tools::project_subset(&p, &[kept].into_iter().collect());
     assert!(sub.source_graphics.contains_key(&kept));

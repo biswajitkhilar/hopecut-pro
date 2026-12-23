@@ -1,4 +1,4 @@
-//! Support for hardware (OS) video decoders registered by `filmcraft-platform`: the
+//! Support for hardware (OS) video decoders registered by `hopecut-pro-platform`: the
 //! Settings ▸ Playback ▸ Hardware decoding switch, the hardware counters and the reasons for
 //! decoding in software that `perf.stats` reports, and
 //! what such a decoder needs from an `avcC` / `hvcC` sample entry to behave exactly like our
@@ -12,7 +12,7 @@
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use filmcraft_isobmff::{CodecConfig, SampleEntry};
+use hopecut_pro_isobmff::{CodecConfig, SampleEntry};
 
 pub use crate::hw_frame::{FrameCodec, FrameStreamInfo, PictureParams};
 use crate::video::{avcc_length_size, h264_disposable, hevc_disposable, hvcc_length_size_and_tid, sar_par, vui_color};
@@ -34,7 +34,7 @@ pub fn hardware_decoding() -> bool {
 
 static BACKEND: std::sync::Mutex<Option<&'static str>> = std::sync::Mutex::new(None);
 
-/// Record the OS decoder backend `filmcraft_platform::register` put in front of our decoders
+/// Record the OS decoder backend `hopecut_pro_platform::register` put in front of our decoders
 /// ("VideoToolbox", "Media Foundation"), for `perf.stats`.
 pub fn set_hw_backend(name: &'static str) {
     *BACKEND.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(name);
@@ -204,13 +204,13 @@ pub struct NalStreamInfo {
     /// H.264 `profile_idc` / HEVC `general_profile_idc`.
     pub profile_idc: u8,
     /// Colour of every output picture, as the software decoder reports it (the bitstream's VUI).
-    pub color: filmcraft_color::ColorInfo,
+    pub color: hopecut_pro_color::ColorInfo,
     /// Which of `color`'s values the bitstream gives no tag for (they are the defaults).
-    pub color_assumed: filmcraft_color::ColorAssumed,
+    pub color_assumed: hopecut_pro_color::ColorAssumed,
     /// The colour the whole sample entry describes (its `colr` box over the bitstream's) and
     /// which values no tag gives, for decoders that take container colour hints. `color` stays
     /// the bitstream's: VideoToolbox picks its output pixel format (full or video range) from it.
-    pub hint_color: Option<(filmcraft_color::ColorInfo, filmcraft_color::ColorAssumed)>,
+    pub hint_color: Option<(hopecut_pro_color::ColorInfo, hopecut_pro_color::ColorAssumed)>,
     /// Pixel aspect ratio, as the software decoder reports it.
     pub par: (u32, u32),
     /// Pictures that may precede a picture in decoding order and follow it in output order
@@ -294,7 +294,7 @@ impl StreamInfo {
         match self {
             Self::Nal(i) => i.is_disposable(sample),
             // A VP8 frame's disposability depends on the decoder's reference and entropy state
-            // (`craft_video::vp8::Decoder::is_disposable`): never claim it from the sample alone.
+            // (`webyt_video::vp8::Decoder::is_disposable`): never claim it from the sample alone.
             // Following up with a stateful check is a separate change; VP9 / AV1 have none.
             Self::Frame(_) => false,
         }
@@ -361,7 +361,7 @@ impl NalStreamInfo {
         if sets.len() == nsps {
             return Err(CodecError::Decode("avcC has no PPS".into()));
         }
-        let sps = craft_video::h264::decode::params::Sps::parse(&filmcraft_bitstream::unescape_rbsp(sps_nal.get(1..).unwrap_or_default()))
+        let sps = webyt_video::h264::decode::params::Sps::parse(&hopecut_pro_bitstream::unescape_rbsp(sps_nal.get(1..).unwrap_or_default()))
             .map_err(|e| CodecError::Decode(e.to_string()))?;
         let crop = sps.crop_rect();
         let vui = sps.vui.clone().unwrap_or_default();
@@ -415,7 +415,7 @@ impl NalStreamInfo {
         if !sets.iter().any(|n| nal_type(n) == Some(32)) || !sets.iter().any(|n| nal_type(n) == Some(34)) {
             return Err(CodecError::Decode("hvcC lacks a VPS or PPS".into()));
         }
-        let sps = craft_video::hevc::decode::params::Sps::parse(&filmcraft_bitstream::unescape_rbsp(sps_nal.get(2..).unwrap_or_default()))
+        let sps = webyt_video::hevc::decode::params::Sps::parse(&hopecut_pro_bitstream::unescape_rbsp(sps_nal.get(2..).unwrap_or_default()))
             .map_err(|e| CodecError::Decode(e.to_string()))?;
         let crop = sps.crop_rect();
         let vui = sps.vui.clone().unwrap_or_default();
@@ -520,7 +520,7 @@ mod tests {
 
     /// An H.264 sample entry of `w`×`h` (its parameter sets are never read here).
     fn entry(w: u16, h: u16) -> SampleEntry {
-        SampleEntry::video(filmcraft_isobmff::FourCc(*b"avc1"), CodecConfig::Avc(Default::default()), w, h)
+        SampleEntry::video(hopecut_pro_isobmff::FourCc(*b"avc1"), CodecConfig::Avc(Default::default()), w, h)
     }
 
     #[test]
@@ -601,8 +601,8 @@ mod tests {
             bit_depth_chroma: 8,
             interlaced: false,
             profile_idc: 1,
-            color: filmcraft_color::ColorInfo::REC709,
-            color_assumed: filmcraft_color::ColorAssumed::default(),
+            color: hopecut_pro_color::ColorInfo::REC709,
+            color_assumed: hopecut_pro_color::ColorAssumed::default(),
             hint_color: None,
             par: (1, 1),
             reorder: 0,

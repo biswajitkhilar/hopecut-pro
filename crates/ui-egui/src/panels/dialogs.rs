@@ -1,18 +1,18 @@
 //! Dialog dispatch and Audio Gain.
 
 use super::command_forms::{self, Accepted, FormOwner};
-use crate::{Dialog, FilmcraftApp};
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::{
+use crate::{Dialog, HopeCutApp};
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::{
     env::UnitKind,
     memory::{Lifetime, SaveKey},
 };
 use serde_json::{Value, json};
 
 /// The dialog host of the main window; do not lock it from a hosted dialog.
-pub(crate) fn host(ctx: &egui::Context) -> craft::ui::shell::WindowDialogs {
-    craft::ui::shell::WindowDialogs::of(ctx, &craft::ui::runtime::env::WindowKey::main())
+pub(crate) fn host(ctx: &egui::Context) -> webyt::ui::shell::WindowDialogs {
+    webyt::ui::shell::WindowDialogs::of(ctx, &webyt::ui::runtime::env::WindowKey::main())
 }
 
 /// The hosted dialogs whose footer stands at the end edge: production laid their buttons out right to left, Cancel
@@ -23,8 +23,8 @@ const END_FOOTERS: &[&str] = &["sequenceSettings", "addTracks", "transitionDurat
 
 /// The look of a prompt production drew as one of its small egui windows rather than a message box (the error window,
 /// the failed-link notice): the form dialogs' title bar and footer.
-pub(crate) fn small_window(overrides: &mut craft::ui::runtime::env::Overrides) {
-    overrides.values.set(craft::ui::dialog::PromptLook::Dialog);
+pub(crate) fn small_window(overrides: &mut webyt::ui::runtime::env::Overrides) {
+    overrides.values.set(webyt::ui::dialog::PromptLook::Dialog);
 }
 
 /// The alpha of the black production's egui modals laid over the window behind them (egui's modal backdrop), where its
@@ -40,19 +40,19 @@ fn dialog_looks(ctx: &egui::Context) {
     host(ctx).with(|host| {
         for key in END_FOOTERS {
             host.key_env(*key, |values| {
-                values.set(craft::ui::sections::DialogFooterLook::End);
+                values.set(webyt::ui::sections::DialogFooterLook::End);
             });
         }
         for key in SHADED {
             host.key_env(*key, |values| {
-                values.set(craft::ui::style::ModalBackdrop::Shade(MODAL_SHADE));
+                values.set(webyt::ui::style::ModalBackdrop::Shade(MODAL_SHADE));
             });
         }
     });
 }
 
 /// Show the windows that need the shell body UI.
-pub(crate) fn windows(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn windows(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let open = match app.dialog {
         Some(Dialog::About) => Some(super::about::show(app, ui)),
         Some(Dialog::Preferences) => Some(super::settings::show(app, ui)),
@@ -71,7 +71,7 @@ pub(crate) fn windows(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 struct AudioGain;
 
 impl FormOwner for AudioGain {
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         let mode = result.fields.text("mode").unwrap_or("adjust");
         let db = result.fields.number(&format!("{mode}.value")).unwrap_or(0.0);
         match app.session.execute("clip.audioGain", json!({"mode": mode, "db": db})) {
@@ -83,7 +83,7 @@ impl FormOwner for AudioGain {
 }
 
 /// Open the remembered Audio Gain form.
-pub(crate) fn open_audio_gain(app: &mut FilmcraftApp, ctx: &egui::Context) -> Result<Value, String> {
+pub(crate) fn open_audio_gain(app: &mut HopeCutApp, ctx: &egui::Context) -> Result<Value, String> {
     let peak = app.session.execute("clip.audioPeak", json!({})).ok().and_then(|value| value["peakDb"].as_f64());
     let peak = peak.map(|value| format!("{value:.1} dB")).unwrap_or_else(|| "—".into());
     let form = HostedParamDialog::new(ctx, "audioGain", DialogFields::new(), move |fields| {
@@ -113,17 +113,17 @@ pub(crate) fn open_audio_gain(app: &mut FilmcraftApp, ctx: &egui::Context) -> Re
         rows.push(Param::read_only_text("peak", tl!("Peak Amplitude:"), peak.clone()));
         ParamDialog::new("audioGain", tl!("Audio Gain"), rows)
             .values(Bind::bound(fields))
-            .remember(SaveKey::new("filmcraft.audioGain"))
+            .remember(SaveKey::new("hopecut-pro.audioGain"))
             .remember_for(Lifetime::Saved)
             // Production accented Audio Gain's OK, in a window 340 px wide.
             .accent_ok(true)
-            .shaped(command_forms::width(craft::ui::contract::LeastWidth::Points(324)))
+            .shaped(command_forms::width(webyt::ui::contract::LeastWidth::Points(324)))
     });
     command_forms::open(app, ctx, form, Box::new(AudioGain))
 }
 
 /// Route dialog events once per pass; queued events are consumed only on the pass that receives them.
-pub fn show(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub fn show(app: &mut HopeCutApp, ctx: &egui::Context) {
     dialog_looks(ctx);
     crate::appearance::follow_mode_pref(app, ctx);
     if std::mem::take(&mut app.offer_recovery) {

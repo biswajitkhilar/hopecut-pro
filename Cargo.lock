@@ -1414,1574 +1414,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-audio",
- "craft-automation",
- "craft-behavior",
- "craft-browse",
- "craft-color-ui",
- "craft-control",
- "craft-control-protocol",
- "craft-develop-model",
- "craft-dialogs",
- "craft-draw",
- "craft-font-catalog",
- "craft-font-manager",
- "craft-gpu",
- "craft-host",
- "craft-i18n",
- "craft-imaging",
- "craft-jsonrpc",
- "craft-keymap",
- "craft-menu",
- "craft-nightly",
- "craft-pages",
- "craft-platform",
- "craft-print",
- "craft-quit",
- "craft-review",
- "craft-settings",
- "craft-table",
- "craft-text",
- "craft-theme",
- "craft-theme-store",
- "craft-timeline",
- "craft-ui",
- "craft-update",
- "craft-web-api",
- "craft-web-host",
- "craft-window",
- "egui",
- "toml",
-]
-
-[[package]]
-name = "craft-aaf"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-audio",
- "craft-cfb",
- "craft-timeline",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-ai-agents"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-ai-integrations?rev=d94a3593adcff504eaaad9e5aee4c84fd2f07a72#d94a3593adcff504eaaad9e5aee4c84fd2f07a72"
-dependencies = [
- "dirs",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-appkit"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "block2 0.6.2",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
-]
-
-[[package]]
-name = "craft-asr"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "candle-core",
- "candle-nn",
- "craft-time",
- "rayon",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "thiserror 2.0.21",
- "ureq",
-]
-
-[[package]]
-name = "craft-atomic"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "rustix 1.1.6",
- "winapi-util",
-]
-
-[[package]]
-name = "craft-audio"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-media",
- "craft-theme",
- "craft-ui",
- "craft-xml",
- "egui",
- "log",
- "rayon",
- "symphonia 0.6.1",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-automation"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "base64 0.23.1",
- "craft-behavior",
- "craft-control",
- "craft-host",
- "craft-keymap",
- "craft-platform",
- "craft-theme",
- "craft-ui",
- "egui",
- "getrandom 0.3.4",
- "hmac 0.12.1",
- "log",
- "png 0.17.16",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "craft-behavior"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "accesskit",
- "bitflags 2.13.2",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-theme",
- "craft-tracked",
- "craft-ui-macros",
- "emath",
- "kurbo",
- "serde",
- "smallvec",
-]
-
-[[package]]
-name = "craft-browse"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-docpath",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-platform",
- "craft-settings",
- "craft-theme",
- "craft-ui",
- "egui",
- "kurbo",
- "serde",
-]
-
-[[package]]
-name = "craft-captions"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-timeline",
- "craft-xml",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-cfb"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[package]]
-name = "craft-cloud-ui"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "egui",
-]
-
-[[package]]
-name = "craft-cms"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "md-5 0.10.6",
- "rayon",
-]
-
-[[package]]
-name = "craft-codepage"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[package]]
-name = "craft-color"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "craft-color-transform"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-cms",
- "craft-color",
- "serde",
-]
-
-[[package]]
-name = "craft-color-ui"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-cms",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-platform",
- "craft-settings",
- "craft-theme",
- "craft-ui",
- "craft-window",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-control"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-ai-agents",
- "craft-atomic",
- "craft-control-protocol",
- "craft-flags",
- "craft-platform",
- "dirs",
- "log",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-control-protocol"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-jsonrpc",
- "getrandom 0.3.4",
- "serde_json",
- "subtle",
-]
-
-[[package]]
-name = "craft-crop-geom"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "craft-dds"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "rayon",
-]
-
-[[package]]
-name = "craft-develop-model"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-crop-geom",
- "craft-metadata",
- "miniz_oxide 0.9.1",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-dialogs"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "block2 0.6.2",
- "craft-appkit",
- "craft-atomic",
- "craft-behavior",
- "craft-browse",
- "craft-host",
- "craft-i18n",
- "craft-platform",
- "craft-ui",
- "egui",
- "futures-lite",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "raw-window-handle",
- "rfd",
- "serde_json",
- "zbus",
-]
-
-[[package]]
-name = "craft-doc"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-ecproj-format",
- "craft-pcraft-format",
- "craft-vectorcraft-format",
- "flate2",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-docpath"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "craft-docx"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "base64 0.23.1",
- "chrono",
- "craft-drawingml",
- "craft-math",
- "craft-offcrypto",
- "craft-opc",
- "craft-wordmodel",
- "craft-xml",
- "log",
- "quick-xml 0.41.0",
- "thiserror 2.0.21",
- "unicode-bidi",
- "zeroize",
-]
-
-[[package]]
-name = "craft-dpx"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-draw"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-color-ui",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-settings",
- "craft-theme",
- "craft-ui",
- "egui",
- "kurbo",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-drawingml"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "chrono",
- "craft-xml",
- "kurbo",
- "log",
- "serde",
-]
-
-[[package]]
-name = "craft-ecproj-format"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-exr"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "exr",
- "flate2",
- "half",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-fcproj-format"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-flags"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-atomic",
- "dirs",
- "toml_edit",
-]
-
-[[package]]
-name = "craft-font-catalog"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-font-os-windows",
- "encoding_rs",
- "fontique",
- "harfrust 0.13.3",
- "kurbo",
- "skrifa 0.47.0",
- "thiserror 2.0.21",
- "unicode-bidi",
- "unicode-segmentation",
- "windows-registry",
-]
-
-[[package]]
-name = "craft-font-info"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "skrifa 0.47.0",
-]
-
-[[package]]
-name = "craft-font-manager"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-font-catalog",
- "craft-font-info",
- "craft-font-store",
- "craft-fonts-build",
- "craft-host",
- "craft-i18n",
- "craft-theme",
- "craft-ui",
- "egui",
- "log",
- "serde",
- "skrifa 0.47.0",
-]
-
-[[package]]
-name = "craft-font-os-windows"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "windows",
- "windows-registry",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "craft-font-store"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "brotli-decompressor 5.0.3",
- "cap-primitives",
- "craft-atomic",
- "craft-font-catalog",
- "craft-font-os-windows",
- "craft-zip",
- "flate2",
- "log",
- "ruzstd",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "skrifa 0.47.0",
- "tar",
- "thiserror 2.0.21",
- "toml",
- "ureq",
- "wuff",
-]
-
-[[package]]
-name = "craft-fonts-build"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[package]]
-name = "craft-frame"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-color",
- "craft-time",
- "rayon",
- "serde",
-]
-
-[[package]]
-name = "craft-geom"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "kurbo",
- "serde",
-]
-
-[[package]]
-name = "craft-gpu"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-atomic",
- "eframe",
- "egui-wgpu",
- "log",
- "pollster 1.0.1",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "windows-registry",
-]
-
-[[package]]
-name = "craft-hdr"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-host"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "bitflags 2.13.2",
- "craft-i18n",
- "egui",
- "serde",
- "toml",
- "web-time",
- "winit",
-]
-
-[[package]]
-name = "craft-i18n"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "brotli",
- "brotli-decompressor 6.4.0",
- "chrono",
- "fixed_decimal",
- "icu_calendar",
- "icu_collator",
- "icu_datetime",
- "icu_decimal",
- "icu_locale_core",
- "icu_locale_fallback",
- "icu_normalizer",
- "icu_plurals",
- "icu_properties",
- "icu_provider",
- "icu_provider_adapters",
- "icu_provider_blob",
- "icu_time",
- "log",
- "objc2-foundation 0.3.2",
- "sys-locale",
- "unicode-bidi",
- "windows-registry",
- "writeable",
-]
-
-[[package]]
-name = "craft-image-codecs"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "bytemuck",
- "craft-cms",
- "craft-color",
- "craft-color-transform",
- "craft-dds",
- "craft-jpeg",
- "craft-metadata",
- "craft-tiff",
- "craft-video",
- "crc32fast",
- "flate2",
- "half",
- "image",
- "jpeg-encoder",
- "png 0.18.1",
- "rayon",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
- "tiff",
- "zune-core",
- "zune-jpeg",
-]
-
-[[package]]
-name = "craft-imaging"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-color",
- "craft-color-ui",
- "craft-develop-model",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-naming",
- "craft-theme",
- "craft-ui",
- "egui",
- "kurbo",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-jpeg"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-jsonrpc"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "craft-keymap"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-host",
- "craft-i18n",
- "craft-tracked",
- "craft-ui-macros",
- "craft-xml",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-math"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-xml",
- "roxmltree",
- "serde",
-]
-
-[[package]]
-name = "craft-media"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "chrono",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-media-source"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-audio",
- "craft-color",
- "craft-frame",
- "craft-media",
- "craft-time",
- "craft-video",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-menu"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-quit",
- "craft-theme",
- "craft-ui",
- "craft-window",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-metadata"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "brotli-decompressor 6.4.0",
- "chrono",
- "craft-tiff",
- "quick-xml 0.41.0",
- "serde",
-]
-
-[[package]]
-name = "craft-naming"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "craft-nightly"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "uds_windows",
- "winsafe",
-]
-
-[[package]]
-name = "craft-offcrypto"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "aes 0.9.4",
- "base64 0.23.1",
- "craft-cfb",
- "craft-xml",
- "getrandom 0.3.4",
- "hmac 0.13.0",
- "sha1",
- "sha2 0.11.3",
- "thiserror 2.0.21",
- "zeroize",
-]
-
-[[package]]
-name = "craft-opc"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-xml",
- "craft-zip",
- "log",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-pages"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-keymap",
- "craft-text",
- "craft-theme",
- "craft-ui",
- "egui",
- "kurbo",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-pathops"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-geom",
- "kurbo",
- "linesweeper",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-pcraft-format"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "flate2",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-pdf"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "aes 0.9.4",
- "chrono",
- "craft-stream-codecs",
- "flate2",
- "hayro-syntax",
- "js-sys",
- "md-5 0.11.0",
- "serde",
- "sha2 0.11.3",
- "stringprep",
- "thiserror 2.0.21",
- "wasm-bindgen",
- "zeroize",
-]
-
-[[package]]
-name = "craft-platform"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "arboard",
- "async-channel",
- "async-io",
- "async-process",
- "clipboard-win",
- "craft-appkit",
- "craft-atomic",
- "craft-docpath",
- "craft-host",
- "craft-i18n",
- "craft-png",
- "craft-theme",
- "craft-wayland",
- "craft-win32",
- "fmv-macos-events",
- "futures-lite",
- "getrandom 0.3.4",
- "image",
- "js-sys",
- "libc",
- "log",
- "notify",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "raw-window-handle",
- "rfd",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sysinfo",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "winapi-util",
- "windows",
- "wl-clipboard-rs",
- "x11rb",
- "xcap",
- "zbus",
-]
-
-[[package]]
-name = "craft-plist"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-png"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "png 0.18.1",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-preview-policy"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "craft-print"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-jpeg",
- "craft-pdf",
- "craft-plist",
- "craft-theme",
- "craft-ui",
- "craft-winprint-gdi",
- "egui",
- "js-sys",
- "log",
- "miniz_oxide 0.9.1",
- "roxmltree",
- "serde",
- "serde_json",
- "tempfile",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "winprint",
- "winsafe",
-]
-
-[[package]]
-name = "craft-prproj"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "base64 0.23.1",
- "craft-timeline",
- "flate2",
- "roxmltree",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-psd"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "encoding_rs",
- "flate2",
- "rayon",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-quit"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "dispatch2",
- "egui",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
-name = "craft-raw"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-tiff",
- "miniz_oxide 0.9.1",
- "rayon",
- "serde",
- "thiserror 2.0.21",
- "zune-core",
- "zune-jpeg",
-]
-
-[[package]]
-name = "craft-review"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "base64 0.23.1",
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-pages",
- "craft-theme",
- "craft-ui",
- "egui",
- "image",
- "kurbo",
- "serde",
-]
-
-[[package]]
-name = "craft-settings"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-atomic",
- "craft-host",
- "dirs",
- "log",
- "serde",
- "serde_json",
- "toml",
- "toml_edit",
- "web-sys",
- "web-time",
-]
-
-[[package]]
-name = "craft-sniff"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[package]]
-name = "craft-stream-codecs"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "fax",
- "hayro-ccitt",
- "hayro-jbig2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-svg"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-geom",
- "craft-pathops",
- "craft-xml",
- "flate2",
- "kurbo",
- "quick-xml 0.41.0",
- "resvg",
- "roxmltree",
- "thiserror 2.0.21",
- "usvg",
-]
-
-[[package]]
-name = "craft-table"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-keymap",
- "craft-theme",
- "craft-ui",
- "egui",
-]
-
-[[package]]
-name = "craft-text"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-keymap",
- "craft-theme",
- "craft-ui",
- "egui",
- "miniz_oxide 0.8.9",
- "serde",
- "serde_json",
- "unicode-bidi",
- "unicode-bidi-mirroring",
- "unicode-linebreak",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "craft-texture"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-tga"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-theme"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "bitflags 2.13.2",
- "craft-tracked",
- "craft-ui-macros",
- "ecolor",
- "log",
- "serde",
- "serde_json",
- "smallvec",
-]
-
-[[package]]
-name = "craft-theme-store"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-atomic",
- "craft-behavior",
- "craft-theme",
- "craft-ui",
- "dirs",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-tiff"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
- "thiserror 2.0.21",
- "tiff",
-]
-
-[[package]]
-name = "craft-time"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-timeline"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-keymap",
- "craft-theme",
- "craft-time",
- "craft-ui",
- "craft-xml",
- "egui",
- "serde",
- "serde_json",
- "web-time",
-]
-
-[[package]]
-name = "craft-tracked"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[package]]
-name = "craft-ui"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-cloud-ui",
- "craft-ui-canvas",
- "craft-ui-contract",
- "craft-ui-panels",
- "craft-ui-patterns",
- "craft-ui-shell",
- "craft-ui-widgets",
-]
-
-[[package]]
-name = "craft-ui-canvas"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-font-catalog",
- "craft-i18n",
- "craft-keymap",
- "craft-texture",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-ui-contract"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "accesskit",
- "craft-behavior",
- "craft-codepage",
- "craft-font-catalog",
- "craft-fonts-build",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-platform",
- "craft-quit",
- "craft-settings",
- "craft-svg",
- "craft-theme",
- "craft-tracked",
- "craft-ui-macros",
- "craft-window",
- "egui",
- "epaint_default_fonts",
- "flate2",
- "inventory",
- "log",
- "scoped-tls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "siphasher",
- "skrifa 0.44.0",
- "smallvec",
- "toml",
- "typeid",
- "unicode-bidi",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
-]
-
-[[package]]
-name = "craft-ui-macros"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "proc-macro-crate",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "craft-ui-panels"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-quit",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-widgets",
- "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-ui-patterns"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-pdf",
- "craft-platform",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
- "egui",
- "serde",
- "serde_json",
- "toml",
- "toml_edit",
- "zeroize",
-]
-
-[[package]]
-name = "craft-ui-shell"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-platform",
- "craft-svg",
- "craft-theme",
- "craft-ui-macros",
- "craft-ui-panels",
- "craft-window",
- "eframe",
- "egui",
- "log",
- "raw-window-handle",
- "serde",
- "web-time",
- "winit",
-]
-
-[[package]]
-name = "craft-ui-widgets"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-behavior",
- "craft-host",
- "craft-i18n",
- "craft-keymap",
- "craft-svg",
- "craft-theme",
- "craft-ui-contract",
- "craft-ui-macros",
- "egui",
- "log",
- "serde",
- "smallvec",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "craft-update"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "craft-host",
- "craft-theme",
- "craft-ui",
- "dunce",
- "ed25519-dalek 3.0.0",
- "egui",
- "flate2",
- "image",
- "log",
- "plist",
- "rustix 1.1.6",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tar",
- "tempfile",
- "toml",
- "ureq",
- "verifysign",
- "winreg",
- "winsafe",
- "zip",
-]
-
-[[package]]
-name = "craft-vectorcraft-format"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "flate2",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-video"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-media",
- "rav1e",
- "rayon",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-wayland"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "raw-window-handle",
- "rustix 1.1.6",
- "wayland-backend",
- "wayland-client",
- "wayland-protocols",
-]
-
-[[package]]
-name = "craft-web-api"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "js-sys",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
-]
-
-[[package]]
-name = "craft-web-host"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-host",
- "craft-platform",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
-name = "craft-win32"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "windows-sys 0.61.2",
- "winsafe",
-]
-
-[[package]]
-name = "craft-window"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "craft-appkit",
- "craft-atomic",
- "craft-behavior",
- "craft-host",
- "craft-settings",
- "craft-win32",
- "egui",
- "muda",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "raw-window-handle",
- "serde",
- "serde_json",
- "wayland-client",
- "winsafe",
- "x11rb",
-]
-
-[[package]]
-name = "craft-winprint-gdi"
-version = "0.1.0"
-source = "git+https://github.com/storytold/winprint.rs?rev=08c5460c2874b07cb05ac77a593db10803ac6b05#08c5460c2874b07cb05ac77a593db10803ac6b05"
-dependencies = [
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "craft-wordmodel"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "base64 0.23.1",
- "craft-math",
- "log",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "craft-xml"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "quick-xml 0.41.0",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-y4m"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-zip"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-dependencies = [
- "flate2",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
 name = "crc32fast"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4006,599 +2438,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "filmcraft-audio-dsp"
-version = "0.21.4"
-dependencies = [
- "filmcraft-testkit",
-]
-
-[[package]]
-name = "filmcraft-automation"
-version = "0.21.4"
-dependencies = [
- "base64 0.23.1",
- "craft",
- "filmcraft-engine",
- "filmcraft-time",
- "image",
- "rmcp",
- "schemars",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "filmcraft-bitstream"
-version = "0.21.4"
-dependencies = [
- "craft-media",
-]
-
-[[package]]
-name = "filmcraft-captions"
-version = "0.21.4"
-dependencies = [
- "craft-captions",
- "filmcraft-color",
- "filmcraft-project",
- "filmcraft-text",
- "filmcraft-time",
-]
-
-[[package]]
-name = "filmcraft-cfb"
-version = "0.21.4"
-dependencies = [
- "craft-cfb",
-]
-
-[[package]]
-name = "filmcraft-cli"
-version = "0.21.4"
-dependencies = [
- "craft-media",
- "filmcraft-automation",
- "filmcraft-codecs",
- "filmcraft-engine",
- "filmcraft-export",
- "filmcraft-gpu",
- "filmcraft-media",
- "filmcraft-platform",
- "filmcraft-project",
- "filmcraft-render",
- "filmcraft-testkit",
- "filmcraft-time",
- "same-file",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "filmcraft-codecs"
-version = "0.21.4"
-dependencies = [
- "craft-audio",
- "craft-jpeg",
- "craft-media",
- "craft-video",
- "craft-y4m",
- "filmcraft-bitstream",
- "filmcraft-color",
- "filmcraft-dng",
- "filmcraft-frame",
- "filmcraft-isobmff",
- "filmcraft-matroska",
- "filmcraft-media",
- "filmcraft-testkit",
- "filmcraft-time",
- "image",
- "log",
- "rayon",
- "serde_json",
- "symphonia 0.5.5",
- "tempfile",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "filmcraft-color"
-version = "0.21.4"
-dependencies = [
- "craft-color",
- "craft-color-transform",
- "proptest",
- "serde",
-]
-
-[[package]]
-name = "filmcraft-dng"
-version = "0.21.4"
-dependencies = [
- "craft-raw",
- "craft-tiff",
- "filmcraft-dng",
- "image",
- "rayon",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "filmcraft-edit"
-version = "0.21.4"
-dependencies = [
- "filmcraft-geom",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-time",
- "proptest",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "filmcraft-engine"
-version = "0.21.4"
-dependencies = [
- "chrono",
- "craft",
- "craft-asr",
- "craft-docpath",
- "craft-docx",
- "craft-media",
- "craft-wordmodel",
- "craft-xml",
- "craft-zip",
- "dirs",
- "filmcraft-audio-dsp",
- "filmcraft-captions",
- "filmcraft-codecs",
- "filmcraft-color",
- "filmcraft-dng",
- "filmcraft-edit",
- "filmcraft-export",
- "filmcraft-format",
- "filmcraft-frame",
- "filmcraft-geom",
- "filmcraft-interchange",
- "filmcraft-isobmff",
- "filmcraft-matroska",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-render",
- "filmcraft-roto",
- "filmcraft-scopes",
- "filmcraft-testkit",
- "filmcraft-text",
- "filmcraft-time",
- "filmcraft-tts",
- "image",
- "log",
- "rayon",
- "roxmltree",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "filmcraft-export"
-version = "0.21.4"
-dependencies = [
- "craft-audio",
- "craft-dpx",
- "craft-exr",
- "craft-jpeg",
- "craft-media",
- "craft-png",
- "craft-tga",
- "craft-tiff",
- "craft-video",
- "filmcraft-audio-dsp",
- "filmcraft-codecs",
- "filmcraft-color",
- "filmcraft-frame",
- "filmcraft-geom",
- "filmcraft-isobmff",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-render",
- "filmcraft-testkit",
- "filmcraft-text",
- "filmcraft-time",
- "flate2",
- "image",
- "log",
- "rayon",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "filmcraft-format"
-version = "0.21.4"
-dependencies = [
- "chrono",
- "craft-docpath",
- "craft-fcproj-format",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-time",
- "log",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
-]
-
-[[package]]
-name = "filmcraft-frame"
-version = "0.21.4"
-dependencies = [
- "filmcraft-color",
- "filmcraft-time",
- "rayon",
- "serde",
-]
-
-[[package]]
-name = "filmcraft-geom"
-version = "0.21.4"
-dependencies = [
- "proptest",
- "serde",
-]
-
-[[package]]
-name = "filmcraft-golden"
-version = "0.21.4"
-dependencies = [
- "filmcraft-color",
- "filmcraft-frame",
- "filmcraft-geom",
- "filmcraft-gpu",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-render",
- "filmcraft-testkit",
- "filmcraft-time",
- "pollster 1.0.1",
- "wgpu",
-]
-
-[[package]]
-name = "filmcraft-gpu"
-version = "0.21.4"
-dependencies = [
- "bytemuck",
- "craft-color-transform",
- "filmcraft-color",
- "filmcraft-export",
- "filmcraft-frame",
- "filmcraft-geom",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-render",
- "filmcraft-time",
- "image",
- "log",
- "pollster 1.0.1",
- "rayon",
- "tempfile",
- "wgpu",
-]
-
-[[package]]
-name = "filmcraft-interchange"
-version = "0.21.4"
-dependencies = [
- "craft-aaf",
- "craft-audio",
- "craft-prproj",
- "craft-timeline",
- "filmcraft-cfb",
- "filmcraft-color",
- "filmcraft-geom",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-time",
- "proptest",
- "roxmltree",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "filmcraft-isobmff"
-version = "0.21.4"
-dependencies = [
- "craft-media",
- "filmcraft-testkit",
- "proptest",
- "serde_json",
-]
-
-[[package]]
-name = "filmcraft-matroska"
-version = "0.21.4"
-dependencies = [
- "craft-media",
- "filmcraft-testkit",
- "serde_json",
-]
-
-[[package]]
-name = "filmcraft-media"
-version = "0.21.4"
-dependencies = [
- "craft-audio",
- "craft-cms",
- "craft-doc",
- "craft-dpx",
- "craft-exr",
- "craft-hdr",
- "craft-image-codecs",
- "craft-media",
- "craft-media-source",
- "craft-psd",
- "craft-sniff",
- "craft-tga",
- "craft-tiff",
- "craft-zip",
- "exr",
- "filmcraft-color",
- "filmcraft-dng",
- "filmcraft-frame",
- "filmcraft-testkit",
- "filmcraft-time",
- "image",
- "png 0.18.1",
- "rayon",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "filmcraft-platform"
-version = "0.21.4"
-dependencies = [
- "ash",
- "craft-video",
- "filmcraft-bitstream",
- "filmcraft-codecs",
- "filmcraft-color",
- "filmcraft-export",
- "filmcraft-frame",
- "filmcraft-gpu",
- "filmcraft-isobmff",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-render",
- "filmcraft-testkit",
- "filmcraft-time",
- "libc",
- "libloading 0.8.9",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-media",
- "objc2-core-video",
- "objc2-quartz-core 0.3.2",
- "objc2-video-toolbox",
- "pollster 1.0.1",
- "tempfile",
- "wgpu",
- "windows",
-]
-
-[[package]]
-name = "filmcraft-project"
-version = "0.21.4"
-dependencies = [
- "filmcraft-color",
- "filmcraft-geom",
- "filmcraft-media",
- "filmcraft-time",
- "proptest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "url",
-]
-
-[[package]]
-name = "filmcraft-render"
-version = "0.21.4"
-dependencies = [
- "filmcraft-audio-dsp",
- "filmcraft-captions",
- "filmcraft-color",
- "filmcraft-frame",
- "filmcraft-geom",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-text",
- "filmcraft-time",
- "image",
- "log",
- "rayon",
- "rustix 1.1.6",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "filmcraft-roto"
-version = "0.21.4"
-dependencies = [
- "filmcraft-geom",
- "filmcraft-tts",
- "ndarray",
- "ort",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "filmcraft-scopes"
-version = "0.21.4"
-dependencies = [
- "filmcraft-color",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "filmcraft-testkit"
-version = "0.21.4"
-dependencies = [
- "chrono",
- "png 0.18.1",
- "tempfile",
-]
-
-[[package]]
-name = "filmcraft-text"
-version = "0.21.4"
-dependencies = [
- "craft",
- "craft-fonts-build",
- "filmcraft-color",
- "harfrust 0.12.0",
- "skrifa 0.44.0",
- "tempfile",
- "unicode-bidi",
- "unicode-linebreak",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "filmcraft-time"
-version = "0.21.4"
-dependencies = [
- "craft-time",
- "craft-timeline",
-]
-
-[[package]]
-name = "filmcraft-tts"
-version = "0.21.4"
-dependencies = [
- "candle-core",
- "candle-nn",
- "filmcraft-audio-dsp",
- "filmcraft-tts-text",
- "rustls",
- "rustls-rustcrypto",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "ureq",
- "zip",
-]
-
-[[package]]
-name = "filmcraft-tts-text"
-version = "0.21.4"
-dependencies = [
- "chrono",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "filmcraft-ui-egui"
-version = "0.21.4"
-dependencies = [
- "cpu-time",
- "craft",
- "craft-asr",
- "craft-behavior",
- "craft-preview-policy",
- "craft-ui",
- "display-info",
- "eframe",
- "egui",
- "egui_kittest",
- "filmcraft-audio-dsp",
- "filmcraft-captions",
- "filmcraft-codecs",
- "filmcraft-color",
- "filmcraft-dng",
- "filmcraft-edit",
- "filmcraft-engine",
- "filmcraft-export",
- "filmcraft-format",
- "filmcraft-frame",
- "filmcraft-geom",
- "filmcraft-gpu",
- "filmcraft-interchange",
- "filmcraft-media",
- "filmcraft-platform",
- "filmcraft-project",
- "filmcraft-render",
- "filmcraft-scopes",
- "filmcraft-testkit",
- "filmcraft-text",
- "filmcraft-time",
- "filmcraft-tts",
- "image",
- "log",
- "pollster 1.0.1",
- "rayon",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "sys-locale",
- "tempfile",
- "toml",
- "web-time",
-]
-
-[[package]]
-name = "filmcraft-web"
-version = "0.21.4"
-dependencies = [
- "craft",
- "eframe",
- "egui",
- "filmcraft-codecs",
- "filmcraft-color",
- "filmcraft-engine",
- "filmcraft-format",
- "filmcraft-frame",
- "filmcraft-isobmff",
- "filmcraft-media",
- "filmcraft-text",
- "filmcraft-time",
- "filmcraft-ui-egui",
- "js-sys",
- "log",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
-]
-
-[[package]]
 name = "find-msvc-tools"
 version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5337,7 +3176,6 @@ checksum = "9f4d0e94ddd48749f06bbe4e5389fb9799a0c45bcaf00495042076ef05e3241a"
 [[package]]
 name = "hayro-jbig2"
 version = "0.3.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
 dependencies = [
  "hayro-ccitt",
 ]
@@ -5351,7 +3189,6 @@ checksum = "c75ab947623ef4ccaa7acf0579edf7cbb5a73838e3839a7be73335e522f433a1"
 [[package]]
 name = "hayro-syntax"
 version = "0.7.2"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
 dependencies = [
  "hayro-jbig2",
  "hayro-jpeg2000",
@@ -5412,26 +3249,619 @@ version = "0.21.4"
 dependencies = [
  "chrono",
  "cpal",
- "craft",
  "eframe",
  "egui",
- "filmcraft-engine",
- "filmcraft-export",
- "filmcraft-format",
- "filmcraft-gpu",
- "filmcraft-platform",
- "filmcraft-project",
- "filmcraft-render",
- "filmcraft-time",
- "filmcraft-ui-egui",
+ "hopecut-pro-engine",
+ "hopecut-pro-export",
+ "hopecut-pro-format",
+ "hopecut-pro-gpu",
+ "hopecut-pro-platform",
+ "hopecut-pro-project",
+ "hopecut-pro-render",
+ "hopecut-pro-time",
+ "hopecut-pro-ui-egui",
  "log",
  "objc2-foundation 0.3.2",
  "pollster 1.0.1",
  "rfd",
  "serde_json",
  "thiserror 2.0.21",
+ "webyt",
  "winresource",
  "winsafe",
+]
+
+[[package]]
+name = "hopecut-pro-audio-dsp"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-testkit",
+]
+
+[[package]]
+name = "hopecut-pro-automation"
+version = "0.21.4"
+dependencies = [
+ "base64 0.23.1",
+ "hopecut-pro-engine",
+ "hopecut-pro-time",
+ "image",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "webyt",
+]
+
+[[package]]
+name = "hopecut-pro-bitstream"
+version = "0.21.4"
+dependencies = [
+ "webyt-media",
+]
+
+[[package]]
+name = "hopecut-pro-captions"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-color",
+ "hopecut-pro-project",
+ "hopecut-pro-text",
+ "hopecut-pro-time",
+ "webyt-captions",
+]
+
+[[package]]
+name = "hopecut-pro-cfb"
+version = "0.21.4"
+dependencies = [
+ "webyt-cfb",
+]
+
+[[package]]
+name = "hopecut-pro-cli"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-automation",
+ "hopecut-pro-codecs",
+ "hopecut-pro-engine",
+ "hopecut-pro-export",
+ "hopecut-pro-gpu",
+ "hopecut-pro-media",
+ "hopecut-pro-platform",
+ "hopecut-pro-project",
+ "hopecut-pro-render",
+ "hopecut-pro-testkit",
+ "hopecut-pro-time",
+ "same-file",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "webyt-media",
+]
+
+[[package]]
+name = "hopecut-pro-codecs"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-bitstream",
+ "hopecut-pro-color",
+ "hopecut-pro-dng",
+ "hopecut-pro-frame",
+ "hopecut-pro-isobmff",
+ "hopecut-pro-matroska",
+ "hopecut-pro-media",
+ "hopecut-pro-testkit",
+ "hopecut-pro-time",
+ "image",
+ "log",
+ "rayon",
+ "serde_json",
+ "symphonia 0.5.5",
+ "tempfile",
+ "thiserror 2.0.21",
+ "web-time",
+ "webyt-audio",
+ "webyt-jpeg",
+ "webyt-media",
+ "webyt-video",
+ "webyt-y4m",
+]
+
+[[package]]
+name = "hopecut-pro-color"
+version = "0.21.4"
+dependencies = [
+ "proptest",
+ "serde",
+ "webyt-color",
+ "webyt-color-transform",
+]
+
+[[package]]
+name = "hopecut-pro-dng"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-dng",
+ "image",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "webyt-raw",
+ "webyt-tiff",
+]
+
+[[package]]
+name = "hopecut-pro-edit"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-geom",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-time",
+ "proptest",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "hopecut-pro-engine"
+version = "0.21.4"
+dependencies = [
+ "chrono",
+ "dirs",
+ "hopecut-pro-audio-dsp",
+ "hopecut-pro-captions",
+ "hopecut-pro-codecs",
+ "hopecut-pro-color",
+ "hopecut-pro-dng",
+ "hopecut-pro-edit",
+ "hopecut-pro-export",
+ "hopecut-pro-format",
+ "hopecut-pro-frame",
+ "hopecut-pro-geom",
+ "hopecut-pro-interchange",
+ "hopecut-pro-isobmff",
+ "hopecut-pro-matroska",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-render",
+ "hopecut-pro-roto",
+ "hopecut-pro-scopes",
+ "hopecut-pro-testkit",
+ "hopecut-pro-text",
+ "hopecut-pro-time",
+ "hopecut-pro-tts",
+ "image",
+ "log",
+ "rayon",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "web-time",
+ "webyt",
+ "webyt-asr",
+ "webyt-docpath",
+ "webyt-docx",
+ "webyt-media",
+ "webyt-wordmodel",
+ "webyt-xml",
+ "webyt-zip",
+]
+
+[[package]]
+name = "hopecut-pro-export"
+version = "0.21.4"
+dependencies = [
+ "flate2",
+ "hopecut-pro-audio-dsp",
+ "hopecut-pro-codecs",
+ "hopecut-pro-color",
+ "hopecut-pro-frame",
+ "hopecut-pro-geom",
+ "hopecut-pro-isobmff",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-render",
+ "hopecut-pro-testkit",
+ "hopecut-pro-text",
+ "hopecut-pro-time",
+ "image",
+ "log",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "web-time",
+ "webyt-audio",
+ "webyt-dpx",
+ "webyt-exr",
+ "webyt-jpeg",
+ "webyt-media",
+ "webyt-png",
+ "webyt-tga",
+ "webyt-tiff",
+ "webyt-video",
+]
+
+[[package]]
+name = "hopecut-pro-format"
+version = "0.21.4"
+dependencies = [
+ "chrono",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-time",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "webyt-docpath",
+ "webyt-fcproj-format",
+]
+
+[[package]]
+name = "hopecut-pro-frame"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-color",
+ "hopecut-pro-time",
+ "rayon",
+ "serde",
+]
+
+[[package]]
+name = "hopecut-pro-geom"
+version = "0.21.4"
+dependencies = [
+ "proptest",
+ "serde",
+]
+
+[[package]]
+name = "hopecut-pro-golden"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-color",
+ "hopecut-pro-frame",
+ "hopecut-pro-geom",
+ "hopecut-pro-gpu",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-render",
+ "hopecut-pro-testkit",
+ "hopecut-pro-time",
+ "pollster 1.0.1",
+ "wgpu",
+]
+
+[[package]]
+name = "hopecut-pro-gpu"
+version = "0.21.4"
+dependencies = [
+ "bytemuck",
+ "hopecut-pro-color",
+ "hopecut-pro-export",
+ "hopecut-pro-frame",
+ "hopecut-pro-geom",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-render",
+ "hopecut-pro-time",
+ "image",
+ "log",
+ "pollster 1.0.1",
+ "rayon",
+ "tempfile",
+ "webyt-color-transform",
+ "wgpu",
+]
+
+[[package]]
+name = "hopecut-pro-interchange"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-cfb",
+ "hopecut-pro-color",
+ "hopecut-pro-geom",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-time",
+ "proptest",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "webyt-aaf",
+ "webyt-audio",
+ "webyt-prproj",
+ "webyt-timeline",
+]
+
+[[package]]
+name = "hopecut-pro-isobmff"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-testkit",
+ "proptest",
+ "serde_json",
+ "webyt-media",
+]
+
+[[package]]
+name = "hopecut-pro-matroska"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-testkit",
+ "serde_json",
+ "webyt-media",
+]
+
+[[package]]
+name = "hopecut-pro-media"
+version = "0.21.4"
+dependencies = [
+ "exr",
+ "hopecut-pro-color",
+ "hopecut-pro-dng",
+ "hopecut-pro-frame",
+ "hopecut-pro-testkit",
+ "hopecut-pro-time",
+ "image",
+ "png 0.18.1",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "webyt-audio",
+ "webyt-cms",
+ "webyt-doc",
+ "webyt-dpx",
+ "webyt-exr",
+ "webyt-hdr",
+ "webyt-image-codecs",
+ "webyt-media",
+ "webyt-media-source",
+ "webyt-psd",
+ "webyt-sniff",
+ "webyt-tga",
+ "webyt-tiff",
+ "webyt-zip",
+]
+
+[[package]]
+name = "hopecut-pro-platform"
+version = "0.21.4"
+dependencies = [
+ "ash",
+ "hopecut-pro-bitstream",
+ "hopecut-pro-codecs",
+ "hopecut-pro-color",
+ "hopecut-pro-export",
+ "hopecut-pro-frame",
+ "hopecut-pro-gpu",
+ "hopecut-pro-isobmff",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-render",
+ "hopecut-pro-testkit",
+ "hopecut-pro-time",
+ "libc",
+ "libloading 0.8.9",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-media",
+ "objc2-core-video",
+ "objc2-quartz-core 0.3.2",
+ "objc2-video-toolbox",
+ "pollster 1.0.1",
+ "tempfile",
+ "webyt-video",
+ "wgpu",
+ "windows",
+]
+
+[[package]]
+name = "hopecut-pro-project"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-color",
+ "hopecut-pro-geom",
+ "hopecut-pro-media",
+ "hopecut-pro-time",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
+name = "hopecut-pro-render"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-audio-dsp",
+ "hopecut-pro-captions",
+ "hopecut-pro-color",
+ "hopecut-pro-frame",
+ "hopecut-pro-geom",
+ "hopecut-pro-media",
+ "hopecut-pro-project",
+ "hopecut-pro-text",
+ "hopecut-pro-time",
+ "image",
+ "log",
+ "rayon",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hopecut-pro-roto"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-geom",
+ "hopecut-pro-tts",
+ "ndarray",
+ "ort",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "hopecut-pro-scopes"
+version = "0.21.4"
+dependencies = [
+ "hopecut-pro-color",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hopecut-pro-testkit"
+version = "0.21.4"
+dependencies = [
+ "chrono",
+ "png 0.18.1",
+ "tempfile",
+]
+
+[[package]]
+name = "hopecut-pro-text"
+version = "0.21.4"
+dependencies = [
+ "harfrust 0.12.0",
+ "hopecut-pro-color",
+ "skrifa 0.44.0",
+ "tempfile",
+ "unicode-bidi",
+ "unicode-linebreak",
+ "unicode-segmentation",
+ "webyt",
+ "webyt-fonts-build",
+]
+
+[[package]]
+name = "hopecut-pro-time"
+version = "0.21.4"
+dependencies = [
+ "webyt-time",
+ "webyt-timeline",
+]
+
+[[package]]
+name = "hopecut-pro-tts"
+version = "0.21.4"
+dependencies = [
+ "candle-core",
+ "candle-nn",
+ "hopecut-pro-audio-dsp",
+ "hopecut-pro-tts-text",
+ "rustls",
+ "rustls-rustcrypto",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ureq",
+ "zip",
+]
+
+[[package]]
+name = "hopecut-pro-tts-text"
+version = "0.21.4"
+dependencies = [
+ "chrono",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "hopecut-pro-ui-egui"
+version = "0.21.4"
+dependencies = [
+ "cpu-time",
+ "display-info",
+ "eframe",
+ "egui",
+ "egui_kittest",
+ "hopecut-pro-audio-dsp",
+ "hopecut-pro-captions",
+ "hopecut-pro-codecs",
+ "hopecut-pro-color",
+ "hopecut-pro-dng",
+ "hopecut-pro-edit",
+ "hopecut-pro-engine",
+ "hopecut-pro-export",
+ "hopecut-pro-format",
+ "hopecut-pro-frame",
+ "hopecut-pro-geom",
+ "hopecut-pro-gpu",
+ "hopecut-pro-interchange",
+ "hopecut-pro-media",
+ "hopecut-pro-platform",
+ "hopecut-pro-project",
+ "hopecut-pro-render",
+ "hopecut-pro-scopes",
+ "hopecut-pro-testkit",
+ "hopecut-pro-text",
+ "hopecut-pro-time",
+ "hopecut-pro-tts",
+ "image",
+ "log",
+ "pollster 1.0.1",
+ "rayon",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sys-locale",
+ "tempfile",
+ "toml",
+ "web-time",
+ "webyt",
+ "webyt-asr",
+ "webyt-behavior",
+ "webyt-preview-policy",
+ "webyt-ui",
+]
+
+[[package]]
+name = "hopecut-pro-web"
+version = "0.21.4"
+dependencies = [
+ "eframe",
+ "egui",
+ "hopecut-pro-codecs",
+ "hopecut-pro-color",
+ "hopecut-pro-engine",
+ "hopecut-pro-format",
+ "hopecut-pro-frame",
+ "hopecut-pro-isobmff",
+ "hopecut-pro-media",
+ "hopecut-pro-text",
+ "hopecut-pro-time",
+ "hopecut-pro-ui-egui",
+ "js-sys",
+ "log",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "webyt",
 ]
 
 [[package]]
@@ -6211,7 +4641,6 @@ checksum = "d4a5ff6bcca6c4867b1c4fd4ef63e4db7436ef363e0ad7531d1558856bae64f4"
 [[package]]
 name = "linesweeper"
 version = "0.5.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
 dependencies = [
  "arrayvec",
  "kurbo",
@@ -10626,6 +9055,1465 @@ dependencies = [
 ]
 
 [[package]]
+name = "webyt"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "toml",
+ "webyt-audio",
+ "webyt-automation",
+ "webyt-behavior",
+ "webyt-browse",
+ "webyt-color-ui",
+ "webyt-control",
+ "webyt-control-protocol",
+ "webyt-develop-model",
+ "webyt-dialogs",
+ "webyt-draw",
+ "webyt-font-catalog",
+ "webyt-font-manager",
+ "webyt-gpu",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-imaging",
+ "webyt-jsonrpc",
+ "webyt-keymap",
+ "webyt-menu",
+ "webyt-nightly",
+ "webyt-pages",
+ "webyt-platform",
+ "webyt-print",
+ "webyt-quit",
+ "webyt-review",
+ "webyt-settings",
+ "webyt-table",
+ "webyt-text",
+ "webyt-theme",
+ "webyt-theme-store",
+ "webyt-timeline",
+ "webyt-ui",
+ "webyt-update",
+ "webyt-web-api",
+ "webyt-web-host",
+ "webyt-window",
+]
+
+[[package]]
+name = "webyt-aaf"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "webyt-audio",
+ "webyt-cfb",
+ "webyt-timeline",
+]
+
+[[package]]
+name = "webyt-ai-agents"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "webyt-appkit"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
+name = "webyt-asr"
+version = "0.1.0"
+dependencies = [
+ "candle-core",
+ "candle-nn",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "ureq",
+ "webyt-time",
+]
+
+[[package]]
+name = "webyt-atomic"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "winapi-util",
+]
+
+[[package]]
+name = "webyt-audio"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "log",
+ "rayon",
+ "symphonia 0.6.1",
+ "thiserror 2.0.21",
+ "webyt-behavior",
+ "webyt-media",
+ "webyt-theme",
+ "webyt-ui",
+ "webyt-xml",
+]
+
+[[package]]
+name = "webyt-automation"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "egui",
+ "getrandom 0.3.4",
+ "hmac 0.12.1",
+ "log",
+ "png 0.17.16",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "web-time",
+ "webyt-behavior",
+ "webyt-control",
+ "webyt-host",
+ "webyt-keymap",
+ "webyt-platform",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-behavior"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "bitflags 2.13.2",
+ "emath",
+ "kurbo",
+ "serde",
+ "smallvec",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-theme",
+ "webyt-tracked",
+ "webyt-ui-macros",
+]
+
+[[package]]
+name = "webyt-browse"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "kurbo",
+ "serde",
+ "webyt-behavior",
+ "webyt-docpath",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-platform",
+ "webyt-settings",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-captions"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "webyt-timeline",
+ "webyt-xml",
+]
+
+[[package]]
+name = "webyt-cfb"
+version = "0.1.0"
+
+[[package]]
+name = "webyt-cloud-ui"
+version = "0.1.0"
+dependencies = [
+ "egui",
+]
+
+[[package]]
+name = "webyt-cms"
+version = "0.1.0"
+dependencies = [
+ "md-5 0.10.6",
+ "rayon",
+]
+
+[[package]]
+name = "webyt-codepage"
+version = "0.1.0"
+
+[[package]]
+name = "webyt-color"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "webyt-color-transform"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "webyt-cms",
+ "webyt-color",
+]
+
+[[package]]
+name = "webyt-color-ui"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "webyt-behavior",
+ "webyt-cms",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-platform",
+ "webyt-settings",
+ "webyt-theme",
+ "webyt-ui",
+ "webyt-window",
+]
+
+[[package]]
+name = "webyt-control"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "log",
+ "serde",
+ "serde_json",
+ "webyt-ai-agents",
+ "webyt-atomic",
+ "webyt-control-protocol",
+ "webyt-flags",
+ "webyt-platform",
+]
+
+[[package]]
+name = "webyt-control-protocol"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "serde_json",
+ "subtle",
+ "webyt-jsonrpc",
+]
+
+[[package]]
+name = "webyt-crop-geom"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "webyt-dds"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
+name = "webyt-develop-model"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.9.1",
+ "serde",
+ "serde_json",
+ "webyt-crop-geom",
+ "webyt-metadata",
+]
+
+[[package]]
+name = "webyt-dialogs"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "egui",
+ "futures-lite",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "rfd",
+ "serde_json",
+ "webyt-appkit",
+ "webyt-atomic",
+ "webyt-behavior",
+ "webyt-browse",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-platform",
+ "webyt-ui",
+ "zbus",
+]
+
+[[package]]
+name = "webyt-doc"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "webyt-ecproj-format",
+ "webyt-photo-format",
+ "webyt-vector-format",
+]
+
+[[package]]
+name = "webyt-docpath"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "webyt-docx"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "log",
+ "quick-xml 0.41.0",
+ "thiserror 2.0.21",
+ "unicode-bidi",
+ "webyt-drawingml",
+ "webyt-math",
+ "webyt-offcrypto",
+ "webyt-opc",
+ "webyt-wordmodel",
+ "webyt-xml",
+ "zeroize",
+]
+
+[[package]]
+name = "webyt-dpx"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-draw"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "kurbo",
+ "serde",
+ "serde_json",
+ "webyt-behavior",
+ "webyt-color-ui",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-settings",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-drawingml"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "kurbo",
+ "log",
+ "serde",
+ "webyt-xml",
+]
+
+[[package]]
+name = "webyt-ecproj-format"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-exr"
+version = "0.1.0"
+dependencies = [
+ "exr",
+ "flate2",
+ "half",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-fcproj-format"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-flags"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "toml_edit",
+ "webyt-atomic",
+]
+
+[[package]]
+name = "webyt-font-catalog"
+version = "0.1.0"
+dependencies = [
+ "encoding_rs",
+ "fontique",
+ "harfrust 0.13.3",
+ "kurbo",
+ "skrifa 0.47.0",
+ "thiserror 2.0.21",
+ "unicode-bidi",
+ "unicode-segmentation",
+ "webyt-font-os-windows",
+ "windows-registry",
+]
+
+[[package]]
+name = "webyt-font-info"
+version = "0.1.0"
+dependencies = [
+ "skrifa 0.47.0",
+]
+
+[[package]]
+name = "webyt-font-manager"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "log",
+ "serde",
+ "skrifa 0.47.0",
+ "webyt-behavior",
+ "webyt-font-catalog",
+ "webyt-font-info",
+ "webyt-font-store",
+ "webyt-fonts-build",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-font-os-windows"
+version = "0.1.0"
+dependencies = [
+ "windows",
+ "windows-registry",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "webyt-font-store"
+version = "0.1.0"
+dependencies = [
+ "brotli-decompressor 5.0.3",
+ "cap-primitives",
+ "flate2",
+ "log",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "skrifa 0.47.0",
+ "tar",
+ "thiserror 2.0.21",
+ "toml",
+ "ureq",
+ "webyt-atomic",
+ "webyt-font-catalog",
+ "webyt-font-os-windows",
+ "webyt-zip",
+ "wuff",
+]
+
+[[package]]
+name = "webyt-fonts-build"
+version = "0.1.0"
+
+[[package]]
+name = "webyt-frame"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "serde",
+ "webyt-color",
+ "webyt-time",
+]
+
+[[package]]
+name = "webyt-geom"
+version = "0.1.0"
+dependencies = [
+ "kurbo",
+ "serde",
+]
+
+[[package]]
+name = "webyt-gpu"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "egui-wgpu",
+ "log",
+ "pollster 1.0.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "webyt-atomic",
+ "windows-registry",
+]
+
+[[package]]
+name = "webyt-hdr"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-host"
+version = "0.1.0"
+dependencies = [
+ "bitflags 2.13.2",
+ "egui",
+ "serde",
+ "toml",
+ "web-time",
+ "webyt-i18n",
+ "winit",
+]
+
+[[package]]
+name = "webyt-i18n"
+version = "0.1.0"
+dependencies = [
+ "brotli",
+ "brotli-decompressor 6.4.0",
+ "chrono",
+ "fixed_decimal",
+ "icu_calendar",
+ "icu_collator",
+ "icu_datetime",
+ "icu_decimal",
+ "icu_locale_core",
+ "icu_locale_fallback",
+ "icu_normalizer",
+ "icu_plurals",
+ "icu_properties",
+ "icu_provider",
+ "icu_provider_adapters",
+ "icu_provider_blob",
+ "icu_time",
+ "log",
+ "objc2-foundation 0.3.2",
+ "sys-locale",
+ "unicode-bidi",
+ "windows-registry",
+ "writeable",
+]
+
+[[package]]
+name = "webyt-image-codecs"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "crc32fast",
+ "flate2",
+ "half",
+ "image",
+ "jpeg-encoder",
+ "png 0.18.1",
+ "rayon",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "tiff",
+ "webyt-cms",
+ "webyt-color",
+ "webyt-color-transform",
+ "webyt-dds",
+ "webyt-jpeg",
+ "webyt-metadata",
+ "webyt-tiff",
+ "webyt-video",
+ "zune-core",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "webyt-imaging"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "kurbo",
+ "serde",
+ "serde_json",
+ "webyt-behavior",
+ "webyt-color",
+ "webyt-color-ui",
+ "webyt-develop-model",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-naming",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-jpeg"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-jsonrpc"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "webyt-keymap"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-tracked",
+ "webyt-ui-macros",
+ "webyt-xml",
+]
+
+[[package]]
+name = "webyt-math"
+version = "0.1.0"
+dependencies = [
+ "roxmltree",
+ "serde",
+ "webyt-xml",
+]
+
+[[package]]
+name = "webyt-media"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-media-source"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "webyt-audio",
+ "webyt-color",
+ "webyt-frame",
+ "webyt-media",
+ "webyt-time",
+ "webyt-video",
+]
+
+[[package]]
+name = "webyt-menu"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-quit",
+ "webyt-theme",
+ "webyt-ui",
+ "webyt-window",
+]
+
+[[package]]
+name = "webyt-metadata"
+version = "0.1.0"
+dependencies = [
+ "brotli-decompressor 6.4.0",
+ "chrono",
+ "quick-xml 0.41.0",
+ "serde",
+ "webyt-tiff",
+]
+
+[[package]]
+name = "webyt-naming"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "webyt-nightly"
+version = "0.1.0"
+dependencies = [
+ "uds_windows",
+ "winsafe",
+]
+
+[[package]]
+name = "webyt-offcrypto"
+version = "0.1.0"
+dependencies = [
+ "aes 0.9.4",
+ "base64 0.23.1",
+ "getrandom 0.3.4",
+ "hmac 0.13.0",
+ "sha1",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "webyt-cfb",
+ "webyt-xml",
+ "zeroize",
+]
+
+[[package]]
+name = "webyt-opc"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "thiserror 2.0.21",
+ "webyt-xml",
+ "webyt-zip",
+]
+
+[[package]]
+name = "webyt-pages"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "kurbo",
+ "serde",
+ "serde_json",
+ "webyt-behavior",
+ "webyt-keymap",
+ "webyt-text",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-pathops"
+version = "0.1.0"
+dependencies = [
+ "kurbo",
+ "linesweeper",
+ "thiserror 2.0.21",
+ "webyt-geom",
+]
+
+[[package]]
+name = "webyt-pdf"
+version = "0.1.0"
+dependencies = [
+ "aes 0.9.4",
+ "chrono",
+ "flate2",
+ "hayro-syntax",
+ "js-sys",
+ "md-5 0.11.0",
+ "serde",
+ "sha2 0.11.3",
+ "stringprep",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "webyt-stream-codecs",
+ "zeroize",
+]
+
+[[package]]
+name = "webyt-photo-format"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-platform"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "async-channel",
+ "async-io",
+ "async-process",
+ "clipboard-win",
+ "fmv-macos-events",
+ "futures-lite",
+ "getrandom 0.3.4",
+ "image",
+ "js-sys",
+ "libc",
+ "log",
+ "notify",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "rfd",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sysinfo",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "webyt-appkit",
+ "webyt-atomic",
+ "webyt-docpath",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-png",
+ "webyt-theme",
+ "webyt-wayland",
+ "webyt-win32",
+ "winapi-util",
+ "windows",
+ "wl-clipboard-rs",
+ "x11rb",
+ "xcap",
+ "zbus",
+]
+
+[[package]]
+name = "webyt-plist"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-png"
+version = "0.1.0"
+dependencies = [
+ "png 0.18.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-preview-policy"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "webyt-print"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "js-sys",
+ "log",
+ "miniz_oxide 0.9.1",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-jpeg",
+ "webyt-pdf",
+ "webyt-plist",
+ "webyt-theme",
+ "webyt-ui",
+ "webyt-winprint-gdi",
+ "winprint",
+ "winsafe",
+]
+
+[[package]]
+name = "webyt-prproj"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "webyt-timeline",
+]
+
+[[package]]
+name = "webyt-psd"
+version = "0.1.0"
+dependencies = [
+ "encoding_rs",
+ "flate2",
+ "rayon",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-quit"
+version = "0.1.0"
+dependencies = [
+ "dispatch2",
+ "egui",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
+name = "webyt-raw"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.9.1",
+ "rayon",
+ "serde",
+ "thiserror 2.0.21",
+ "webyt-tiff",
+ "zune-core",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "webyt-review"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "egui",
+ "image",
+ "kurbo",
+ "serde",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-pages",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-settings"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "log",
+ "serde",
+ "serde_json",
+ "toml",
+ "toml_edit",
+ "web-sys",
+ "web-time",
+ "webyt-atomic",
+ "webyt-host",
+]
+
+[[package]]
+name = "webyt-sniff"
+version = "0.1.0"
+
+[[package]]
+name = "webyt-stream-codecs"
+version = "0.1.0"
+dependencies = [
+ "fax",
+ "hayro-ccitt",
+ "hayro-jbig2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-svg"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "kurbo",
+ "quick-xml 0.41.0",
+ "resvg",
+ "roxmltree",
+ "thiserror 2.0.21",
+ "usvg",
+ "webyt-geom",
+ "webyt-pathops",
+ "webyt-xml",
+]
+
+[[package]]
+name = "webyt-table"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "webyt-behavior",
+ "webyt-keymap",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-text"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "miniz_oxide 0.8.9",
+ "serde",
+ "serde_json",
+ "unicode-bidi",
+ "unicode-bidi-mirroring",
+ "unicode-linebreak",
+ "unicode-segmentation",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-keymap",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-texture"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-tga"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-theme"
+version = "0.1.0"
+dependencies = [
+ "bitflags 2.13.2",
+ "ecolor",
+ "log",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "webyt-tracked",
+ "webyt-ui-macros",
+]
+
+[[package]]
+name = "webyt-theme-store"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "egui",
+ "serde",
+ "serde_json",
+ "webyt-atomic",
+ "webyt-behavior",
+ "webyt-theme",
+ "webyt-ui",
+]
+
+[[package]]
+name = "webyt-tiff"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "tiff",
+]
+
+[[package]]
+name = "webyt-time"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-timeline"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "web-time",
+ "webyt-behavior",
+ "webyt-keymap",
+ "webyt-theme",
+ "webyt-time",
+ "webyt-ui",
+ "webyt-xml",
+]
+
+[[package]]
+name = "webyt-tracked"
+version = "0.1.0"
+
+[[package]]
+name = "webyt-ui"
+version = "0.1.0"
+dependencies = [
+ "webyt-cloud-ui",
+ "webyt-ui-canvas",
+ "webyt-ui-contract",
+ "webyt-ui-panels",
+ "webyt-ui-patterns",
+ "webyt-ui-shell",
+ "webyt-ui-widgets",
+]
+
+[[package]]
+name = "webyt-ui-canvas"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "webyt-behavior",
+ "webyt-font-catalog",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-texture",
+ "webyt-theme",
+ "webyt-ui-macros",
+ "webyt-ui-panels",
+]
+
+[[package]]
+name = "webyt-ui-contract"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "egui",
+ "epaint_default_fonts",
+ "flate2",
+ "inventory",
+ "log",
+ "scoped-tls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "siphasher",
+ "skrifa 0.44.0",
+ "smallvec",
+ "toml",
+ "typeid",
+ "unicode-bidi",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "webyt-behavior",
+ "webyt-codepage",
+ "webyt-font-catalog",
+ "webyt-fonts-build",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-platform",
+ "webyt-quit",
+ "webyt-settings",
+ "webyt-svg",
+ "webyt-theme",
+ "webyt-tracked",
+ "webyt-ui-macros",
+ "webyt-window",
+]
+
+[[package]]
+name = "webyt-ui-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "webyt-ui-panels"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-quit",
+ "webyt-theme",
+ "webyt-ui-macros",
+ "webyt-ui-widgets",
+]
+
+[[package]]
+name = "webyt-ui-patterns"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "toml",
+ "toml_edit",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-pdf",
+ "webyt-platform",
+ "webyt-theme",
+ "webyt-ui-macros",
+ "webyt-ui-panels",
+ "zeroize",
+]
+
+[[package]]
+name = "webyt-ui-shell"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "log",
+ "raw-window-handle",
+ "serde",
+ "web-time",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-platform",
+ "webyt-svg",
+ "webyt-theme",
+ "webyt-ui-macros",
+ "webyt-ui-panels",
+ "webyt-window",
+ "winit",
+]
+
+[[package]]
+name = "webyt-ui-widgets"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "log",
+ "serde",
+ "smallvec",
+ "unicode-segmentation",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-i18n",
+ "webyt-keymap",
+ "webyt-svg",
+ "webyt-theme",
+ "webyt-ui-contract",
+ "webyt-ui-macros",
+]
+
+[[package]]
+name = "webyt-update"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "dunce",
+ "ed25519-dalek 3.0.0",
+ "egui",
+ "flate2",
+ "image",
+ "log",
+ "plist",
+ "rustix 1.1.6",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
+ "tempfile",
+ "toml",
+ "ureq",
+ "verifysign",
+ "webyt-host",
+ "webyt-theme",
+ "webyt-ui",
+ "winreg",
+ "winsafe",
+ "zip",
+]
+
+[[package]]
+name = "webyt-vector-format"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-video"
+version = "0.1.0"
+dependencies = [
+ "rav1e",
+ "rayon",
+ "thiserror 2.0.21",
+ "webyt-media",
+]
+
+[[package]]
+name = "webyt-wayland"
+version = "0.1.0"
+dependencies = [
+ "raw-window-handle",
+ "rustix 1.1.6",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
+name = "webyt-web-api"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "webyt-web-host"
+version = "0.1.0"
+dependencies = [
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "webyt-host",
+ "webyt-platform",
+]
+
+[[package]]
+name = "webyt-win32"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
+ "winsafe",
+]
+
+[[package]]
+name = "webyt-window"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "wayland-client",
+ "webyt-appkit",
+ "webyt-atomic",
+ "webyt-behavior",
+ "webyt-host",
+ "webyt-settings",
+ "webyt-win32",
+ "winsafe",
+ "x11rb",
+]
+
+[[package]]
+name = "webyt-winprint-gdi"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "webyt-wordmodel"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "log",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "unicode-segmentation",
+ "webyt-math",
+]
+
+[[package]]
+name = "webyt-xml"
+version = "0.1.0"
+dependencies = [
+ "quick-xml 0.41.0",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-y4m"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "webyt-zip"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
 name = "weezl"
 version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11347,10 +11235,10 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 name = "xtask"
 version = "0.21.4"
 dependencies = [
- "craft-fonts-build",
- "filmcraft-testkit",
+ "hopecut-pro-testkit",
  "serde_json",
  "tempfile",
+ "webyt-fonts-build",
 ]
 
 [[package]]
@@ -11718,38 +11606,3 @@ source = "git+https://github.com/storytold/egui.git?rev=327a96f97134fe6b677b902a
 name = "egui_system_font_provider"
 version = "0.37.0"
 source = "git+https://github.com/storytold/egui.git?rev=327a96f97134fe6b677b902a02534d4583043c4c#327a96f97134fe6b677b902a02534d4583043c4c"
-
-[[patch.unused]]
-name = "hayro"
-version = "0.7.1"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[patch.unused]]
-name = "hayro-cmap"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[patch.unused]]
-name = "hayro-interpret"
-version = "0.7.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[patch.unused]]
-name = "hayro-postscript"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[patch.unused]]
-name = "krilla"
-version = "0.8.2"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[patch.unused]]
-name = "vello_common"
-version = "0.0.8"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"
-
-[[patch.unused]]
-name = "vello_cpu"
-version = "0.0.8"
-source = "git+https://github.com/storytold/craft-libs?rev=52b9746cbc2f5e2952f63bedda247643cd0614fa#52b9746cbc2f5e2952f63bedda247643cd0614fa"

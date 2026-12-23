@@ -9,7 +9,7 @@
 //!
 //! Native builds embed every font. The web (wasm32) build embeds only the UI font (BIZ UDPGothic
 //! Regular, ~4.5 MB) in [`CRAFT_FONTS`](crate::fonts::CRAFT_FONTS) and emits
-//! [`SERVED_FONTS`](crate::fonts::SERVED_FONTS) via `craft_fonts_build::Embed::serve` under
+//! [`SERVED_FONTS`](crate::fonts::SERVED_FONTS) via `webyt_fonts_build::Embed::serve` under
 //! `fonts/ui/` for Devanagari, any other Indic faces in `craft-fonts`, and the other small
 //! script fallbacks so the browser fetches them on demand instead of bloating the `.wasm`.
 //! [`CRAFT_WASM_FACES`](crate::fonts::CRAFT_WASM_FACES) lists the embedded web faces on every
@@ -19,7 +19,7 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use craft_fonts_build::Embed;
+use webyt_fonts_build::Embed;
 
 #[path = "build/served_faces.rs"]
 mod served_faces;
@@ -59,7 +59,7 @@ fn main() {
     if let Err(e) = std::fs::write(&out, src) {
         println!("cargo::error=writing {}: {e}", out.display());
     }
-    if craft_fonts_build::target_is_wasm() {
+    if webyt_fonts_build::target_is_wasm() {
         let embed = Embed::new().required(required);
         let embed = match &dir {
             Some(dir) => embed.dir(dir),
@@ -98,7 +98,7 @@ fn craft_fonts(dir: &std::path::Path) -> Result<(String, String, String), String
     let manifest = dir.join("fonts/manifest.txt");
     println!("cargo::rerun-if-changed={}", manifest.display());
     let text = std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
-    let wasm = craft_fonts_build::target_is_wasm();
+    let wasm = webyt_fonts_build::target_is_wasm();
     let mut out = String::new();
     let mut faces = String::new();
     let mut served = String::new();

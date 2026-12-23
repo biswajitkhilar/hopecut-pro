@@ -2,31 +2,31 @@
 
 use std::cell::RefCell;
 
-use craft::behavior::{DisplayOrder, EditEvent, IconId, ItemSource, Mixed, SelectionChange};
-use craft::ui::buttons::{Button, ToggleButton};
-use craft::ui::choice::{Segmented, Switch};
-use craft::ui::contract::{
+use webyt::behavior::{DisplayOrder, EditEvent, IconId, ItemSource, Mixed, SelectionChange};
+use webyt::ui::buttons::{Button, ToggleButton};
+use webyt::ui::choice::{Segmented, Switch};
+use webyt::ui::contract::{
     Bind, CollectionEvent, Entry, FieldLayout, Gap, LabelKind, LeadSource, Props as _, RowAlign, Show as _, ShowCollection as _, ShowContainer as _, SideLabel,
     Sizing,
 };
-use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldDecimals, SliderField, SliderFieldLayout};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{List, ListRow, TreeLeaves};
-use craft::ui::patterns::presets::{NamedPresetEvent, NamedPresetRow, NamedPresetStyle, PickerField, PresetPicker, PresetRow, PresetSource, PresetState};
-use craft::ui::pickers::Select;
-use craft::ui::runtime::env::UnitKind;
-use craft::ui::sections::{FooterEdge, HeaderStrength, Panel, Section as UiSection, TitleRow};
-use craft::ui::tabs::{Tab, TabKind, TabStrip};
-use craft::ui::text::NumberLook;
-use craft::ui::text::{FieldLook, NumberField};
-use craft::ui::value_drag::Slider;
-use filmcraft_project::TrackItem;
-use filmcraft_project::essential::{self as es, AudioType, EssentialSound, Section, Slot};
+use webyt::ui::display::{Shade, Text};
+use webyt::ui::form::{Field, FieldDecimals, SliderField, SliderFieldLayout};
+use webyt::ui::layout_components::{Row, Stack};
+use webyt::ui::list::{List, ListRow, TreeLeaves};
+use webyt::ui::patterns::presets::{NamedPresetEvent, NamedPresetRow, NamedPresetStyle, PickerField, PresetPicker, PresetRow, PresetSource, PresetState};
+use webyt::ui::pickers::Select;
+use webyt::ui::runtime::env::UnitKind;
+use webyt::ui::sections::{FooterEdge, HeaderStrength, Panel, Section as UiSection, TitleRow};
+use webyt::ui::tabs::{Tab, TabKind, TabStrip};
+use webyt::ui::text::NumberLook;
+use webyt::ui::text::{FieldLook, NumberField};
+use webyt::ui::value_drag::Slider;
+use hopecut_pro_project::TrackItem;
+use hopecut_pro_project::essential::{self as es, AudioType, EssentialSound, Section, Slot};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// The unit a slider shows: a kind the framework knows, or plain text for a quantity it has no kind for.
 #[derive(Clone, Copy)]
@@ -120,7 +120,7 @@ fn slider(ui: &mut egui::Ui, actions: &Actions, label: &str, key: &str, value: f
         .step(step)
         .layout(layout)
         .field_decimals(FieldDecimals::Step)
-        .field_sizing(craft::ui::contract::Sizing::Content)
+        .field_sizing(webyt::ui::contract::Sizing::Content)
         .enabled(enabled)
         .automation_key(format!("essentialSound.{key}"));
     match unit {
@@ -128,7 +128,7 @@ fn slider(ui: &mut egui::Ui, actions: &Actions, label: &str, key: &str, value: f
         Some(Unit::Text(text)) => field = field.unit(text),
         None => {}
     }
-    let out = craft::ui::runtime::env::with_env(
+    let out = webyt::ui::runtime::env::with_env(
         ui,
         |overrides| {
             overrides.values.set(NumberLook::Plain);
@@ -164,12 +164,12 @@ fn choice(ui: &mut egui::Ui, actions: &Actions, key: &str, value: u32, entries: 
 }
 
 /// Shows the Essential Sound panel for the selected audio clips.
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    let ids = filmcraft_engine::essential_sound::targets(&app.session, &Value::Null);
+pub(crate) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    let ids = hopecut_pro_engine::essential_sound::targets(&app.session, &Value::Null);
     let clips: Vec<u64> = ids.iter().map(|id| id.0).collect();
     let items: Vec<TrackItem> =
         app.session.active_sequence().map(|seq| ids.iter().filter_map(|id| seq.find_item(*id).map(|(_, item)| item.clone())).collect()).unwrap_or_default();
-    let presets = filmcraft_engine::essential_sound::presets(&app.session);
+    let presets = hopecut_pro_engine::essential_sound::presets(&app.session);
     let typed = items.first().and_then(|item| item.essential.clone());
     let same_type = items.iter().all(|item| item.essential.as_ref().map(|s| s.kind) == typed.as_ref().map(|s| s.kind));
     let tab = usize::from(app.ui.essential_sound_tab != "Browse");
@@ -221,17 +221,17 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                     Text::new(prompt).shade(Shade::Muted).show(ui);
                     // The four types are the panel's call to action: tall tiles across the panel with their names in
                     // the strong face, as production's type choices.
-                    craft::ui::runtime::env::with_env(
+                    webyt::ui::runtime::env::with_env(
                         ui,
                         |overrides| {
-                            overrides.values.set(craft::ui::buttons::ControlPlace::CallToAction);
+                            overrides.values.set(webyt::ui::buttons::ControlPlace::CallToAction);
                         },
                         |ui| {
                             for kind in AudioType::ALL {
                                 if Button::new(crate::i18n::t(kind.label()).to_string())
                                     .icon(icon(kind))
                                     .sizing(Sizing::FillWidth)
-                                    .align(craft::ui::primitives::HAlign::Start)
+                                    .align(webyt::ui::primitives::HAlign::Start)
                                     .automation_key(format!("essentialSound.type.{}", kind.label()))
                                     .show(ui)
                                     .clicked()
@@ -399,7 +399,7 @@ fn typed_body(
         let enabled = sec.key().and_then(|key| st.get(key)).and_then(|v| v.as_bool());
         // Production's sound sections are panel sections under a rule, taller than its section buttons.
         let mut section = UiSection::new(crate::i18n::t(sec.label()).to_string())
-            .strength(craft::ui::sections::HeaderStrength::Strong)
+            .strength(webyt::ui::sections::HeaderStrength::Strong)
             .open(Bind::bound(&mut open))
             .automation_key(format!("essentialSound.section.{}", sec.label()));
         if let (Some(on), Some(key)) = (enabled, sec.key()) {
@@ -516,7 +516,7 @@ fn ducking(ui: &mut egui::Ui, actions: &Actions, st: &EssentialSound, enabled: b
         }
         // Production's Untagged is bare text at rest, as the type glyphs beside it.
         let out = ToggleButton::new(tl!("Untagged"), Bind::given(st.ducking.against_untyped))
-            .variant(craft::theme::Variant::GHOST)
+            .variant(webyt::theme::Variant::GHOST)
             .enabled(enabled)
             .automation_key("essentialSound.ducking.against.Untagged")
             .show(ui);

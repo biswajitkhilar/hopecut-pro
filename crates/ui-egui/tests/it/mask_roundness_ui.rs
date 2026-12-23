@@ -2,7 +2,7 @@
 //! headless through the control channel: dragging it rounds the corners in one undo step; masks
 //! without sharp corners show no handle.
 //!
-//! With `FILMCRAFT_UI_SHOTS=<dir>` the test also renders the UI with wgpu and writes PNGs there.
+//! With `HOPECUT_PRO_UI_SHOTS=<dir>` the test also renders the UI with wgpu and writes PNGs there.
 
 use super::masks_ui::Driver;
 use crate::support::{Drive, Launch, builder, demo_session, with_shots};

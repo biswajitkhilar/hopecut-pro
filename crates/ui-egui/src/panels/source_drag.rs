@@ -1,16 +1,16 @@
 //! Source monitor drag controls and payload.
 
-use craft::behavior::{CancelReason, IconId};
-use craft::ui::buttons::IconButton;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
-use craft::ui::contract::{DragPreview, Props as _, Show as _};
-use craft::ui::primitives::Draw;
-use craft::ui::style::GlyphRole;
-use filmcraft_engine::clip_ops::source_view;
-use filmcraft_project::ItemId;
-use filmcraft_time::TimeRange;
+use webyt::behavior::{CancelReason, IconId};
+use webyt::ui::buttons::IconButton;
+use webyt::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use webyt::ui::contract::{DragPreview, Props as _, Show as _};
+use webyt::ui::primitives::Draw;
+use webyt::ui::style::GlyphRole;
+use hopecut_pro_engine::clip_ops::source_view;
+use hopecut_pro_project::ItemId;
+use hopecut_pro_time::TimeRange;
 
-use crate::{FilmcraftApp, drag::DragPayload};
+use crate::{HopeCutApp, drag::DragPayload};
 
 /// The source range and streams carried by a drag.
 #[derive(Clone, Copy, Debug)]
@@ -61,7 +61,7 @@ impl CanvasTool for SourceDragTool {
 }
 
 /// Build a payload for the selected range and available streams.
-pub(crate) fn payload(app: &FilmcraftApp, video: bool, audio: bool) -> Option<SourceDrag> {
+pub(crate) fn payload(app: &HopeCutApp, video: bool, audio: bool) -> Option<SourceDrag> {
     let item = app.session.state.source_item?;
     let view = source_view(&app.session, item)?;
     let media = app.session.project.item(view.media)?;
@@ -72,7 +72,7 @@ pub(crate) fn payload(app: &FilmcraftApp, video: bool, audio: bool) -> Option<So
 }
 
 /// Show the video, audio and combined drag sources.
-pub(crate) fn buttons(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn buttons(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     let media = app.session.state.source_item.and_then(|i| source_view(&app.session, i)).and_then(|v| app.session.project.item(v.media));
     let (video, audio) = media.map(|m| (m.has_video(), m.has_audio())).unwrap_or_default();
     for (id, label, icon, v, a, enabled) in [

@@ -11,8 +11,8 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use common::*;
-use filmcraft_frame::{Chroma, PixelData};
-use filmcraft_media::FrameRequest;
+use hopecut_pro_frame::{Chroma, PixelData};
+use hopecut_pro_media::FrameRequest;
 
 /// Not a multiple of the macroblock size, so the SPS crops the bottom rows (and their 4:2:2
 /// chroma rows, which are full height).
@@ -75,9 +75,9 @@ fn psnr(a: &[Vec<u16>], b: &[Vec<u16>], bits: u32) -> f64 {
 
 #[test]
 fn high_422_and_high_10_match_ffmpeg_in_every_container() {
-    let ff = filmcraft_testkit::require_ffmpeg!();
-    if !filmcraft_testkit::ffmpeg_has_encoder(&ff, "libx264") {
-        filmcraft_testkit::skip(module_path!(), "ffmpeg without libx264");
+    let ff = hopecut_pro_testkit::require_ffmpeg!();
+    if !hopecut_pro_testkit::ffmpeg_has_encoder(&ff, "libx264") {
+        hopecut_pro_testkit::skip(module_path!(), "ffmpeg without libx264");
         return;
     }
     // when ffmpeg lists no formats, every case is tried
@@ -85,7 +85,7 @@ fn high_422_and_high_10_match_ffmpeg_in_every_container() {
     let (w, h) = SIZE;
     for c in CASES {
         if formats.as_ref().is_some_and(|f| !f.iter().any(|p| p == c.pix_fmt)) {
-            filmcraft_testkit::skip(c.stem, &format!("this ffmpeg's libx264 does not write {}", c.pix_fmt));
+            hopecut_pro_testkit::skip(c.stem, &format!("this ffmpeg's libx264 does not write {}", c.pix_fmt));
             continue;
         }
         let paths = files(&ff, c);
@@ -96,8 +96,8 @@ fn high_422_and_high_10_match_ffmpeg_in_every_container() {
             let name = path.file_name().unwrap().to_str().unwrap().to_string();
             let raw = ffmpeg_frames(&ff, &path, c.pix_fmt);
             assert_eq!(raw.len(), FRAMES * fsize, "{name}: ffmpeg decodes {FRAMES} {w}x{h} frames");
-            let reader: filmcraft_media::SharedReader = Arc::new(filmcraft_media::reader::MemReader(bytes(&path)));
-            let src = filmcraft_media::reader::open_reader(&name, reader, &filmcraft_codecs::reader_openers(), &filmcraft_codecs::openers())
+            let reader: hopecut_pro_media::SharedReader = Arc::new(hopecut_pro_media::reader::MemReader(bytes(&path)));
+            let src = hopecut_pro_media::reader::open_reader(&name, reader, &hopecut_pro_codecs::reader_openers(), &hopecut_pro_codecs::openers())
                 .unwrap_or_else(|e| panic!("{name}: {e}"));
             let v = src.info().video.clone().unwrap_or_else(|| panic!("{name}: no video stream"));
             assert_eq!((v.width as usize, v.height as usize), SIZE, "{name}: size");

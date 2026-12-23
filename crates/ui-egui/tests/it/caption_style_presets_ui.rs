@@ -3,7 +3,7 @@
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, build, builder, demo_session, driver, start};
-use filmcraft_ui_egui::FilmcraftApp;
+use hopecut_pro_ui_egui::HopeCutApp;
 use serde_json::json;
 
 driver!(Driver);
@@ -14,7 +14,7 @@ impl Driver {
         // presets are saved in the app data directory; the test's own, removed with it
         session.caption_style_presets.set_dir(data);
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         start(Driver { harness: build(builder(), app), tx })
     }
 

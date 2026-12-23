@@ -1,7 +1,7 @@
 //! Rebase only file-backed originals and proxies. Keep opaque project fields and foreign
 //! absolute paths verbatim. Never stat the media: an offline reference has the same identity.
 use super::{ProjectRecords, invalid};
-use craft_docpath::{PathKind, Refused};
+use webyt_docpath::{PathKind, Refused};
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
@@ -24,10 +24,10 @@ fn relative_to(target: &Path, base: &Path) -> Option<PathBuf> {
 }
 
 fn relocated(stored: &str, old: &Path, new: &Path) -> io::Result<Option<String>> {
-    let resolve = |s: &str, doc: &Path| craft_docpath::resolve(s, Some(doc));
+    let resolve = |s: &str, doc: &Path| webyt_docpath::resolve(s, Some(doc));
     let original = resolve(stored, old);
     // An explicit network path already names its target independently of the document.
-    if original == resolve(stored, new) || craft_docpath::classify(stored) == PathKind::Network {
+    if original == resolve(stored, new) || webyt_docpath::classify(stored) == PathKind::Network {
         return Ok(None);
     }
     let target = original.map_err(invalid)?;
@@ -68,7 +68,7 @@ pub(super) fn rebase(records: &mut ProjectRecords, from: &Path, to: &Path) -> io
 #[cfg(test)]
 mod tests {
     use super::relocated;
-    use craft_docpath::{Refused, resolve};
+    use webyt_docpath::{Refused, resolve};
     use std::path::Path;
 
     #[test]

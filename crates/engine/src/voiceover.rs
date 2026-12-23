@@ -26,8 +26,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use filmcraft_project::{Sequence, TrackId, TrackKind, marked_end};
-use filmcraft_time::{Tick, TimeRange};
+use hopecut_pro_project::{Sequence, TrackId, TrackKind, marked_end};
+use hopecut_pro_time::{Tick, TimeRange};
 
 use crate::commands::{CommandSpec, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
@@ -167,7 +167,7 @@ impl Default for VoiceOverPrefs {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Recording {
-    pub seq: filmcraft_project::ItemId,
+    pub seq: hopecut_pro_project::ItemId,
     pub track: TrackId,
     /// Record point (sequence time): where the clip starts.
     pub record_start: Tick,
@@ -246,12 +246,12 @@ pub fn cue_times(capture_start: Tick, record_start: Tick) -> Vec<Tick> {
 }
 
 /// Mono 32-bit float WAV, through the shared PCM writer (`craft-audio`'s `pcm_export`, via
-/// `filmcraft-export`): the canonical float header (with `fact` chunk, RF64 past 4 GiB) and
+/// `hopecut-pro-export`): the canonical float header (with `fact` chunk, RF64 past 4 GiB) and
 /// non-finite samples sanitised the way exports sanitise them. Empty when the writer refuses
 /// (a zero rate, or a size even RF64 cannot hold): callers import or file the bytes, and an
 /// empty file fails there instead of a silently malformed one.
 pub fn write_wav_f32(samples: &[f32], rate: u32) -> Vec<u8> {
-    filmcraft_export::write_wav(samples, 1, rate, filmcraft_export::SampleFormat::Float32).unwrap_or_default()
+    hopecut_pro_export::write_wav(samples, 1, rate, hopecut_pro_export::SampleFormat::Float32).unwrap_or_default()
 }
 
 // ------------------------------------------------------------------------------------- commands
@@ -529,10 +529,10 @@ fn stop(s: &mut Session, p: &Value) -> Result<Value> {
             if !seq.audio_tracks.iter().any(|t| t.id == track) {
                 return Err(bad("audio.voiceover.stop", "the record track was deleted"));
             }
-            let durations = |_: filmcraft_project::ItemId| -> Option<Tick> { None };
+            let durations = |_: hopecut_pro_project::ItemId| -> Option<Tick> { None };
             let mut ctx =
-                filmcraft_edit::EditCtx { next_id: &mut next, media_duration: &durations, media_start: &|_| Tick::ZERO, min_duration: rate.frame_duration() };
-            filmcraft_edit::overwrite(seq, vec![(track, it)], &mut ctx)?;
+                hopecut_pro_edit::EditCtx { next_id: &mut next, media_duration: &durations, media_start: &|_| Tick::ZERO, min_duration: rate.frame_duration() };
+            hopecut_pro_edit::overwrite(seq, vec![(track, it)], &mut ctx)?;
             seq.check().map_err(EngineError::Other)?;
             pr.next_id = next;
             Ok(id)

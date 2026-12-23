@@ -3653,7 +3653,7 @@
 	Audio Names	音频名称
 
 # Control server: the status-bar notice when --control cannot serve.
-	The control server is disabled: FILMCRAFT_CONTROL_TOKEN must contain 64 random hex characters (see docs/control-protocol.md)	控制服务器已禁用：FILMCRAFT_CONTROL_TOKEN 必须包含 64 个随机十六进制字符（参见 docs/control-protocol.md）
+	The control server is disabled: HOPECUT_PRO_CONTROL_TOKEN must contain 64 random hex characters (see docs/control-protocol.md)	控制服务器已禁用：HOPECUT_PRO_CONTROL_TOKEN 必须包含 64 个随机十六进制字符（参见 docs/control-protocol.md）
 
 # Control server: the bind-failure notice (port collisions; #3318 may show it too).
 

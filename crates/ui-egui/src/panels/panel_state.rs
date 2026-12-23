@@ -2,10 +2,10 @@
 //! (`UiState::panels`). Plain serde, so agents read it with `ui.inspect` (`ui.panels`) and change
 //! it with `ui.set {"panels": {"scopes": {...}, "timecode": {...}, ...}}` (fields merged).
 
-use craft::ui::list::EventLevel;
-use filmcraft_engine::panels::Level;
-use filmcraft_scopes::{Brightness, ColorSpace, ParadeType, Scale, ScopeKind, Targets, WaveformType};
-use filmcraft_time::TimeDisplay;
+use webyt::ui::list::EventLevel;
+use hopecut_pro_engine::panels::Level;
+use hopecut_pro_scopes::{Brightness, ColorSpace, ParadeType, Scale, ScopeKind, Targets, WaveformType};
+use hopecut_pro_time::TimeDisplay;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -148,7 +148,7 @@ pub struct TimecodeRow {
     pub display: Option<TimeDisplay>,
 }
 
-impl From<TcMode> for craft::timeline::ui::TimecodeRowKind {
+impl From<TcMode> for webyt::timeline::ui::TimecodeRowKind {
     fn from(value: TcMode) -> Self {
         match value {
             TcMode::Current => Self::CurrentTime,
@@ -160,9 +160,9 @@ impl From<TcMode> for craft::timeline::ui::TimecodeRowKind {
     }
 }
 
-impl From<craft::timeline::ui::TimecodeRowKind> for TcMode {
-    fn from(value: craft::timeline::ui::TimecodeRowKind) -> Self {
-        use craft::timeline::ui::TimecodeRowKind;
+impl From<webyt::timeline::ui::TimecodeRowKind> for TcMode {
+    fn from(value: webyt::timeline::ui::TimecodeRowKind) -> Self {
+        use webyt::timeline::ui::TimecodeRowKind;
         match value {
             TimecodeRowKind::CurrentTime => Self::Current,
             TimecodeRowKind::MediaTime => Self::Media,
@@ -174,7 +174,7 @@ impl From<craft::timeline::ui::TimecodeRowKind> for TcMode {
     }
 }
 
-impl From<TcSource> for craft::timeline::ui::TimecodeSource {
+impl From<TcSource> for webyt::timeline::ui::TimecodeSource {
     fn from(value: TcSource) -> Self {
         match value {
             TcSource::Active => Self::Active,
@@ -184,9 +184,9 @@ impl From<TcSource> for craft::timeline::ui::TimecodeSource {
     }
 }
 
-impl From<craft::timeline::ui::TimecodeSource> for TcSource {
-    fn from(value: craft::timeline::ui::TimecodeSource) -> Self {
-        use craft::timeline::ui::TimecodeSource;
+impl From<webyt::timeline::ui::TimecodeSource> for TcSource {
+    fn from(value: webyt::timeline::ui::TimecodeSource) -> Self {
+        use webyt::timeline::ui::TimecodeSource;
         match value {
             TimecodeSource::Active => Self::Active,
             TimecodeSource::Program => Self::Program,
@@ -196,14 +196,14 @@ impl From<craft::timeline::ui::TimecodeSource> for TcSource {
     }
 }
 
-impl From<TimecodeRow> for craft::timeline::ui::TimecodeRow {
+impl From<TimecodeRow> for webyt::timeline::ui::TimecodeRow {
     fn from(row: TimecodeRow) -> Self {
         Self::new(row.mode.into()).source(row.source.into()).display(row.display)
     }
 }
 
-impl From<craft::timeline::ui::TimecodeRow> for TimecodeRow {
-    fn from(row: craft::timeline::ui::TimecodeRow) -> Self {
+impl From<webyt::timeline::ui::TimecodeRow> for TimecodeRow {
+    fn from(row: webyt::timeline::ui::TimecodeRow) -> Self {
         Self { mode: row.kind.into(), source: row.source.into(), display: row.display }
     }
 }

@@ -1,22 +1,23 @@
 //! The HopeCUT Pro egui frontend.
 //!
-//! Thin by design: all project changes go through `filmcraft_engine::Session::execute`; this crate
+//! Thin by design: all project changes go through `hopecut_pro_engine::Session::execute`; this crate
 //! owns only presentation state ([`state::UiState`]), GPU textures, the playback clock and the
 //! control-channel handlers. Swap it for another toolkit without touching the engine.
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
 
-/// HopeCut Pro as craft-update knows it, with its 128 px icon and accent colour: the update
+/// HopeCUT Pro as the updater knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.
 /// OTA: the updater checks GitHub releases in the repo below. Replace
 /// OTA repo: https://github.com/biswajitkhilar/hopecut-pro — created 21 Dec 2026.
 #[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
+pub const UPDATE_APP: webyt::update::app::App = webyt::update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.hopecut.pro.png")),
     accent: Some([0xF5, 0x9E, 0x0B]),
-    developer: "Biswajit",
+    developer: "WebYT",
+    former_names: &["HopeCut Pro"],
     bundle_id_override: Some("com.hopecut.pro"),
-    ..craft::update::app::App::new("hopecut-pro", "HopeCut Pro", "Video editing, color and sound", "biswajitkhilar/hopecut-pro")
+    ..webyt::update::app::App::new("hopecut-pro", "HopeCUT Pro", "Video editing, color and sound", "biswajitkhilar/hopecut-pro")
 };
 
 /// Raises the deliberate fault of `ui.debug.injectPanic` (`panic_next_frame`), which checks that the UI pass's
@@ -45,7 +46,7 @@ macro_rules! tlf {
         $k
     };
     ($s:literal $(, $k:ident $(= $v:expr)?)* $(,)?) => {
-        craft::i18n::fmt(tl!($s), &[$((stringify!($k), ToString::to_string(&tlf!(@v $k $(= $v)?)).as_str())),*])
+        webyt::i18n::fmt(tl!($s), &[$((stringify!($k), ToString::to_string(&tlf!(@v $k $(= $v)?)).as_str())),*])
     };
 }
 
@@ -93,12 +94,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::{TextureHandle, TextureOptions};
-use filmcraft_engine::{Services, Session};
-use filmcraft_time::Tick;
+use hopecut_pro_engine::{Services, Session};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 pub use control::ControlStatus;
-pub use craft::automation::ControlRequest;
+pub use webyt::automation::ControlRequest;
 use dock::{LayoutExt as _, PanelKind};
 use frames::{FrameKey, FrameServer, Target};
 use state::UiState;
@@ -207,34 +208,34 @@ pub struct Playback {
 /// `control_server::DisabledWhy` onto this.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ControlNotice {
-    /// `FILMCRAFT_CONTROL_TOKEN` is missing or malformed.
+    /// `HOPECUT_PRO_CONTROL_TOKEN` is missing or malformed.
     Token,
     /// The port could not be bound — usually another program is already listening on it (#3313).
     Bind { port: u16, error: String },
 }
 
-pub struct FilmcraftApp {
+pub struct HopeCutApp {
     pub session: Session,
     /// Help's practice script and its private example monitor while Lined Script shows Help (#5364).
     pub(crate) script_practice: Option<panels::script::Practice>,
     /// Commands the framework fired in the last frame, moved in by `framework::before_input` and
     /// drained once per frame by `handle_shortcuts`.
-    pub(crate) fired: Vec<craft::ui::runtime::commands::Fired>,
+    pub(crate) fired: Vec<webyt::ui::runtime::commands::Fired>,
     /// Whether the input of the last two frames (the older first) held a Cut clipboard event with no Delete key press:
     /// Windows' Shift+Delete, which the framework reads as the chord's press (`keys::is_cut_chord`).
     pub(crate) cut_chords: [bool; 2],
     /// The undo mark of each running value gesture, forgotten when it ends.
-    pub(crate) edit_marks: HashMap<craft::behavior::GestureId, filmcraft_engine::UndoMark>,
+    pub(crate) edit_marks: HashMap<webyt::behavior::GestureId, hopecut_pro_engine::UndoMark>,
     /// Selection follows ordinary keyframe moves through the session's undo history.
     pub(crate) key_moves: panels::effect_controls::keys::KeyMoves,
     /// Each running drag of a clip's Volume line between two keyframes: the level (dB) under the
     /// pointer when it began, and the media time and level of the two keyframes then.
-    pub(crate) line_grabs: HashMap<craft::behavior::GestureId, (f64, Vec<(filmcraft_time::Tick, f64)>)>,
+    pub(crate) line_grabs: HashMap<webyt::behavior::GestureId, (f64, Vec<(hopecut_pro_time::Tick, f64)>)>,
     /// The running Shift drag of a Volume line, which moves every selected audio clip's level.
     pub(crate) volumes_drag: Option<panels::timeline_volume::VolumesDrag>,
     /// The mask corners as the running roundness drag shows them: the mask is rounded once, on
     /// release, so the widget is bound to its own live radius until then.
-    pub(crate) corner_drag: Option<Vec<craft::draw::ui::corner::CornerTarget>>,
+    pub(crate) corner_drag: Option<Vec<webyt::draw::ui::corner::CornerTarget>>,
     /// What a capture holds in place of the live values.
     pub holds: control_holds::CaptureHolds,
     /// The relink command and its params of a web Locate pick while it is open; never saved.
@@ -245,15 +246,15 @@ pub struct FilmcraftApp {
     /// The browser files File ▸ Import picked on their way through the intake (by handle key), with
     /// the bin each goes into: they are imported, a project into the current one, where a dropped
     /// file in the same or another batch opens; never saved.
-    pub(crate) pending_import: Vec<(u64, filmcraft_project::BinId)>,
+    pub(crate) pending_import: Vec<(u64, hopecut_pro_project::BinId)>,
     /// While no project is open, the document epoch of the empty project the session holds in its place (at launch on
     /// Home, and after Close Project). New, Open, the demo or adding media to it opens a project. See
-    /// [`FilmcraftApp::project_open`].
+    /// [`HopeCutApp::project_open`].
     pub(crate) no_project: Option<u64>,
     /// Whether the startup recovery offer is still to be shown.
     pub(crate) offer_recovery: bool,
     /// The control channel the automation interface serves.
-    pub(crate) control: Option<craft::automation::ControlChannel>,
+    pub(crate) control: Option<webyt::automation::ControlChannel>,
     /// The `ui.resize` requests waiting for the window to present a frame at their size.
     pub(crate) resizes: Vec<app::control::ResizeWait>,
     /// The running `ui.drag`, advanced one step at a time in the control step so it can
@@ -265,19 +266,19 @@ pub struct FilmcraftApp {
     /// The running control server; dropping it stops the server, so the app holds it beside `control`.
     #[allow(dead_code)] // held for its drop
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) control_listener: Option<craft::automation::server::Listening>,
+    pub(crate) control_listener: Option<webyt::automation::server::Listening>,
     /// The file panels the app's frame pumps on the main window's dialog host each pass; the app is their one owner.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) file_panels: Option<craft::dialogs::service::FilePanels>,
+    pub(crate) file_panels: Option<webyt::dialogs::service::FilePanels>,
     /// The menu bar the framework draws, rebuilt when the commands change.
-    pub(crate) menu_bar: craft::ui::contract::Tracked<craft::menu::MenuBar>,
+    pub(crate) menu_bar: webyt::ui::contract::Tracked<webyt::menu::MenuBar>,
     /// The native menu on platforms that have one.
-    pub native_menu: Option<craft::menu::NativeMenu>,
+    pub native_menu: Option<webyt::menu::NativeMenu>,
     /// The intake of OS open requests, set by the web `start` (`None` by default).
-    pub(crate) intake: Option<craft::platform::open::IntakeSender>,
+    pub(crate) intake: Option<webyt::platform::open::IntakeSender>,
     /// What the OS asks of the desktop app from outside (macOS: files opened from Finder, the Dock's Quit), read every
     /// logic pass.
-    pub(crate) os_requests: Option<std::rc::Rc<craft::platform::open::FileIntake>>,
+    pub(crate) os_requests: Option<std::rc::Rc<webyt::platform::open::FileIntake>>,
     /// The files of each request to open some, waiting for the save prompt's answer.
     pub(crate) os_files: std::collections::VecDeque<Vec<std::path::PathBuf>>,
     /// The last frame of a Quit the OS asked for: the one its close request arrives in.
@@ -285,13 +286,13 @@ pub struct FilmcraftApp {
     /// Where the app colour editor gets its system panel from.
     pub color_panel: widgets::color_picker::ColorPanelSource,
     /// The one app-held system colour panel the app colour editor lends to its picker.
-    pub color_panel_slot: Option<craft::color_ui::SystemPanel>,
+    pub color_panel_slot: Option<webyt::color_ui::SystemPanel>,
     /// Which hosted colour editor the app-held panel serves (`color_picker::poll_hosted`).
     pub(crate) hosted_color_panel: widgets::color_picker::HostedPanel,
     /// The open Save changes prompt.
     pub(crate) save_prompt: Option<panels::save_prompts::SavePrompt>,
     /// The open Delete Redoable prompt.
-    pub(crate) history_prompt: Option<craft::ui::dialog::DialogId>,
+    pub(crate) history_prompt: Option<webyt::ui::dialog::DialogId>,
     /// The open hosted forms.
     pub(crate) forms: panels::command_forms::OpenForms,
     /// The mask pen in progress.
@@ -301,13 +302,13 @@ pub struct FilmcraftApp {
     /// The graphics tools' state.
     pub(crate) graphics_tools: panels::graphics::GraphicsTools,
     /// The suite's theme store.
-    pub(crate) theme: craft::theme_store::SuiteClient,
+    pub(crate) theme: webyt::theme_store::SuiteClient,
     /// The command catalog last handed to the runtime and its `menus::catalog_generation`: rebuilt only when that moves.
-    pub(crate) catalog_cache: Option<(u64, craft::ui::runtime::commands::AppCatalog)>,
+    pub(crate) catalog_cache: Option<(u64, webyt::ui::runtime::commands::AppCatalog)>,
     /// The app-scope command states handed to the runtime; rewritten only when they differ, so the
     /// runtime sees one revision while nothing changes.
-    pub(crate) command_states: craft::ui::contract::Tracked<craft::ui::runtime::commands::CommandStates>,
-    pub(crate) template_watch: craft::platform::watch::FileWatch<()>,
+    pub(crate) command_states: webyt::ui::contract::Tracked<webyt::ui::runtime::commands::CommandStates>,
+    pub(crate) template_watch: webyt::platform::watch::FileWatch<()>,
     pub ui: UiState,
     // Kept for readers not yet migrated: app.hooks; remove when they migrate
     pub hooks: HostHooks,
@@ -325,7 +326,7 @@ pub struct FilmcraftApp {
     /// The sequence sample rate `scrub_out` was last configured for (`sync_scrub_output`).
     pub(crate) scrub_rate: Option<u32>,
     /// The sequence the open scrub stream's fill was built for (`sync_scrub_output`).
-    pub(crate) scrub_sequence: Option<filmcraft_project::ItemId>,
+    pub(crate) scrub_sequence: Option<hopecut_pro_project::ItemId>,
     /// Audio during scrubbing (#211).
     pub scrub: scrub::ScrubAudio,
     pub dialog: Option<Dialog>,
@@ -339,8 +340,8 @@ pub struct FilmcraftApp {
     /// [`MAX_THUMB_TEXTURES`] are freed, least recently used first (#1682).
     thumb_used: HashMap<String, u64>,
     /// Why the control server is not serving although `--control` was given (a malformed
-    /// `FILMCRAFT_CONTROL_TOKEN`, a port that cannot be bound): shown whenever the status bar is
-    /// idle (#3436). It is also in `filmcraft.log`; `None` when the server is running.
+    /// `HOPECUT_PRO_CONTROL_TOKEN`, a port that cannot be bound): shown whenever the status bar is
+    /// idle (#3436). It is also in `hopecut-pro.log`; `None` when the server is running.
     pub(crate) control_notice: Option<ControlNotice>,
     /// How the `--control` listener came up (set by the host): `ui.inspect` reports it under
     /// `control`, so a port that failed to bind is visible to agents, not just stderr (#3313).
@@ -352,12 +353,12 @@ pub struct FilmcraftApp {
     /// follows it (`dock_ui::sync_live`). One `Arc` across frames, so an idle pass reads no spec.
     pub(crate) dock_live: Arc<dock::Workspace>,
     /// The panels' specs the dock area reads (titles, window kinds).
-    pub(crate) dock_specs: craft::ui::contract::Tracked<dock_ui::FilmSpecs>,
+    pub(crate) dock_specs: webyt::ui::contract::Tracked<dock_ui::FilmSpecs>,
     /// The OS windows the floating windows showed in last pass, by a panel of each.
     pub(crate) dock_windows: Vec<(PanelKind, egui::ViewportId)>,
     pub(crate) dock_id: Option<egui::Id>,
     /// Where the dock area floated panels last pass, for docking commands run outside it.
-    pub(crate) dock_float_space: Option<craft::ui::docking::FloatSpace<PanelKind>>,
+    pub(crate) dock_float_space: Option<webyt::ui::docking::FloatSpace<PanelKind>>,
     /// The panel the app asked to take key focus since the last dock pass (`ui.set {focused}`, a
     /// cue that moves into Source's group): the next pass asks the dock area to focus it once.
     pub(crate) dock_focus: Option<PanelKind>,
@@ -410,7 +411,7 @@ pub struct FilmcraftApp {
     #[cfg(test)]
     test_now: Option<f64>,
     /// BS.1770 loudness of the programme as it plays, and the next sample position to feed.
-    pub(crate) loudness: Option<(filmcraft_audio_dsp::LoudnessMeter, i64)>,
+    pub(crate) loudness: Option<(hopecut_pro_audio_dsp::LoudnessMeter, i64)>,
     /// Status message last shown and when it first appeared (messages expire after a few seconds).
     status_seen: (String, f64),
     /// A paused monitor drew a stand-in (nearest cached) picture last frame: its exact frame is
@@ -431,7 +432,7 @@ pub struct FilmcraftApp {
     pub notice: Option<notices::Notice>,
     /// The card that tells the keys taken out of the saved shortcut sets, while one is posted (see
     /// [`panels::shortcuts`]), with how many of the pending keys it names.
-    pub(crate) shortcuts_notice: Option<(craft::ui::runtime::toast::ToastId, usize)>,
+    pub(crate) shortcuts_notice: Option<(webyt::ui::runtime::toast::ToastId, usize)>,
     /// Fault injection for robustness tests: the next UI pass panics.
     #[doc(hidden)]
     pub panic_next_frame: bool,
@@ -447,11 +448,11 @@ pub struct FilmcraftApp {
     web_font_request_id: u64,
     /// The sequence whose view `ui.timeline` holds, and that view as it was last exchanged with
     /// `session.state.timeline_views` (see `sync_timeline_view`).
-    timeline_view_of: Option<filmcraft_engine::project::ItemId>,
+    timeline_view_of: Option<hopecut_pro_engine::project::ItemId>,
     /// Files dropped on the dock's floating windows last frame; the dock area reports them after
     /// the panels have drawn, so they are imported next frame.
-    window_files: Vec<craft::ui::runtime::drag::OsFile>,
-    timeline_view_last: Option<filmcraft_engine::project::SequenceView>,
+    window_files: Vec<webyt::ui::runtime::drag::OsFile>,
+    timeline_view_last: Option<hopecut_pro_engine::project::SequenceView>,
     /// The Timeline's setup as it was last read from or written to its file (see `keep_timeline_setup`); `None` before it
     /// is read.
     timeline_setup: Option<state::TimelineSetup>,
@@ -461,7 +462,7 @@ pub struct FilmcraftApp {
     last_time: f64,
     pub tl: panels::timeline::TlState,
     /// The audio meters' levels per strip.
-    pub meters: std::collections::HashMap<u64, Vec<craft::audio::ui::meter::ChannelLevel>>,
+    pub meters: std::collections::HashMap<u64, Vec<webyt::audio::ui::meter::ChannelLevel>>,
     /// Text ▸ Search: the project-wide transcript search running for the current query.
     pub(crate) media_search: panels::text::search::Search,
     pub(crate) transcript_cache: panels::transcript_cache::TranscriptCache,
@@ -472,7 +473,7 @@ pub struct FilmcraftApp {
     /// Running jobs' texts in the export queue and the Progress panel as last shown.
     steady_texts: panels::SteadyTexts,
     /// Settings last applied to the UI (theme, tooltips, frame cache, audio device).
-    applied_prefs: Option<filmcraft_engine::autosave::Preferences>,
+    applied_prefs: Option<hopecut_pro_engine::autosave::Preferences>,
     /// A Hindi preference write failed after changing the in-memory value. Consumed on application.
     hindi_pref_save_error: Option<String>,
     /// Settings ▸ Appearance ▸ UI Scale last applied, with the system scale it was applied for.
@@ -482,12 +483,12 @@ pub struct FilmcraftApp {
     /// damaged file): no workspace's edit, so it is written back as it was while no workspace is current.
     pub(crate) unrestored_layout: Option<dock::SavedWorkspace>,
     /// The app's workspaces: built with `.edits(WorkspaceEdits::UntilSaved)`.
-    pub workspaces: craft::behavior::dock::WorkspaceSet<PanelKind>,
+    pub workspaces: webyt::behavior::dock::WorkspaceSet<PanelKind>,
 }
 
 pub struct GpuState {
     pub render_state: eframe::egui_wgpu::RenderState,
-    pub compositor: filmcraft_gpu::GpuCompositor,
+    pub compositor: hopecut_pro_gpu::GpuCompositor,
     pub texture: Option<egui::TextureId>,
     pub last_key: Option<FrameKey>,
     pub size: (u32, u32),

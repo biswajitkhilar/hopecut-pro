@@ -3,28 +3,28 @@
 //!
 //! In an HDR sequence (Rec. 2100 PQ / HLG working space) Basic Correction shows HDR White and
 //! HDR Specular and Curves shows HDR Range (cd/m²): the sliders and curves then span 0 … that
-//! many nits (see `filmcraft_color::grade`). Automation ids for those and HSL Secondary ▸ Refine:
+//! many nits (see `hopecut_pro_color::grade`). Automation ids for those and HSL Secondary ▸ Refine:
 //! `lumetri.param.<id>` (`hdr_white`, `hdr_specular`, `curves_hdr_range`, `hsl_denoise`,
 //! `hsl_blur`); Color Match: `lumetri.match.comparisonView` (toggles the Program monitor's
 //! Comparison View, whose reference frame Apply Match then uses).
 
 use egui::{Color32, Rect};
-use filmcraft_project::{ClipId, EffectInstance, ParamValue};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{ClipId, EffectInstance, ParamValue};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
-fn selected(app: &FilmcraftApp) -> Option<(ClipId, filmcraft_project::TrackItem)> {
+fn selected(app: &HopeCutApp) -> Option<(ClipId, hopecut_pro_project::TrackItem)> {
     let seq = app.session.active_sequence()?;
     app.session.state.selection.iter().find_map(|c| {
         let (tid, it) = seq.find_item(*c)?;
-        (seq.track(tid)?.kind == filmcraft_project::TrackKind::Video).then(|| (*c, it.clone()))
+        (seq.track(tid)?.kind == hopecut_pro_project::TrackKind::Video).then(|| (*c, it.clone()))
     })
 }
 
 /// The shown video clip when it has an enabled Color Grading effect.
-pub(crate) fn graded_clip(app: &FilmcraftApp) -> Option<ClipId> {
+pub(crate) fn graded_clip(app: &HopeCutApp) -> Option<ClipId> {
     selected(app).filter(|(_, item)| item.effects.iter().any(|effect| effect.enabled && effect.effect == "lumetri")).map(|(clip, _)| clip)
 }
 
@@ -32,41 +32,41 @@ pub(crate) fn graded_clip(app: &FilmcraftApp) -> Option<ClipId> {
 pub(crate) const PANEL_COMMANDS: &[&str] = &["lumetri.exportCube"];
 
 /// The Color Grading panel's command rows.
-pub(crate) fn panel_rows(app: &FilmcraftApp) -> Vec<craft::ui::menu::PanelRow> {
-    use craft::keymap::CommandRef;
-    use craft::ui::menu::PanelRow;
+pub(crate) fn panel_rows(app: &HopeCutApp) -> Vec<webyt::ui::menu::PanelRow> {
+    use webyt::keymap::CommandRef;
+    use webyt::ui::menu::PanelRow;
 
     // command_states answers lumetri.exportCube through graded_clip
     let params = graded_clip(app).map_or(Value::Null, |clip| json!({"clip": clip.0}));
     vec![PanelRow::keyed("exportCube", PanelRow::Command(CommandRef::with_params("lumetri.exportCube", params)))]
 }
 
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
-    use craft::ui::contract::{Pad, ShowContainer as _};
-    use craft::ui::layout_components::Stack;
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
+    use webyt::ui::contract::{Pad, ShowContainer as _};
+    use webyt::ui::layout_components::Stack;
 
     // The panel's content keeps the panel padding from its edges, as production's did.
     Stack::new().fill().pad(Pad::Regular).show_at(ui, rect, |ui, _| panel_body(app, ui));
 }
 
 /// The three tonal-range wheels: equal columns.
-static THIRDS: &[craft::behavior::ColumnWidth] =
-    &[craft::behavior::ColumnWidth::fill(1.0), craft::behavior::ColumnWidth::fill(1.0), craft::behavior::ColumnWidth::fill(1.0)];
+static THIRDS: &[webyt::behavior::ColumnWidth] =
+    &[webyt::behavior::ColumnWidth::fill(1.0), webyt::behavior::ColumnWidth::fill(1.0), webyt::behavior::ColumnWidth::fill(1.0)];
 
-fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
-    use craft::behavior::cursor::IconId;
-    use craft::ui::buttons::{Button, IconButton, ToggleButton};
-    use craft::ui::contract::Gap;
-    use craft::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _, clicked};
-    use craft::ui::display::{Elide, Shade, Text};
-    use craft::ui::layout::RowAlign;
-    use craft::ui::layout_components::{Grid, Row, Stack};
-    use craft::ui::primitives::IconSpec;
+fn panel_body(app: &mut HopeCutApp, ui: &mut egui::Ui) {
+    use webyt::behavior::cursor::IconId;
+    use webyt::ui::buttons::{Button, IconButton, ToggleButton};
+    use webyt::ui::contract::Gap;
+    use webyt::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _, clicked};
+    use webyt::ui::display::{Elide, Shade, Text};
+    use webyt::ui::layout::RowAlign;
+    use webyt::ui::layout_components::{Grid, Row, Stack};
+    use webyt::ui::primitives::IconSpec;
 
     let Some((clip, it)) = selected(app) else {
-        craft::ui::notices::Notice::new(craft::theme::variant::Tone::Neutral, tl!("(no clip selected)"))
-            .layout(craft::ui::notices::NoticeLayout::Centred)
-            .sizing(craft::ui::contract::Sizing::Fill)
+        webyt::ui::notices::Notice::new(webyt::theme::variant::Tone::Neutral, tl!("(no clip selected)"))
+            .layout(webyt::ui::notices::NoticeLayout::Centred)
+            .sizing(webyt::ui::contract::Sizing::Fill)
             .show(ui);
         return;
     };
@@ -137,9 +137,9 @@ fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 Some(ParamValue::Choice(c)) => *c as usize,
                 _ => 0,
             };
-            let opts = filmcraft_project::find_effect("lumetri")
+            let opts = hopecut_pro_project::find_effect("lumetri")
                 .and_then(|d| d.param("look"))
-                .and_then(|p| if let filmcraft_project::ParamKind::Choice(o) = p.kind { Some(o) } else { None })
+                .and_then(|p| if let hopecut_pro_project::ParamKind::Choice(o) = p.kind { Some(o) } else { None })
                 .unwrap_or(&[]);
             choice(ui, app, (clip, idx), "look", tl!("Look"), look, &opts.iter().map(|s| crate::i18n::t(s).to_string()).collect::<Vec<_>>());
             lut_select(ui, app, &e, "look_lut", tl!("Look LUT"), (false, clip));
@@ -154,9 +154,9 @@ fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
         grade_section(ui, app, &e, ("Curves", "curves_on", "curves"), clip, |ui, app| {
             subheading(ui, tl!("RGB Curves"));
             {
-                use craft::theme::Srgba;
-                use craft::ui::choice::{RadioGroup, Swatch};
-                use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+                use webyt::theme::Srgba;
+                use webyt::ui::choice::{RadioGroup, Swatch};
+                use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
                 // The channels are radio dots, as production's: small round wells, the picked one ringed clear of its dot.
                 let channels = [
                     (tl!("Luma"), Srgba::rgb(1.0, 1.0, 1.0)),
@@ -186,7 +186,7 @@ fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 ("luma_vs_sat", tl!("Luma vs Sat")),
                 ("sat_vs_sat", tl!("Sat vs Sat")),
             ] {
-                craft::ui::display::Text::new(label).shade(craft::ui::display::Shade::Muted).show(ui);
+                webyt::ui::display::Text::new(label).shade(webyt::ui::display::Shade::Muted).show(ui);
                 curve_graph(ui, app, &e, (id, label, true), (clip, idx));
             }
         });
@@ -256,18 +256,18 @@ fn panel_body(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 
 fn grade_section(
     ui: &mut egui::Ui,
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     e: &EffectInstance,
     names: (&str, &str, &str),
     clip: ClipId,
-    mut body: impl FnMut(&mut egui::Ui, &mut FilmcraftApp),
+    mut body: impl FnMut(&mut egui::Ui, &mut HopeCutApp),
 ) {
-    use craft::behavior::cursor::IconId;
-    use craft::ui::buttons::IconButton;
-    use craft::ui::choice::Switch;
-    use craft::ui::contract::{Bind, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing, clicked};
-    use craft::ui::form::Field;
-    use craft::ui::sections::Section;
+    use webyt::behavior::cursor::IconId;
+    use webyt::ui::buttons::IconButton;
+    use webyt::ui::choice::Switch;
+    use webyt::ui::contract::{Bind, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing, clicked};
+    use webyt::ui::form::Field;
+    use webyt::ui::sections::Section;
 
     let (name, param, engine_name) = names;
     let key = format!("lumetri2:{name}");
@@ -278,7 +278,7 @@ fn grade_section(
     let mut reset = false;
     // Production's grade sections are panel sections under a rule, taller than its section buttons.
     Section::new(crate::i18n::t(name).to_string())
-        .strength(craft::ui::sections::HeaderStrength::Strong)
+        .strength(webyt::ui::sections::HeaderStrength::Strong)
         .open(Bind::bound(&mut open))
         .automation_key(format!("lumetri.section.{name}"))
         .controls(|ui, _| {
@@ -292,8 +292,8 @@ fn grade_section(
         })
         // The section's rows share one label column, so its sliders and pickers start at one edge.
         .show(ui, |ui, _| {
-            craft::ui::form::FieldGroup::new(crate::i18n::t(name).to_string())
-                .labels(craft::ui::contract::LabelScheme::Inspector)
+            webyt::ui::form::FieldGroup::new(crate::i18n::t(name).to_string())
+                .labels(webyt::ui::contract::LabelScheme::Inspector)
                 .show(ui, |ui, _| body(ui, app));
         });
     if open != original {
@@ -319,10 +319,10 @@ fn grade_section(
     }
 }
 
-fn choice(ui: &mut egui::Ui, app: &mut FilmcraftApp, target: (ClipId, usize), id: &str, label: &str, current: usize, labels: &[String]) {
-    use craft::ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
-    use craft::ui::form::Field;
-    use craft::ui::pickers::Select;
+fn choice(ui: &mut egui::Ui, app: &mut HopeCutApp, target: (ClipId, usize), id: &str, label: &str, current: usize, labels: &[String]) {
+    use webyt::ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
+    use webyt::ui::form::Field;
+    use webyt::ui::pickers::Select;
 
     let (clip, idx) = target;
     let entries: Vec<_> = labels.iter().enumerate().map(|(i, label)| Entry::new(i, label.clone())).collect();
@@ -336,10 +336,10 @@ fn choice(ui: &mut egui::Ui, app: &mut FilmcraftApp, target: (ClipId, usize), id
 }
 
 /// The LUT choice for one section.
-fn lut_select(ui: &mut egui::Ui, app: &mut FilmcraftApp, e: &EffectInstance, param: &str, label: &str, target: (bool, ClipId)) {
-    use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-    use craft::ui::form::Field;
-    use craft::ui::pickers::Select;
+fn lut_select(ui: &mut egui::Ui, app: &mut HopeCutApp, e: &EffectInstance, param: &str, label: &str, target: (bool, ClipId)) {
+    use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::form::Field;
+    use webyt::ui::pickers::Select;
 
     let (input, clip) = target;
     let current = match e.param(param).map(|p| &p.value) {
@@ -347,7 +347,7 @@ fn lut_select(ui: &mut egui::Ui, app: &mut FilmcraftApp, e: &EffectInstance, par
         _ => String::new(),
     };
     let entries = lut_entries(app, input);
-    let current_label = filmcraft_render::luts::label(Some(&app.session.project), &current);
+    let current_label = hopecut_pro_render::luts::label(Some(&app.session.project), &current);
     let shown = Field::new(label.to_string()).show(ui, |ui, _| {
         Select::new(label.to_string(), Bind::given(LutPick::Lut(current.clone())), &entries)
             .placeholder(current_label.clone())
@@ -364,7 +364,7 @@ fn lut_select(ui: &mut egui::Ui, app: &mut FilmcraftApp, e: &EffectInstance, par
             }
             LutPick::Browse => {
                 let clip = clip.0;
-                app.pick_ui(craft::host::PickRequest::open("LUT").filter("LUT", &["cube", "3dl"]), move |app, picked| {
+                app.pick_ui(webyt::host::PickRequest::open("LUT").filter("LUT", &["cube", "3dl"]), move |app, picked| {
                     let Some(path) = picked.first_path() else { return };
                     if let Err(err) = app.session.execute(command, json!({"path": path.to_string_lossy(), "clip": clip})) {
                         app.ui.status = err.to_string();
@@ -385,14 +385,14 @@ pub(crate) enum LutPick {
 }
 
 /// The available LUT references and the file browser action.
-pub(crate) fn lut_entries(app: &FilmcraftApp, input: bool) -> Vec<craft::ui::contract::Entry<LutPick>> {
-    use craft::ui::contract::Entry;
+pub(crate) fn lut_entries(app: &HopeCutApp, input: bool) -> Vec<webyt::ui::contract::Entry<LutPick>> {
+    use webyt::ui::contract::Entry;
 
     let mut entries = vec![Entry::new(LutPick::Lut(String::new()), tl!("None").to_string()).key("lut.none")];
-    let builtins: Vec<&filmcraft_render::luts::Builtin> = if input {
-        filmcraft_render::luts::input_builtins().collect()
+    let builtins: Vec<&hopecut_pro_render::luts::Builtin> = if input {
+        hopecut_pro_render::luts::input_builtins().collect()
     } else {
-        filmcraft_render::luts::builtins().iter().filter(|b| b.id.starts_with("look-")).collect()
+        hopecut_pro_render::luts::builtins().iter().filter(|b| b.id.starts_with("look-")).collect()
     };
     entries.extend(builtins.into_iter().map(|b| {
         let reference = format!("builtin:{}", b.id);
@@ -408,9 +408,9 @@ pub(crate) fn lut_entries(app: &FilmcraftApp, input: bool) -> Vec<craft::ui::con
 }
 
 fn subheading(ui: &mut egui::Ui, name: &str) {
-    use craft::ui::contract::Show as _;
-    use craft::ui::display::Text;
-    use craft::ui::style::TypeRole;
+    use webyt::ui::contract::Show as _;
+    use webyt::ui::display::Text;
+    use webyt::ui::style::TypeRole;
 
     // Production's sub-headings within a section ('RGB Curves', 'Color Match') are body text in the text ink, regular
     // weight under the bold section header (row 1814).
@@ -427,24 +427,24 @@ enum Ramp {
 /// A parameter's soft slider range and its full typed range.
 fn param_slider(
     ui: &mut egui::Ui,
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     effect: (&EffectInstance, Tick),
     id: &str,
     label: &str,
     grad: Option<Ramp>,
     target: (ClipId, usize),
 ) -> Rect {
-    use craft::imaging::ui::ToneRamp;
-    use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, Sizing};
-    use craft::ui::form::{Field, FieldDecimals, SliderField, SliderFieldLayout};
-    use craft::ui::style::DataColor;
-    use craft::ui::text::FieldLook;
-    use craft::ui::value_drag::TrackFace;
+    use webyt::imaging::ui::ToneRamp;
+    use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, Sizing};
+    use webyt::ui::form::{Field, FieldDecimals, SliderField, SliderFieldLayout};
+    use webyt::ui::style::DataColor;
+    use webyt::ui::text::FieldLook;
+    use webyt::ui::value_drag::TrackFace;
 
     let (e, mt) = effect;
     let (clip, idx) = target;
     let Some(pd) = e.def().and_then(|d| d.param(id)) else { return Rect::NOTHING };
-    let filmcraft_project::ParamKind::Float { min, max, soft_min, soft_max, decimals, .. } = pd.kind else { return Rect::NOTHING };
+    let hopecut_pro_project::ParamKind::Float { min, max, soft_min, soft_max, decimals, .. } = pd.kind else { return Rect::NOTHING };
     let default = pd.default.as_f64().unwrap_or(0.0);
     let value = e.param(id).map(|p| p.f64_at(mt)).unwrap_or(default);
     let stops: Vec<DataColor> = match grad {
@@ -456,7 +456,7 @@ fn param_slider(
         }
         Some(Ramp::Hue) => (0..=24)
             .map(|i| {
-                let rgb = filmcraft_color::hsl_to_rgb(i as f32 / 24.0, 0.8, 0.5);
+                let rgb = hopecut_pro_color::hsl_to_rgb(i as f32 / 24.0, 0.8, 0.5);
                 DataColor::new(Color32::from_rgb((rgb[0] * 255.0) as u8, (rgb[1] * 255.0) as u8, (rgb[2] * 255.0) as u8))
             })
             .collect(),
@@ -499,11 +499,11 @@ fn lerp_col(a: Color32, b: Color32, f: f32) -> Color32 {
 }
 
 /// Edits the engine's normalised points in the graph's whole-level coordinates.
-fn curve_graph(ui: &mut egui::Ui, app: &mut FilmcraftApp, e: &EffectInstance, curve: (&str, &str, bool), target: (ClipId, usize)) {
-    use craft::imaging::ui::curve::{Curve, CurveChannel, CurveDomain, CurveGraph, CurvePlot, CurveSampler};
-    use craft::imaging::ui::histogram::ChannelColor;
-    use craft::ui::contract::{Bind, Props as _, Show as _};
-    use craft::ui::style::DataChannel;
+fn curve_graph(ui: &mut egui::Ui, app: &mut HopeCutApp, e: &EffectInstance, curve: (&str, &str, bool), target: (ClipId, usize)) {
+    use webyt::imaging::ui::curve::{Curve, CurveChannel, CurveDomain, CurveGraph, CurvePlot, CurveSampler};
+    use webyt::imaging::ui::histogram::ChannelColor;
+    use webyt::ui::contract::{Bind, Props as _, Show as _};
+    use webyt::ui::style::DataChannel;
 
     const LEVELS: f32 = 1000.0;
     let (id, label, hue_family) = curve;
@@ -538,7 +538,7 @@ fn curve_graph(ui: &mut egui::Ui, app: &mut FilmcraftApp, e: &EffectInstance, cu
         let periodic = domain == CurveDomain::Hue;
         graph = graph.sampler(CurveSampler::new(move |points| {
             let points: Vec<_> = points.iter().map(|p| [p[0] / LEVELS, p[1] / LEVELS]).collect();
-            let values = if periodic { filmcraft_render::effects::hue_lut(&points, 1001) } else { filmcraft_render::effects::vs_sat_lut(&points, 1001) };
+            let values = if periodic { hopecut_pro_render::effects::hue_lut(&points, 1001) } else { hopecut_pro_render::effects::vs_sat_lut(&points, 1001) };
             values.unwrap_or_else(|| vec![0.5; 1001]).into_iter().map(|v| v * LEVELS).collect()
         }));
     }
@@ -560,9 +560,9 @@ fn curve_graph(ui: &mut egui::Ui, app: &mut FilmcraftApp, e: &EffectInstance, cu
 }
 
 /// Balance offset and lightness for one tonal range.
-fn balance_wheel(ui: &mut egui::Ui, app: &mut FilmcraftApp, effect: (&EffectInstance, Tick), ids: (&str, &str, &str), target: (ClipId, usize)) {
-    use craft::color_ui::ui::BalanceWheel;
-    use craft::ui::contract::{Bind, Show as _};
+fn balance_wheel(ui: &mut egui::Ui, app: &mut HopeCutApp, effect: (&EffectInstance, Tick), ids: (&str, &str, &str), target: (ClipId, usize)) {
+    use webyt::color_ui::ui::BalanceWheel;
+    use webyt::ui::contract::{Bind, Show as _};
 
     let (e, mt) = effect;
     let (id, lid, label) = ids;
@@ -592,13 +592,13 @@ fn balance_wheel(ui: &mut egui::Ui, app: &mut FilmcraftApp, effect: (&EffectInst
 }
 
 /// Comparison and matching controls.
-fn match_controls(ui: &mut egui::Ui, app: &mut FilmcraftApp, clip: ClipId) {
-    use craft::timeline::timecode::TimeFormat;
-    use craft::timeline::ui::TimecodeField;
-    use craft::ui::buttons::{Button, ToggleButton};
-    use craft::ui::choice::Checkbox;
-    use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-    use craft::ui::form::Field;
+fn match_controls(ui: &mut egui::Ui, app: &mut HopeCutApp, clip: ClipId) {
+    use webyt::timeline::timecode::TimeFormat;
+    use webyt::timeline::ui::TimecodeField;
+    use webyt::ui::buttons::{Button, ToggleButton};
+    use webyt::ui::choice::Checkbox;
+    use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+    use webyt::ui::form::Field;
 
     subheading(ui, tl!("Color Match"));
     let comparing = app.ui.program.display_mode() == Some(crate::state::DisplayMode::Comparison);
@@ -617,7 +617,7 @@ fn match_controls(ui: &mut egui::Ui, app: &mut FilmcraftApp, clip: ClipId) {
         // A boxed field as wide as its timecode, as production's, not the row's width.
         .show(ui, |ui, _| {
             TimecodeField::new(tl!("Reference"), Bind::bound(&mut reference), format)
-                .sizing(craft::ui::contract::Sizing::Content)
+                .sizing(webyt::ui::contract::Sizing::Content)
                 .automation_key("lumetri.match.reference")
                 .show(ui)
         });

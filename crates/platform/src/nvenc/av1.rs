@@ -3,8 +3,8 @@
 //!
 //! Main (8-bit) and Main 10 (10-bit) 4:2:0 profiles are supported.
 
-use craft_video::av1::decode::SequenceHeader;
-use filmcraft_isobmff::Av1Config;
+use webyt_video::av1::decode::SequenceHeader;
+use hopecut_pro_isobmff::Av1Config;
 
 /// Extract the Sequence Header OBU from low-overhead AV1 OBUs (as NVENC outputs them).
 pub fn extract_sequence_header_obu(data: &[u8]) -> Option<(&[u8], &[u8])> {
@@ -224,7 +224,7 @@ mod tests {
 
     #[test]
     fn hdr_metadata_converts_decimal_gbr_to_binary_rgb() {
-        let display = filmcraft_isobmff::MasteringDisplay::bt2020(1000.0, 0.005);
+        let display = hopecut_pro_isobmff::MasteringDisplay::bt2020(1000.0, 0.005);
         let signal = super::super::Signal { sei: vec![super::super::Sei { payload_type: 137, payload: display.to_bytes() }], ..Default::default() };
         let bytes = hdr_metadata(&signal).unwrap();
         assert_eq!(&bytes[..3], &[0x2a, 26, 2]);

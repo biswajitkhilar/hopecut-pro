@@ -1,19 +1,19 @@
 # Control protocol & MCP
 
 ## Desktop control channel
-`filmcraft --control 9886` (or `FILMCRAFT_CONTROL_PORT`) listens on `127.0.0.1:<port>` (loopback only).
-The listener requires a 64-character hexadecimal token supplied through `FILMCRAFT_CONTROL_TOKEN`
+`hopecut-pro --control 9886` (or `HOPECUT_PRO_CONTROL_PORT`) listens on `127.0.0.1:<port>` (loopback only).
+The listener requires a 64-character hexadecimal token supplied through `HOPECUT_PRO_CONTROL_TOKEN`
 or an existing token file. Generate a fresh token for each desktop session, then
 start the desktop and bridge from that environment:
 
 ```sh
-export FILMCRAFT_CONTROL_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-filmcraft --control 9886 &
-filmcraft-cli mcp --bridge 127.0.0.1:9886
+export HOPECUT_PRO_CONTROL_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+hopecut-pro --control 9886 &
+hopecut-pro-cli mcp --bridge 127.0.0.1:9886
 ```
 
 The CLI / MCP bridge reads this variable automatically. The desktop also accepts an existing token
-file named by `FILMCRAFT_CONTROL_TOKEN_FILE`. Keep the token private. Without a valid supplied token
+file named by `HOPECUT_PRO_CONTROL_TOKEN_FILE`. Keep the token private. Without a valid supplied token
 or file the listener stays closed and no token is generated. Each connection authenticates once with
 an `auth` request or the challenge pair before sending ordinary requests. This replaces the
 protocol of earlier releases, where the first ordinary request carried a top-level `"token"`: such
@@ -27,14 +27,14 @@ MCP add-ons default to 9876, a frequent neighbour of a video editor. If the port
 (already in use) or the token is missing, the app still starts but says so on stderr, in the log
 file and in the status bar, and the app's own `ui.inspect` state (read in-process, by the UI and
 test harnesses) reports it under `control` (`{port, listening, error}`). A listener that failed to
-start serves no requests, so the CLI / MCP bridge cannot read that state from it. A bridge that reaches a server which is not FilmCraft reports
-"not a FilmCraft control server: something else is listening on this port".
+start serves no requests, so the CLI / MCP bridge cannot read that state from it. A bridge that reaches a server which is not HopeCUT Pro reports
+"not a HopeCUT Pro control server: something else is listening on this port".
 
 An unauthenticated peer is closed at the authentication deadline. A request that waits past its
 reply deadline is not run. Socket I/O also has a timeout; reconnect after a closed connection.
 
 One JSON request per line → one JSON reply per line. The app opts out of macOS App Nap
-(`apps/filmcraft/src/app_nap.rs`): a hidden window would otherwise drop the whole process to
+(`apps/hopecut-pro/src/app_nap.rs`): a hidden window would otherwise drop the whole process to
 background priority, and on a busy machine it would stop answering.
 
 The first frame must authenticate; a refused first frame closes the connection. After authentication,
@@ -44,7 +44,7 @@ At most 16 connections are served at once; further ones get an error and are clo
 `craft_automation::server`.
 
 ```json
-{"id": 1, "method": "auth", "params": {"token": "<FILMCRAFT_CONTROL_TOKEN>"}}
+{"id": 1, "method": "auth", "params": {"token": "<HOPECUT_PRO_CONTROL_TOKEN>"}}
 {"id": 1, "ok": true, "result": {"authenticated": true}}
 {"id": 2, "method": "engine.execute", "params": {"command": "sequence.addEdit", "params": {"seconds": 3}}}
 {"id": 2, "ok": true, "result": {"cuts": 2}}
@@ -56,7 +56,7 @@ Methods (handlers in `crates/ui-egui/src/control.rs`):
 |---|---|---|
 | `engine.execute` / `ui.menu.invoke` | `{command, params}` | any engine or UI command id |
 | `engine.commands` / `ui.menu.list` | – | command registry / menu tree |
-| `ui.inspect` | – | UI state (tool, workspace, dock, timeline view, playback, fps…); `frameNumber` and `passNumber` count the UI frames and passes drawn so far, so a client can tell whether the window has drawn since an action; `control` reports the control listener `{port, listening, error}` (`null` when neither `--control` nor a non-empty `FILMCRAFT_CONTROL_PORT` was given) |
+| `ui.inspect` | – | UI state (tool, workspace, dock, timeline view, playback, fps…); `frameNumber` and `passNumber` count the UI frames and passes drawn so far, so a client can tell whether the window has drawn since an action; `control` reports the control listener `{port, listening, error}` (`null` when neither `--control` nor a non-empty `HOPECUT_PRO_CONTROL_PORT` was given) |
 | `ui.docking` | – | the panel layout (craft-ui `Layout`), the focused and maximized panel, and `hitRects`: each docking gesture source drawn last frame (`{hit, rect}`) |
 | `ui.elements` | `{prefix?}` | every on-screen interactive element: id, `widgetId` (its widget ID as `ui.focus` and `ui.click` take it), label, value, rect (`status.text` carries the status bar's whole message or hint, even when the bar shows it shortened); `window` (the `n` of `panel.float.<n>`) marks an element drawn in a floating panel's own OS window, whose rect is in that window's coordinates |
 | `ui.set` | `{tool, workspace, mode, theme, focused, playbackRes, cpuPreview, timeline:{pps,scroll,fit}, program:{…}, source:{…}, panels:{scopes, timecode, reference, events, progress}, mediaBrowser:{…}, export:{…}, keyframeSelection:[…], projectTranscriptQuery}` | `cpuPreview` (`adaptive`, `performance` or `accuracy`; a label or case also works) sets the Program monitor's CPU Preview mode, like `playbackRes` sets its playback resolution; `projectTranscriptQuery` sets the Text ▸ Search query (read back as `ui.inspect` → `ui.project_transcript_query`); `keyframeSelection` replaces the Effect Controls keyframe selection (`[{clip, effect, param, mask?, time}]`, `time` in media ticks; read back as `ui.inspect` → `ui.keyframe_selection`; a click on a lane keyframe selects just that one). `program` and `source` merge monitor view state (see [monitors.md](monitors.md)); `panels` merges into the panel settings (`ui.inspect` → `ui.panels`): Video Scopes `{shown: ["vectorscopeYuv"\|"vectorscopeHls"\|"histogram"\|"parade"\|"waveform"], waveformType, paradeType, colorSpace, brightness, scale, clamp, targets}`, Timecode `{rows: [{source, mode, display?}], showName}` (`display` is optional and is the Sequence Display when absent), Reference Monitor `{ganged, time, display: "composite"\|"scopes", scopes}`, Events `{level, selected}`, Progress `{showFinished}`. `export` merges Export mode state including `preset`, `settings`, `fileName`, `location`, `range`, `customStart`, `customEnd`, `openSections`, `quickOpen`, `quickPath` and `quickPreset`; setting `location` or `quickPath` makes that folder explicit, so it no longer follows later `prefs.set` changes of `general.defaultOutputFolder`. `mediaBrowser` accepts `treeWidth`, `expanded`, and `hover`. Direct UI state keys are `showHeader`, `showStatusBar`, `showMenuBar`, `status`, `graphicsNotice`, and `failedLink`. `gfxEdit` edits graphics. `transcriptExport` merges the choices Transcript Export Settings offers next: `{format: "txt"\|"docx"\|"hwpx", timecodes, speakers}`. Capture holds include `meters`, `voiceover`, `ttsHold`, `colorPanel`, `projectName`, `prefsSetError`, `aboutCredits`, `audio`, `recoveryCandidates`, `updater`, `playback`, `sourceWaveform`, and `renderBar`. `log: {level, source, message, count?}` pushes an event 1–100000 times; `holdPerf: {fps, queued} \| null` holds performance values; `speechAvailable: bool \| null` overrides the speech check for `transcript.generate` enablement shared by the menu, control channel and Text panel. |
@@ -93,7 +93,7 @@ still apply. `engine.commands` and the menus always show the selection's enablem
 **Focus.** Driving the app never steals the user's keyboard. Started with `--control`, the app opens
 without activating itself. UI requests and screenshots that need a rendered frame bring the window
 forward without making it key (macOS `orderFrontRegardless`), so the user's typing keeps going to
-the app they are in. Only an explicit `ui.focus {}` activates FilmCraft. Injected keys work on
+the app they are in. Only an explicit `ui.focus {}` activates HopeCUT Pro. Injected keys work on
 focused widgets even when the native window is in the background.
 
 `ui.focus {id}` targets an enabled, visible widget registered with a real egui response. It rejects
@@ -246,29 +246,29 @@ Keyboard Shortcuts…, ⌥⌘K) uses ids
 
 ## Agents in the open window
 
-While agents may use FilmCraft (Settings › AI Integrations › Let AI agents use this window,
-`integrations.connectAgents`; with the suite's `AI-MCP` flag the ArtCraft Launcher's switch
+While agents may use HopeCUT Pro (Settings › AI Integrations › Let AI agents use this window,
+`integrations.connectAgents`; with the suite's `AI-MCP` flag the WebYT Launcher's switch
 instead), the app runs a second server for them (`craft_automation::agents::AgentLink`), separate
 from `--control`: loopback only, on Settings › AI Integrations › Control Port (0 picks a free one), with the token in `agent-token`
 in the data folder (created owner-only) and the connection in `agent-connection.json` beside it.
 It speaks the same methods and the same JSON lines without a `token` field: a connection first
 authenticates once with the challenge handshake (`auth.challenge {clientNonce}` answered with
 `{serverNonce, serverProof}`, then `auth {proof}`; HMAC-SHA256 proofs keyed by the token, as in
-`craft_automation::security`), or with `auth {token}`. `filmcraft-cli mcp` finds it by itself
+`craft_automation::security`), or with `auth {token}`. `hopecut-pro-cli mcp` finds it by itself
 ([agents.md](agents.md#agents-in-the-open-window)); `ui.inspect` reports it under `agents`
 (`port`, `launchFlags`, `error`, `mcpFlag`, `allowed`).
 
 ## MCP
-`filmcraft-cli mcp` serves MCP on stdio; the MCP client starts it, registered by the CLI's absolute
+`hopecut-pro-cli mcp` serves MCP on stdio; the MCP client starts it, registered by the CLI's absolute
 path (setup for both routes: [agents.md § Setting up an MCP client](agents.md#setting-up-an-mcp-client)).
-Plain `mcp` drives the open window while agents may use FilmCraft (above); while they may but
-FilmCraft is closed, When FilmCraft Is Closed (`--when-closed`) opens it, works headless or answers
+Plain `mcp` drives the open window while agents may use HopeCUT Pro (above); while they may but
+HopeCUT Pro is closed, When HopeCUT Pro Is Closed (`--when-closed`) opens it, works headless or answers
 an error; while they may not, it works headless; `--headless` (or `--demo` / `--project p.fcproj`) always runs an in-process session, not
 confined to folders yet. `--bridge 127.0.0.1:9886` to an app started with `--control` still works
 for now; it is deprecated. Tools: `command_list`, `command_run`,
 `command_batch`, `doc_inspect`, `render_preview`, `project_inspect`, `sequence_inspect`, `media_import`,
 `render_frame`, `ui_inspect`, `ui_elements`, `ui_click`, `ui_drag`, `ui_key`, `ui_type`, `ui_screenshot`,
-`ui_control`; resources `filmcraft://document` and `filmcraft://commands`. `.mcp.json` registers both.
+`ui_control`; resources `hopecut-pro://document` and `hopecut-pro://commands`. `.mcp.json` registers both.
 Annotations, argument checking, errors and export progress / cancellation:
 [agents.md § Conventions](agents.md#conventions).
 
@@ -318,7 +318,7 @@ four-way handle where two dividers meet, `panel.float.<index>.gutter.<path>` and
 The panels use craft-ui's shared docking with its split-tree settings. Its control commands
 (`window.panel.move`, `.float`, `.dock`, `.activate`, `.close`, `.closeGroup`, `.closeOthers`,
 `.minimize`, `.layout`; see craft-libs `docs/ui-docking.md`) route here too; the three
-commands above are FilmCraft's names for `window.panel.float`, `.dock` and `.close`.
+commands above are HopeCUT Pro's names for `window.panel.float`, `.dock` and `.close`.
 
 `window.dockAction` accepts `{action}` using the shared docking action's JSON form. It
 covers tab moves and ordering, split and floating geometry, activation, and closing.

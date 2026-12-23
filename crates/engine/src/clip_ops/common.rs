@@ -1,5 +1,5 @@
 use super::{BTreeSet, FrameRate, ItemId, ItemKind, MediaClip, Project, Session, Tick, TimeRange, TrackItem, Value, item_p, json};
-use filmcraft_project::marked_end;
+use hopecut_pro_project::marked_end;
 
 // ---------------------------------------------------------------------------------------------
 // helpers
@@ -27,7 +27,7 @@ pub struct SourceView {
     pub rate: FrameRate,
     pub mark_in: Option<Tick>,
     pub mark_out: Option<Tick>,
-    pub markers: Vec<filmcraft_project::Marker>,
+    pub markers: Vec<hopecut_pro_project::Marker>,
     /// For a subclip: its range and whether trims are restricted to it.
     pub subclip: Option<(TimeRange, bool)>,
 }
@@ -61,7 +61,7 @@ impl SourceView {
 /// The Source monitor view of `item` (see [`SourceView`]).
 pub fn source_view(s: &Session, item: ItemId) -> Option<SourceView> {
     let pi = s.project.item(item)?;
-    let still = |m: &MediaClip| matches!(m.info.kind, filmcraft_media::MediaKind::Still) || m.info.duration.0 <= 0;
+    let still = |m: &MediaClip| matches!(m.info.kind, hopecut_pro_media::MediaKind::Still) || m.info.duration.0 <= 0;
     Some(match &pi.kind {
         ItemKind::Media(m) => {
             let rate = m.frame_rate();
@@ -195,7 +195,7 @@ pub(super) fn retimed(from: &TrackItem, to: &TrackItem, scale: bool) -> impl Fn(
 }
 
 /// Keyframe times of an effect instance shifted / scaled from clip `from` to clip `to` (media time).
-pub(super) fn retime_effect(e: &mut filmcraft_project::EffectInstance, from: &TrackItem, to: &TrackItem, scale: bool) {
+pub(super) fn retime_effect(e: &mut hopecut_pro_project::EffectInstance, from: &TrackItem, to: &TrackItem, scale: bool) {
     let map = retimed(from, to, scale);
     for p in e.params.values_mut() {
         for k in &mut p.keyframes {

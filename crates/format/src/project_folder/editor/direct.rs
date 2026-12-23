@@ -2,8 +2,8 @@
 use super::FileStamp;
 use crate::project_folder::{Manifest, ROOT, check_hash, decode_at, invalid, load_group, load_payload, moves, read_payload, read_records};
 use crate::{Loaded, MAX_PROJECT_BYTES, SCHEMA_VERSION};
-use craft_fcproj_format::records::ProjectRecords;
-use filmcraft_project::{ItemId, Project, ProjectItem};
+use webyt_fcproj_format::records::ProjectRecords;
+use hopecut_pro_project::{ItemId, Project, ProjectItem};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::io;
@@ -66,7 +66,7 @@ pub(super) fn read(
     if header.len() as u64 + keys.saturating_sub(1) + payload_bytes > MAX_PROJECT_BYTES {
         return Err(invalid("assembled project too large"));
     }
-    let (env, version) = craft_fcproj_format::decode::<Project>(&header).map_err(invalid)?;
+    let (env, version) = webyt_fcproj_format::decode::<Project>(&header).map_err(invalid)?;
     let mut loaded = crate::loaded(env, version);
     read_items(folder, &jobs, &mut loaded.project.items, unavailable)?;
     crate::validate_loaded(loaded).map_err(invalid)

@@ -4,8 +4,8 @@
 //! it best continues the previous one, so periodic sound (voice, tones) joins without a click or
 //! a flutter and keeps its pitch.
 
-use filmcraft_engine::Session;
-use filmcraft_project::ItemId;
+use hopecut_pro_engine::Session;
+use hopecut_pro_project::ItemId;
 
 type Mixer = Box<dyn FnMut(i64, &mut [f32], usize) + Send>;
 const MAX_CHANNELS: usize = 64;

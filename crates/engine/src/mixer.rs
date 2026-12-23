@@ -2,11 +2,11 @@
 //!
 //! Strips are addressed by `strip` (or `track`): `"A1"` … (audio tracks), `"S1"` … (submixes),
 //! `"Mix"` (the master), a track id, or a strip name. Lanes are `volume`, `pan`, `mute`,
-//! `send.<i>.level` and `fx.<slot>.<param>` (see [`filmcraft_project::mixer`]).
+//! `send.<i>.level` and `fx.<slot>.<param>` (see [`hopecut_pro_project::mixer`]).
 //!
 //! **Recording.** `mixer.recordStart` begins an automation pass at the playhead (the UI calls it
 //! when playback starts). While it runs, `mixer.touch` / `mixer.release` are the fader gestures:
-//! the audio follows the control immediately (through [`filmcraft_render::mixer::LiveMix`]) and the
+//! the audio follows the control immediately (through [`hopecut_pro_render::mixer::LiveMix`]) and the
 //! gesture is recorded as a stream of (time, value) points. `mixer.recordStop` (playback stops)
 //! thins every stream into keyframes and writes them as one undoable step, following the strip's
 //! automation mode:
@@ -32,19 +32,19 @@
 
 use serde_json::{Value, json};
 
-use filmcraft_project::mixer::{
+use hopecut_pro_project::mixer::{
     self as pm, FADER_MAX_DB, FADER_MIN_DB, LANE_MUTE, LANE_PAN, LANE_VOLUME, LaneWrite, MASTER_STRIP, lane_info, parse_fx_lane, parse_send_lane, thin_points,
     write_lane,
 };
-use filmcraft_project::{
+use hopecut_pro_project::{
     AudioChannels, AutomationMode, ClipId, InputMap, ItemId, Param, ParamValue, Sequence, Track, TrackId, TrackKind, TrackSend, find_effect,
 };
-use filmcraft_time::{TICKS_PER_SECOND, Tick};
+use hopecut_pro_time::{TICKS_PER_SECOND, Tick};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
-use filmcraft_project::mixer::{LANE_PAN51_X, LANE_PAN51_Y, PAN51_LANES};
-use filmcraft_render::audio::{CLIP_LANE_PAN, CLIP_LANE_VOLUME};
+use hopecut_pro_project::mixer::{LANE_PAN51_X, LANE_PAN51_Y, PAN51_LANES};
+use hopecut_pro_render::audio::{CLIP_LANE_PAN, CLIP_LANE_VOLUME};
 
 type Run = fn(&mut Session, &Value) -> Result<Value>;
 type Enabled = fn(&Session) -> std::result::Result<(), String>;
@@ -646,7 +646,7 @@ fn set_keyframe(p: &mut Param, t: Tick, v: f64, hold: bool) {
     p.put_keyframe(t, ParamValue::Float(v));
     if hold {
         for k in p.keyframes.iter_mut() {
-            k.interp = filmcraft_project::Interpolation::Hold;
+            k.interp = hopecut_pro_project::Interpolation::Hold;
         }
     }
 }
@@ -728,7 +728,7 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
         "strips": strips,
         "recording": s.mixrec.active(),
         "gestures": s.mixrec.gestures.iter().map(|g| json!({"strip": strip_label(seq, g.strip), "lane": g.lane, "mode": g.mode.label(), "touching": g.touching, "points": g.points.len(), "value": g.value()})).collect::<Vec<_>>(),
-        "latencySamples": filmcraft_render::mixer::graph_latency(seq),
+        "latencySamples": hopecut_pro_render::mixer::graph_latency(seq),
         "automatchTime": s.prefs.audio.automatch_time,
         "clipModes": seq.audio_tracks.iter().map(|t| json!({"track": strip_label(seq, t.id), "mode": clip_mode(s, t.id).label()})).collect::<Vec<_>>(),
     }))
@@ -847,7 +847,7 @@ fn slot_p(p: &Value, cmd: &str) -> Result<usize> {
 
 /// An insert's scalar parameter values (numbers; toggles as booleans) for `mixer.inspect`. Hidden
 /// flags (not declared parameters) are left out.
-fn insert_params(e: &filmcraft_project::EffectInstance) -> Value {
+fn insert_params(e: &hopecut_pro_project::EffectInstance) -> Value {
     let mut m = serde_json::Map::new();
     for (k, p) in e.params.iter().filter(|(k, _)| e.def().is_none_or(|d| d.param(k).is_some())) {
         let v = match &p.value {
@@ -863,7 +863,7 @@ fn add_insert(s: &mut Session, p: &Value) -> Result<Value> {
     let id = strip_p(s, p, "mixer.addInsert")?;
     let eid = str_p(p, "effect").ok_or_else(|| bad("mixer.addInsert", "need `effect` (an audio effect id)"))?;
     let def = find_effect(eid)
-        .filter(|d| d.kind == filmcraft_project::EffectKind::Audio && !d.intrinsic)
+        .filter(|d| d.kind == hopecut_pro_project::EffectKind::Audio && !d.intrinsic)
         .ok_or_else(|| bad("mixer.addInsert", format!("`{eid}` is not an audio effect")))?;
     let mut inst = def.instance();
     inst.post_fader = bool_p(p, "postFader").unwrap_or(false);
@@ -908,7 +908,7 @@ fn set_insert(s: &mut Session, p: &Value) -> Result<Value> {
                     if e.param(k).is_none()
                         && let Some(d) = e.def().and_then(|d| d.param(k))
                     {
-                        e.params.insert(k.clone(), filmcraft_project::Param::new(d.default.clone()));
+                        e.params.insert(k.clone(), hopecut_pro_project::Param::new(d.default.clone()));
                     }
                     // a hidden per-instance flag is not a parameter, so an edit can't flip it
                     let par = e.declared_param_mut(k).ok_or_else(|| bad("mixer.setInsert", format!("no parameter `{k}`")))?;
@@ -1164,7 +1164,7 @@ fn write_automation(s: &mut Session, p: &Value) -> Result<Value> {
 /// playhead. Without `merge` each call is its own undo step; with `merge` (a key, or `true` for the
 /// clip and parameter) the calls of one drag are one step, and `begin` starts a new one.
 fn clip_set(s: &mut Session, p: &Value) -> Result<Value> {
-    let clip = filmcraft_project::ClipId(u64_p(p, "clip").ok_or_else(|| bad("clipMixer.set", "need `clip`"))?);
+    let clip = hopecut_pro_project::ClipId(u64_p(p, "clip").ok_or_else(|| bad("clipMixer.set", "need `clip`"))?);
     let effect = str_p(p, "effect").unwrap_or("volume").to_string();
     let param = str_p(p, "param").unwrap_or("level").to_string();
     let v = f64_p(p, "value").ok_or_else(|| bad("clipMixer.set", "need `value`"))?;
@@ -1178,7 +1178,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Result<Value> {
     if bool_p(p, "begin").unwrap_or(false) {
         s.history.merge_key = None;
     }
-    let apply = |pr: &mut filmcraft_project::Project, _: &mut crate::EditorState| -> Result<()> {
+    let apply = |pr: &mut hopecut_pro_project::Project, _: &mut crate::EditorState| -> Result<()> {
         let seq = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
         let (_, it) = seq.find_item_mut(clip).ok_or_else(|| bad("clipMixer.set", "no such clip"))?;
         let mt = it.source_time_at(t.clamp(it.start, it.end()));
@@ -1202,14 +1202,14 @@ fn clip_set(s: &mut Session, p: &Value) -> Result<Value> {
 // ------------------------------------------------------------------------------------- audio gain
 
 /// Peak (dBFS, before clip gain) of each selected audio clip's source range.
-pub(crate) fn clip_peaks(s: &Session, clips: &[filmcraft_project::ClipId]) -> Vec<(filmcraft_project::ClipId, f64)> {
+pub(crate) fn clip_peaks(s: &Session, clips: &[hopecut_pro_project::ClipId]) -> Vec<(hopecut_pro_project::ClipId, f64)> {
     let Some(seq) = s.active_sequence() else { return Vec::new() };
     let sr = seq.settings.sample_rate.max(1);
     let provider = s.media.provider(s.project.clone(), s.services.clone());
     let mut out = Vec::new();
     for t in &seq.audio_tracks {
         for it in t.items.iter().filter(|i| clips.contains(&i.id)) {
-            let Some(src) = filmcraft_render::SourceProvider::source(&provider, it.item) else { continue };
+            let Some(src) = hopecut_pro_render::SourceProvider::source(&provider, it.item) else { continue };
             if !src.info().has_audio() {
                 continue;
             }
@@ -1230,9 +1230,9 @@ pub(crate) fn clip_peaks(s: &Session, clips: &[filmcraft_project::ClipId]) -> Ve
     out
 }
 
-fn gain_targets(s: &Session, p: &Value) -> Vec<filmcraft_project::ClipId> {
-    let sel: Vec<filmcraft_project::ClipId> = match p.get("clips").and_then(Value::as_array) {
-        Some(a) => a.iter().filter_map(|v| v.as_u64().map(filmcraft_project::ClipId)).collect(),
+fn gain_targets(s: &Session, p: &Value) -> Vec<hopecut_pro_project::ClipId> {
+    let sel: Vec<hopecut_pro_project::ClipId> = match p.get("clips").and_then(Value::as_array) {
+        Some(a) => a.iter().filter_map(|v| v.as_u64().map(hopecut_pro_project::ClipId)).collect(),
         None => s.state.selection.clone(),
     };
     crate::commands::with_links(s, &sel)
@@ -1243,7 +1243,7 @@ fn gain_targets(s: &Session, p: &Value) -> Vec<filmcraft_project::ClipId> {
 pub fn audio_peak(s: &mut Session, p: &Value) -> Result<Value> {
     let clips = gain_targets(s, p);
     let seq = active_seq(s)?;
-    let gain = |c: filmcraft_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain_db).unwrap_or(0.0);
+    let gain = |c: hopecut_pro_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain_db).unwrap_or(0.0);
     let peaks = clip_peaks(s, &clips);
     let max = peaks.iter().map(|(c, pk)| pk + gain(*c)).fold(f64::NEG_INFINITY, f64::max);
     Ok(json!({
@@ -1260,7 +1260,7 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
         None => if bool_p(p, "relative").unwrap_or(true) { "adjust" } else { "set" }.to_string(),
     };
     let clips = gain_targets(s, p);
-    let new_gain: Vec<(filmcraft_project::ClipId, f64)> = match mode.as_str() {
+    let new_gain: Vec<(hopecut_pro_project::ClipId, f64)> = match mode.as_str() {
         "set" => clips.iter().map(|c| (*c, db)).collect(),
         "adjust" => {
             let seq = active_seq(s)?;
@@ -1272,7 +1272,7 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(bad("clip.audioGain", "no audio clips with audio in the selection"));
             }
             let seq = active_seq(s)?;
-            let gain = |c: filmcraft_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain_db).unwrap_or(0.0);
+            let gain = |c: hopecut_pro_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain_db).unwrap_or(0.0);
             if mode == "normalizeAll" {
                 peaks.iter().map(|(c, pk)| (*c, db - pk)).collect()
             } else {
@@ -1301,15 +1301,15 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
 /// Effects panel ▸ Set Selected as Default Transition (video or audio, from the effect's kind).
 fn set_default_transition(s: &mut Session, p: &Value) -> Result<Value> {
     let id = str_p(p, "effect").ok_or_else(|| bad("effects.setDefaultTransition", "need `effect`"))?;
-    use filmcraft_project::vtransition::find_transition;
+    use hopecut_pro_project::vtransition::find_transition;
     let def = find_effect(id)
-        .or_else(|| find_transition(id, filmcraft_project::EffectKind::VideoTransition))
-        .or_else(|| find_transition(id, filmcraft_project::EffectKind::AudioTransition))
-        .or_else(|| filmcraft_project::effect_defs().iter().find(|d| d.name.eq_ignore_ascii_case(id)))
+        .or_else(|| find_transition(id, hopecut_pro_project::EffectKind::VideoTransition))
+        .or_else(|| find_transition(id, hopecut_pro_project::EffectKind::AudioTransition))
+        .or_else(|| hopecut_pro_project::effect_defs().iter().find(|d| d.name.eq_ignore_ascii_case(id)))
         .ok_or_else(|| bad("effects.setDefaultTransition", format!("no effect `{id}`")))?;
     match def.kind {
-        filmcraft_project::EffectKind::AudioTransition => s.state.default_audio_transition = def.id.to_string(),
-        filmcraft_project::EffectKind::VideoTransition => s.state.default_video_transition = def.id.to_string(),
+        hopecut_pro_project::EffectKind::AudioTransition => s.state.default_audio_transition = def.id.to_string(),
+        hopecut_pro_project::EffectKind::VideoTransition => s.state.default_video_transition = def.id.to_string(),
         _ => return Err(bad("effects.setDefaultTransition", format!("`{}` is not a transition", def.name))),
     }
     Ok(json!({"video": s.state.default_video_transition, "audio": s.state.default_audio_transition}))

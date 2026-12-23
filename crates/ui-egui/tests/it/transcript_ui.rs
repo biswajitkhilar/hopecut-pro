@@ -1,7 +1,7 @@
 //! Headless UI test of the Text panel's Transcript tab: the Transcribe button, the word view,
 //! clicking words (In/Out from the selection) and extracting the selected text.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render the window offscreen with wgpu and write
 //! `transcript-*.png` there; without it no GPU is needed.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, save_snapshot, with_snapshots};
@@ -29,7 +29,7 @@ fn show_transcript_with_words(d: &mut Driver) {
     let words = ["Hello", "world."]
         .iter()
         .enumerate()
-        .map(|(i, w)| json!({"text": w, "start": a.source_in.0 + (i as i64 * filmcraft_time::TICKS_PER_SECOND / 2), "end": a.source_in.0 + (i as i64 * filmcraft_time::TICKS_PER_SECOND / 2) + 1000, "speaker": 0}))
+        .map(|(i, w)| json!({"text": w, "start": a.source_in.0 + (i as i64 * hopecut_pro_time::TICKS_PER_SECOND / 2), "end": a.source_in.0 + (i as i64 * hopecut_pro_time::TICKS_PER_SECOND / 2) + 1000, "speaker": 0}))
         .collect::<Vec<_>>();
     d.ok("engine.execute", json!({"command": "transcript.set", "params": {"item": a.item.0, "transcript": {"language": "en", "words": words}}}));
     d.frames(3);
@@ -47,7 +47,7 @@ fn transcript_tab_selects_and_extracts_words() {
     // bring a transcript for the first A1 clip's media (as an agent without a speech model would)
     let probe = demo_session();
     let a = probe.active_sequence().unwrap().audio_tracks[0].items[0].clone();
-    let tk = |s: f64| a.source_in.0 + (s * filmcraft_time::TICKS_PER_SECOND as f64) as i64;
+    let tk = |s: f64| a.source_in.0 + (s * hopecut_pro_time::TICKS_PER_SECOND as f64) as i64;
     let words: Vec<Value> = ["Hello", "um", "there", "friend."]
         .iter()
         .enumerate()
@@ -87,7 +87,7 @@ fn transcript_toolbar_removes_pauses() {
     d.frames(3);
     let probe = demo_session();
     let item = probe.active_sequence().unwrap().audio_tracks[0].items[0].clone();
-    let tk = |s: f64| item.source_in.0 + (s * filmcraft_time::TICKS_PER_SECOND as f64) as i64;
+    let tk = |s: f64| item.source_in.0 + (s * hopecut_pro_time::TICKS_PER_SECOND as f64) as i64;
     let words = json!([
         {"text": "Hello", "start": tk(0.5), "end": tk(0.9)},
         {"text": "there.", "start": tk(3.0), "end": tk(3.4)}
@@ -119,7 +119,7 @@ fn transcript_toolbar_keeps_captions_and_remove_pauses_in_a_narrow_panel() {
     d.frames(3);
     let probe = demo_session();
     let item = probe.active_sequence().unwrap().audio_tracks[0].items[0].clone();
-    let tk = |s: f64| item.source_in.0 + (s * filmcraft_time::TICKS_PER_SECOND as f64) as i64;
+    let tk = |s: f64| item.source_in.0 + (s * hopecut_pro_time::TICKS_PER_SECOND as f64) as i64;
     let words = json!([
         {"text": "Hello", "start": tk(0.5), "end": tk(0.9)},
         {"text": "there.", "start": tk(3.0), "end": tk(3.4)}
@@ -146,7 +146,7 @@ fn another_sequence_drops_the_transcript_selection() {
     d.frames(3);
     let probe = demo_session();
     let a = probe.active_sequence().unwrap().audio_tracks[0].items[0].clone();
-    let tk = |s: f64| a.source_in.0 + (s * filmcraft_time::TICKS_PER_SECOND as f64) as i64;
+    let tk = |s: f64| a.source_in.0 + (s * hopecut_pro_time::TICKS_PER_SECOND as f64) as i64;
     let words: Vec<Value> = ["One", "two", "three", "four", "five", "six", "seven"]
         .iter()
         .enumerate()
@@ -187,7 +187,7 @@ fn long_transcript_runs_only_the_paragraphs_in_view() {
     d.frames(3);
     let probe = demo_session();
     let a = probe.active_sequence().unwrap().audio_tracks[0].items[0].clone();
-    let tk = |s: f64| a.source_in.0 + (s * filmcraft_time::TICKS_PER_SECOND as f64) as i64;
+    let tk = |s: f64| a.source_in.0 + (s * hopecut_pro_time::TICKS_PER_SECOND as f64) as i64;
     let paragraphs = 60usize;
     let words: Vec<Value> = (0..paragraphs * 3)
         .map(|i| json!({"text": format!("w{i}"), "start": tk(0.5 + i as f64 * 0.02), "end": tk(0.51 + i as f64 * 0.02), "speaker": (i / 3) % 2}))

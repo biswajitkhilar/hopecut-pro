@@ -7,7 +7,7 @@
 //! other parameters, and is one Undo step. The menus and the Keyboard Shortcuts list show the
 //! color's name from Settings ▸ Labels.
 
-use filmcraft_project::Label;
+use hopecut_pro_project::Label;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, NamedKeys, always, bad};
@@ -94,7 +94,7 @@ fn add(s: &mut Session, p: &Value, color: Label) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
-    use filmcraft_project::{ItemId, Label, MarkerId};
+    use hopecut_pro_project::{ItemId, Label, MarkerId};
     use serde_json::json;
 
     use super::{PREFIX, color_of};

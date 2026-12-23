@@ -1,17 +1,17 @@
 //! The rows of Edit ▸ Paste Attributes… and Remove Attributes…: the attributes in categories, each category with a
 //! check box over all of its attributes.
 
-use craft::behavior::{ColumnWidth, Mixed};
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-use craft::ui::layout::GridFit;
-use craft::ui::layout_components::{Grid, Stack};
-use craft::ui::patterns::form_dialogs::{DialogFields, Param, ParamKind};
-use filmcraft_engine::{EditorState, Session};
-use filmcraft_project::{TrackItem, TrackKind};
+use webyt::behavior::{ColumnWidth, Mixed};
+use webyt::ui::choice::Checkbox;
+use webyt::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::layout::GridFit;
+use webyt::ui::layout_components::{Grid, Stack};
+use webyt::ui::patterns::form_dialogs::{DialogFields, Param, ParamKind};
+use hopecut_pro_engine::{EditorState, Session};
+use hopecut_pro_project::{TrackItem, TrackKind};
 use serde_json::{Map, Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 pub(super) const PASTE: &str = "edit.pasteAttributes";
 pub(super) const REMOVE: &str = "edit.removeAttributes";
@@ -58,7 +58,7 @@ fn clip() -> [(&'static str, &'static str); 2] {
 
 /// The values the dialog of `command` opens with and what its rows need to know: the copied clips' attributes (Paste)
 /// or the selected clips' (Remove). Only attributes those clips have are offered.
-pub(super) fn defaults(app: &FilmcraftApp, command: &str) -> (Value, Value) {
+pub(super) fn defaults(app: &HopeCutApp, command: &str) -> (Value, Value) {
     let s = &app.session;
     let sequence = s.active_sequence();
     let selected = || s.state.selection.iter().filter_map(|c| sequence?.find_item(*c));
@@ -80,7 +80,7 @@ pub(super) fn defaults(app: &FilmcraftApp, command: &str) -> (Value, Value) {
                 fields.insert((*key).to_owned(), json!(true));
             }
         }
-        for def in it.effects.iter().filter(|e| filmcraft_engine::clip_ops::is_attribute_effect(e)).filter_map(|e| e.def()) {
+        for def in it.effects.iter().filter(|e| hopecut_pro_engine::clip_ops::is_attribute_effect(e)).filter_map(|e| e.def()) {
             if !effects.iter().any(|(id, _)| *id == def.id) {
                 effects.push((def.id, def.name));
                 fields.insert(format!("{EFFECT}{}", def.id), json!(true));

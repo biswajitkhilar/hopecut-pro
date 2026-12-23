@@ -1,6 +1,6 @@
 use crate::support::{Drive, Launch, builder, driver};
-use filmcraft_engine::Session;
-use filmcraft_format::project_folder::{self as storage, ROOT};
+use hopecut_pro_engine::Session;
+use hopecut_pro_format::project_folder::{self as storage, ROOT};
 use serde_json::json;
 driver! { Driver; const CLICK_SETTLE: usize = 3; }
 
@@ -9,11 +9,11 @@ fn folder_recovery_ui_restores_a_copy_and_limits_do_not_delete_backups() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("Feature.fcproj");
     let folder = tmp.path().join("Feature");
-    let mut project = filmcraft_project::Project::new("Feature");
+    let mut project = hopecut_pro_project::Project::new("Feature");
     let bin = project.add_bin("Cuts", None);
     let id = project.new_sequence("Main", Default::default(), 1, 1, Some(bin));
-    std::fs::write(&path, filmcraft_format::encode(&project, false)).unwrap();
-    storage::pack(&path, &folder, filmcraft_format::atomic_write_new).unwrap();
+    std::fs::write(&path, hopecut_pro_format::encode(&project, false)).unwrap();
+    storage::pack(&path, &folder, hopecut_pro_format::atomic_write_new).unwrap();
     let mut session = Session::local_folder_editor();
     session.execute("file.open", json!({"path":folder.join(ROOT)})).unwrap();
     for n in 1..=3 {

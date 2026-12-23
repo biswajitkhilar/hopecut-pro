@@ -1,4 +1,4 @@
-//! Clip audio effects: project effect instances → `filmcraft-audio-dsp` processors.
+//! Clip audio effects: project effect instances → `hopecut-pro-audio-dsp` processors.
 //!
 //! The mixer is pull-based (any sample range, any order), but most audio effects are stateful
 //! (filters, dynamics, delay/reverb tails). A small cache keeps processed effect chains per clip
@@ -11,11 +11,11 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use filmcraft_media::{MediaSource, SharedSource};
+use hopecut_pro_media::{MediaSource, SharedSource};
 
-use filmcraft_audio_dsp::AudioEffect;
-use filmcraft_project::{EffectInstance, TrackItem};
-use filmcraft_time::Tick;
+use hopecut_pro_audio_dsp::AudioEffect;
+use hopecut_pro_project::{EffectInstance, TrackItem};
+use hopecut_pro_time::Tick;
 
 /// How a project effect maps onto a DSP effect.
 pub(crate) struct Mapping {
@@ -195,7 +195,7 @@ pub(crate) fn mapping(id: &str) -> Option<Mapping> {
                 let preset = e.f64_at("impulse", t) as usize;
                 let size = e.f64_at("room_size", t);
                 let tail = if e.uses_convolution_room_decay() {
-                    filmcraft_audio_dsp::effects::convolution_room_preroll(preset, size as f32)
+                    hopecut_pro_audio_dsp::effects::convolution_room_preroll(preset, size as f32)
                 } else {
                     let rt = [0.45, 0.8, 1.9, 3.2, 1.6, 0.3, 0.2][preset.min(6)];
                     rt * 1.1 * size / 100.0
@@ -205,9 +205,9 @@ pub(crate) fn mapping(id: &str) -> Option<Mapping> {
             apply: |d, e, t| {
                 direct(d, e, t);
                 // a new instance convolves each channel with its own impulse channel (#6503); one saved before keeps the mono sum
-                let stereo = matches!(e.param(filmcraft_project::effect::REFERENCE_STEREO).map(|p| &p.value), Some(filmcraft_project::ParamValue::Bool(true)));
+                let stereo = matches!(e.param(hopecut_pro_project::effect::REFERENCE_STEREO).map(|p| &p.value), Some(hopecut_pro_project::ParamValue::Bool(true)));
                 set_if_changed(d, "stereo_in", if stereo { 1.0 } else { 0.0 });
-                set_if_changed(d, filmcraft_project::effect::CONVOLUTION_ROOM_DECAY, if e.uses_convolution_room_decay() { 1.0 } else { 0.0 });
+                set_if_changed(d, hopecut_pro_project::effect::CONVOLUTION_ROOM_DECAY, if e.uses_convolution_room_decay() { 1.0 } else { 0.0 });
             },
         },
         "fft_filter" => Mapping {
@@ -215,7 +215,7 @@ pub(crate) fn mapping(id: &str) -> Option<Mapping> {
             preroll: |_, _| direct_preroll("fft_filter"),
             apply: |d, e, t| {
                 direct(d, e, t);
-                set_if_changed(d, filmcraft_project::effect::FFT_LINEAR_HZ, if e.uses_linear_fft_hz() { 1.0 } else { 0.0 });
+                set_if_changed(d, hopecut_pro_project::effect::FFT_LINEAR_HZ, if e.uses_linear_fft_hz() { 1.0 } else { 0.0 });
             },
         },
         "surround_reverb" => {
@@ -295,14 +295,14 @@ fn direct(d: &mut dyn AudioEffect, e: &EffectInstance, t: Tick) {
 /// effect editors: [`AudioEffect::response_db`] / [`AudioEffect::transfer_db`]).
 pub fn configured(e: &EffectInstance, t: Tick, sample_rate: u32) -> Option<Box<dyn AudioEffect>> {
     let m = mapping(&e.effect)?;
-    let mut d = filmcraft_audio_dsp::create_effect(m.dsp, sample_rate as f32, 2)?;
+    let mut d = hopecut_pro_audio_dsp::create_effect(m.dsp, sample_rate as f32, 2)?;
     (m.apply)(d.as_mut(), e, t);
     Some(d)
 }
 
 /// Processing latency (samples) of a project audio effect at `sample_rate`.
 pub fn latency(effect_id: &str, sample_rate: u32) -> usize {
-    mapping(effect_id).and_then(|m| filmcraft_audio_dsp::create_effect(m.dsp, sample_rate as f32, 2)).map_or(0, |d| d.latency())
+    mapping(effect_id).and_then(|m| hopecut_pro_audio_dsp::create_effect(m.dsp, sample_rate as f32, 2)).map_or(0, |d| d.latency())
 }
 
 fn shelf(d: &mut dyn AudioEffect, kind: f32, freq: f32, gain: f32) {
@@ -437,7 +437,7 @@ pub(crate) fn process_for_source(
             let pre = (pre_s * sr as f64).ceil() as usize;
             let mut fx: Vec<Box<dyn AudioEffect>> = Vec::new();
             for (_, m) in &act {
-                if let Some(d) = filmcraft_audio_dsp::create_effect(m.dsp, sr as f32, width) {
+                if let Some(d) = hopecut_pro_audio_dsp::create_effect(m.dsp, sr as f32, width) {
                     fx.push(d);
                 }
             }
@@ -466,14 +466,14 @@ pub(crate) fn process_for_source(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filmcraft_audio_dsp::Unit;
-    use filmcraft_project::{EffectKind, ParamKind, effect_defs};
+    use hopecut_pro_audio_dsp::Unit;
+    use hopecut_pro_project::{EffectKind, ParamKind, effect_defs};
 
     #[test]
     fn every_audio_effect_has_dsp() {
         for d in effect_defs().iter().filter(|d| d.kind == EffectKind::Audio && !d.intrinsic) {
             let m = mapping(d.id).unwrap_or_else(|| panic!("{} has no DSP mapping", d.id));
-            assert!(filmcraft_audio_dsp::effect_info(m.dsp).is_some(), "{} → unknown DSP {}", d.id, m.dsp);
+            assert!(hopecut_pro_audio_dsp::effect_info(m.dsp).is_some(), "{} → unknown DSP {}", d.id, m.dsp);
             let inst = d.instance();
             let mut fx = configured(&inst, Tick::ZERO, 48000).unwrap();
             let mut l: Vec<f32> = (0..4800).map(|i| ((i * 7919 % 1000) as f32 / 1000.0 - 0.5) * 0.5).collect();
@@ -481,17 +481,17 @@ mod tests {
             fx.process(&mut [&mut l, &mut r]);
             assert!(l.iter().chain(&r).all(|v| v.is_finite()), "{}", d.id);
         }
-        assert_eq!(filmcraft_project::effect::PREMIERE_AUDIO_EFFECTS.len(), 53);
+        assert_eq!(hopecut_pro_project::effect::PREMIERE_AUDIO_EFFECTS.len(), 53);
     }
 
     /// #6503: a new Convolution Reverb keeps a left-only source out of the right channel; one
     /// saved without the `reference_stereo` flag still hears the mono sum, as the DSP's own default.
     #[test]
     fn convolution_reverb_is_true_stereo_only_for_new_instances() {
-        let new = filmcraft_project::find_effect("convolution_reverb").unwrap().instance();
-        assert!(new.param(filmcraft_project::effect::REFERENCE_STEREO).is_some(), "a new instance has no flag");
+        let new = hopecut_pro_project::find_effect("convolution_reverb").unwrap().instance();
+        assert!(new.param(hopecut_pro_project::effect::REFERENCE_STEREO).is_some(), "a new instance has no flag");
         let mut saved = new.clone();
-        saved.params.remove(filmcraft_project::effect::REFERENCE_STEREO);
+        saved.params.remove(hopecut_pro_project::effect::REFERENCE_STEREO);
         let left: Vec<f32> = (0..24_000).map(|i| if i < 2_000 { ((i * 7919 % 1000) as f32 / 1000.0 - 0.5) * 0.5 } else { 0.0 }).collect();
         let run = |e: &EffectInstance| {
             let mut fx = configured(e, Tick::ZERO, 48000).unwrap();
@@ -506,7 +506,7 @@ mod tests {
         assert!(energy(&sr) > 1e-6, "the saved instance lost the mono sum");
         assert!(energy(&nr) < energy(&sr) * 1e-6, "the saved instance does not spread to the right");
         // the saved instance is the DSP's plain default
-        let mut plain = filmcraft_audio_dsp::create_effect("convolution_reverb", 48000.0, 2).unwrap();
+        let mut plain = hopecut_pro_audio_dsp::create_effect("convolution_reverb", 48000.0, 2).unwrap();
         plain.set_param("mix", 30.0);
         let (mut pl, mut pr) = (left.clone(), vec![0.0f32; left.len()]);
         plain.process(&mut [&mut pl, &mut pr]);
@@ -517,9 +517,9 @@ mod tests {
     /// A saved effect keeps the earlier behavior of resampling the whole impulse.
     #[test]
     fn convolution_room_size_keeps_early_reflection_times() {
-        use filmcraft_project::{ParamValue, effect::CONVOLUTION_ROOM_DECAY};
+        use hopecut_pro_project::{ParamValue, effect::CONVOLUTION_ROOM_DECAY};
 
-        let definition = filmcraft_project::find_effect("convolution_reverb").unwrap();
+        let definition = hopecut_pro_project::find_effect("convolution_reverb").unwrap();
         let mut effect = definition.instance();
         effect.param_mut("impulse").unwrap().value = ParamValue::Choice(2);
         effect.param_mut("mix").unwrap().value = ParamValue::Float(100.0);
@@ -554,9 +554,9 @@ mod tests {
     /// An old linear curve still measures its intervals on a logarithmic axis.
     #[test]
     fn fft_filter_new_linear_curve_interpolates_in_hertz() {
-        use filmcraft_project::{ParamValue, effect::FFT_LINEAR_HZ};
+        use hopecut_pro_project::{ParamValue, effect::FFT_LINEAR_HZ};
 
-        let mut effect = filmcraft_project::find_effect("fft_filter").unwrap().instance();
+        let mut effect = hopecut_pro_project::find_effect("fft_filter").unwrap().instance();
         effect.param_mut("p4_gain").unwrap().value = ParamValue::Float(6.0);
         effect.param_mut("p5_freq").unwrap().value = ParamValue::Float(2400.0);
         effect.param_mut("p5_gain").unwrap().value = ParamValue::Float(-12.0);
@@ -576,8 +576,8 @@ mod tests {
     #[test]
     fn direct_mappings_match_dsp_parameters() {
         for &(pid, dsp, _) in DIRECT {
-            let def = filmcraft_project::find_effect(pid).unwrap_or_else(|| panic!("{pid}"));
-            let info = filmcraft_audio_dsp::effect_info(dsp).unwrap_or_else(|| panic!("{dsp}"));
+            let def = hopecut_pro_project::find_effect(pid).unwrap_or_else(|| panic!("{pid}"));
+            let info = hopecut_pro_audio_dsp::effect_info(dsp).unwrap_or_else(|| panic!("{dsp}"));
             for p in &def.params {
                 let s = info.params.iter().find(|s| s.id == p.id).unwrap_or_else(|| panic!("{pid}.{} missing in {dsp}", p.id));
                 match &p.kind {
@@ -603,9 +603,9 @@ mod tests {
 
     #[test]
     fn zero_compressor_times_reach_the_processor_across_block_sizes() {
-        use filmcraft_project::ParamValue;
+        use hopecut_pro_project::ParamValue;
         for id in ["multiband_compressor", "tube_compressor"] {
-            let mut inst = filmcraft_project::find_effect(id).unwrap().instance();
+            let mut inst = hopecut_pro_project::find_effect(id).unwrap().instance();
             let mut times = Vec::new();
             for p in &inst.def().unwrap().params {
                 if p.id != "lim_release" && (p.id.ends_with("attack") || p.id.ends_with("release")) {
@@ -640,9 +640,9 @@ mod tests {
     fn dynamics_keeps_its_compressor_time_limits() {
         // a saved Dynamics instance with times past the compressor's range renders as it did
         // at the range's ends: attack up to 300 ms, release up to 3000 ms
-        use filmcraft_project::ParamValue;
+        use hopecut_pro_project::ParamValue;
         let render = |attack: f64, release: f64| {
-            let mut inst = filmcraft_project::find_effect("dynamics").unwrap().instance();
+            let mut inst = hopecut_pro_project::find_effect("dynamics").unwrap().instance();
             inst.param_mut("attack").unwrap().value = ParamValue::Float(attack);
             inst.param_mut("release").unwrap().value = ParamValue::Float(release);
             let mut fx = configured(&inst, Tick::ZERO, 48000).unwrap();
@@ -667,9 +667,9 @@ mod tests {
 
     #[test]
     fn saved_dynamics_and_deesser_without_the_new_fields_keep_their_old_values() {
-        use filmcraft_project::ParamValue::{Bool, Float};
-        let strip = |id: &str, fields: &[&str], old: &[(&str, filmcraft_project::ParamValue)]| {
-            let def = filmcraft_project::find_effect(id).unwrap();
+        use hopecut_pro_project::ParamValue::{Bool, Float};
+        let strip = |id: &str, fields: &[&str], old: &[(&str, hopecut_pro_project::ParamValue)]| {
+            let def = hopecut_pro_project::find_effect(id).unwrap();
             let mut saved = def.instance();
             for f in fields {
                 saved.params.remove(*f);
@@ -712,15 +712,15 @@ mod tests {
 
     #[test]
     fn editor_curves_follow_project_parameters() {
-        let def = filmcraft_project::find_effect("graphic_eq").unwrap();
+        let def = hopecut_pro_project::find_effect("graphic_eq").unwrap();
         let mut inst = def.instance();
-        inst.param_mut("b6").unwrap().value = filmcraft_project::ParamValue::Float(9.0);
+        inst.param_mut("b6").unwrap().value = hopecut_pro_project::ParamValue::Float(9.0);
         let fx = configured(&inst, Tick::ZERO, 48000).unwrap();
         assert!((fx.response_db(1000.0).unwrap() - 9.0).abs() < 1.0);
-        let def = filmcraft_project::find_effect("dynamics_rack").unwrap();
+        let def = hopecut_pro_project::find_effect("dynamics_rack").unwrap();
         let mut inst = def.instance();
-        inst.param_mut("comp_on").unwrap().value = filmcraft_project::ParamValue::Bool(true);
-        inst.param_mut("comp_ratio").unwrap().value = filmcraft_project::ParamValue::Float(2.0);
+        inst.param_mut("comp_on").unwrap().value = hopecut_pro_project::ParamValue::Bool(true);
+        inst.param_mut("comp_ratio").unwrap().value = hopecut_pro_project::ParamValue::Float(2.0);
         let fx = configured(&inst, Tick::ZERO, 48000).unwrap();
         assert!((fx.transfer_db(0, 0.0).unwrap() + 10.0).abs() < 1e-3, "−20 dB threshold, 2:1");
         assert_eq!(latency("fft_filter", 48000), 2048);
@@ -729,11 +729,11 @@ mod tests {
 
     #[test]
     fn hard_limiter_link_controls_the_quiet_channel() {
-        let clip = filmcraft_project::find_effect("hard_limiter").unwrap().instance();
+        let clip = hopecut_pro_project::find_effect("hard_limiter").unwrap().instance();
         for link in [None, Some(false), Some(true)] {
             let mut e = clip.clone();
             if let Some(linked) = link {
-                e.param_mut("link").unwrap().value = filmcraft_project::ParamValue::Bool(linked);
+                e.param_mut("link").unwrap().value = hopecut_pro_project::ParamValue::Bool(linked);
             } else {
                 e.params.remove("link");
             }
@@ -751,8 +751,8 @@ mod tests {
 
     #[test]
     fn parametric_eq_applies_every_control() {
-        let def = filmcraft_project::find_effect("parametric_eq").unwrap();
-        let resp = |id: &str, v: filmcraft_project::ParamValue, extra: Option<(&str, filmcraft_project::ParamValue)>| {
+        let def = hopecut_pro_project::find_effect("parametric_eq").unwrap();
+        let resp = |id: &str, v: hopecut_pro_project::ParamValue, extra: Option<(&str, hopecut_pro_project::ParamValue)>| {
             let mut inst = def.instance();
             inst.param_mut(id).unwrap().value = v;
             if let Some((k, x)) = extra {
@@ -760,7 +760,7 @@ mod tests {
             }
             configured(&inst, Tick::ZERO, 48000).unwrap().response_db(1000.0).unwrap()
         };
-        use filmcraft_project::ParamValue::{Bool, Float};
+        use hopecut_pro_project::ParamValue::{Bool, Float};
         assert!((resp("master_gain", Float(-30.0), None) + 30.0).abs() < 1.0);
         for b in ["b1", "b2", "b4", "b5"] {
             let g = resp(&format!("{b}_gain"), Float(-24.0), Some((&format!("{b}_freq"), Float(1000.0))));
@@ -774,11 +774,11 @@ mod tests {
     /// without those fields, renders like one carrying the old values explicitly.
     #[test]
     fn saved_modulation_effects_keep_the_old_defaults() {
-        use filmcraft_project::{
+        use hopecut_pro_project::{
             Param,
             ParamValue::{Bool, Float},
         };
-        let old: [(&str, Vec<(&str, filmcraft_project::ParamValue)>); 4] = [
+        let old: [(&str, Vec<(&str, hopecut_pro_project::ParamValue)>); 4] = [
             ("scientific_filter", vec![("order", Float(6.0)), ("cutoff", Float(1000.0)), ("gain", Float(0.0))]),
             ("chorus_flanger", vec![("speed", Float(0.8)), ("width", Float(50.0)), ("intensity", Float(30.0)), ("transience", Float(0.0))]),
             (
@@ -808,7 +808,7 @@ mod tests {
             l
         };
         for (id, fields) in old {
-            let new = filmcraft_project::find_effect(id).unwrap().instance();
+            let new = hopecut_pro_project::find_effect(id).unwrap().instance();
             let mut saved = new.clone();
             let mut explicit = new.clone();
             for (k, v) in fields {
@@ -836,7 +836,7 @@ mod tests {
     /// before, without the on-fields, keeps passing it.
     #[test]
     fn new_notch_filter_cuts_hum_and_a_saved_one_does_not() {
-        let new = filmcraft_project::find_effect("notch").unwrap().instance();
+        let new = hopecut_pro_project::find_effect("notch").unwrap().instance();
         let cut = tone_db(&new, 60.0);
         assert!(cut < -10.0, "60 Hz through a new Notch Filter: {cut} dB");
         let mut saved = new.clone();
@@ -846,7 +846,7 @@ mod tests {
         // a saved preset that turns notch 2 on but omits where it sits keeps the old 120 Hz notch, not the new 180 Hz one
         let mut sparse = saved.clone();
         sparse.params.retain(|k, _| !k.starts_with('n'));
-        sparse.params.insert("n2_on".into(), filmcraft_project::Param::new(filmcraft_project::ParamValue::Bool(true)));
+        sparse.params.insert("n2_on".into(), hopecut_pro_project::Param::new(hopecut_pro_project::ParamValue::Bool(true)));
         let (at120, at180) = (tone_db(&sparse, 120.0), tone_db(&sparse, 180.0));
         assert!(at120 < at180 - 10.0, "sparse preset notch 2: {at120} dB at 120 Hz, {at180} dB at 180 Hz");
     }
@@ -855,7 +855,7 @@ mod tests {
     /// still sounds (and aims) like the old defaults, not the new neutral ones.
     #[test]
     fn saved_guitar_suite_and_loudness_meter_keep_the_old_defaults() {
-        use filmcraft_project::{Param, ParamValue};
+        use hopecut_pro_project::{Param, ParamValue};
         let render = |e: &EffectInstance| {
             let mut fx = configured(e, Tick::ZERO, 48000).unwrap();
             let mut l: Vec<f32> = (0..9600).map(|i| 0.6 * (std::f32::consts::TAU * 220.0 * i as f32 / 48000.0).sin()).collect();
@@ -863,7 +863,7 @@ mod tests {
             fx.process(&mut [&mut l, &mut r]);
             (l, fx.param("target"))
         };
-        let new = filmcraft_project::find_effect("guitar_suite").unwrap().instance();
+        let new = hopecut_pro_project::find_effect("guitar_suite").unwrap().instance();
         let mut saved = new.clone();
         for id in ["compressor", "distortion", "amp"] {
             saved.params.remove(id);
@@ -875,7 +875,7 @@ mod tests {
         let (kept, _) = render(&saved);
         assert_eq!(kept, render(&explicit).0, "saved GuitarSuite renders like main's old defaults");
         assert_ne!(kept, render(&new).0, "a new GuitarSuite is neutral, so differs from a saved one");
-        let meter = filmcraft_project::find_effect("loudness_radar").unwrap().instance();
+        let meter = hopecut_pro_project::find_effect("loudness_radar").unwrap().instance();
         let mut saved = meter.clone();
         saved.params.remove("target");
         assert_eq!(render(&saved).1, Some(-23.0));

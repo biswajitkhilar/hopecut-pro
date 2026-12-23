@@ -9,9 +9,9 @@ use serde_json::{Value, json};
 
 use crate::Session;
 use crate::media_test_util::tmp_dir;
-use craft_asr::transcribe::{Options, ProgressFn, SpeechError, Transcriber};
-use filmcraft_project::{ItemId, Transcript, Word};
-use filmcraft_time::Tick;
+use webyt_asr::transcribe::{Options, ProgressFn, SpeechError, Transcriber};
+use hopecut_pro_project::{ItemId, Transcript, Word};
+use hopecut_pro_time::Tick;
 
 /// A recogniser that counts its runs and hears "Hello there." in any audio.
 struct Counting {
@@ -23,7 +23,7 @@ impl Transcriber for Counting {
     fn id(&self) -> String {
         self.id.clone()
     }
-    fn transcribe(&self, _: &[f32], opts: &Options, _: ProgressFn) -> Result<craft_asr::transcribe::Transcript, SpeechError> {
+    fn transcribe(&self, _: &[f32], opts: &Options, _: ProgressFn) -> Result<webyt_asr::transcribe::Transcript, SpeechError> {
         self.runs.fetch_add(1, Ordering::SeqCst);
         let sec = Tick::from_seconds_f64;
         let mut t = Transcript { language: opts.language.clone().unwrap_or_else(|| "en".into()), source: self.id.clone(), ..Default::default() };
@@ -216,7 +216,7 @@ fn a_changed_file_is_cached_only_once_the_project_reopens_it() {
 /// on is not stored under the original's key; with them off it is.
 #[test]
 fn a_transcript_made_from_proxy_audio_is_not_cached() {
-    use filmcraft_media::DemoScene;
+    use hopecut_pro_media::DemoScene;
     let dir = tmp_dir("transcript-cache-proxy");
     let cache = dir.join("cache");
     let original = dir.join("a.mov");
@@ -248,7 +248,7 @@ fn a_transcript_made_from_proxy_audio_is_not_cached() {
 /// the file's identity and reused.
 #[test]
 fn a_transcript_made_while_a_proxy_is_stale_is_cached() {
-    use filmcraft_media::DemoScene;
+    use hopecut_pro_media::DemoScene;
     let dir = tmp_dir("transcript-cache-stale-proxy");
     let cache = dir.join("cache");
     let original = dir.join("a.mov");
@@ -280,7 +280,7 @@ fn a_transcript_made_while_a_proxy_is_stale_is_cached() {
 /// ([`a_changed_file_is_cached_only_once_the_project_reopens_it`] on the watcher's other path).
 #[test]
 fn a_file_replaced_by_one_that_wont_open_is_not_cached_from_the_old_decoder() {
-    use filmcraft_media::DemoScene;
+    use hopecut_pro_media::DemoScene;
     let dir = tmp_dir("transcript-cache-unreadable-replacement");
     let cache = dir.join("cache");
     let original = dir.join("a.mov");
@@ -334,17 +334,17 @@ fn a_transcript_of_the_offline_slate_is_not_cached_when_the_file_returns() {
 
 /// The item's file as decoded, except that each audio read reports itself deferred, as a web read
 /// of bytes the host is still fetching does.
-struct Deferred(filmcraft_media::SharedSource);
+struct Deferred(hopecut_pro_media::SharedSource);
 
-impl filmcraft_media::MediaSource for Deferred {
-    fn info(&self) -> &filmcraft_media::MediaInfo {
+impl hopecut_pro_media::MediaSource for Deferred {
+    fn info(&self) -> &hopecut_pro_media::MediaInfo {
         self.0.info()
     }
-    fn video_frame(&self, req: filmcraft_media::FrameRequest) -> filmcraft_media::Result<Arc<filmcraft_frame::VideoFrame>> {
+    fn video_frame(&self, req: hopecut_pro_media::FrameRequest) -> hopecut_pro_media::Result<Arc<hopecut_pro_frame::VideoFrame>> {
         self.0.video_frame(req)
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> filmcraft_media::Result<filmcraft_frame::AudioBuffer> {
-        filmcraft_media::pending::mark();
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> hopecut_pro_media::Result<hopecut_pro_frame::AudioBuffer> {
+        hopecut_pro_media::pending::mark();
         self.0.audio(start, frames, sample_rate)
     }
 }
@@ -363,7 +363,7 @@ fn a_transcript_of_a_deferred_read_is_not_cached() {
     s.media.insert_keyed(item, String::new(), Arc::new(Deferred(src)));
     let e = s.execute("transcript.generate", json!({"items": [item.0]})).unwrap_err();
     assert!(e.to_string().contains("still loading"), "{e}");
-    assert!(filmcraft_media::pending::take(), "the deferral is still flagged for the caller");
+    assert!(hopecut_pro_media::pending::take(), "the deferral is still flagged for the caller");
     assert_eq!(rec.runs.load(Ordering::SeqCst), 0);
     assert!(!s.project.transcripts.contains_key(&item));
     assert!(entries(&cache).is_empty(), "a deferred read's transcript was cached");
@@ -391,7 +391,7 @@ fn a_deferred_read_refuses_a_channel_range_or_merge() {
         p.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         let r = s.execute("transcript.generate", p);
         assert!(r.is_err(), "{extra} transcribed a deferred read: {r:?}");
-        assert!(filmcraft_media::pending::take(), "{extra}: the deferral is still flagged for the caller");
+        assert!(hopecut_pro_media::pending::take(), "{extra}: the deferral is still flagged for the caller");
         assert!(Arc::ptr_eq(&before, s.project.transcripts.get(&item).unwrap()), "{extra} changed the transcript");
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -405,13 +405,13 @@ fn an_earlier_deferral_neither_refuses_a_readable_channel_nor_is_lost() {
     let file = write_wav(&dir.join("Take.wav"), 440.0);
     let (mut s, rec) = project(&dir.join("cache"), "whisper-base");
     let item = import(&mut s, &file);
-    filmcraft_media::pending::mark();
+    hopecut_pro_media::pending::mark();
     let r = s.execute("transcript.generate", json!({"items": [item.0], "channel": 0}));
     let r = r.unwrap_or_else(|e| panic!("an earlier deferral refused a readable channel: {e}"));
     assert_eq!(r["items"][0]["item"], json!(item.0), "{r}");
     assert_eq!(rec.runs.load(Ordering::SeqCst), 1);
     assert!(s.project.transcripts.get(&item).is_some_and(|t| !t.words.is_empty()), "{r}");
-    assert!(filmcraft_media::pending::take(), "the earlier deferral is still flagged for its caller");
+    assert!(hopecut_pro_media::pending::take(), "the earlier deferral is still flagged for its caller");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -436,7 +436,7 @@ impl Transcriber for Oversized {
     fn id(&self) -> String {
         "whisper-base".into()
     }
-    fn transcribe(&self, _: &[f32], _: &Options, _: ProgressFn) -> Result<craft_asr::transcribe::Transcript, SpeechError> {
+    fn transcribe(&self, _: &[f32], _: &Options, _: ProgressFn) -> Result<webyt_asr::transcribe::Transcript, SpeechError> {
         let text = "a".repeat(crate::transcript_cache::MAX_ENTRY_BYTES as usize + 1);
         let sec = Tick::from_seconds_f64;
         Ok(crate::transcript::to_asr(Transcript {
@@ -455,7 +455,7 @@ fn storing_an_entry_too_large_to_read_back_keeps_the_stored_one() {
     use crate::transcript_cache::{Key, MAX_ENTRY_BYTES, load, store};
     let dir = tmp_dir("transcript-cache-store-cap");
     let key = Key {
-        identity: filmcraft_project::MediaIdentity { size: 96_044, fingerprint: 7 },
+        identity: hopecut_pro_project::MediaIdentity { size: 96_044, fingerprint: 7 },
         duration: Tick::from_seconds_f64(2.0).0,
         model: "whisper-base".into(),
         language: None,

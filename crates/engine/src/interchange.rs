@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
-use filmcraft_interchange::{ExportOptions, Format, ImportOptions};
-use filmcraft_project::{BinId, ItemId, ItemKind, MediaRef};
+use hopecut_pro_interchange::{ExportOptions, Format, ImportOptions};
+use hopecut_pro_project::{BinId, ItemId, ItemKind, MediaRef};
 
 use crate::{EngineError, Result, Session};
 
@@ -19,14 +19,14 @@ pub fn detect(path: &str, bytes: &[u8]) -> Option<Format> {
     if !ext.as_deref().is_some_and(|e| EXTENSIONS.contains(&e)) {
         return None;
     }
-    filmcraft_interchange::detect(bytes, ext.as_deref())
+    hopecut_pro_interchange::detect(bytes, ext.as_deref())
 }
 
-fn report_json(r: &filmcraft_interchange::Report) -> Vec<String> {
+fn report_json(r: &hopecut_pro_interchange::Report) -> Vec<String> {
     r.entries.iter().map(|e| if e.count > 1 { format!("{} (×{})", e.message, e.count) } else { e.message.clone() }).collect()
 }
 
-fn is_file_media(item: &filmcraft_project::ProjectItem) -> bool {
+fn is_file_media(item: &hopecut_pro_project::ProjectItem) -> bool {
     matches!(&item.kind, ItemKind::Media(m) if matches!(m.media, MediaRef::File { .. }))
 }
 
@@ -70,7 +70,7 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, bin: Op
     let (mut fragment, report) = match format {
         // AAF / OMF may embed audio: write it next to the document (the media items point there)
         Format::Aaf | Format::Omf => {
-            let r = if format == Format::Aaf { filmcraft_interchange::aaf::import(bytes, &opts) } else { filmcraft_interchange::omf::import(bytes, &opts) };
+            let r = if format == Format::Aaf { hopecut_pro_interchange::aaf::import(bytes, &opts) } else { hopecut_pro_interchange::omf::import(bytes, &opts) };
             let (mut fragment, extracted, report) = r.map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
             crate::doc_path::absolutize(&mut fragment.project, Some(path), crate::doc_path::FindMedia::of(s));
             for m in extracted {
@@ -86,7 +86,7 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, bin: Op
             }
             (fragment, report)
         }
-        _ => filmcraft_interchange::import_with(bytes, format, &opts).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
+        _ => hopecut_pro_interchange::import_with(bytes, format, &opts).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
     };
     for item in fragment.project.items.values() {
         if let ItemKind::Sequence(sequence) = &item.kind {
@@ -100,7 +100,7 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, bin: Op
     // The media is linked inside the edit, not in one of its own per file: undo takes the whole
     // import back in one step, and a document with many files leaves the user's history alone.
     let (seqs, linked, mut offline) = s.edit(&format!("Import {name}"), |proj, _| {
-        let seqs = filmcraft_interchange::merge_into(proj, fragment, bin);
+        let seqs = hopecut_pro_interchange::merge_into(proj, fragment, bin);
         let new_media: Vec<(ItemId, String)> = proj
             .items
             .values()
@@ -144,7 +144,7 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, bin: Op
                 m.last_read = Some(record);
             }
             if let (Some(tc), Some(rate)) = (rebase, rate) {
-                filmcraft_interchange::rebase_source_timecode(proj, id, tc, rate);
+                hopecut_pro_interchange::rebase_source_timecode(proj, id, tc, rate);
             }
             linked.insert(id, (mpath, src));
         }
@@ -159,7 +159,7 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, bin: Op
     let mut linked_count = 0;
     for (id, (mpath, src)) in linked {
         s.media.insert_file(id, &mpath, src);
-        // A file whose picture FilmCraft can't show stays linked, so its sound plays, but its clips
+        // A file whose picture HopeCUT Pro can't show stays linked, so its sound plays, but its clips
         // show the slate: it is reported with the files that do.
         match s.media.offline_status(id) {
             Some(why) => {
@@ -205,7 +205,7 @@ pub fn export(s: &mut Session, p: &Value) -> Result<Value> {
     };
     // Other apps open the paths the document writes: resolved files, not stored paths.
     let resolved = crate::doc_path::resolved_project(&s.project, |p| s.media.follow(p));
-    let (bytes, report) = filmcraft_interchange::export(&resolved, seq, format, &opts).map_err(|e| EngineError::Other(e.to_string()))?;
+    let (bytes, report) = hopecut_pro_interchange::export(&resolved, seq, format, &opts).map_err(|e| EngineError::Other(e.to_string()))?;
     s.services.write_file(&path, &bytes).map_err(|e| EngineError::Other(e.to_string()))?;
     Ok(json!({"path": path, "bytes": bytes.len(), "report": report_json(&report)}))
 }

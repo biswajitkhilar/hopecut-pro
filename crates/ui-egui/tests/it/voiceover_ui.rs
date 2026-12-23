@@ -3,7 +3,7 @@
 //! on the clicked track.
 
 use crate::support::{Drive, Launch, driver};
-use filmcraft_engine::voiceover::{AudioInput, InputFormat};
+use hopecut_pro_engine::voiceover::{AudioInput, InputFormat};
 use serde_json::{Value, json};
 
 struct FailedInput;
@@ -51,7 +51,7 @@ fn a_failed_take_can_be_discarded_from_the_settings_dialog() {
     let mut d = Driver::demo();
     crate::support::allow_host_error_text(&d.harness.ctx);
     d.exec("audio.voiceover.start", json!({"track":"A1","time":0,"preroll":0}));
-    let blocker = std::env::temp_dir().join(format!("filmcraft-voiceover-ui-blocker-{}", std::process::id()));
+    let blocker = std::env::temp_dir().join(format!("hopecut-pro-voiceover-ui-blocker-{}", std::process::id()));
     std::fs::write(&blocker, b"not a directory").unwrap();
     let failure = d.call("engine.execute", json!({"command":"audio.voiceover.stop","params":{"seconds":1,"dir":blocker}}));
     assert_eq!(failure["ok"], false);
@@ -131,7 +131,7 @@ fn settings_dialog_from_the_track_header_persists_on_ok() {
 #[test]
 fn microphone_button_records_onto_its_track() {
     let mut d = Driver::demo();
-    let dir = std::env::temp_dir().join(format!("filmcraft-vo-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-vo-ui-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     d.exec("file.projectSettings.scratchDisks", json!({"captured": dir.to_string_lossy()}));
     d.exec("audio.voiceover.settings", json!({"prerollSeconds": 0.5}));
@@ -172,7 +172,7 @@ fn microphone_button_records_onto_its_track() {
 #[test]
 fn recording_past_the_end_of_the_timeline_starts_there_not_at_the_beginning() {
     let mut d = Driver::demo();
-    let dir = std::env::temp_dir().join(format!("filmcraft-vo-ui-end-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-vo-ui-end-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     d.exec("file.projectSettings.scratchDisks", json!({"captured": dir.to_string_lossy()}));
     d.exec("audio.voiceover.settings", json!({"prerollSeconds": 0.5}));
@@ -193,7 +193,7 @@ fn recording_past_the_end_of_the_timeline_starts_there_not_at_the_beginning() {
 #[test]
 fn playback_stops_after_the_post_roll_past_the_out_point() {
     let mut d = Driver::demo();
-    let dir = std::env::temp_dir().join(format!("filmcraft-vo-ui-postroll-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hopecut-pro-vo-ui-postroll-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     d.exec("file.projectSettings.scratchDisks", json!({"captured": dir.to_string_lossy()}));
     d.exec("audio.voiceover.settings", json!({"prerollSeconds": 0.0, "postrollSeconds": 1.0}));
@@ -202,7 +202,7 @@ fn playback_stops_after_the_post_roll_past_the_out_point() {
     d.click("timeline.track.A1.voiceover");
     assert!(d.harness.state().session.voiceover.recording());
     let out = d.harness.state().session.voiceover.rec.as_ref().unwrap().punch_out.unwrap();
-    d.harness.state_mut().session.set_playhead(out + filmcraft_time::Tick::from_seconds_f64(1.1));
+    d.harness.state_mut().session.set_playhead(out + hopecut_pro_time::Tick::from_seconds_f64(1.1));
     d.frames(3);
     assert!(!d.harness.state().session.voiceover.recording());
     assert!(!d.harness.state().playback.playing);

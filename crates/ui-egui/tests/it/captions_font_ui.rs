@@ -5,7 +5,7 @@ use std::sync::mpsc::channel;
 use crate::support::{Drive, build, builder, demo_session, driver, egui_rect, painted_texts, pointer_drag_path, reveal_in_panel, start};
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
-use filmcraft_ui_egui::FilmcraftApp;
+use hopecut_pro_ui_egui::HopeCutApp;
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -14,7 +14,7 @@ impl Driver {
     fn demo() -> Self {
         let session = demo_session();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         // the font list names every installed family, and some names are in scripts the interface
         // fonts do not cover (macOS lists "इनाईमाथी" for InaiMathi): draw those as boxes
         let harness = build(builder().allow_missing_glyphs(), app);
@@ -225,7 +225,7 @@ fn caption_style_strip_keeps_its_groups_whole_in_a_narrow_panel() {
     for ((window, scale, expected), outline) in sizes.into_iter().flat_map(|size| [(size, false), (size, true)]) {
         let session = demo_session();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         let harness = build(builder().allow_missing_glyphs().with_size(egui::vec2(window, 980.0)).with_pixels_per_point(scale), app);
         let mut d = start(Driver { harness, tx });
         d.ok("ui.set", json!({"workspace": "Captions and Graphics"}));

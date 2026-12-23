@@ -4,9 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
-use filmcraft_codecs::{DecodedFrame, VideoDecoder};
-use filmcraft_frame::PixelData;
-use filmcraft_isobmff::SampleEntry;
+use hopecut_pro_codecs::{DecodedFrame, VideoDecoder};
+use hopecut_pro_frame::PixelData;
+use hopecut_pro_isobmff::SampleEntry;
 
 /// NVENC sessions are a limited resource on consumer GPUs, and the encoder counters are
 /// process-wide: one NVENC test at a time across every module of the binary.
@@ -16,7 +16,7 @@ pub static NVENC_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// 64-bit Linux too (#1648), so the Linux build of these tests must not name the module.
 #[cfg(target_os = "windows")]
 pub fn amf_hevc_available() -> bool {
-    filmcraft_platform::amf::hevc_available()
+    hopecut_pro_platform::amf::hevc_available()
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -27,7 +27,7 @@ pub fn amf_hevc_available() -> bool {
 /// AMD AMF's HDR HEVC probe, or false where AMF is not compiled.
 #[cfg(target_os = "windows")]
 pub fn amf_hevc_hdr_available() -> bool {
-    filmcraft_platform::amf::hevc_hdr_available()
+    hopecut_pro_platform::amf::hevc_hdr_available()
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -151,12 +151,12 @@ pub const FIXTURES: &[(&str, &[&str])] = &[
 ];
 
 pub fn dir() -> PathBuf {
-    filmcraft_testkit::fixtures_dir("platform")
+    hopecut_pro_testkit::fixtures_dir("platform")
 }
 
 /// Generate `name` with `ffmpeg -y -v error <args> <out>` (cached).
 pub fn fixture(ff: &Path, name: &str, args: &[&str]) -> Option<PathBuf> {
-    filmcraft_testkit::fixtures::generate_with_ffmpeg(ff, &dir().join(name), args)
+    hopecut_pro_testkit::fixtures::generate_with_ffmpeg(ff, &dir().join(name), args)
 }
 
 /// The fixture by name. `av1_main.mp4` falls back to SVT-AV1 when the ffmpeg at hand has no
@@ -183,8 +183,8 @@ pub struct Stream {
 
 pub fn read_stream(path: &Path) -> Stream {
     let bytes = std::fs::read(path).unwrap();
-    let file = filmcraft_isobmff::open(bytes.clone()).unwrap();
-    let t = file.track_of_kind(filmcraft_isobmff::TrackKind::Video).unwrap();
+    let file = hopecut_pro_isobmff::open(bytes.clone()).unwrap();
+    let t = file.track_of_kind(hopecut_pro_isobmff::TrackKind::Video).unwrap();
     let track = &file.tracks[t];
     let samples = (0..track.samples.len()).map(|i| (file.read_sample(&bytes, t, i).unwrap(), track.samples[i].pts)).collect();
     Stream { entry: track.entries[0].clone(), samples, sync: track.samples.iter().map(|s| s.is_sync).collect() }

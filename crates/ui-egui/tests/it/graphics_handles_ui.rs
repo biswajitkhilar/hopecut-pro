@@ -2,12 +2,12 @@
 //! about its anchor point, a paragraph-text box is resized, a shape's Size follows the handle
 //! while its opposite side and anchor point stay (docs/graphics.md).
 //!
-//! With `FILMCRAFT_UI_SHOTS=<dir>` the tests also render the UI with wgpu and save PNGs there.
+//! With `HOPECUT_PRO_UI_SHOTS=<dir>` the tests also render the UI with wgpu and save PNGs there.
 
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, builder, demo_session, driver, save_shot, start, step, with_shots};
-use filmcraft_ui_egui::FilmcraftApp;
+use hopecut_pro_ui_egui::HopeCutApp;
 use serde_json::{Value, json};
 
 driver! {
@@ -23,9 +23,9 @@ driver! {
 impl Driver {
     fn new() -> Self {
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(demo_session(), &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(demo_session(), &egui::Context::default()).with_control(rx);
         let harness = with_shots(builder().allow_missing_glyphs().with_step_dt(1.0 / 60.0)).build_eframe(move |cc| {
-            filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+            hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
             app
         });
         start(Driver { harness, tx })
@@ -583,9 +583,9 @@ fn shape_handles_change_its_size_and_shift_keeps_the_ratio() {
 /// The Corner Radius of the shape layer of graphic clip `clip`.
 fn corner_radius(d: &mut Driver, clip: u64) -> f64 {
     let s = &d.harness.state().session;
-    let (_, it) = s.active_sequence().unwrap().find_item(filmcraft_project::ClipId(clip)).unwrap();
+    let (_, it) = s.active_sequence().unwrap().find_item(hopecut_pro_project::ClipId(clip)).unwrap();
     let e = it.effects.iter().find(|e| e.effect == "graphic_shape").unwrap();
-    e.param("corner_radius").unwrap().value_at(filmcraft_time::Tick::ZERO).as_f64().unwrap()
+    e.param("corner_radius").unwrap().value_at(hopecut_pro_time::Tick::ZERO).as_f64().unwrap()
 }
 
 #[test]

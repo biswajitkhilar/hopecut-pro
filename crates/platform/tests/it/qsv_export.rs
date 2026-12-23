@@ -2,10 +2,10 @@
 
 #![cfg(any(target_os = "windows", all(target_os = "linux", target_pointer_width = "64")))]
 
-use filmcraft_export::{ExportSettings, Format, HardwareEncoding};
-use filmcraft_platform::qsv::export::factory;
-use filmcraft_platform::qsv::{Codec, INTEL_VENDOR_ID, probe_adapter};
-use filmcraft_time::FrameRate;
+use hopecut_pro_export::{ExportSettings, Format, HardwareEncoding};
+use hopecut_pro_platform::qsv::export::factory;
+use hopecut_pro_platform::qsv::{Codec, INTEL_VENDOR_ID, probe_adapter};
+use hopecut_pro_time::FrameRate;
 
 #[test]
 fn intel_vendor_id_constant() {
@@ -48,18 +48,18 @@ fn qsv_factory_declines_unsupported_formats() {
 
 #[test]
 fn qsv_probes_do_not_panic() {
-    let _ = filmcraft_platform::qsv::hevc_available();
-    let _ = filmcraft_platform::qsv::hevc_hdr_available();
-    let _ = filmcraft_platform::qsv::av1_available();
-    let _ = filmcraft_platform::qsv::av1_hdr_available();
-    filmcraft_platform::qsv::warm_hevc_probe();
-    filmcraft_platform::qsv::warm_av1_probe();
+    let _ = hopecut_pro_platform::qsv::hevc_available();
+    let _ = hopecut_pro_platform::qsv::hevc_hdr_available();
+    let _ = hopecut_pro_platform::qsv::av1_available();
+    let _ = hopecut_pro_platform::qsv::av1_hdr_available();
+    hopecut_pro_platform::qsv::warm_hevc_probe();
+    hopecut_pro_platform::qsv::warm_av1_probe();
 }
 
 #[cfg(target_os = "windows")]
 #[test]
 fn qsv_h264_emits_all_submitted_frames() {
-    use filmcraft_export::EncoderFrame;
+    use hopecut_pro_export::EncoderFrame;
 
     let (width, height) = (640, 360);
     let s = ExportSettings { format: Format::H264, hardware_encoding: HardwareEncoding::Auto, ..Default::default() };
@@ -83,9 +83,9 @@ fn qsv_h264_emits_all_submitted_frames() {
 #[cfg(not(target_os = "windows"))]
 #[test]
 fn non_windows_qsv_probes_report_unavailable() {
-    assert!(!filmcraft_platform::qsv::hevc_available());
-    assert!(!filmcraft_platform::qsv::hevc_hdr_available());
-    assert!(!filmcraft_platform::qsv::av1_available());
-    assert!(!filmcraft_platform::qsv::av1_hdr_available());
-    assert!(!filmcraft_platform::qsv::is_available());
+    assert!(!hopecut_pro_platform::qsv::hevc_available());
+    assert!(!hopecut_pro_platform::qsv::hevc_hdr_available());
+    assert!(!hopecut_pro_platform::qsv::av1_available());
+    assert!(!hopecut_pro_platform::qsv::av1_hdr_available());
+    assert!(!hopecut_pro_platform::qsv::is_available());
 }

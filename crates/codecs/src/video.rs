@@ -1,7 +1,7 @@
 //! The video decoder trait and the built-in Motion-JPEG decoder.
 
-use filmcraft_frame::VideoFrame;
-use filmcraft_isobmff::{CodecConfig, SampleEntry};
+use hopecut_pro_frame::VideoFrame;
+use hopecut_pro_isobmff::{CodecConfig, SampleEntry};
 
 use crate::{CodecError, Result};
 
@@ -36,12 +36,12 @@ pub trait VideoDecoder: Send {
     }
     /// Whether `sample` can be left out without changing any other picture: a non-reference
     /// picture. Decoding forward to a frame while catching up skips such samples when their
-    /// frames are late ([`filmcraft_media::cancel::catch_up`]). False when unknown.
+    /// frames are late ([`hopecut_pro_media::cancel::catch_up`]). False when unknown.
     fn is_disposable(&self, _sample: &[u8]) -> bool {
         false
     }
     /// Draft decoding for reduced-resolution playback (off by default; see
-    /// [`filmcraft_media::cancel::with_draft`]): samples fed from now on may be decoded with
+    /// [`hopecut_pro_media::cancel::with_draft`]): samples fed from now on may be decoded with
     /// shortcuts that only change pictures nothing references, which come out flagged
     /// [`DecodedFrame::draft`]. Decoders without such a mode ignore it.
     fn set_draft(&mut self, _on: bool) {}
@@ -52,7 +52,7 @@ pub trait VideoDecoder: Send {
         false
     }
     /// Made with fewer worker threads than a decoder for playback gets, because it was made for
-    /// background work ([`filmcraft_media::cancel::with_background`]). A request for a monitor
+    /// background work ([`hopecut_pro_media::cancel::with_background`]). A request for a monitor
     /// replaces such a decoder.
     fn thread_limited(&self) -> bool {
         false
@@ -60,7 +60,7 @@ pub trait VideoDecoder: Send {
     /// Its pictures may differ from our own decoder's by the rounding its format leaves to
     /// decoders: it was registered with [`crate::register_video_decoder_with_tolerance`]
     /// (#6446). Requests for exact pictures
-    /// ([`filmcraft_media::cancel::with_exact`]) are never served by it. A decoder does not
+    /// ([`hopecut_pro_media::cancel::with_exact`]) are never served by it. A decoder does not
     /// implement this itself: the registration answers for it.
     fn tolerance(&self) -> bool {
         false
@@ -73,7 +73,7 @@ pub trait VideoDecoder: Send {
 const BACKGROUND_H264_THREADS: usize = 2;
 
 /// The NAL units of a length-prefixed (avcC / hvcC) sample one at a time, empty ones too, up to the
-/// first that is cut short. For looking something up: [`filmcraft_bitstream::length_prefixed_nals`],
+/// first that is cut short. For looking something up: [`hopecut_pro_bitstream::length_prefixed_nals`],
 /// which the decoders need, lists all of them first, and the list of a damaged sample's empty units
 /// is many times the sample's size.
 pub(crate) fn nals(sample: &[u8], length_size: usize) -> impl Iterator<Item = &[u8]> {
@@ -112,7 +112,7 @@ pub fn h264_disposable(sample: &[u8], length_size: usize) -> bool {
 /// [`h264_disposable`] for an Annex B (start-code) sample.
 pub fn h264_disposable_annexb(sample: &[u8]) -> bool {
     let mut slices = 0;
-    for n in filmcraft_bitstream::annexb_nals(sample) {
+    for n in hopecut_pro_bitstream::annexb_nals(sample) {
         let Some(&h) = n.first() else { continue };
         if (1..=5).contains(&(h & 0x1f)) {
             if h & 0x60 != 0 {
@@ -162,19 +162,19 @@ pub(crate) fn tight_plane<T: Copy>(src: Vec<T>, stride: usize, w: usize, h: usiz
 /// report it: BT.709 by default with the matrix guessed from the size, the signalled primaries,
 /// matrix and transfer when known, and full range when flagged. Shared by the software and
 /// hardware decoders so the two are interchangeable.
-pub fn vui_color(width: u32, height: u32, primaries: u8, matrix: u8, transfer: u8, full_range: bool) -> filmcraft_color::ColorInfo {
-    let mut color = filmcraft_color::ColorInfo { matrix: filmcraft_frame::default_matrix(width, height), ..filmcraft_color::ColorInfo::REC709 };
+pub fn vui_color(width: u32, height: u32, primaries: u8, matrix: u8, transfer: u8, full_range: bool) -> hopecut_pro_color::ColorInfo {
+    let mut color = hopecut_pro_color::ColorInfo { matrix: hopecut_pro_frame::default_matrix(width, height), ..hopecut_pro_color::ColorInfo::REC709 };
     if let Some(p) = primaries_from_code(primaries) {
         color.primaries = p;
     }
     if let Some(m) = crate::stream_color::matrix_from_code(matrix) {
         color.matrix = m;
     }
-    if let Some(t) = filmcraft_color::Transfer::from_code(transfer) {
+    if let Some(t) = hopecut_pro_color::Transfer::from_code(transfer) {
         color.transfer = t;
     }
     if full_range {
-        color.range = filmcraft_color::Range::Full;
+        color.range = hopecut_pro_color::Range::Full;
     }
     color
 }
@@ -186,12 +186,12 @@ pub fn sar_par(sar: (u16, u16)) -> (u32, u32) {
 
 /// NAL length-prefix size of an `avcC` record (byte 4: lengthSizeMinusOne).
 pub fn avcc_length_size(avcc: &[u8]) -> usize {
-    filmcraft_isobmff::avcc_length_size(avcc)
+    hopecut_pro_isobmff::avcc_length_size(avcc)
 }
 
 /// NAL length-prefix size and highest TemporalId of an `hvcC` record.
 pub fn hvcc_length_size_and_tid(hvcc: &[u8]) -> (usize, Option<u8>) {
-    filmcraft_isobmff::hvcc_length_size_and_tid(hvcc)
+    hopecut_pro_isobmff::hvcc_length_size_and_tid(hvcc)
 }
 
 /// A factory returns `None` when it does not handle the entry.
@@ -238,10 +238,10 @@ impl VideoDecoder for WithTolerance {
 /// Motion-JPEG / Photo-JPEG (each sample is a complete JPEG).
 pub struct MjpegDecoder;
 
-/// Convert decoded 8-bit Motion JPEG samples to RGBA, reporting a component count FilmCraft cannot show.
+/// Convert decoded 8-bit Motion JPEG samples to RGBA, reporting a component count HopeCUT Pro cannot show.
 fn mjpeg_rgba(samples: &[u8], components: u8) -> Result<Vec<u8>> {
-    craft_jpeg::to_rgba8(samples, components)
-        .map_err(|craft_jpeg::UnsupportedComponents(n)| CodecError::Decode(format!("unsupported JPEG component count {n}")))
+    webyt_jpeg::to_rgba8(samples, components)
+        .map_err(|webyt_jpeg::UnsupportedComponents(n)| CodecError::Decode(format!("unsupported JPEG component count {n}")))
 }
 
 #[cfg(test)]
@@ -257,18 +257,18 @@ mod mjpeg_rgba_tests {
 
 impl VideoDecoder for MjpegDecoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
-        let sample = craft_jpeg::with_avi1_default_huffman(sample);
+        let sample = webyt_jpeg::with_avi1_default_huffman(sample);
         // mjpa samples may contain two fields; decode the first image (field-merging lands with interlace support).
-        let adobe = craft_jpeg::adobe_transform(&sample);
+        let adobe = webyt_jpeg::adobe_transform(&sample);
         // `image::load_from_memory` previously used image::Limits::default(), which caps decoder
         // allocations at 512 MiB and has no pixel-count limit. Keep that memory ceiling and avoid
         // adding a separate pixel limit when routing through craft-jpeg.
-        let mut limits = craft_jpeg::Limits::default();
+        let mut limits = webyt_jpeg::Limits::default();
         limits.max_pixels = u64::MAX;
         limits.max_alloc = 512 << 20;
-        let decoded = craft_jpeg::decode(&sample, &limits, adobe).map_err(|e| CodecError::Decode(e.to_string()))?;
-        let craft_jpeg::Samples::U8(samples) = decoded.samples else {
-            return Err(CodecError::Decode("12-bit Motion JPEG is not supported by FilmCraft frames".into()));
+        let decoded = webyt_jpeg::decode(&sample, &limits, adobe).map_err(|e| CodecError::Decode(e.to_string()))?;
+        let webyt_jpeg::Samples::U8(samples) = decoded.samples else {
+            return Err(CodecError::Decode("12-bit Motion JPEG is not supported by HopeCUT Pro frames".into()));
         };
         let rgba = mjpeg_rgba(&samples, decoded.components)?;
         Ok(vec![DecodedFrame { pts, frame: VideoFrame::rgba8(decoded.width, decoded.height, rgba), draft: false }])
@@ -292,7 +292,7 @@ pub fn mjpeg_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 /// Our pure-Rust H.264 decoder (4:2:0 and 4:2:2, 8 to 10 bits; frame-threaded).
 pub struct H264Decoder {
     avcc: Vec<u8>,
-    dec: craft_video::h264::decode::Decoder,
+    dec: webyt_video::h264::decode::Decoder,
     length_size: usize,
     draft: bool,
     /// Worker threads (a background decoder gets fewer).
@@ -302,11 +302,11 @@ pub struct H264Decoder {
 impl H264Decoder {
     /// The worker threads for a decoder made now.
     fn threads_now() -> usize {
-        if filmcraft_media::cancel::background() { BACKGROUND_H264_THREADS.min(h264_threads()) } else { h264_threads() }
+        if hopecut_pro_media::cancel::background() { BACKGROUND_H264_THREADS.min(h264_threads()) } else { h264_threads() }
     }
 
-    fn make_inner(avcc: &[u8], threads: usize) -> Result<craft_video::h264::decode::Decoder> {
-        let mut dec = craft_video::h264::decode::Decoder::with_threads(threads);
+    fn make_inner(avcc: &[u8], threads: usize) -> Result<webyt_video::h264::decode::Decoder> {
+        let mut dec = webyt_video::h264::decode::Decoder::with_threads(threads);
         if !avcc.is_empty() {
             dec.configure_avcc(avcc).map_err(h264_error)?;
         }
@@ -324,27 +324,27 @@ impl H264Decoder {
     pub fn annexb() -> Self {
         recycle_h264_planes();
         let threads = Self::threads_now();
-        Self { avcc: Vec::new(), dec: craft_video::h264::decode::Decoder::with_threads(threads), length_size: 0, draft: false, threads }
+        Self { avcc: Vec::new(), dec: webyt_video::h264::decode::Decoder::with_threads(threads), length_size: 0, draft: false, threads }
     }
     /// A decoded picture as a frame: 8-bit pictures as [`PixelData::Yuv8`], deeper ones as
     /// [`PixelData::Yuv16`] at the larger of the luma and chroma depths (a plane coded shallower
     /// is scaled up to it), 4:2:0 or 4:2:2 as coded.
     ///
-    /// [`PixelData::Yuv8`]: filmcraft_frame::PixelData::Yuv8
-    /// [`PixelData::Yuv16`]: filmcraft_frame::PixelData::Yuv16
-    fn convert(p: craft_video::h264::decode::DecodedPicture) -> Result<DecodedFrame> {
-        use craft_video::h264::decode::{ChromaFormat, Plane};
+    /// [`PixelData::Yuv8`]: hopecut_pro_frame::PixelData::Yuv8
+    /// [`PixelData::Yuv16`]: hopecut_pro_frame::PixelData::Yuv16
+    fn convert(p: webyt_video::h264::decode::DecodedPicture) -> Result<DecodedFrame> {
+        use webyt_video::h264::decode::{ChromaFormat, Plane};
         use std::sync::Arc;
         let chroma = match p.chroma {
-            ChromaFormat::C420 => filmcraft_frame::Chroma::C420,
-            ChromaFormat::C422 => filmcraft_frame::Chroma::C422,
+            ChromaFormat::C420 => hopecut_pro_frame::Chroma::C420,
+            ChromaFormat::C422 => hopecut_pro_frame::Chroma::C422,
             other => return Err(CodecError::Unsupported(format!("H.264: chroma format {other:?}"))),
         };
         let (w, h) = (p.width as usize, p.height as usize);
         let (cw, ch) = (p.chroma_width as usize, p.chroma_height as usize);
         let (ys, uvs) = (p.y_stride, p.uv_stride);
         let data = match (p.y, p.u, p.v) {
-            (Plane::U8(y), Plane::U8(u), Plane::U8(v)) => filmcraft_frame::PixelData::Yuv8 {
+            (Plane::U8(y), Plane::U8(u), Plane::U8(v)) => hopecut_pro_frame::PixelData::Yuv8 {
                 planes: [Arc::new(tight_plane(y, ys, w, h)), Arc::new(tight_plane(u, uvs, cw, ch)), Arc::new(tight_plane(v, uvs, cw, ch))],
                 chroma,
                 alpha: None,
@@ -361,7 +361,7 @@ impl H264Decoder {
                     }
                 };
                 let (luma, chroma_depth) = (p.bit_depth, p.bit_depth_chroma);
-                filmcraft_frame::PixelData::Yuv16 {
+                hopecut_pro_frame::PixelData::Yuv16 {
                     planes: [
                         Arc::new(tight_plane(wide(y, luma)?, ys, w, h)),
                         Arc::new(tight_plane(wide(u, chroma_depth)?, uvs, cw, ch)),
@@ -375,7 +375,7 @@ impl H264Decoder {
         };
         let color = vui_color(p.width, p.height, p.color.primaries, p.color.matrix, p.color.transfer, p.color.full_range);
         let par = sar_par(p.sar);
-        let frame = VideoFrame { width: p.width, height: p.height, data, color, par, pts: filmcraft_time::Tick::ZERO };
+        let frame = VideoFrame { width: p.width, height: p.height, data, color, par, pts: hopecut_pro_time::Tick::ZERO };
         Ok(DecodedFrame { pts: p.pts, frame, draft: p.draft })
     }
 }
@@ -383,9 +383,9 @@ impl H264Decoder {
 /// An H.264 decoder error as a [`CodecError`]: a feature the decoder does not implement (4:4:4,
 /// monochrome, more than 10 bits...) is [`CodecError::Unsupported`], so the media pool shows the
 /// unreadable slate instead of a black picture (#626); anything else is a decode error.
-fn h264_error(e: craft_video::h264::decode::Error) -> CodecError {
+fn h264_error(e: webyt_video::h264::decode::Error) -> CodecError {
     match e {
-        craft_video::h264::decode::Error::Unsupported(what) => CodecError::Unsupported(format!("H.264: {what}")),
+        webyt_video::h264::decode::Error::Unsupported(what) => CodecError::Unsupported(format!("H.264: {what}")),
         e => CodecError::Decode(e.to_string()),
     }
 }
@@ -405,7 +405,7 @@ impl VideoDecoder for H264Decoder {
         }
     }
     fn name(&self) -> &str {
-        "FilmCraft H.264"
+        "HopeCUT Pro H.264"
     }
     fn thread_limited(&self) -> bool {
         self.threads < h264_threads()
@@ -425,9 +425,9 @@ impl VideoDecoder for H264Decoder {
         // so is a non-IDR one with a recovery point SEI of recovery_frame_cnt 0 (open GOP), the
         // same rule as the transport stream splitter's `key`.
         (self.length_size == 0).then(|| {
-            filmcraft_bitstream::annexb_nals(sample).iter().any(|n| match n.first().map(|h| h & 0x1f) {
+            hopecut_pro_bitstream::annexb_nals(sample).iter().any(|n| match n.first().map(|h| h & 0x1f) {
                 Some(5) => true,
-                Some(6) => craft_media::mpegts::sei_has_recovery_point(n),
+                Some(6) => webyt_media::mpegts::sei_has_recovery_point(n),
                 _ => false,
             })
         })
@@ -435,14 +435,14 @@ impl VideoDecoder for H264Decoder {
 }
 
 /// The H.264 decoder's output planes come from the frames the caches evicted
-/// (`filmcraft_frame::pool`) instead of the allocator.
+/// (`hopecut_pro_frame::pool`) instead of the allocator.
 fn recycle_h264_planes() {
-    craft_video::h264::decode::set_plane_allocator(filmcraft_frame::pool::take_u8);
+    webyt_video::h264::decode::set_plane_allocator(hopecut_pro_frame::pool::take_u8);
 }
 
 /// Worker threads each H.264 decoder uses (frame threading; 1 on wasm).
 pub fn h264_threads() -> usize {
-    craft_video::h264::decode::default_threads()
+    webyt_video::h264::decode::default_threads()
 }
 
 pub fn h264_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
@@ -455,30 +455,30 @@ pub fn h264_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 /// Our pure-Rust HEVC decoder (Main / Main 10 and 4:2:2, frame-threaded).
 pub struct HevcDecoder {
     hvcc: Vec<u8>,
-    dec: craft_video::hevc::decode::Decoder,
+    dec: webyt_video::hevc::decode::Decoder,
     length_size: usize,
     highest_tid: Option<u8>,
 }
 
 impl HevcDecoder {
     pub fn new(hvcc: Vec<u8>) -> Result<Self> {
-        let dec = craft_video::hevc::decode::Decoder::from_hvcc(&hvcc).map_err(hevc_error)?;
+        let dec = webyt_video::hevc::decode::Decoder::from_hvcc(&hvcc).map_err(hevc_error)?;
         let (length_size, highest_tid) = hvcc_length_size_and_tid(&hvcc);
         Ok(Self { hvcc, dec, length_size, highest_tid })
     }
     /// A decoder for Annex B byte-stream samples (start codes, in-band parameter sets: TS).
     pub fn annexb() -> Self {
-        Self { hvcc: Vec::new(), dec: craft_video::hevc::decode::Decoder::new(), length_size: 0, highest_tid: None }
+        Self { hvcc: Vec::new(), dec: webyt_video::hevc::decode::Decoder::new(), length_size: 0, highest_tid: None }
     }
-    fn convert(p: craft_video::hevc::decode::Picture) -> DecodedFrame {
-        use craft_video::hevc::decode::{ChromaFormat, Plane};
+    fn convert(p: webyt_video::hevc::decode::Picture) -> DecodedFrame {
+        use webyt_video::hevc::decode::{ChromaFormat, Plane};
         use std::sync::Arc;
         let (w, h) = (p.width as usize, p.height as usize);
         let (cw, ch) = (p.chroma_width as usize, p.chroma_height as usize);
         let (ys, uvs) = (p.y_stride, p.uv_stride);
         let chroma = match p.chroma {
-            ChromaFormat::C420 => filmcraft_frame::Chroma::C420,
-            ChromaFormat::C422 => filmcraft_frame::Chroma::C422,
+            ChromaFormat::C420 => hopecut_pro_frame::Chroma::C420,
+            ChromaFormat::C422 => hopecut_pro_frame::Chroma::C422,
         };
         let wide = |pl: Plane| -> Vec<u16> {
             match pl {
@@ -487,12 +487,12 @@ impl HevcDecoder {
             }
         };
         let data = match (p.y, p.u, p.v) {
-            (Plane::U8(y), Plane::U8(u), Plane::U8(v)) => filmcraft_frame::PixelData::Yuv8 {
+            (Plane::U8(y), Plane::U8(u), Plane::U8(v)) => hopecut_pro_frame::PixelData::Yuv8 {
                 planes: [Arc::new(tight_plane(y, ys, w, h)), Arc::new(tight_plane(u, uvs, cw, ch)), Arc::new(tight_plane(v, uvs, cw, ch))],
                 chroma,
                 alpha: None,
             },
-            (y, u, v) => filmcraft_frame::PixelData::Yuv16 {
+            (y, u, v) => hopecut_pro_frame::PixelData::Yuv16 {
                 planes: [Arc::new(tight_plane(wide(y), ys, w, h)), Arc::new(tight_plane(wide(u), uvs, cw, ch)), Arc::new(tight_plane(wide(v), uvs, cw, ch))],
                 chroma,
                 bits: p.bit_depth,
@@ -501,15 +501,15 @@ impl HevcDecoder {
         };
         let color = vui_color(p.width, p.height, p.color.primaries, p.color.matrix, p.color.transfer, p.color.full_range);
         let par = sar_par(p.sar);
-        let frame = VideoFrame { width: p.width, height: p.height, data, color, par, pts: filmcraft_time::Tick::ZERO };
+        let frame = VideoFrame { width: p.width, height: p.height, data, color, par, pts: hopecut_pro_time::Tick::ZERO };
         DecodedFrame { pts: p.pts, frame, draft: p.draft }
     }
 }
 
 /// An HEVC decoder error as a [`CodecError`] (see [`h264_error`]).
-fn hevc_error(e: craft_video::hevc::decode::Error) -> CodecError {
+fn hevc_error(e: webyt_video::hevc::decode::Error) -> CodecError {
     match e {
-        craft_video::hevc::decode::Error::Unsupported(what) => CodecError::Unsupported(format!("HEVC: {what}")),
+        webyt_video::hevc::decode::Error::Unsupported(what) => CodecError::Unsupported(format!("HEVC: {what}")),
         e => CodecError::Decode(e.to_string()),
     }
 }
@@ -524,13 +524,13 @@ impl VideoDecoder for HevcDecoder {
     }
     fn reset(&mut self) {
         if self.hvcc.is_empty() {
-            self.dec = craft_video::hevc::decode::Decoder::new();
-        } else if let Ok(d) = craft_video::hevc::decode::Decoder::from_hvcc(&self.hvcc) {
+            self.dec = webyt_video::hevc::decode::Decoder::new();
+        } else if let Ok(d) = webyt_video::hevc::decode::Decoder::from_hvcc(&self.hvcc) {
             self.dec = d;
         }
     }
     fn name(&self) -> &str {
-        "FilmCraft HEVC"
+        "HopeCUT Pro HEVC"
     }
     fn is_disposable(&self, sample: &[u8]) -> bool {
         hevc_disposable(sample, self.length_size, self.highest_tid)
@@ -542,7 +542,7 @@ impl VideoDecoder for HevcDecoder {
         // Annex B samples carry their parameter sets: an IDR / CRA / BLA access unit is a
         // starting point.
         (self.length_size == 0)
-            .then(|| filmcraft_bitstream::annexb_nals(sample).iter().any(|n| n.first().is_some_and(|h| (16..=21).contains(&((h >> 1) & 0x3F)))))
+            .then(|| hopecut_pro_bitstream::annexb_nals(sample).iter().any(|n| n.first().is_some_and(|h| (16..=21).contains(&((h >> 1) & 0x3F)))))
     }
 }
 
@@ -556,33 +556,33 @@ pub fn hevc_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 /// Our pure-Rust VP9 decoder (profiles 0-3, 8/10/12-bit; tile columns and loop filter decode in
 /// parallel).
 pub struct Vp9Decoder {
-    dec: craft_video::vp9::decode::Decoder,
+    dec: webyt_video::vp9::decode::Decoder,
     /// Container colour (vpcC / Matroska `Colour`): transfer and primaries are not in the VP9
     /// bitstream.
-    transfer: Option<filmcraft_color::Transfer>,
-    primaries: Option<filmcraft_color::Primaries>,
+    transfer: Option<hopecut_pro_color::Transfer>,
+    primaries: Option<hopecut_pro_color::Primaries>,
 }
 
 /// Colour primaries from an ISO/IEC 23091-2 code.
-pub(crate) fn primaries_from_code(c: u8) -> Option<filmcraft_color::Primaries> {
-    // FilmCraft has historically let the next source supply primaries for code 7.
-    if c == 7 { None } else { filmcraft_color::Primaries::from_code(c) }
+pub(crate) fn primaries_from_code(c: u8) -> Option<hopecut_pro_color::Primaries> {
+    // HopeCUT Pro has historically let the next source supply primaries for code 7.
+    if c == 7 { None } else { hopecut_pro_color::Primaries::from_code(c) }
 }
 
 impl Vp9Decoder {
-    pub fn new(cfg: Option<&filmcraft_isobmff::VpcConfig>) -> Self {
+    pub fn new(cfg: Option<&hopecut_pro_isobmff::VpcConfig>) -> Self {
         Self {
-            dec: craft_video::vp9::decode::Decoder::new(),
-            transfer: cfg.and_then(|c| filmcraft_color::Transfer::from_code(c.transfer_characteristics)),
+            dec: webyt_video::vp9::decode::Decoder::new(),
+            transfer: cfg.and_then(|c| hopecut_pro_color::Transfer::from_code(c.transfer_characteristics)),
             primaries: cfg.and_then(|c| primaries_from_code(c.colour_primaries)),
         }
     }
 
     /// `None` for a picture whose planes mix sample types (never produced by the decoder).
-    fn convert(&self, p: craft_video::vp9::decode::Picture) -> Option<DecodedFrame> {
-        use craft_video::vp9::decode::Plane;
-        use filmcraft_color::Range;
-        use filmcraft_frame::{Chroma, PixelData};
+    fn convert(&self, p: webyt_video::vp9::decode::Picture) -> Option<DecodedFrame> {
+        use webyt_video::vp9::decode::Plane;
+        use hopecut_pro_color::Range;
+        use hopecut_pro_frame::{Chroma, PixelData};
         use std::sync::Arc;
         let (w, h) = (p.width as usize, p.height as usize);
         let (cw, ch) = (p.chroma_width as usize, p.chroma_height as usize);
@@ -597,7 +597,7 @@ impl Vp9Decoder {
                 rgba.extend_from_slice(&[(p.v.get(i) >> shift) as u8, (p.y.get(i) >> shift) as u8, (p.u.get(i) >> shift) as u8, 255]);
             }
             let mut frame = VideoFrame::rgba8(p.width, p.height, rgba);
-            frame.color = filmcraft_color::ColorInfo { range: Range::Full, transfer: filmcraft_color::Transfer::Srgb, ..color };
+            frame.color = hopecut_pro_color::ColorInfo { range: Range::Full, transfer: hopecut_pro_color::Transfer::Srgb, ..color };
             return Some(DecodedFrame { pts, frame, draft });
         }
         // 4:4:0 has no frame format of its own: chroma rows are repeated to 4:4:4.
@@ -635,7 +635,7 @@ impl Vp9Decoder {
         // render_size (the intended display size) is not applied: the container's display
         // dimensions / pixel aspect describe the presentation.
         let par = (1, 1);
-        Some(DecodedFrame { pts, frame: VideoFrame { width: p.width, height: p.height, data, color, par, pts: filmcraft_time::Tick::ZERO }, draft })
+        Some(DecodedFrame { pts, frame: VideoFrame { width: p.width, height: p.height, data, color, par, pts: hopecut_pro_time::Tick::ZERO }, draft })
     }
 }
 
@@ -651,13 +651,13 @@ impl VideoDecoder for Vp9Decoder {
         self.dec.reset();
     }
     fn name(&self) -> &str {
-        "FilmCraft VP9"
+        "HopeCUT Pro VP9"
     }
     fn set_draft(&mut self, on: bool) {
         self.dec.set_draft(on);
     }
     fn is_random_access(&self, sample: &[u8]) -> Option<bool> {
-        Some(craft_video::vp9::decode::is_keyframe(sample))
+        Some(webyt_video::vp9::decode::is_keyframe(sample))
     }
 }
 
@@ -669,9 +669,9 @@ pub fn vp9_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 }
 
 /// VP8 container adapter (RFC 6386): WebM / Matroska `V_VP8` and MP4 `vp08`.
-/// The bitstream decoder is provided by craft-video; this adapter maps its pictures into FilmCraft frames.
+/// The bitstream decoder is provided by craft-video; this adapter maps its pictures into HopeCUT Pro frames.
 pub struct Vp8Decoder {
-    dec: craft_video::vp8::Decoder,
+    dec: webyt_video::vp8::Decoder,
 }
 
 impl Default for Vp8Decoder {
@@ -683,16 +683,16 @@ impl Default for Vp8Decoder {
 impl Vp8Decoder {
     pub fn new() -> Self {
         // Preserve the 2^26 padded-luma-sample limit of the app-owned decoder.
-        Self { dec: craft_video::vp8::Decoder::with_max_luma_samples(1 << 26) }
+        Self { dec: webyt_video::vp8::Decoder::with_max_luma_samples(1 << 26) }
     }
 
-    fn convert(p: craft_video::vp8::Picture) -> DecodedFrame {
-        use filmcraft_frame::{Chroma, PixelData};
+    fn convert(p: webyt_video::vp8::Picture) -> DecodedFrame {
+        use hopecut_pro_frame::{Chroma, PixelData};
         use std::sync::Arc;
         // color_space 0 is BT.601 YUV (RFC 6386 9.2), studio swing; a container's Colour wins
         let color = crate::hw_frame::VP8_COLOR;
         let data = PixelData::Yuv8 { planes: [Arc::new(p.y), Arc::new(p.u), Arc::new(p.v)], chroma: Chroma::C420, alpha: None };
-        let frame = VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: filmcraft_time::Tick::ZERO };
+        let frame = VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: hopecut_pro_time::Tick::ZERO };
         DecodedFrame { pts: p.pts, frame, draft: false }
     }
 }
@@ -710,10 +710,10 @@ impl VideoDecoder for Vp8Decoder {
         self.dec.reset();
     }
     fn name(&self) -> &str {
-        "FilmCraft VP8"
+        "HopeCUT Pro VP8"
     }
     fn is_random_access(&self, sample: &[u8]) -> Option<bool> {
-        Some(craft_video::vp8::is_keyframe(sample))
+        Some(webyt_video::vp8::is_keyframe(sample))
     }
     fn is_disposable(&self, sample: &[u8]) -> bool {
         self.dec.is_disposable(sample)
@@ -727,17 +727,17 @@ pub fn vp8_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 /// Our AV1 decoder. The `av1C` configuration OBUs (sequence header) are fed before the first
 /// sample and again after every reset.
 pub struct Av1Decoder {
-    dec: craft_video::av1::decode::Decoder,
+    dec: webyt_video::av1::decode::Decoder,
     config_obus: Vec<u8>,
     primed: bool,
 }
 
 impl Av1Decoder {
     pub fn new(config_obus: Vec<u8>) -> Av1Decoder {
-        Av1Decoder { dec: craft_video::av1::decode::Decoder::new(), config_obus, primed: false }
+        Av1Decoder { dec: webyt_video::av1::decode::Decoder::new(), config_obus, primed: false }
     }
 
-    fn convert(p: craft_video::av1::decode::Picture, pts: i64) -> DecodedFrame {
+    fn convert(p: webyt_video::av1::decode::Picture, pts: i64) -> DecodedFrame {
         use std::sync::Arc;
         let draft = p.draft;
         let w = p.width as usize;
@@ -745,9 +745,9 @@ impl Av1Decoder {
         // (shared with the hardware decoders: `hw_frame::av1_color`)
         let color = crate::hw_frame::av1_color(p.width, p.height, p.matrix_coefficients, p.transfer_characteristics, p.color_primaries, p.full_range);
         let chroma = match (p.subsampling_x, p.subsampling_y) {
-            (1, 1) => filmcraft_frame::Chroma::C420,
-            (1, 0) => filmcraft_frame::Chroma::C422,
-            _ => filmcraft_frame::Chroma::C444,
+            (1, 1) => hopecut_pro_frame::Chroma::C420,
+            (1, 0) => hopecut_pro_frame::Chroma::C422,
+            _ => hopecut_pro_frame::Chroma::C444,
         };
         let cw = (w + p.subsampling_x as usize) >> p.subsampling_x;
         let ch = (h + p.subsampling_y as usize) >> p.subsampling_y;
@@ -758,11 +758,11 @@ impl Av1Decoder {
         }
         let data = if p.bit_depth == 8 {
             let to8 = |p: Vec<u16>| Arc::new(p.into_iter().map(|v| v as u8).collect::<Vec<u8>>());
-            filmcraft_frame::PixelData::Yuv8 { planes: [to8(y), to8(u), to8(v)], chroma, alpha: None }
+            hopecut_pro_frame::PixelData::Yuv8 { planes: [to8(y), to8(u), to8(v)], chroma, alpha: None }
         } else {
-            filmcraft_frame::PixelData::Yuv16 { planes: [Arc::new(y), Arc::new(u), Arc::new(v)], chroma, bits: p.bit_depth as u32, alpha: None }
+            hopecut_pro_frame::PixelData::Yuv16 { planes: [Arc::new(y), Arc::new(u), Arc::new(v)], chroma, bits: p.bit_depth as u32, alpha: None }
         };
-        DecodedFrame { pts, frame: VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: filmcraft_time::Tick::ZERO }, draft }
+        DecodedFrame { pts, frame: VideoFrame { width: p.width, height: p.height, data, color, par: (1, 1), pts: hopecut_pro_time::Tick::ZERO }, draft }
     }
 }
 
@@ -795,17 +795,17 @@ impl VideoDecoder for Av1Decoder {
             .collect()
     }
     fn reset(&mut self) {
-        self.dec = craft_video::av1::decode::Decoder::new();
+        self.dec = webyt_video::av1::decode::Decoder::new();
         self.primed = false;
     }
     fn name(&self) -> &str {
-        "FilmCraft AV1"
+        "HopeCUT Pro AV1"
     }
     fn set_draft(&mut self, on: bool) {
         self.dec.set_draft(on);
     }
     fn is_random_access(&self, sample: &[u8]) -> Option<bool> {
-        Some(craft_video::av1::decode::is_key_frame_unit(sample))
+        Some(webyt_video::av1::decode::is_key_frame_unit(sample))
     }
 }
 
@@ -824,16 +824,16 @@ impl VideoDecoder for ProResDecoder {
         use std::sync::Arc;
         let f = decode_prores_frame(sample).map_err(|e| CodecError::Decode(e.to_string()))?;
         let chroma = match f.chroma {
-            craft_video::prores::ChromaFormat::Yuv422 => filmcraft_frame::Chroma::C422,
-            craft_video::prores::ChromaFormat::Yuv444 => filmcraft_frame::Chroma::C444,
+            webyt_video::prores::ChromaFormat::Yuv422 => hopecut_pro_frame::Chroma::C422,
+            webyt_video::prores::ChromaFormat::Yuv444 => hopecut_pro_frame::Chroma::C444,
         };
         // A header that leaves the matrix unspecified gets the one the stream info assumes for
         // the frame's size (BT.601 for SD), as H.264, HEVC, MPEG-2 and APV frames do.
-        let mut color = filmcraft_color::ColorInfo { matrix: filmcraft_frame::default_matrix(f.width, f.height), ..filmcraft_color::ColorInfo::REC709 };
+        let mut color = hopecut_pro_color::ColorInfo { matrix: hopecut_pro_frame::default_matrix(f.width, f.height), ..hopecut_pro_color::ColorInfo::REC709 };
         if let Some(m) = crate::stream_color::matrix_from_code(f.color.matrix) {
             color.matrix = m;
         }
-        if let Some(t) = filmcraft_color::Transfer::from_code(f.color.transfer) {
+        if let Some(t) = hopecut_pro_color::Transfer::from_code(f.color.transfer) {
             color.transfer = t;
         }
         if let Some(p) = primaries_from_code(f.color.primaries) {
@@ -842,7 +842,7 @@ impl VideoDecoder for ProResDecoder {
         let frame = VideoFrame {
             width: f.width,
             height: f.height,
-            data: filmcraft_frame::PixelData::Yuv16 {
+            data: hopecut_pro_frame::PixelData::Yuv16 {
                 planes: [Arc::new(f.y), Arc::new(f.cb), Arc::new(f.cr)],
                 chroma,
                 bits: f.bit_depth as u32,
@@ -850,7 +850,7 @@ impl VideoDecoder for ProResDecoder {
             },
             color,
             par: (1, 1),
-            pts: filmcraft_time::Tick::ZERO,
+            pts: hopecut_pro_time::Tick::ZERO,
         };
         Ok(vec![DecodedFrame { pts, frame, draft: false }])
     }
@@ -859,7 +859,7 @@ impl VideoDecoder for ProResDecoder {
     }
     fn reset(&mut self) {}
     fn name(&self) -> &str {
-        "FilmCraft ProRes"
+        "HopeCUT Pro ProRes"
     }
     fn intra_only(&self) -> bool {
         true
@@ -875,29 +875,29 @@ pub fn prores_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> 
 pub struct ApvDecoder;
 
 /// Convert a decoded APV frame to a [`VideoFrame`].
-pub fn apv_to_video_frame(f: craft_video::apv::Frame) -> VideoFrame {
+pub fn apv_to_video_frame(f: webyt_video::apv::Frame) -> VideoFrame {
     use std::sync::Arc;
     let chroma = match f.chroma {
-        craft_video::apv::ChromaFormat::Yuv422 => filmcraft_frame::Chroma::C422,
-        craft_video::apv::ChromaFormat::Monochrome | craft_video::apv::ChromaFormat::Yuv444 | craft_video::apv::ChromaFormat::Yuv4444 => {
-            filmcraft_frame::Chroma::C444
+        webyt_video::apv::ChromaFormat::Yuv422 => hopecut_pro_frame::Chroma::C422,
+        webyt_video::apv::ChromaFormat::Monochrome | webyt_video::apv::ChromaFormat::Yuv444 | webyt_video::apv::ChromaFormat::Yuv4444 => {
+            hopecut_pro_frame::Chroma::C444
         }
     };
-    let mut color = filmcraft_color::ColorInfo { matrix: filmcraft_frame::default_matrix(f.width, f.height), ..filmcraft_color::ColorInfo::REC709 };
+    let mut color = hopecut_pro_color::ColorInfo { matrix: hopecut_pro_frame::default_matrix(f.width, f.height), ..hopecut_pro_color::ColorInfo::REC709 };
     if let Some(m) = crate::stream_color::matrix_from_code(f.color.matrix) {
         color.matrix = m;
     }
-    if let Some(t) = filmcraft_color::Transfer::from_code(f.color.transfer) {
+    if let Some(t) = hopecut_pro_color::Transfer::from_code(f.color.transfer) {
         color.transfer = t;
     }
     if let Some(p) = primaries_from_code(f.color.primaries) {
         color.primaries = p;
     }
     if f.color.full_range {
-        color.range = filmcraft_color::Range::Full;
+        color.range = hopecut_pro_color::Range::Full;
     }
     let neutral = 1u16 << f.bit_depth.saturating_sub(1);
-    let (cb, cr) = if f.chroma == craft_video::apv::ChromaFormat::Monochrome {
+    let (cb, cr) = if f.chroma == webyt_video::apv::ChromaFormat::Monochrome {
         let u = vec![neutral; (f.width as usize) * (f.height as usize)];
         (u.clone(), u)
     } else {
@@ -905,21 +905,21 @@ pub fn apv_to_video_frame(f: craft_video::apv::Frame) -> VideoFrame {
     };
     let data = if f.bit_depth == 8 {
         let to8 = |p: Vec<u16>| Arc::new(p.into_iter().map(|v| v as u8).collect::<Vec<u8>>());
-        filmcraft_frame::PixelData::Yuv8 { planes: [to8(f.y), to8(cb), to8(cr)], chroma, alpha: f.alpha.map(to8) }
+        hopecut_pro_frame::PixelData::Yuv8 { planes: [to8(f.y), to8(cb), to8(cr)], chroma, alpha: f.alpha.map(to8) }
     } else {
-        filmcraft_frame::PixelData::Yuv16 {
+        hopecut_pro_frame::PixelData::Yuv16 {
             planes: [Arc::new(f.y), Arc::new(cb), Arc::new(cr)],
             chroma,
             bits: f.bit_depth as u32,
             alpha: f.alpha.map(Arc::new),
         }
     };
-    VideoFrame { width: f.width, height: f.height, data, color, par: (1, 1), pts: filmcraft_time::Tick::ZERO }
+    VideoFrame { width: f.width, height: f.height, data, color, par: (1, 1), pts: hopecut_pro_time::Tick::ZERO }
 }
 
 impl VideoDecoder for ApvDecoder {
     fn decode(&mut self, sample: &[u8], pts: i64) -> Result<Vec<DecodedFrame>> {
-        let f = craft_video::apv::decode_frame(sample).map_err(|e| CodecError::Decode(e.to_string()))?;
+        let f = webyt_video::apv::decode_frame(sample).map_err(|e| CodecError::Decode(e.to_string()))?;
         Ok(vec![DecodedFrame { pts, frame: apv_to_video_frame(f), draft: false }])
     }
     fn flush(&mut self) -> Vec<DecodedFrame> {
@@ -927,7 +927,7 @@ impl VideoDecoder for ApvDecoder {
     }
     fn reset(&mut self) {}
     fn name(&self) -> &str {
-        "FilmCraft APV"
+        "HopeCUT Pro APV"
     }
     fn intra_only(&self) -> bool {
         true
@@ -943,17 +943,17 @@ pub struct DnxDecoder;
 
 /// Convert a decoded VC-3 frame to a [`VideoFrame`]. RGB (4:4:4) frames are converted to
 /// BT.709 video-range Y'CbCr 4:4:4 at the coded depth.
-pub fn dnx_to_video_frame(f: craft_video::dnx::Frame) -> VideoFrame {
+pub fn dnx_to_video_frame(f: webyt_video::dnx::Frame) -> VideoFrame {
     use std::sync::Arc;
     let chroma = match f.chroma {
-        craft_video::dnx::ChromaFormat::Yuv420 => filmcraft_frame::Chroma::C420,
-        craft_video::dnx::ChromaFormat::Yuv422 => filmcraft_frame::Chroma::C422,
-        craft_video::dnx::ChromaFormat::Yuv444 => filmcraft_frame::Chroma::C444,
+        webyt_video::dnx::ChromaFormat::Yuv420 => hopecut_pro_frame::Chroma::C420,
+        webyt_video::dnx::ChromaFormat::Yuv422 => hopecut_pro_frame::Chroma::C422,
+        webyt_video::dnx::ChromaFormat::Yuv444 => hopecut_pro_frame::Chroma::C444,
     };
-    let mut color = filmcraft_color::ColorInfo::REC709;
-    if matches!(f.color_volume, craft_video::dnx::ColorVolume::Bt2020Ncl | craft_video::dnx::ColorVolume::Bt2020Cl) {
-        color.matrix = filmcraft_color::Matrix::Bt2020Ncl;
-        color.primaries = filmcraft_color::Primaries::Bt2020;
+    let mut color = hopecut_pro_color::ColorInfo::REC709;
+    if matches!(f.color_volume, webyt_video::dnx::ColorVolume::Bt2020Ncl | webyt_video::dnx::ColorVolume::Bt2020Cl) {
+        color.matrix = hopecut_pro_color::Matrix::Bt2020Ncl;
+        color.primaries = hopecut_pro_color::Primaries::Bt2020;
     }
     let (mut y, mut cb, mut cr) = (f.y, f.cb, f.cr);
     if f.rgb {
@@ -982,11 +982,11 @@ pub fn dnx_to_video_frame(f: craft_video::dnx::Frame) -> VideoFrame {
     };
     let data = if f.bit_depth == 8 {
         let to8 = |p: Vec<u16>| Arc::new(p.into_iter().map(|v| v as u8).collect::<Vec<u8>>());
-        filmcraft_frame::PixelData::Yuv8 { planes: [to8(y), to8(cb), to8(cr)], chroma, alpha: f.alpha.map(to8) }
+        hopecut_pro_frame::PixelData::Yuv8 { planes: [to8(y), to8(cb), to8(cr)], chroma, alpha: f.alpha.map(to8) }
     } else {
-        filmcraft_frame::PixelData::Yuv16 { planes: [Arc::new(y), Arc::new(cb), Arc::new(cr)], chroma, bits: f.bit_depth as u32, alpha: f.alpha.map(Arc::new) }
+        hopecut_pro_frame::PixelData::Yuv16 { planes: [Arc::new(y), Arc::new(cb), Arc::new(cr)], chroma, bits: f.bit_depth as u32, alpha: f.alpha.map(Arc::new) }
     };
-    VideoFrame { width: f.width, height: f.height, data, color, par, pts: filmcraft_time::Tick::ZERO }
+    VideoFrame { width: f.width, height: f.height, data, color, par, pts: hopecut_pro_time::Tick::ZERO }
 }
 
 impl VideoDecoder for DnxDecoder {
@@ -999,7 +999,7 @@ impl VideoDecoder for DnxDecoder {
     }
     fn reset(&mut self) {}
     fn name(&self) -> &str {
-        "FilmCraft DNxHD/DNxHR"
+        "HopeCUT Pro DNxHD/DNxHR"
     }
     fn intra_only(&self) -> bool {
         true
@@ -1012,7 +1012,7 @@ pub fn dnx_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 
 /// Our MPEG-1 / MPEG-2 video decoder (Main / 4:2:2 profile, field and frame pictures).
 pub struct Mpeg2Decoder {
-    dec: craft_video::mpeg2::Decoder,
+    dec: webyt_video::mpeg2::Decoder,
     /// Sequence header (and extensions) fed after a reset, so a random-access point without its
     /// own sequence header decodes (MKV `CodecPrivate`, or the stream's first header).
     header: Vec<u8>,
@@ -1020,7 +1020,7 @@ pub struct Mpeg2Decoder {
 
 impl Mpeg2Decoder {
     pub fn new(header: Vec<u8>) -> Self {
-        let mut d = Self { dec: craft_video::mpeg2::Decoder::new(), header };
+        let mut d = Self { dec: webyt_video::mpeg2::Decoder::new(), header };
         d.prime();
         d
     }
@@ -1036,7 +1036,7 @@ impl Mpeg2Decoder {
 /// The sequence header with its extensions at the start of an MPEG video sample (up to the first
 /// GOP or picture start code).
 pub fn mpeg2_sequence_header(sample: &[u8]) -> Option<Vec<u8>> {
-    let codes = craft_video::mpeg2::start_codes(sample);
+    let codes = webyt_video::mpeg2::start_codes(sample);
     let (start, _) = *codes.iter().find(|c| c.1 == 0xB3)?;
     let end = codes.iter().find(|c| c.0 > start && matches!(c.1, 0x00 | 0xB8 | 0x01..=0xAF)).map_or(sample.len(), |c| c.0);
     Some(sample[start..end].to_vec())
@@ -1044,18 +1044,18 @@ pub fn mpeg2_sequence_header(sample: &[u8]) -> Option<Vec<u8>> {
 
 /// Convert a decoded MPEG-1/2 picture. Colour comes from the sequence display extension
 /// (defaults: BT.601 for SD, BT.709 for HD); the pixel aspect from the aspect ratio code.
-pub fn mpeg2_to_video_frame(p: craft_video::mpeg2::Picture) -> VideoFrame {
+pub fn mpeg2_to_video_frame(p: webyt_video::mpeg2::Picture) -> VideoFrame {
     use std::sync::Arc;
     let info = &p.info;
-    let mut color = filmcraft_color::ColorInfo { matrix: filmcraft_frame::default_matrix(p.width, p.height), ..filmcraft_color::ColorInfo::REC709 };
+    let mut color = hopecut_pro_color::ColorInfo { matrix: hopecut_pro_frame::default_matrix(p.width, p.height), ..hopecut_pro_color::ColorInfo::REC709 };
     if info.width <= 1024 && info.height <= 576 {
-        color.primaries = if info.height == 576 || info.height == 608 { filmcraft_color::Primaries::Bt601_625 } else { filmcraft_color::Primaries::Bt601_525 };
+        color.primaries = if info.height == 576 || info.height == 608 { hopecut_pro_color::Primaries::Bt601_625 } else { hopecut_pro_color::Primaries::Bt601_525 };
     }
     if let Some((prim, transfer, matrix)) = info.colour {
         if let Some(m) = crate::stream_color::matrix_from_code(matrix) {
             color.matrix = m;
         }
-        if let Some(t) = filmcraft_color::Transfer::from_code(transfer) {
+        if let Some(t) = hopecut_pro_color::Transfer::from_code(transfer) {
             color.transfer = t;
         }
         if let Some(pr) = primaries_from_code(prim) {
@@ -1063,31 +1063,31 @@ pub fn mpeg2_to_video_frame(p: craft_video::mpeg2::Picture) -> VideoFrame {
         }
     }
     let chroma = match p.chroma {
-        craft_video::mpeg2::ChromaFormat::Yuv420 => filmcraft_frame::Chroma::C420,
-        craft_video::mpeg2::ChromaFormat::Yuv422 => filmcraft_frame::Chroma::C422,
-        craft_video::mpeg2::ChromaFormat::Yuv444 => filmcraft_frame::Chroma::C444,
+        webyt_video::mpeg2::ChromaFormat::Yuv420 => hopecut_pro_frame::Chroma::C420,
+        webyt_video::mpeg2::ChromaFormat::Yuv422 => hopecut_pro_frame::Chroma::C422,
+        webyt_video::mpeg2::ChromaFormat::Yuv444 => hopecut_pro_frame::Chroma::C444,
     };
     let par = info.sar;
     VideoFrame {
         width: p.width,
         height: p.height,
-        data: filmcraft_frame::PixelData::Yuv8 { planes: [Arc::new(p.y), Arc::new(p.cb), Arc::new(p.cr)], chroma, alpha: None },
+        data: hopecut_pro_frame::PixelData::Yuv8 { planes: [Arc::new(p.y), Arc::new(p.cb), Arc::new(p.cr)], chroma, alpha: None },
         color,
         par: if par.0 > 0 && par.1 > 0 { par } else { (1, 1) },
-        pts: filmcraft_time::Tick::ZERO,
+        pts: hopecut_pro_time::Tick::ZERO,
     }
 }
 
 /// "YUV 4:2:2 8-bit, interlaced (upper field first)" for the media info.
-pub fn mpeg2_pixel_format(info: &craft_video::mpeg2::SequenceInfo, field_order: Option<craft_video::mpeg2::FieldOrder>) -> String {
+pub fn mpeg2_pixel_format(info: &webyt_video::mpeg2::SequenceInfo, field_order: Option<webyt_video::mpeg2::FieldOrder>) -> String {
     let sub = match info.chroma {
-        craft_video::mpeg2::ChromaFormat::Yuv420 => "4:2:0",
-        craft_video::mpeg2::ChromaFormat::Yuv422 => "4:2:2",
-        craft_video::mpeg2::ChromaFormat::Yuv444 => "4:4:4",
+        webyt_video::mpeg2::ChromaFormat::Yuv420 => "4:2:0",
+        webyt_video::mpeg2::ChromaFormat::Yuv422 => "4:2:2",
+        webyt_video::mpeg2::ChromaFormat::Yuv444 => "4:4:4",
     };
     let scan = match field_order {
-        Some(craft_video::mpeg2::FieldOrder::TopFirst) => ", interlaced (upper field first)",
-        Some(craft_video::mpeg2::FieldOrder::BottomFirst) => ", interlaced (lower field first)",
+        Some(webyt_video::mpeg2::FieldOrder::TopFirst) => ", interlaced (upper field first)",
+        Some(webyt_video::mpeg2::FieldOrder::BottomFirst) => ", interlaced (lower field first)",
         None => ", progressive",
     };
     format!("YUV {sub} 8-bit{scan}")
@@ -1106,13 +1106,13 @@ impl VideoDecoder for Mpeg2Decoder {
         self.prime();
     }
     fn name(&self) -> &str {
-        "FilmCraft MPEG-2"
+        "HopeCUT Pro MPEG-2"
     }
     fn is_random_access(&self, sample: &[u8]) -> Option<bool> {
-        Some(craft_video::mpeg2::scan_access_unit(sample).is_intra())
+        Some(webyt_video::mpeg2::scan_access_unit(sample).is_intra())
     }
     fn is_disposable(&self, sample: &[u8]) -> bool {
-        craft_video::mpeg2::scan_access_unit(sample).is_disposable()
+        webyt_video::mpeg2::scan_access_unit(sample).is_disposable()
     }
 }
 
@@ -1122,7 +1122,7 @@ fn is_mpeg2_entry(fourcc: &[u8; 4], raw: &[u8]) -> bool {
     match fourcc {
         b"mp2v" | b"mpg2" | b"m2v1" | b"mpg1" | b"m1v " | b"m1v1" | b"mx3n" | b"mx4n" | b"mx5n" | b"mx3p" | b"mx4p" | b"mx5p" | b"xdhd" | b"xdh2" => true,
         [b'x', b'd', b'v' | b'5', _] | [b'h', b'd', b'v', _] => true,
-        b"mp4v" => filmcraft_isobmff::esds_object_type(raw).is_some_and(|t| (0x60..=0x65).contains(&t) || t == 0x6A),
+        b"mp4v" => hopecut_pro_isobmff::esds_object_type(raw).is_some_and(|t| (0x60..=0x65).contains(&t) || t == 0x6A),
         _ => false,
     }
 }
@@ -1196,8 +1196,8 @@ mod disposable_tests {
 #[cfg(test)]
 mod hevc_convert_tests {
     use super::HevcDecoder;
-    use craft_video::hevc::decode::{ChromaFormat, ColorInfo, Picture, Plane};
-    use filmcraft_frame::{Chroma, PixelData};
+    use webyt_video::hevc::decode::{ChromaFormat, ColorInfo, Picture, Plane};
+    use hopecut_pro_frame::{Chroma, PixelData};
 
     /// A 4x2 picture whose chroma planes are 2 samples wide and `chroma_height` rows high.
     fn picture(chroma: ChromaFormat, chroma_height: u32, wide: bool) -> Picture {
@@ -1244,12 +1244,12 @@ mod hevc_convert_tests {
     }
 }
 
-use craft_video::raw_video::RawLayout;
+use webyt_video::raw_video::RawLayout;
 
 /// Uncompressed AVI and QuickTime pixel layouts from the shared video library.
-pub use craft_video::raw_video::RawFormat;
+pub use webyt_video::raw_video::RawFormat;
 
-/// Uncompressed frame decoder retaining FilmCraft timing and color presentation.
+/// Uncompressed frame decoder retaining HopeCUT Pro timing and color presentation.
 pub struct RawVideoDecoder {
     layout: RawLayout,
     width: u32,
@@ -1268,27 +1268,27 @@ impl RawVideoDecoder {
     }
     fn picture(&self, sample: &[u8]) -> Result<VideoFrame> {
         let pixels = self.layout.decode(self.width, self.height, self.bottom_up, sample).map_err(|e| match e {
-            craft_video::raw_video::Error::UnsupportedDimensions => CodecError::Unsupported(format!("{}x{} uncompressed video", self.width, self.height)),
-            craft_video::raw_video::Error::Truncated => {
+            webyt_video::raw_video::Error::UnsupportedDimensions => CodecError::Unsupported(format!("{}x{} uncompressed video", self.width, self.height)),
+            webyt_video::raw_video::Error::Truncated => {
                 CodecError::Decode(format!("{} frame of {} bytes is too short for {}x{}", self.layout.label(), sample.len(), self.width, self.height))
             }
         })?;
         match pixels {
-            craft_video::raw_video::RawPixels::Rgba(rgba) => Ok(VideoFrame::rgba8(self.width, self.height, rgba)),
-            craft_video::raw_video::RawPixels::Yuv420(planes) => Ok(self.yuv(planes, filmcraft_frame::Chroma::C420)),
-            craft_video::raw_video::RawPixels::Yuv422(planes) => Ok(self.yuv(planes, filmcraft_frame::Chroma::C422)),
+            webyt_video::raw_video::RawPixels::Rgba(rgba) => Ok(VideoFrame::rgba8(self.width, self.height, rgba)),
+            webyt_video::raw_video::RawPixels::Yuv420(planes) => Ok(self.yuv(planes, hopecut_pro_frame::Chroma::C420)),
+            webyt_video::raw_video::RawPixels::Yuv422(planes) => Ok(self.yuv(planes, hopecut_pro_frame::Chroma::C422)),
         }
     }
-    fn yuv(&self, planes: [Vec<u8>; 3], chroma: filmcraft_frame::Chroma) -> VideoFrame {
+    fn yuv(&self, planes: [Vec<u8>; 3], chroma: hopecut_pro_frame::Chroma) -> VideoFrame {
         use std::sync::Arc;
         let [y, u, v] = planes;
         VideoFrame {
             width: self.width,
             height: self.height,
-            data: filmcraft_frame::PixelData::Yuv8 { planes: [Arc::new(y), Arc::new(u), Arc::new(v)], chroma, alpha: None },
+            data: hopecut_pro_frame::PixelData::Yuv8 { planes: [Arc::new(y), Arc::new(u), Arc::new(v)], chroma, alpha: None },
             color: vui_color(self.width, self.height, 2, 2, 2, false),
             par: (1, 1),
-            pts: filmcraft_time::Tick::ZERO,
+            pts: hopecut_pro_time::Tick::ZERO,
         }
     }
 }
@@ -1312,7 +1312,7 @@ impl VideoDecoder for RawVideoDecoder {
 #[cfg(test)]
 mod raw_video_tests {
     use super::*;
-    use filmcraft_frame::{Chroma, PixelData};
+    use hopecut_pro_frame::{Chroma, PixelData};
 
     #[test]
     fn uncompressed_frames_keep_their_layout_and_timing() {
@@ -1341,16 +1341,16 @@ mod raw_video_tests {
     }
 }
 
-/// Decode with FilmCraft's historical 1 GiB ProRes output-plane ceiling.
-fn decode_prores_frame(sample: &[u8]) -> std::result::Result<craft_video::prores::Frame, craft_video::prores::Error> {
-    let limits = craft_video::prores::DecodeLimits { max_pixels: u64::MAX, max_frame_bytes: 1 << 30 };
-    craft_video::prores::decode_frame_with_limits(sample, &craft_video::prores::DecodeOptions::default(), &limits)
+/// Decode with HopeCUT Pro's historical 1 GiB ProRes output-plane ceiling.
+fn decode_prores_frame(sample: &[u8]) -> std::result::Result<webyt_video::prores::Frame, webyt_video::prores::Error> {
+    let limits = webyt_video::prores::DecodeLimits { max_pixels: u64::MAX, max_frame_bytes: 1 << 30 };
+    webyt_video::prores::decode_frame_with_limits(sample, &webyt_video::prores::DecodeOptions::default(), &limits)
 }
 
 #[cfg(test)]
 mod prores_resource_tests {
     use super::*;
-    use craft_video::prores::{AlphaType, ChromaFormat, ColorInfo, FrameHeader, Interlace};
+    use webyt_video::prores::{AlphaType, ChromaFormat, ColorInfo, FrameHeader, Interlace};
 
     fn header(width: u16, height: u16) -> Vec<u8> {
         let h = FrameHeader {
@@ -1382,34 +1382,34 @@ mod prores_resource_tests {
     #[test]
     fn prores_decoder_preserves_the_one_gibibyte_plane_limit() {
         // 4:4:4 + 16-bit alpha: four u16 planes. This is 960,000,000 output bytes,
-        // above craft-video's default 300 MiB but below FilmCraft's prior 1 GiB ceiling.
+        // above craft-video's default 300 MiB but below HopeCUT Pro's prior 1 GiB ceiling.
         let data = header(12_000, 10_000);
-        assert!(matches!(decode_prores_frame(&data), Err(craft_video::prores::Error::Truncated)));
+        assert!(matches!(decode_prores_frame(&data), Err(webyt_video::prores::Error::Truncated)));
         assert!(matches!(
-            craft_video::prores::decode_frame(&data),
-            Err(craft_video::prores::Error::Invalid("frame dimensions exceed the decoder memory limit"))
+            webyt_video::prores::decode_frame(&data),
+            Err(webyt_video::prores::Error::Invalid("frame dimensions exceed the decoder memory limit"))
         ));
 
         // 1,120,000,000 bytes is beyond the old ceiling and must fail before allocation.
         let too_large = header(14_000, 10_000);
-        assert!(matches!(decode_prores_frame(&too_large), Err(craft_video::prores::Error::Invalid("frame dimensions exceed the decoder memory limit"))));
+        assert!(matches!(decode_prores_frame(&too_large), Err(webyt_video::prores::Error::Invalid("frame dimensions exceed the decoder memory limit"))));
     }
 }
 
 #[cfg(test)]
 mod prores_color_tests {
     use super::*;
-    use filmcraft_color::Matrix;
+    use hopecut_pro_color::Matrix;
 
     /// One black ProRes 422 HQ frame of `w`×`h` whose header signals the matrix `matrix` (ITU-T
     /// H.273 code point; 2 is unspecified) and leaves primaries and transfer unspecified.
     fn frame(w: u32, h: u32, matrix: u8) -> Vec<u8> {
-        frame_with(w, h, craft_video::prores::ColorInfo { primaries: 2, transfer: 2, matrix })
+        frame_with(w, h, webyt_video::prores::ColorInfo { primaries: 2, transfer: 2, matrix })
     }
 
     /// One black ProRes 422 HQ frame of `w`×`h` whose header signals `color`.
-    fn frame_with(w: u32, h: u32, color: craft_video::prores::ColorInfo) -> Vec<u8> {
-        use craft_video::prores::{ChromaFormat, Encoder, EncoderConfig, Frame, Profile};
+    fn frame_with(w: u32, h: u32, color: webyt_video::prores::ColorInfo) -> Vec<u8> {
+        use webyt_video::prores::{ChromaFormat, Encoder, EncoderConfig, Frame, Profile};
         let picture = Frame::new(w, h, ChromaFormat::Yuv422, 10, false).expect("valid ProRes test frame");
         let mut cfg = EncoderConfig::new(Profile::Hq, w, h);
         cfg.color = color;
@@ -1420,8 +1420,8 @@ mod prores_color_tests {
     /// tag they are all the renderer has to tell BT.2020 or P3 D65 SDR from Rec. 709.
     #[test]
     fn stated_primaries_are_kept() {
-        use craft_video::prores::ColorInfo;
-        use filmcraft_color::Primaries;
+        use webyt_video::prores::ColorInfo;
+        use hopecut_pro_color::Primaries;
         for (primaries, want) in [(9, Primaries::Bt2020), (12, Primaries::P3D65), (1, Primaries::Bt709), (2, Primaries::Bt709)] {
             let decoded = ProResDecoder.decode(&frame_with(1280, 720, ColorInfo { primaries, transfer: 1, matrix: 1 }), 0).expect("decode");
             let color = decoded.first().map(|d| d.frame.color).expect("one frame");
@@ -1451,29 +1451,29 @@ mod prores_color_tests {
     }
 }
 
-/// FilmCraft's historical DNx ceiling: the decoded storage of a whole frame (the coded planes of
+/// HopeCUT Pro's historical DNx ceiling: the decoded storage of a whole frame (the coded planes of
 /// every coding unit plus the output picture) stays within 1 GiB. That covers 8K DNxHR 444 with
 /// alpha (about 570 MB of 16-bit samples), which craft-video's default 256 MiB per-unit plane
 /// budget would refuse.
 const DNX_MAX_FRAME_BYTES: usize = 1 << 30;
 
-/// Decode one DNx frame with craft-video, keeping FilmCraft's 1 GiB whole-frame limit.
-fn decode_dnx_frame(sample: &[u8]) -> craft_video::dnx::Result<craft_video::dnx::Frame> {
-    let h = craft_video::dnx::probe(sample)?;
+/// Decode one DNx frame with craft-video, keeping HopeCUT Pro's 1 GiB whole-frame limit.
+fn decode_dnx_frame(sample: &[u8]) -> webyt_video::dnx::Result<webyt_video::dnx::Frame> {
+    let h = webyt_video::dnx::probe(sample)?;
     check_dnx_frame_budget(&h)?;
-    craft_video::dnx::decode_frame_with(sample, &dnx_decode_options())
+    webyt_video::dnx::decode_frame_with(sample, &dnx_decode_options())
 }
 
-/// craft-video decode options with the per-unit plane budget raised to FilmCraft's frame ceiling
+/// craft-video decode options with the per-unit plane budget raised to HopeCUT Pro's frame ceiling
 /// (the whole-frame check above is the binding limit).
-fn dnx_decode_options() -> craft_video::dnx::DecodeOptions {
-    craft_video::dnx::DecodeOptions { max_decoded_plane_bytes: DNX_MAX_FRAME_BYTES, ..Default::default() }
+fn dnx_decode_options() -> webyt_video::dnx::DecodeOptions {
+    webyt_video::dnx::DecodeOptions { max_decoded_plane_bytes: DNX_MAX_FRAME_BYTES, ..Default::default() }
 }
 
 /// Reject a frame whose decoded storage would exceed [`DNX_MAX_FRAME_BYTES`] before anything is
-/// allocated (the check the FilmCraft-local decoder ran on the first coding-unit header).
-fn check_dnx_frame_budget(h: &craft_video::dnx::FrameHeader) -> craft_video::dnx::Result<()> {
-    use craft_video::dnx::{ChromaFormat, Error};
+/// allocated (the check the HopeCUT Pro-local decoder ran on the first coding-unit header).
+fn check_dnx_frame_budget(h: &webyt_video::dnx::FrameHeader) -> webyt_video::dnx::Result<()> {
+    use webyt_video::dnx::{ChromaFormat, Error};
     const TOO_BIG: Error = Error::Invalid("frame dimensions exceed the decoder memory limit");
     let field_coded = h.interlaced && !h.frame_encoding;
     let nw = h.mb_width() as usize;
@@ -1506,13 +1506,13 @@ fn check_dnx_frame_budget(h: &craft_video::dnx::FrameHeader) -> craft_video::dnx
 #[cfg(test)]
 mod dnx_resource_tests {
     use super::*;
-    use craft_video::dnx::{ChromaFormat, Encoder, Frame, FrameHeader, Profile, header};
+    use webyt_video::dnx::{ChromaFormat, Encoder, Frame, FrameHeader, Profile, header};
 
     /// A header-only frame (scan-line offsets increasing, no payload) claiming the given raster.
     fn header_only(width: u32, lines: u32, alpha: bool) -> (FrameHeader, Vec<u8>) {
         let mut enc = Encoder::new(Profile::R444, 64, 64).unwrap();
         let d = enc.encode(&Frame::new(64, 64, ChromaFormat::Yuv444, 10, false)).unwrap();
-        let mut h = craft_video::dnx::probe(&d).unwrap();
+        let mut h = webyt_video::dnx::probe(&d).unwrap();
         h.width = width;
         h.lines = lines;
         h.mb_rows = lines.div_ceil(16);
@@ -1530,10 +1530,10 @@ mod dnx_resource_tests {
 
     #[test]
     fn dnx_decoder_keeps_the_one_gibibyte_frame_limit() {
-        // Port of the FilmCraft-local `rejects_frames_over_the_memory_limit`: a 16384x16384 4:4:4
+        // Port of the HopeCUT Pro-local `rejects_frames_over_the_memory_limit`: a 16384x16384 4:4:4
         // header with alpha is refused before any plane is allocated.
         let (_, big) = header_only(16384, 16384, true);
-        assert!(craft_video::dnx::probe(&big).is_ok());
+        assert!(webyt_video::dnx::probe(&big).is_ok());
         let err = decode_dnx_frame(&big).unwrap_err().to_string();
         assert!(err.contains("memory limit"), "{err}");
     }
@@ -1541,12 +1541,12 @@ mod dnx_resource_tests {
     #[test]
     fn dnx_budget_admits_8k_444_with_alpha() {
         // 8K DNxHR 444 with alpha is about 566 MB of decoded storage (one coding unit of four
-        // 16-bit planes is about 283 MB): inside FilmCraft's 1 GiB ceiling, but above
+        // 16-bit planes is about 283 MB): inside HopeCUT Pro's 1 GiB ceiling, but above
         // craft-video's default per-unit budget, so the app must keep raising the shared limit.
         let (h, _) = header_only(8192, 4320, true);
         assert!(check_dnx_frame_budget(&h).is_ok());
         let unit_bytes = 8192 * 4320 * 4 * std::mem::size_of::<u16>();
-        assert!(craft_video::dnx::DecodeOptions::default().max_decoded_plane_bytes < unit_bytes);
+        assert!(webyt_video::dnx::DecodeOptions::default().max_decoded_plane_bytes < unit_bytes);
         assert!(dnx_decode_options().max_decoded_plane_bytes >= unit_bytes);
     }
 }

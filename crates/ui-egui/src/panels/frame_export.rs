@@ -1,13 +1,13 @@
 //! Export a captured monitor frame.
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::command_forms::{self, Accepted, FormOwner};
-use craft::timeline::{TimeFormat, format_time};
-use craft::ui::contract::Bind;
-use craft::ui::dialog::{PromptChoice, StandardPrompt};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::memory::{Lifetime, SaveKey};
-use craft::ui::runtime::requests::PathKind;
-use filmcraft_engine::keyboard::{FrameExportTarget, StillFormat, frame_export_target};
+use webyt::timeline::{TimeFormat, format_time};
+use webyt::ui::contract::Bind;
+use webyt::ui::dialog::{PromptChoice, StandardPrompt};
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::memory::{Lifetime, SaveKey};
+use webyt::ui::runtime::requests::PathKind;
+use hopecut_pro_engine::keyboard::{FrameExportTarget, StillFormat, frame_export_target};
 use serde_json::{Value, json};
 
 fn chosen_folder_id() -> egui::Id {
@@ -16,10 +16,10 @@ fn chosen_folder_id() -> egui::Id {
 
 /// Where Export Frame saves when no folder was chosen: the Default Output Folder preference, else beside the
 /// project, or in the home folder for a project that has never been saved (#2211).
-fn default_folder(app: &FilmcraftApp) -> String {
+fn default_folder(app: &HopeCutApp) -> String {
     if cfg!(target_arch = "wasm32") {
         "/exports".into()
-    } else if let Some(dir) = filmcraft_engine::export_tools::configured_export_dir(&app.session) {
+    } else if let Some(dir) = hopecut_pro_engine::export_tools::configured_export_dir(&app.session) {
         dir.to_string_lossy().into_owned()
     } else {
         app.session
@@ -37,10 +37,10 @@ fn clean(name: &str) -> String {
 }
 
 /// Opens the frame export settings for the captured monitor frame.
-pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context, params: &Value) -> Result<Value, String> {
+pub fn open(app: &mut HopeCutApp, ctx: &egui::Context, params: &Value) -> Result<Value, String> {
     let target = frame_export_target(&app.session, params).map_err(|e| e.to_string())?;
     let (rate, drop_frame) = if target.source {
-        let view = filmcraft_engine::clip_ops::source_view(&app.session, target.item).ok_or("Source clip is unavailable")?;
+        let view = hopecut_pro_engine::clip_ops::source_view(&app.session, target.item).ok_or("Source clip is unavailable")?;
         (view.rate, false)
     } else {
         let sequence = app.session.project.sequence(target.item).ok_or("Program sequence is unavailable")?;
@@ -60,7 +60,7 @@ pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context, params: &Value) -> Resu
     let folder = ctx.data(|m| m.get_temp::<String>(chosen_folder_id())).unwrap_or_else(|| default_folder.clone());
     let name = if target.source { std::path::Path::new(&target.name).file_stem().and_then(|s| s.to_str()).unwrap_or(&target.name) } else { &target.name };
     let name = clean(name);
-    let can_browse = craft::host::Host::try_of_ctx(ctx).is_some_and(|host| {
+    let can_browse = webyt::host::Host::try_of_ctx(ctx).is_some_and(|host| {
         let files = host.files();
         files.can_pick() || files.browser_saves()
     });
@@ -88,8 +88,8 @@ pub fn open(app: &mut FilmcraftApp, ctx: &egui::Context, params: &Value) -> Resu
         let ready = !fields.text("name").unwrap_or(&name).trim().is_empty() && !fields.text("path").unwrap_or(&folder).trim().is_empty();
         // Production's rows stood about 34 px apart.
         ParamDialog::new("exportFrame", tl!("Export Frame"), rows)
-            .row_gap(craft::ui::contract::Gap::Item)
-            .remember(SaveKey::named("filmcraft.exportFrame"))
+            .row_gap(webyt::ui::contract::Gap::Item)
+            .remember(SaveKey::named("hopecut-pro.exportFrame"))
             .remember_for(Lifetime::Run)
             .ok_enabled(ready)
             .ok_key("export")
@@ -126,11 +126,11 @@ impl Owner {
                 break;
             }
         }
-        let folder = filmcraft_engine::export_tools::expand_home(fields.text("path").unwrap_or_default().trim());
+        let folder = hopecut_pro_engine::export_tools::expand_home(fields.text("path").unwrap_or_default().trim());
         (std::path::Path::new(&folder).join(format!("{stem}.{ext}")).to_string_lossy().into_owned(), ext)
     }
 
-    fn export(&self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn export(&self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let (path, ext) = Self::path(fields);
         let depth = fields.text("depth").and_then(|s| s.parse::<u8>().ok()).unwrap_or(8);
@@ -160,7 +160,7 @@ impl Owner {
 }
 
 impl FormOwner for Owner {
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         let (path, _) = Self::path(&result.fields);
         match app.session.services.file_size(&path) {
             Ok(_) => {
@@ -171,7 +171,7 @@ impl FormOwner for Owner {
             Err(e) => Accepted::Refused(format!("Cannot check export destination: {e}")),
         }
     }
-    fn confirmed(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult, choice: PromptChoice) -> Accepted {
+    fn confirmed(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult, choice: PromptChoice) -> Accepted {
         if choice == PromptChoice::Proceed {
             self.export(app, ctx, result)
         } else {

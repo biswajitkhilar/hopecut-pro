@@ -1,13 +1,13 @@
 //! Monitor transport controls and their saved button identities.
 
-use craft::behavior::IconId;
-use craft::timeline::ui::{TransportBar, TransportBarSettings, TransportButton as B};
-use craft::ui::contract::{Bind, MemoProps, MemoView, Outbox};
-use filmcraft_time::Tick;
+use webyt::behavior::IconId;
+use webyt::timeline::ui::{TransportBar, TransportBarSettings, TransportButton as B};
+use webyt::ui::contract::{Bind, MemoProps, MemoView, Outbox};
+use hopecut_pro_time::Tick;
 use serde_json::json;
 
 use crate::{
-    FilmcraftApp,
+    HopeCutApp,
     panels::{monitor::Which, monitor_view},
 };
 
@@ -66,12 +66,12 @@ pub(crate) fn hidden_ids(saved: &[String], edited: &TransportBarSettings, which:
 }
 
 /// Whether looping is on for `which`.
-pub(crate) fn loop_on(app: &FilmcraftApp, which: Which) -> bool {
+pub(crate) fn loop_on(app: &HopeCutApp, which: Which) -> bool {
     if which == Which::Source { app.source_playback.clock.looping } else { app.playback.looping }
 }
 
 /// The transport row of `which`.
-pub(crate) fn row(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which) {
+pub(crate) fn row(app: &mut HopeCutApp, ui: &mut egui::Ui, which: Which) {
     let source = which == Which::Source;
     let playing = if source { app.source_playback.clock.playing } else { app.program_playing() };
     let saved = monitor_view::view(app, which).transport_hidden.as_slice();
@@ -144,7 +144,7 @@ fn transport(props: &mut TransportProps<'_>, ui: &mut egui::Ui) {
     }
 }
 
-fn invoke(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which, command: &str) {
+fn invoke(app: &mut HopeCutApp, ctx: &egui::Context, which: Which, command: &str) {
     let monitor = if which == Which::Source { "source" } else { "program" };
     let result = match command {
         "src.markIn" => app.session.execute("markers.markIn", json!({"target":"source"})).map_err(|e| e.to_string()),
@@ -158,9 +158,9 @@ fn invoke(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which, command: &s
     }
 }
 
-fn source_nav(app: &mut FilmcraftApp, command: &str) -> Result<serde_json::Value, impl std::fmt::Display> {
+fn source_nav(app: &mut HopeCutApp, command: &str) -> Result<serde_json::Value, impl std::fmt::Display> {
     let Some(item) = app.session.state.source_item else { return Ok(serde_json::Value::Null) };
-    let Some(view) = filmcraft_engine::clip_ops::source_view(&app.session, item) else { return Ok(serde_json::Value::Null) };
+    let Some(view) = hopecut_pro_engine::clip_ops::source_view(&app.session, item) else { return Ok(serde_json::Value::Null) };
     let rate = view.rate;
     let current = app.session.state.source_playhead;
     let time = match command {
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn loop_command_turns_the_monitor_loop_state_on_and_off() {
         let ctx = egui::Context::default();
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         for (which, other, name) in [(Which::Program, Which::Source, "program"), (Which::Source, Which::Program, "source")] {
             assert!(!loop_on(&app, which));
             crate::menus::invoke(&mut app, &ctx, "playback.loop", json!({"monitor":name})).unwrap();

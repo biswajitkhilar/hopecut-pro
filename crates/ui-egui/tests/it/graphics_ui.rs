@@ -2,7 +2,7 @@
 //! creates a text layer on the Program monitor, typing and keys edit it, the Properties panel's
 //! controls style it, the Selection tool moves it.
 //!
-//! With `FILMCRAFT_UI_SHOTS=<dir>` the test also renders the UI with wgpu (works without a
+//! With `HOPECUT_PRO_UI_SHOTS=<dir>` the test also renders the UI with wgpu (works without a
 //! window or an unlocked screen) and writes PNGs there for review.
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, reveal_in_panel, save_shot, shots_dir, with_shots};
@@ -130,11 +130,11 @@ fn type_tool_edit_style_and_move() {
 }
 
 /// The value of `param` on the text layer of graphic clip `clip`, at its first frame.
-fn text_param(d: &mut Driver, clip: u64, param: &str) -> Option<filmcraft_project::ParamValue> {
+fn text_param(d: &mut Driver, clip: u64, param: &str) -> Option<hopecut_pro_project::ParamValue> {
     let s = &d.harness.state().session;
-    let (_, it) = s.active_sequence()?.find_item(filmcraft_project::ClipId(clip))?;
+    let (_, it) = s.active_sequence()?.find_item(hopecut_pro_project::ClipId(clip))?;
     let e = it.effects.iter().find(|e| e.effect == "graphic_text")?;
-    Some(e.param(param)?.value_at(filmcraft_time::Tick::ZERO))
+    Some(e.param(param)?.value_at(hopecut_pro_time::Tick::ZERO))
 }
 
 #[test]
@@ -503,10 +503,10 @@ fn the_text_panels_graphics_tab_lists_and_edits_graphic_text() {
     // The Feet + Frames label goes to the same clip and selects its layer.
     d.ok("ui.click", json!({"id": &goto}));
     d.frames(3);
-    let start = d.harness.state().session.active_sequence().unwrap().find_item(filmcraft_project::ClipId(credits)).unwrap().1.start;
+    let start = d.harness.state().session.active_sequence().unwrap().find_item(hopecut_pro_project::ClipId(credits)).unwrap().1.start;
     assert_eq!(start, credits_start);
     assert_eq!(d.harness.state().session.playhead(), credits_start);
-    assert_eq!(d.harness.state().session.state.selection, vec![filmcraft_project::ClipId(credits)]);
+    assert_eq!(d.harness.state().session.state.selection, vec![hopecut_pro_project::ClipId(credits)]);
     assert_eq!(d.harness.state().session.state.graphic_layers, vec![0]);
     // edit the title's text in place
     let undo0 = d.exec("history.list", json!({}))["undo"].as_array().unwrap().len();
@@ -516,7 +516,7 @@ fn the_text_panels_graphics_tab_lists_and_edits_graphic_text() {
     d.ok("ui.click", json!({"id": "text.graphics.search"}));
     d.frames(3);
     let text = text_param(&mut d, title, "text");
-    assert_eq!(text, Some(filmcraft_project::ParamValue::Text("Night Drive".into())));
+    assert_eq!(text, Some(hopecut_pro_project::ParamValue::Text("Night Drive".into())));
     assert_eq!(d.exec("history.list", json!({}))["undo"].as_array().unwrap().len(), undo0 + 1, "one undo step");
     assert_eq!(rows(&mut d), ["Night Drive", "Closing credits"]);
     d.shot("text-panel-graphics");
@@ -547,9 +547,9 @@ fn graphics_list_reveals_timeline_selection_once_without_moving_focus() {
 
     let (label, track) = {
         let q = d.app().session.active_sequence().unwrap();
-        let (track, clip) = q.find_item(filmcraft_project::ClipId(last)).unwrap();
+        let (track, clip) = q.find_item(hopecut_pro_project::ClipId(last)).unwrap();
         let index = q.video_tracks.iter().position(|t| t.id == track).unwrap() + 1;
-        let timecode = filmcraft_time::format_time(clip.start, q.settings.frame_rate, q.settings.drop_frame, filmcraft_time::TimeDisplay::Timecode, 48_000);
+        let timecode = hopecut_pro_time::format_time(clip.start, q.settings.frame_rate, q.settings.drop_frame, hopecut_pro_time::TimeDisplay::Timecode, 48_000);
         (timecode, index)
     };
     let announcement = format!("Selected graphic on V{track} at {label}");
@@ -594,9 +594,9 @@ fn row_selected(d: &mut Driver, clip: u64, layer: impl std::fmt::Display) -> Opt
 /// The announcement the Graphics list makes when it follows `clip`.
 fn follow_announcement(d: &mut Driver, clip: u64) -> String {
     let q = d.app().session.active_sequence().unwrap();
-    let (track, item) = q.find_item(filmcraft_project::ClipId(clip)).unwrap();
+    let (track, item) = q.find_item(hopecut_pro_project::ClipId(clip)).unwrap();
     let index = q.video_tracks.iter().position(|t| t.id == track).unwrap() + 1;
-    let timecode = filmcraft_time::format_time(item.start, q.settings.frame_rate, q.settings.drop_frame, filmcraft_time::TimeDisplay::Timecode, 48_000);
+    let timecode = hopecut_pro_time::format_time(item.start, q.settings.frame_rate, q.settings.drop_frame, hopecut_pro_time::TimeDisplay::Timecode, 48_000);
     format!("Selected graphic on V{index} at {timecode}")
 }
 
@@ -671,7 +671,7 @@ fn graphics_list_does_not_follow_a_row_chosen_by_editing_it() {
     let center = |d: &mut Driver| row_center(d, &edited_row);
     d.ok("ui.click", json!({"id": format!("text.graphics.{edited}.0.text")}));
     d.frames(5);
-    assert_eq!(d.app().session.state.selection, vec![filmcraft_project::ClipId(edited)], "focusing the text selects its clip");
+    assert_eq!(d.app().session.state.selection, vec![hopecut_pro_project::ClipId(edited)], "focusing the text selects its clip");
     d.ok("ui.scroll", json!({"x": search[0] + 30.0, "y": (top + bottom) / 2.0, "dy": -2000.0}));
     d.frames(10);
     assert!(center(&mut d).is_none_or(|c| c < top), "the edited row scrolled out above the list");
@@ -689,7 +689,7 @@ fn graphics_list_does_not_announce_a_row_chosen_with_its_timecode() {
     let chosen = clips[3];
     let text = follow_announcement(&mut d, chosen);
     d.ok("ui.click", json!({"id": format!("text.graphics.{chosen}.0.goto")}));
-    assert_eq!(d.app().session.state.selection, vec![filmcraft_project::ClipId(chosen)], "the timecode selects its clip");
+    assert_eq!(d.app().session.state.selection, vec![hopecut_pro_project::ClipId(chosen)], "the timecode selects its clip");
     assert_eq!(announced_within(&mut d, &[&text], 5), [false], "the list does not announce the user's own click");
 }
 
@@ -851,7 +851,7 @@ fn a_graphics_tab_edit_writes_keyframed_text_where_it_is_shown() {
     d.ok("ui.set", json!({"workspace": "Captions and Graphics"}));
     d.exec("playhead.set", json!({"seconds": 1.0}));
     let clip = d.exec("graphics.newText", json!({"text": "Start", "seconds": 2}))["clip"].as_u64().unwrap();
-    let it = d.harness.state().session.active_sequence().unwrap().find_item(filmcraft_project::ClipId(clip)).unwrap().1.clone();
+    let it = d.harness.state().session.active_sequence().unwrap().find_item(hopecut_pro_project::ClipId(clip)).unwrap().1.clone();
     // animate the text: "Start" at the clip's start, "End" near its end
     d.exec("effects.toggleAnimation", json!({"clip": clip, "effect": "graphic_text", "param": "text"}));
     let late = it.start.0 + (it.duration.0 * 9) / 10;
@@ -866,12 +866,12 @@ fn a_graphics_tab_edit_writes_keyframed_text_where_it_is_shown() {
     d.ok("ui.click", json!({"id": "text.graphics.search"}));
     d.frames(3);
     let at = |d: &mut Driver, t: i64| {
-        let it = d.harness.state().session.active_sequence().unwrap().find_item(filmcraft_project::ClipId(clip)).unwrap().1.clone();
-        let mt = it.effect_time_at(filmcraft_time::Tick(t));
+        let it = d.harness.state().session.active_sequence().unwrap().find_item(hopecut_pro_project::ClipId(clip)).unwrap().1.clone();
+        let mt = it.effect_time_at(hopecut_pro_time::Tick(t));
         it.effects.iter().find(|e| e.effect == "graphic_text").unwrap().param("text").unwrap().value_at(mt)
     };
-    assert_eq!(at(&mut d, it.start.0), filmcraft_project::ParamValue::Text("Edited".into()), "the shown (start) value changed");
-    assert_eq!(at(&mut d, late), filmcraft_project::ParamValue::Text("End".into()), "the end keeps its own");
+    assert_eq!(at(&mut d, it.start.0), hopecut_pro_project::ParamValue::Text("Edited".into()), "the shown (start) value changed");
+    assert_eq!(at(&mut d, late), hopecut_pro_project::ParamValue::Text("End".into()), "the end keeps its own");
 }
 
 /// #3539: Effect Controls' Text rows for Font and Font Style are drop-downs of the installed
@@ -884,9 +884,9 @@ fn effect_controls_font_and_style_are_drop_downs_that_apply() {
     d.exec("timeline.select", json!({"clips": [clip]}));
     d.ok("ui.panel.show", json!({"panel": "Effect Controls"}));
     d.frames(4);
-    let catalog = craft::font_catalog::Catalog::global();
+    let catalog = webyt::font_catalog::Catalog::global();
     let current = text_param(&mut d, clip, "font");
-    let fam = catalog.families().iter().find(|family| current != Some(filmcraft_project::ParamValue::Text((*family).clone()))).expect("another family").clone();
+    let fam = catalog.families().iter().find(|family| current != Some(hopecut_pro_project::ParamValue::Text((*family).clone()))).expect("another family").clone();
     // the Text rows sit below the fold of the short panel, and a row out of view is not on the
     // screen: scroll until the Font row is there and in view
     let font_row = |d: &mut Driver| -> Option<String> {
@@ -909,14 +909,14 @@ fn effect_controls_font_and_style_are_drop_downs_that_apply() {
     d.ok("ui.type", json!({"text": fam}));
     d.ok("ui.key", json!({"key": "Enter"}));
     d.frames(3);
-    assert_eq!(text_param(&mut d, clip, "font"), Some(filmcraft_project::ParamValue::Text(fam.clone())), "picking a family applies it");
+    assert_eq!(text_param(&mut d, clip, "font"), Some(hopecut_pro_project::ParamValue::Text(fam.clone())), "picking a family applies it");
     // the style list follows the family
     let style_id = font.replace(".font", ".font_style");
     d.ok("ui.click", json!({"id": style_id}));
     d.frames(3);
     d.ok("ui.click", json!({"id": format!("{style_id}.option.Bold Italic")}));
     d.frames(3);
-    assert_eq!(text_param(&mut d, clip, "font_style"), Some(filmcraft_project::ParamValue::Text("Bold Italic".into())), "picking a style applies it");
+    assert_eq!(text_param(&mut d, clip, "font_style"), Some(hopecut_pro_project::ParamValue::Text("Bold Italic".into())), "picking a style applies it");
 }
 
 /// #4625: with several text clips selected, a text property changed in the Properties panel
@@ -955,16 +955,16 @@ fn a_text_property_change_applies_to_every_selected_text_clip() {
     assert_eq!(*d.harness.state().session.project, *before, "one undo restores every clip's own size");
     // Font: picking a family in the drop-down sets it on every selected text clip. The drop-down
     // lists the framework's font catalog once its scan is done; the family is one it lists that
-    // titles can draw as well (`filmcraft_text`), so it holds on any machine's fonts and with or
+    // titles can draw as well (`hopecut_pro_text`), so it holds on any machine's fonts and with or
     // without the craft-fonts build input.
-    let catalog = craft::font_catalog::Catalog::global();
+    let catalog = webyt::font_catalog::Catalog::global();
     d.wait_until("the font catalog's scan", |_| catalog.is_ready());
-    let drawn: Vec<String> = filmcraft_text::picker_families().into_iter().map(|(f, _)| f).collect();
+    let drawn: Vec<String> = hopecut_pro_text::picker_families().into_iter().map(|(f, _)| f).collect();
     let current = text_param(&mut d, clips[0], "font");
     let fam = catalog
         .families()
         .iter()
-        .find(|f| drawn.contains(f) && Some(filmcraft_project::ParamValue::Text((*f).clone())) != current)
+        .find(|f| drawn.contains(f) && Some(hopecut_pro_project::ParamValue::Text((*f).clone())) != current)
         .cloned()
         .expect("another family the drop-down lists");
     d.ok("ui.click", json!({"id": "graphics.prop.font"}));
@@ -974,9 +974,9 @@ fn a_text_property_change_applies_to_every_selected_text_clip() {
     d.ok("ui.key", json!({"key": "Enter"}));
     d.frames(3);
     for clip in &clips[..2] {
-        assert_eq!(text_param(&mut d, *clip, "font"), Some(filmcraft_project::ParamValue::Text(fam.clone())), "clip {clip} has the picked family");
+        assert_eq!(text_param(&mut d, *clip, "font"), Some(hopecut_pro_project::ParamValue::Text(fam.clone())), "clip {clip} has the picked family");
     }
-    assert_ne!(text_param(&mut d, clips[2], "font"), Some(filmcraft_project::ParamValue::Text(fam.clone())), "the locked clip keeps its family");
+    assert_ne!(text_param(&mut d, clips[2], "font"), Some(hopecut_pro_project::ParamValue::Text(fam.clone())), "the locked clip keeps its family");
 }
 
 /// Switching tools ends the Pen's draft as the Pen documents: a draft of three points becomes a closed path layer

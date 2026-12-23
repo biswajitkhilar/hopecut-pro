@@ -3,8 +3,8 @@
 //! shows the finished picture whatever the monitor's display settings are.
 
 use crate::support::{Drive, Launch, driver};
-use filmcraft_ui_egui::dock::PanelKind;
-use filmcraft_ui_egui::state::DisplayMode;
+use hopecut_pro_ui_egui::dock::PanelKind;
+use hopecut_pro_ui_egui::state::DisplayMode;
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -66,11 +66,11 @@ fn cinema_mode_shows_the_composite_and_keeps_the_saved_display() {
     assert!(!d.ids("program.compare").is_empty(), "and comes back");
 }
 
-/// Ctrl+` enters and leaves, in FilmCraft Default and in the Premiere preset.
+/// Ctrl+` enters and leaves, in HopeCUT Pro Default and in the Premiere preset.
 #[test]
 fn the_key_enters_and_leaves() {
     let mut d = Driver::demo();
-    for preset in ["FilmCraft Default", "Premiere Pro Compatible"] {
+    for preset in ["HopeCUT Pro Default", "Premiere Pro Compatible"] {
         d.exec("shortcuts.loadPreset", json!({"name": preset}));
         for entered in [true, false] {
             d.ok("ui.key", json!({"key": "Ctrl+`"}));

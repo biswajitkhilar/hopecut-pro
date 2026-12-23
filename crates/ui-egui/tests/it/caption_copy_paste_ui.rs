@@ -1,5 +1,5 @@
 //! Cmd+C / Cmd+V with a caption selected in the Timeline pastes a copy at the playhead, as with
-//! clips. The real `FilmcraftApp` under `egui_kittest` with the demo project.
+//! clips. The real `HopeCutApp` under `egui_kittest` with the demo project.
 
 use super::caption_option_drag_ui::Driver;
 use crate::support::{Drive, Launch};

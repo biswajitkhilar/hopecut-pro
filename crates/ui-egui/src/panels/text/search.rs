@@ -10,20 +10,20 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak, mpsc};
 
-use craft::behavior::{SelectionChange, keyed};
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::contract::{Bind, CollectionEvent, LeadSource, Pad, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Stack;
-use craft::ui::list::{LeadColumn, List, ListRow};
-use craft::ui::style::SurfaceKind;
-use craft::ui::text::TextField;
-use filmcraft_engine::transcript_search::{self, QueryError, Report};
-use filmcraft_project::{ItemId, Project};
-use filmcraft_time::{FrameRate, TimeDisplay, format_time};
+use webyt::behavior::{SelectionChange, keyed};
+use webyt::ui::bars::{Bar, BarKind};
+use webyt::ui::contract::{Bind, CollectionEvent, LeadSource, Pad, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use webyt::ui::display::Text;
+use webyt::ui::layout_components::Stack;
+use webyt::ui::list::{LeadColumn, List, ListRow};
+use webyt::ui::style::SurfaceKind;
+use webyt::ui::text::TextField;
+use hopecut_pro_engine::transcript_search::{self, QueryError, Report};
+use hopecut_pro_project::{ItemId, Project};
+use hopecut_pro_time::{FrameRate, TimeDisplay, format_time};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 
 /// Why a search gave no report. Text is translated when shown: the worker thread has no
@@ -176,11 +176,11 @@ impl Search {
 
 /// The frame rate of each result's source, read once per answer rather than for every row in every
 /// frame.
-fn rates_for(session: &filmcraft_engine::Session, answer: &Answer) -> HashMap<ItemId, FrameRate> {
+fn rates_for(session: &hopecut_pro_engine::Session, answer: &Answer) -> HashMap<ItemId, FrameRate> {
     let mut rates = HashMap::new();
     if let Ok(report) = answer {
         for hit in &report.matches {
-            rates.entry(hit.item).or_insert_with(|| filmcraft_engine::clip_ops::source_view(session, hit.item).map(|v| v.rate).unwrap_or_default());
+            rates.entry(hit.item).or_insert_with(|| hopecut_pro_engine::clip_ops::source_view(session, hit.item).map(|v| v.rate).unwrap_or_default());
         }
     }
     rates
@@ -225,7 +225,7 @@ fn status(answer: Option<&Answer>, busy: bool) -> Vec<String> {
     }
 }
 
-pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) {
+pub(super) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: egui::Rect) {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("text-search"));
     clamp_query(&mut app.ui.project_transcript_query);
     let mut open: Option<Value> = None;
@@ -311,7 +311,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filmcraft_engine::Session;
+    use hopecut_pro_engine::Session;
 
     /// A search on the UI thread in steps, as the web build runs it: it finishes in frames, with no
     /// thread to wait for. The worker thread is driven by the UI tests (`media_search_ui`).
@@ -343,7 +343,7 @@ mod tests {
         finish(&mut cache, &s.project, "hello");
         let answer = cache.answer.clone().unwrap();
         assert_eq!(answer.as_ref().as_ref().unwrap().matches.len(), 1);
-        s.set_playhead(filmcraft_time::Tick(123));
+        s.set_playhead(hopecut_pro_time::Tick(123));
         assert!(!cache.update(&s.project, "hello"));
         assert!(Arc::ptr_eq(&answer, cache.answer.as_ref().unwrap()));
         s.execute("transcript.delete", json!({"items":[item.0]})).unwrap();

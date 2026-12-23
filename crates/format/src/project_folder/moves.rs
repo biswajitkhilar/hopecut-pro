@@ -7,7 +7,7 @@
 //!
 //! Saving the source bin's removal first keeps a [`MoveBackup`] of the cut that left it.
 use super::invalid;
-use filmcraft_project::{ItemId, Project};
+use hopecut_pro_project::{ItemId, Project};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};

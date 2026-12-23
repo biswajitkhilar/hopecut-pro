@@ -2,17 +2,17 @@
 
 use std::borrow::Cow;
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection};
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Entry, Props as _, SelectMode, ShowCollection as _};
-use craft::ui::list::{HueTarget, List, ListRow, RowInk};
-use craft::ui::menu::Menu;
-use craft::ui::primitives::IconSpec;
-use craft::ui::style::{DataColor, TypeRole};
+use webyt::behavior::{DisplayOrder, IconId, ItemSource, Selection};
+use webyt::ui::contract::{ActivateOn, Bind, CollectionEvent, Entry, Props as _, SelectMode, ShowCollection as _};
+use webyt::ui::list::{HueTarget, List, ListRow, RowInk};
+use webyt::ui::menu::Menu;
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::style::{DataColor, TypeRole};
 use egui::Ui;
 use serde_json::json;
 
 use super::{exec, listing, refresh};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 struct Row {
     name: String,
@@ -52,7 +52,7 @@ impl DisplayOrder<usize> for Rows {
 }
 impl ItemSource<usize> for Rows {}
 
-fn add_folder(app: &FilmcraftApp, ctx: &egui::Context, rows: &mut Vec<Row>, mut row: Row) {
+fn add_folder(app: &HopeCutApp, ctx: &egui::Context, rows: &mut Vec<Row>, mut row: Row) {
     let Some(path) = row.path.clone() else { return };
     row.open = row.expandable && app.ui.media_browser.expanded.contains(&path);
     row.key = if row.depth == 0 { format!("mediaBrowser.tree.{}.{}", row.section, row.name) } else { format!("mediaBrowser.tree.dir.{path}") };
@@ -79,7 +79,7 @@ fn add_folder(app: &FilmcraftApp, ctx: &egui::Context, rows: &mut Vec<Row>, mut 
     }
 }
 
-pub(super) fn show(app: &mut FilmcraftApp, ui: &mut Ui, current_dir: &str) {
+pub(super) fn show(app: &mut HopeCutApp, ui: &mut Ui, current_dir: &str) {
     let ctx = ui.ctx().clone();
     let roots = app.session.execute("mediaBrowser.roots", json!({})).unwrap_or_default();
     let sections = [
@@ -198,7 +198,7 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut Ui, current_dir: &str) {
     }
 }
 
-fn set_open(app: &mut FilmcraftApp, path: &str, open: bool) {
+fn set_open(app: &mut HopeCutApp, path: &str, open: bool) {
     let expanded = &mut app.ui.media_browser.expanded;
     expanded.retain(|held| held != path);
     if open {

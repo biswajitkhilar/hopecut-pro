@@ -1,24 +1,24 @@
 //! The selected clip's compact Properties inspector.
 
-use craft::behavior::{EditEvent, IconId};
-use craft::timeline::ui::KeyframeNavigator;
-use craft::ui::buttons::{Button, IconButton};
-use craft::ui::contract::{Bind, InspectorLabelColumn, LabelScheme, Pad, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
-use craft::ui::form::{Field, FieldGroup};
-use craft::ui::layout_components::{Row, Stack};
-use craft::ui::patterns::panels::Inspector;
-use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::with_env;
-use craft::ui::sections::Section;
-use craft::ui::text::{FieldLook, NumberField, NumberFit};
-use filmcraft_project::{ClipId, ParamValue, TrackItem, TrackKind};
-use filmcraft_time::Tick;
+use webyt::behavior::{EditEvent, IconId};
+use webyt::timeline::ui::KeyframeNavigator;
+use webyt::ui::buttons::{Button, IconButton};
+use webyt::ui::contract::{Bind, InspectorLabelColumn, LabelScheme, Pad, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
+use webyt::ui::form::{Field, FieldGroup};
+use webyt::ui::layout_components::{Row, Stack};
+use webyt::ui::patterns::panels::Inspector;
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::runtime::env::with_env;
+use webyt::ui::sections::Section;
+use webyt::ui::text::{FieldLook, NumberField, NumberFit};
+use hopecut_pro_project::{ClipId, ParamValue, TrackItem, TrackKind};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use super::{effect_time_now, selected_clips, timeline_time_of};
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
-fn command(app: &mut FilmcraftApp, name: &str, params: serde_json::Value) -> bool {
+fn command(app: &mut HopeCutApp, name: &str, params: serde_json::Value) -> bool {
     match app.session.execute(name, params) {
         Ok(_) => true,
         Err(error) => {
@@ -28,7 +28,7 @@ fn command(app: &mut FilmcraftApp, name: &str, params: serde_json::Value) -> boo
     }
 }
 
-fn properties_nav(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, mt: Tick, prop: Prop<'_>) {
+fn properties_nav(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, mt: Tick, prop: Prop<'_>) {
     let Prop { effect, param, label, .. } = prop;
     let p = it.effect(effect).and_then(|e| e.param(param));
     let previous = p.and_then(|p| p.prev_keyframe(mt));
@@ -70,7 +70,7 @@ struct Prop<'a> {
 }
 
 /// The field of `prop` showing `value`; `other` is the index and value of the other half of a two-number value.
-fn number(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, prop: Prop<'_>, value: f64, other: Option<(usize, f64)>) {
+fn number(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, prop: Prop<'_>, value: f64, other: Option<(usize, f64)>) {
     let Prop { effect, param, label, range, step, decimals, unit } = prop;
     let mut shown = Some(value);
     let key = match other {
@@ -113,7 +113,7 @@ fn number(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackIte
 /// Applies `effect` to the clip together with the first value of an edit (`event`, a Begin or a Set): one undo step
 /// that a cancelled gesture takes back whole, so a cancelled first scrub leaves no new effect. A scrub's later values
 /// fold into that step.
-fn apply_with(app: &mut FilmcraftApp, event: &EditEvent<Option<f64>>, clip: ClipId, effect: &str, params: Value, merge: &str) -> bool {
+fn apply_with(app: &mut HopeCutApp, event: &EditEvent<Option<f64>>, clip: ClipId, effect: &str, params: Value, merge: &str) -> bool {
     // The gesture's undo mark, taken before the effect is applied.
     crate::value_edit::track(app, event);
     let Value::Object(mut params) = params else { return false };
@@ -144,7 +144,7 @@ fn apply_with(app: &mut FilmcraftApp, event: &EditEvent<Option<f64>>, clip: Clip
 }
 
 /// The labelled row of `prop` at media time `mt`, with its keyframe navigator when `nav`.
-fn row(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, mt: Tick, prop: Prop<'_>, nav: bool) {
+fn row(app: &mut HopeCutApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, mt: Tick, prop: Prop<'_>, nav: bool) {
     let Prop { effect, param, label, .. } = prop;
     let value = it.effect(effect).and_then(|e| e.param(param)).map(|p| p.value_at(mt)).unwrap_or(ParamValue::Float(0.0));
     // The body and the trailing navigator run one after the other, each borrowing the app in turn.
@@ -157,7 +157,7 @@ fn row(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, 
     field.show(ui, |ui, _| {
         Row::new().show(ui, |ui, _| {
             let mut guard = app.borrow_mut();
-            let app: &mut FilmcraftApp = &mut guard;
+            let app: &mut HopeCutApp = &mut guard;
             match &value {
                 ParamValue::Float(v) => number(app, ui, clip, it, prop, *v, None),
                 ParamValue::Vec2(v) => {
@@ -172,13 +172,13 @@ fn row(app: &mut FilmcraftApp, ui: &mut egui::Ui, clip: ClipId, it: &TrackItem, 
 }
 
 fn section(
-    app: &mut FilmcraftApp,
+    app: &mut HopeCutApp,
     ui: &mut egui::Ui,
     name: &str,
     clip: ClipId,
     it: &TrackItem,
     reset_effect: &str,
-    mut body: impl FnMut(&mut FilmcraftApp, &mut egui::Ui),
+    mut body: impl FnMut(&mut HopeCutApp, &mut egui::Ui),
 ) {
     let key = format!("props:{name}");
     let mut open = !app.ui.collapsed_fx.contains(&key);
@@ -186,7 +186,7 @@ fn section(
     let mut reset = false;
     Section::new(crate::i18n::t(name).to_owned())
         .automation_key(format!("properties.section.{name}"))
-        .strength(craft::ui::sections::HeaderStrength::Strong)
+        .strength(webyt::ui::sections::HeaderStrength::Strong)
         .open(Bind::bound(&mut open))
         .controls(|ui, _| {
             if index.is_some() {
@@ -196,7 +196,7 @@ fn section(
         // The rows stand under the title, past the disclosure, as production indented a section's content, and well
         // apart (production's 36 px pitch): the section gap between them.
         .show(ui, |ui, _| {
-            Stack::new().indent(2).fill_width().gap(craft::ui::contract::Gap::Section).show(ui, |ui, _| body(app, ui));
+            Stack::new().indent(2).fill_width().gap(webyt::ui::contract::Gap::Section).show(ui, |ui, _| body(app, ui));
         });
     if open {
         app.ui.collapsed_fx.retain(|k| k != &key);
@@ -213,7 +213,7 @@ fn section(
 const LABEL_COLUMN: f32 = 132.0;
 
 /// Shows the selected clip's Properties inspector.
-pub fn properties_panel(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::Rect) {
+pub fn properties_panel(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: egui::Rect) {
     let clips = selected_clips(app);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("props-clip"));
     let Some((clip, it, kind)) = clips.first().cloned() else {
@@ -224,7 +224,7 @@ pub fn properties_panel(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::R
     let mt = effect_time_now(&it, ph);
     let rgb = app.session.prefs.labels.rgb(it.label);
     // The clip's label colour as a filled swatch before its name, as production paints it.
-    let icon = IconSpec::swatch(craft::theme::Srgba::rgb(f32::from(rgb[0]) / 255.0, f32::from(rgb[1]) / 255.0, f32::from(rgb[2]) / 255.0));
+    let icon = IconSpec::swatch(webyt::theme::Srgba::rgb(f32::from(rgb[0]) / 255.0, f32::from(rgb[1]) / 255.0, f32::from(rgb[2]) / 255.0));
     // An inspector leaves its inset to its host: the docked Properties pads it by the panel padding, as production
     // kept its header and rows in from the panel's edges.
     Stack::new().pad(Pad::Regular).sizing(Sizing::Fill).show(&mut child, |ui, _| {
@@ -238,7 +238,7 @@ pub fn properties_panel(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: egui::R
                         overrides.values.set(InspectorLabelColumn::at_least(LABEL_COLUMN));
                     },
                     |ui| {
-                        FieldGroup::new(tl!("Properties")).labels(LabelScheme::Inspector).gap(craft::ui::contract::Gap::Section).show(ui, |ui, _| {
+                        FieldGroup::new(tl!("Properties")).labels(LabelScheme::Inspector).gap(webyt::ui::contract::Gap::Section).show(ui, |ui, _| {
                             if kind == TrackKind::Video {
                                 section(app, ui, "Transform", clip, &it, "motion", |app, ui| {
                                     for (label, param, unit, step, range, decimals) in [

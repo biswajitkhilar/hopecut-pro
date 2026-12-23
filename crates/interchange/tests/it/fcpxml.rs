@@ -3,9 +3,9 @@
 
 use crate::support;
 
-use filmcraft_interchange::{ExportOptions, FcpxmlVersion, Format, detect, import};
-use filmcraft_project::{ItemKind, Keyframe, Label, Marker, MarkerId, MarkerKind, MediaRef, Param, ParamValue, Project, Sequence, TrackKind, TransitionAlign};
-use filmcraft_time::FrameRate;
+use hopecut_pro_interchange::{ExportOptions, FcpxmlVersion, Format, detect, import};
+use hopecut_pro_project::{ItemKind, Keyframe, Label, Marker, MarkerId, MarkerKind, MediaRef, Param, ParamValue, Project, Sequence, TrackKind, TransitionAlign};
+use hopecut_pro_time::FrameRate;
 use proptest::prelude::*;
 use support::*;
 
@@ -201,7 +201,7 @@ fn assert_connected_primary_video(p: &Project, s: &Sequence, r: FrameRate) {
     assert_eq!(pier.effect("motion").unwrap().param("rotation").unwrap().value, ParamValue::Float(-90.0));
     // retimed clip: 2x, source in = 10 s into an asset whose timecode starts at 3600 s
     assert_eq!(boats.speed, 2.0);
-    assert_eq!(boats.source_in, filmcraft_time::Tick(10 * filmcraft_time::TICKS_PER_SECOND));
+    assert_eq!(boats.source_in, hopecut_pro_time::Tick(10 * hopecut_pro_time::TICKS_PER_SECOND));
     assert_eq!(media_key(p, boats.item), "/proj/boats.mov");
     let t = &v1.transitions[0];
     assert_eq!((t.start, t.duration, t.from, t.to, t.align), (r.tick_of(60), r.tick_of(24), Some(pier.id), Some(boats.id), TransitionAlign::CenterAtCut));
@@ -221,7 +221,7 @@ fn assert_connected_secondary_video(p: &Project, s: &Sequence, r: FrameRate) {
     assert_eq!(p.item(v2.items[1].item).unwrap().name, "Compound");
 }
 
-fn assert_connected_audio_markers_and_bins(p: &Project, s: &Sequence, r: FrameRate, rep: &filmcraft_interchange::Report) {
+fn assert_connected_audio_markers_and_bins(p: &Project, s: &Sequence, r: FrameRate, rep: &hopecut_pro_interchange::Report) {
     // audio: pier's own audio on A1 (linked), the lane -1 music pushed to A2 by the overlap
     let a1 = &s.audio_tracks[0].items;
     let pier_link = s.video_tracks[0].items[0].link;
@@ -239,10 +239,10 @@ fn assert_connected_audio_markers_and_bins(p: &Project, s: &Sequence, r: FrameRa
     assert_eq!(s.markers.len(), 1);
     assert_eq!(
         (s.markers[0].name.as_str(), s.markers[0].comment.as_str(), s.markers[0].start, s.markers[0].duration),
-        ("Seagull", "nice", r.tick_of(24), filmcraft_time::Tick::ZERO)
+        ("Seagull", "nice", r.tick_of(24), hopecut_pro_time::Tick::ZERO)
     );
     // event became a bin
-    assert!(p.root.children.iter().any(|c| matches!(c, filmcraft_project::BinEntry::Bin(b) if b.name == "Day 1")));
+    assert!(p.root.children.iter().any(|c| matches!(c, hopecut_pro_project::BinEntry::Bin(b) if b.name == "Day 1")));
     assert!(!rep.has_warnings(), "{rep}");
     let m = p.items.values().find(|i| i.name == "Boats").unwrap().as_media().unwrap();
     assert!(matches!(&m.media, MediaRef::File { path } if path == "/proj/boats.mov"));
@@ -350,7 +350,7 @@ fn standalone_video_invalid_sources_are_reported_without_panicking() {
     }
 }
 
-fn project() -> (Project, filmcraft_project::ItemId) {
+fn project() -> (Project, hopecut_pro_project::ItemId) {
     let r = FrameRate::FPS_29_97;
     let mut p = Project::new("Lib");
     let a = media(&mut p, "/m/a.mov", true, true, r);
@@ -389,7 +389,7 @@ fn project() -> (Project, filmcraft_project::ItemId) {
             custom_color: None,
             id: MarkerId(77),
             start: r.tick_of(10),
-            duration: filmcraft_time::Tick::ZERO,
+            duration: hopecut_pro_time::Tick::ZERO,
             name: "in nest".into(),
             comment: String::new(),
             kind: MarkerKind::Comment,
@@ -457,13 +457,13 @@ fn effect_switches_round_trip() {
     let s = sequence(&mut p, "S", rate, false);
     let id = clip(&mut p, s, TrackKind::Audio, 0, wav, 0..100, 0);
     for on in [true, false] {
-        let mut fx = filmcraft_project::find_effect("dynamics_rack").unwrap().instance();
+        let mut fx = hopecut_pro_project::find_effect("dynamics_rack").unwrap().instance();
         fx.param_mut("comp_on").unwrap().value = ParamValue::Bool(on);
         let (_, it) = p.sequence_mut(s).unwrap().find_item_mut(id).unwrap();
         it.effects.retain(|e| e.effect != "dynamics_rack");
         it.effects.push(fx);
         let (imp, text, _) = roundtrip(&p, s, Format::Fcpxml, &ExportOptions::default());
-        let read = |imp: &filmcraft_interchange::Imported| {
+        let read = |imp: &hopecut_pro_interchange::Imported| {
             let q = imp.project.sequence(only_seq(imp)).unwrap();
             q.audio_tracks[0].items[0].effect("dynamics_rack").unwrap().param("comp_on").unwrap().value.clone()
         };
@@ -484,7 +484,7 @@ fn notch_without_switches_imports_with_the_definition_defaults() {
     let wav = media(&mut p, "/y/vo.wav", false, true, rate);
     let s = sequence(&mut p, "S", rate, false);
     let id = clip(&mut p, s, TrackKind::Audio, 0, wav, 0..100, 0);
-    let fx = filmcraft_project::find_effect("notch").unwrap().instance();
+    let fx = hopecut_pro_project::find_effect("notch").unwrap().instance();
     let (_, it) = p.sequence_mut(s).unwrap().find_item_mut(id).unwrap();
     it.effects.push(fx);
     let (_, text, _) = roundtrip(&p, s, Format::Fcpxml, &ExportOptions::default());
@@ -528,7 +528,7 @@ proptest! {
         let wav = media(&mut p, "/y/vo.wav", false, true, rate);
         let s = sequence(&mut p, "S", rate, false);
         let mut ends = [0i64; 3];
-        let mut prev: [Option<filmcraft_project::ClipId>; 3] = [None; 3];
+        let mut prev: [Option<hopecut_pro_project::ClipId>; 3] = [None; 3];
         let mut aends = [0i64; 3];
         for g in &clips {
             let t = ends[g.track] + g.gap;

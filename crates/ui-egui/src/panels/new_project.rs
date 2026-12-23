@@ -4,13 +4,13 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use craft::ui::contract::Bind;
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
-use craft::ui::runtime::requests::PathKind;
-use filmcraft_engine::{EngineError, Services};
+use webyt::ui::contract::Bind;
+use webyt::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use webyt::ui::runtime::requests::PathKind;
+use hopecut_pro_engine::{EngineError, Services};
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::command_forms::{self, Accepted, ActionDone, FormOwner};
 use crate::panels::save_prompts;
 use crate::state::Mode;
@@ -36,7 +36,7 @@ impl Request {
     }
 
     /// Creates the project in place of the open one. `discard`: the user chose to drop the open one's changes.
-    pub(crate) fn create(&self, app: &mut FilmcraftApp, discard: bool) -> Result<Value, EngineError> {
+    pub(crate) fn create(&self, app: &mut HopeCutApp, discard: bool) -> Result<Value, EngineError> {
         let mut params = json!({"name": self.name, "force": discard});
         if let Some(path) = self.path() {
             params["path"] = json!(path);
@@ -45,7 +45,7 @@ impl Request {
     }
 
     /// The project was created, or could not be.
-    pub(crate) fn finish(&self, app: &mut FilmcraftApp, created: Result<(), String>) {
+    pub(crate) fn finish(&self, app: &mut HopeCutApp, created: Result<(), String>) {
         if created.is_ok() {
             // From Home, the editor shows the project.
             if app.ui.mode == Mode::Home {
@@ -102,7 +102,7 @@ fn is_folder(services: &dyn Services, folder: &str) -> bool {
 }
 
 /// The folder the last project went into, or Documents, or the home folder.
-fn start_folder(app: &FilmcraftApp) -> String {
+fn start_folder(app: &HopeCutApp) -> String {
     let services = &*app.session.services;
     let last = app.session.prefs.general.new_project_folder.clone();
     [Some(last), services.documents_dir(), services.home_dir()].into_iter().flatten().find(|folder| is_folder(services, folder)).unwrap_or_default()
@@ -128,8 +128,8 @@ fn refusal(services: &dyn Services, request: &Request) -> Option<String> {
 }
 
 /// Opens the New Project form.
-pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context) -> Result<Value, String> {
-    let host = craft::host::Host::try_of_ctx(ctx);
+pub(crate) fn open(app: &mut HopeCutApp, ctx: &egui::Context) -> Result<Value, String> {
+    let host = webyt::host::Host::try_of_ctx(ctx);
     let files = host.as_ref().map(|host| host.files());
     // A browser has no folder to choose: its form asks only for a name.
     let folders = !files.is_some_and(|files| files.browser_saves());
@@ -163,11 +163,11 @@ struct NewProject {
 }
 
 impl FormOwner for NewProject {
-    fn each_pass(&mut self, app: &mut FilmcraftApp, _: &egui::Context, form: &mut HostedParamDialog) -> ActionDone {
+    fn each_pass(&mut self, app: &mut HopeCutApp, _: &egui::Context, form: &mut HostedParamDialog) -> ActionDone {
         // A name left as suggested follows the folder.
         if let Some(location) = form.fields().text("location").filter(|location| *location != self.location) {
             self.location = location.to_owned();
-            let folder = filmcraft_engine::export_tools::expand_home(self.location.trim());
+            let folder = hopecut_pro_engine::export_tools::expand_home(self.location.trim());
             let suggested = suggestion(&*app.session.services, &folder);
             if form.fields().text("name") == Some(self.suggested.as_str()) && suggested != self.suggested {
                 form.set_field("name", suggested.clone().into());
@@ -191,11 +191,11 @@ impl FormOwner for NewProject {
         ActionDone::Stay
     }
 
-    fn accept(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
+    fn accept(&mut self, app: &mut HopeCutApp, ctx: &egui::Context, result: &ParamResult) -> Accepted {
         let fields = &result.fields;
         let request = Request {
             name: clean(fields.text("name").unwrap_or_default()).to_owned(),
-            folder: self.folders.then(|| filmcraft_engine::export_tools::expand_home(fields.text("location").unwrap_or_default().trim())),
+            folder: self.folders.then(|| hopecut_pro_engine::export_tools::expand_home(fields.text("location").unwrap_or_default().trim())),
             outcome: OnceLock::new(),
         };
         if let Some(reason) = refusal(&*app.session.services, &request) {

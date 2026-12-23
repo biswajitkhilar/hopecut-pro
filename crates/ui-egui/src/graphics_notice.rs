@@ -5,10 +5,10 @@
 //! The notice is one sticky decision card (`PostedNotice::card`) of the shell's `NoticeCenter`, keyed `graphics.notice`, with its
 //! action `graphics.notice.reset` (Use Default Graphics) and its close `graphics.notice.close`.
 
-use craft::ui::notices::{NoticeCenter, NoticeEnd, PostedNotice};
-use craft::ui::runtime::toast::ToastId;
+use webyt::ui::notices::{NoticeCenter, NoticeEnd, PostedNotice};
+use webyt::ui::runtime::toast::ToastId;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::i18n::{I18N, lang};
 
 /// Puts the default graphics mode back for the next start; the error says what could not be saved.
@@ -65,7 +65,7 @@ impl GraphicsNotice {
 /// limit `Dropped` (no choice of the user's) is posted again once there is room. A failed
 /// reset shows its reason in the status line and keeps the action. `NoticeCenter::show` hands each
 /// end over once (`toast::end` removes it), so a second pass of the frame acts on nothing again.
-pub(crate) fn ends(app: &mut FilmcraftApp, ctx: &egui::Context, ends: &[NoticeEnd]) {
+pub(crate) fn ends(app: &mut HopeCutApp, ctx: &egui::Context, ends: &[NoticeEnd]) {
     let Some(notice) = app.graphics_notice.as_mut() else { return };
     let Some(id) = notice.posted else { return };
     for end in ends {
@@ -96,9 +96,9 @@ pub(crate) fn ends(app: &mut FilmcraftApp, ctx: &egui::Context, ends: &[NoticeEn
 
 /// Puts `next` in place of the notice; the card of the notice it replaces goes with it, so the
 /// window never shows two.
-pub(crate) fn replace(app: &mut FilmcraftApp, ctx: &egui::Context, next: Option<GraphicsNotice>) {
+pub(crate) fn replace(app: &mut HopeCutApp, ctx: &egui::Context, next: Option<GraphicsNotice>) {
     if let Some(id) = app.graphics_notice.as_ref().and_then(|notice| notice.posted) {
-        craft::ui::runtime::toast::dismiss(ctx, id);
+        webyt::ui::runtime::toast::dismiss(ctx, id);
     }
     app.graphics_notice = next;
 }
@@ -106,17 +106,17 @@ pub(crate) fn replace(app: &mut FilmcraftApp, ctx: &egui::Context, next: Option<
 /// Posts the notice's card again in the interface language after it changed: a posted card holds
 /// the words it was posted with. The old card's end is not the notice's any more, so [`ends`]
 /// ignores it.
-pub(crate) fn retranslate(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn retranslate(app: &mut HopeCutApp, ctx: &egui::Context) {
     let Some(notice) = app.graphics_notice.as_mut() else { return };
     let Some(id) = notice.posted.take() else { return };
-    craft::ui::runtime::toast::dismiss(ctx, id);
+    webyt::ui::runtime::toast::dismiss(ctx, id);
     notice.post(ctx);
 }
 
 /// Posts the notice while it is neither posted nor closed: once, and after the window's card limit
 /// dropped it, again once a card left (a repost never drops another card). The card stays until it
 /// is closed; [`ends`] acts on how it ended.
-pub(crate) fn show(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn show(app: &mut HopeCutApp, ctx: &egui::Context) {
     let Some(notice) = app.graphics_notice.as_mut() else { return };
     if notice.closed || notice.posted.is_some() || (notice.dropped && !crate::notices::has_room(ctx)) {
         return;

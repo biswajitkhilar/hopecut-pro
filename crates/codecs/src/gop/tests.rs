@@ -109,7 +109,7 @@ impl VideoSamples for Samples {
             intra: self.intra,
             held: VecDeque::new(),
             draft: false,
-            limited: filmcraft_media::cancel::background(),
+            limited: hopecut_pro_media::cancel::background(),
             resets: self.resets.clone(),
             decodes: self.decodes.clone(),
         }))
@@ -122,7 +122,7 @@ fn samples(n: usize, gop: usize, delay: usize, intra: bool) -> Samples {
 
 fn index_of(f: &VideoFrame) -> usize {
     match &f.data {
-        filmcraft_frame::PixelData::Rgba8(d) => d[0] as usize | (d[1] as usize) << 8,
+        hopecut_pro_frame::PixelData::Rgba8(d) => d[0] as usize | (d[1] as usize) << 8,
         _ => unreachable!(),
     }
 }
@@ -357,7 +357,7 @@ fn catching_up_skips_late_non_reference_samples_only() {
 
 fn is_draft(f: &VideoFrame) -> bool {
     match &f.data {
-        filmcraft_frame::PixelData::Rgba8(d) => d[2] == 1,
+        hopecut_pro_frame::PixelData::Rgba8(d) => d[2] == 1,
         _ => unreachable!(),
     }
 }
@@ -388,7 +388,7 @@ impl VideoDecoder for Marked {
 }
 
 fn marked(mut d: DecodedFrame) -> DecodedFrame {
-    if let filmcraft_frame::PixelData::Rgba8(px) = &mut d.frame.data {
+    if let hopecut_pro_frame::PixelData::Rgba8(px) = &mut d.frame.data {
         Arc::make_mut(px)[3] = 7;
     }
     d
@@ -396,7 +396,7 @@ fn marked(mut d: DecodedFrame) -> DecodedFrame {
 
 fn is_marked(f: &VideoFrame) -> bool {
     match &f.data {
-        filmcraft_frame::PixelData::Rgba8(d) => d[3] == 7,
+        hopecut_pro_frame::PixelData::Rgba8(d) => d[3] == 7,
         _ => unreachable!(),
     }
 }
@@ -440,7 +440,7 @@ impl VideoSamples for TwoDecoders {
 }
 
 fn exactly<T>(f: impl FnOnce() -> T) -> T {
-    filmcraft_media::cancel::with_exact(true, f)
+    hopecut_pro_media::cancel::with_exact(true, f)
 }
 
 #[test]
@@ -573,7 +573,7 @@ fn draft_frames_are_served_to_draft_requests_only() {
     let before = gop_stats().draft;
     // reduced-resolution playback: odd (non-reference) pictures come out as drafts
     for i in 0..12usize {
-        let f = filmcraft_media::cancel::with_draft(true, || c.frame(&s, i as i64 * 1000)).expect("frame");
+        let f = hopecut_pro_media::cancel::with_draft(true, || c.frame(&s, i as i64 * 1000)).expect("frame");
         assert_eq!(index_of(&f), i);
         assert_eq!(is_draft(&f), i % 2 == 1, "frame {i}");
     }
@@ -588,7 +588,7 @@ fn draft_frames_are_served_to_draft_requests_only() {
     assert!(!is_draft(&f) && index_of(&f) == 5);
     assert_eq!(s.resets.load(Ordering::Relaxed), 2, "re-decoded from the sync sample");
     // and a draft request takes the exact frame now cached
-    let f = filmcraft_media::cancel::with_draft(true, || c.frame(&s, 5_000)).expect("frame");
+    let f = hopecut_pro_media::cancel::with_draft(true, || c.frame(&s, 5_000)).expect("frame");
     assert!(!is_draft(&f));
     // without the hint nothing is ever a draft
     let s2 = samples(300, 250, 3, false);
@@ -604,7 +604,7 @@ fn cancelled_catch_up_does_not_wait_for_a_skipped_picture() {
     let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
     s.cancel_on_read = Some((5, flag.clone()));
     let c = GopCache::new(None);
-    let r = filmcraft_media::cancel::with_cancel(&flag, || c.frame_late(&s, 41_000, Some(41_000)));
+    let r = hopecut_pro_media::cancel::with_cancel(&flag, || c.frame_late(&s, 41_000, Some(41_000)));
     assert!(matches!(r, Err(CodecError::Cancelled)));
     assert_eq!(s.decodes.load(Ordering::Relaxed), 3);
     // Already submitted picture 4 is still in flight and can be retrieved
@@ -623,11 +623,11 @@ fn cancelled_request_stops_decoding_and_keeps_state() {
     let c = GopCache::new(None);
     assert_eq!(index_of(&c.frame(&s, 5_000).expect("frame")), 5);
     let flag = Arc::new(std::sync::atomic::AtomicBool::new(true));
-    let r = filmcraft_media::cancel::with_cancel(&flag, || c.frame(&s, 200_000));
+    let r = hopecut_pro_media::cancel::with_cancel(&flag, || c.frame(&s, 200_000));
     assert!(matches!(r, Err(CodecError::Cancelled)));
     assert_eq!(s.decodes.load(Ordering::Relaxed), 6);
     // cached frames are still served, and the decoder carries on from where it was
-    let r = filmcraft_media::cancel::with_cancel(&flag, || c.frame(&s, 3_000));
+    let r = hopecut_pro_media::cancel::with_cancel(&flag, || c.frame(&s, 3_000));
     assert_eq!(index_of(&r.expect("cached")), 3);
     assert_eq!(index_of(&c.frame(&s, 7_000).expect("frame")), 7);
     assert_eq!(s.resets.load(Ordering::Relaxed), 1);
@@ -703,7 +703,7 @@ fn a_burst_of_single_requests_does_not_keep_every_decoder_and_frame() {
 /// clips used to hold 6+ GB at once.
 #[test]
 fn background_requests_leave_no_decoders_behind() {
-    use filmcraft_media::cancel::with_background;
+    use hopecut_pro_media::cancel::with_background;
     let pool = Arc::new(Pool::new(MAX_LIVE_DECODERS, IDLE, FRAME_BUDGET).tiered(RECENT, HARD_DECODERS));
     let n = 24;
     let s: Vec<Samples> = (0..n).map(|_| samples(300, 250, 3, false)).collect();
@@ -733,7 +733,7 @@ fn background_requests_leave_no_decoders_behind() {
 
 #[test]
 fn a_monitor_replaces_a_decoder_made_for_a_thumbnail() {
-    use filmcraft_media::cancel::with_background;
+    use hopecut_pro_media::cancel::with_background;
     let pool = Arc::new(Pool::new(MAX_LIVE_DECODERS, IDLE, FRAME_BUDGET).tiered(RECENT, HARD_DECODERS));
     let (s, c) = (samples(300, 250, 3, false), GopCache::in_pool(None, pool.clone()));
     assert_eq!(index_of(&with_background(true, || c.frame(&s, 10_000)).expect("frame")), 10);
@@ -826,7 +826,7 @@ const BIG: (u32, u32) = (200, 101);
 
 impl VideoDecoder for Big {
     fn decode(&mut self, _sample: &[u8], pts: i64) -> crate::Result<Vec<DecodedFrame>> {
-        let mut px = filmcraft_frame::pool::take_u8((BIG.0 * BIG.1 * 4) as usize);
+        let mut px = hopecut_pro_frame::pool::take_u8((BIG.0 * BIG.1 * 4) as usize);
         px.resize((BIG.0 * BIG.1 * 4) as usize, (pts / 1000) as u8);
         Ok(vec![DecodedFrame { pts, frame: VideoFrame::rgba8(BIG.0, BIG.1, px), draft: false }])
     }
@@ -878,7 +878,7 @@ fn evicted_frames_are_decoded_into_again() {
     // room for MIN_FRAMES pictures only
     let mut c = GopCache::new(None);
     c.budget = 0;
-    let reused = || filmcraft_frame::pool::stats().reused;
+    let reused = || hopecut_pro_frame::pool::stats().reused;
     let before = reused();
     // the cache holds MIN_FRAMES pictures: none is evicted yet, every plane is new
     for i in 0..MIN_FRAMES as i64 {
@@ -889,7 +889,7 @@ fn evicted_frames_are_decoded_into_again() {
     let more = 40;
     for i in MIN_FRAMES as i64..MIN_FRAMES as i64 + more {
         let f = c.frame(&s, i * 1000).expect("frame");
-        assert!(matches!(&f.data, filmcraft_frame::PixelData::Rgba8(d) if d.iter().all(|&b| b == i as u8)), "frame {i} has its own pixels");
+        assert!(matches!(&f.data, hopecut_pro_frame::PixelData::Rgba8(d) if d.iter().all(|&b| b == i as u8)), "frame {i} has its own pixels");
     }
     assert!(reused() - before >= more as u64 - 2, "{} of {more} planes recycled", reused() - before);
 }
@@ -1221,7 +1221,7 @@ fn raw_draft_frames_are_not_served_to_exact_requests() {
     let s = samples(300, 250, 3, false);
     let c = GopCache::new(None).with_rotation(1);
     for i in 0..8usize {
-        let f = filmcraft_media::cancel::with_draft(true, || c.frame(&s, i as i64 * 1000)).expect("frame");
+        let f = hopecut_pro_media::cancel::with_draft(true, || c.frame(&s, i as i64 * 1000)).expect("frame");
         assert_eq!((index_of(&f), is_draft(&f)), (i, i % 2 == 1), "frame {i}");
     }
     let resets = s.resets.load(Ordering::Relaxed);
@@ -1467,7 +1467,7 @@ fn random_access_search_is_bounded_when_every_claimed_keyframe_is_not_one() {
     assert_eq!(u.0.reads.load(std::sync::atomic::Ordering::Relaxed), 1);
     // a cancelled request is refused even when the search starts at sample zero
     let flag = Arc::new(std::sync::atomic::AtomicBool::new(true));
-    let r = filmcraft_media::cancel::with_cancel(&flag, || random_access_at_or_before(&s, 0, |_| Some(true)));
+    let r = hopecut_pro_media::cancel::with_cancel(&flag, || random_access_at_or_before(&s, 0, |_| Some(true)));
     assert!(matches!(r, Err(CodecError::Cancelled)));
 }
 
@@ -1476,7 +1476,7 @@ fn recovery_samples(omit_on_gpu: bool) -> impl VideoSamples {
     // A device picture whose download fails, as after the GPU went away.
     #[derive(Debug)]
     struct Lost;
-    impl filmcraft_frame::Nv12Surface for Lost {
+    impl hopecut_pro_frame::Nv12Surface for Lost {
         fn textures(&self) -> &dyn std::any::Any {
             &()
         }
@@ -1490,14 +1490,14 @@ fn recovery_samples(omit_on_gpu: bool) -> impl VideoSamples {
     }
     impl VideoDecoder for Resident {
         fn decode(&mut self, sample: &[u8], pts: i64) -> crate::Result<Vec<DecodedFrame>> {
-            let resident = filmcraft_frame::wants_resident_nv12();
+            let resident = hopecut_pro_frame::wants_resident_nv12();
             let mut out = self.decoder.decode(sample, pts)?;
             if resident == self.omit_on_gpu {
                 out.retain(|d| d.pts != 2000);
             }
             if resident {
                 for picture in &mut out {
-                    picture.frame.data = filmcraft_frame::PixelData::Nv12(Arc::new(Lost));
+                    picture.frame.data = hopecut_pro_frame::PixelData::Nv12(Arc::new(Lost));
                 }
             }
             Ok(out)
@@ -1540,7 +1540,7 @@ fn recovery_samples(omit_on_gpu: bool) -> impl VideoSamples {
 fn recovered_picture_is_not_cached_under_an_earlier_stand_in() {
     let s = recovery_samples(true);
     let c = GopCache::new(None);
-    let asked = filmcraft_frame::with_resident_nv12(true, || c.frame(&s, 2000)).expect("recovered frame");
+    let asked = hopecut_pro_frame::with_resident_nv12(true, || c.frame(&s, 2000)).expect("recovered frame");
     assert_eq!(index_of(&asked), 2, "the CPU decode recovers the requested picture");
     assert_eq!(index_of(&c.frame(&s, 1000).expect("frame 1")), 1, "frame 1 keeps its own picture");
 }
@@ -1550,7 +1550,7 @@ fn a_nested_request_recovers_a_lost_device_picture_on_the_cpu() {
     let s = recovery_samples(true);
     let c = GopCache::new(None);
     let i = s.sample_at(2000).unwrap();
-    let t = filmcraft_frame::with_resident_nv12(true, || c.private_frame(&s, i, s.pts(i), s.count())).expect("recovered frame");
+    let t = hopecut_pro_frame::with_resident_nv12(true, || c.private_frame(&s, i, s.pts(i), s.count())).expect("recovered frame");
     assert_eq!(index_of(&t.frame), 2, "the CPU decode recovers the requested picture");
 }
 
@@ -1558,9 +1558,9 @@ fn a_nested_request_recovers_a_lost_device_picture_on_the_cpu() {
 fn an_earlier_cpu_recovery_is_not_cached_as_the_exact_picture() {
     let samples = recovery_samples(false);
     let cache = GopCache::new(None);
-    let resident = || filmcraft_frame::with_resident_nv12(true, || cache.frame_late_unturned(&samples, 2000, None)).unwrap().0;
+    let resident = || hopecut_pro_frame::with_resident_nv12(true, || cache.frame_late_unturned(&samples, 2000, None)).unwrap().0;
     let original = resident();
-    assert!(matches!(original.data, filmcraft_frame::PixelData::Nv12(_)));
+    assert!(matches!(original.data, hopecut_pro_frame::PixelData::Nv12(_)));
 
     let recovered = cache.frame(&samples, 2000).unwrap();
     assert_eq!(index_of(&recovered), 1, "CPU recovery may return the earlier picture");

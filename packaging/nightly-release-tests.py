@@ -47,7 +47,7 @@ def assert_nightly_serialization(source):
         if row is None or row[1] in values:
             raise ValueError("malformed or duplicate nightly concurrency entry")
         values[row[1]] = row[2].rstrip()
-    allowed = {"group": "filmcraft-nightly-release", "cancel-in-progress": "false"}
+    allowed = {"group": "hopecut-pro-nightly-release", "cancel-in-progress": "false"}
     if "queue" in values:
         # Optional in the caller; when present it must keep GitHub's full queue, never coalesce.
         if values["queue"] != "max":
@@ -143,7 +143,7 @@ def caller_pin(name):
 
 
 NIGHTLY_PLATFORMS = ("windows-x86_64", "linux-x86_64", "macos-aarch64", "macos-x86_64")
-# The pinned shared registry enables Windows, Linux and macOS for FilmCraft.
+# The pinned shared registry enables Windows, Linux and macOS for HopeCUT Pro.
 SIGNER_SECRETS = {
     "AZURE_CERT_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_SIGNING_ACCOUNT",
     "AZURE_SIGNING_ENDPOINT", "AZURE_TENANT_ID", "LINUX_SIGNING_KEY", "APPLE_CERTIFICATE",
@@ -256,15 +256,15 @@ class Response:
 class DispatchBoundary(unittest.TestCase):
     def setUp(self):
         # All generated metadata is synthetic, including the presence-only mock token.
-        self.event = {"action": "completed", "repository": {"full_name": "storytold/filmcraft"},
+        self.event = {"action": "completed", "repository": {"full_name": "biswajitkhilar/hopecut-pro"},
                       "workflow_run": {"id": 71, "run_attempt": 1, "status": "completed",
                                        "conclusion": "success", "event": "schedule",
                                        "path": ".github/workflows/nightly.yml", "head_branch": "main",
-                                       "head_repository": {"full_name": "storytold/filmcraft"}}}
+                                       "head_repository": {"full_name": "biswajitkhilar/hopecut-pro"}}}
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.event_path = Path(self.temp.name) / "event.json"
-        self.env = {"GITHUB_REPOSITORY": "storytold/filmcraft", "GITHUB_EVENT_NAME": "workflow_run",
+        self.env = {"GITHUB_REPOSITORY": "biswajitkhilar/hopecut-pro", "GITHUB_EVENT_NAME": "workflow_run",
                     "GITHUB_EVENT_PATH": str(self.event_path), "GH_TOKEN": "synthetic-not-a-token"}
         scripts = inline_scripts(DISPATCHER)
         if len(scripts) != 1:
@@ -299,26 +299,26 @@ class DispatchBoundary(unittest.TestCase):
         opener.return_value.open.assert_called_once()
         request = opener.return_value.open.call_args.args[0]
         self.assertEqual(request.full_url,
-                         "https://api.github.com/repos/storytold/filmcraft/actions/workflows/nightly-sign.yml/dispatches")
+                         "https://api.github.com/repos/biswajitkhilar/hopecut-pro/actions/workflows/nightly-sign.yml/dispatches")
         self.assertEqual(request.get_method(), "POST")
         self.assertEqual(json.loads(request.data), {"ref": "refs/heads/nightly-signer", "inputs": {
             "producer_run_id": "71", "producer_run_attempt": "1"}})
         self.assertGreater(opener.return_value.open.call_args.kwargs["timeout"], 0)
 
     def test_wrong_top_level_context_refuses_before_network(self):
-        for key, value in (("GITHUB_REPOSITORY", "other/filmcraft"),
+        for key, value in (("GITHUB_REPOSITORY", "other/hopecut-pro"),
                            ("GITHUB_EVENT_NAME", "workflow_dispatch")):
             with self.subTest(key=key):
                 self.assert_refused(env={**self.env, key: value})
 
     def test_foreign_or_noncompleted_events_refuse_before_network(self):
         for key, value in (("action", "requested"),
-                           ("repository", {"full_name": "other/filmcraft"})):
+                           ("repository", {"full_name": "other/hopecut-pro"})):
             with self.subTest(key=key):
                 self.assert_refused(event={**self.event, key: value})
 
     def test_wrong_producer_identity_status_and_manual_retries_refuse(self):
-        for key, value in (("head_repository", {"full_name": "other/filmcraft"}),
+        for key, value in (("head_repository", {"full_name": "other/hopecut-pro"}),
                            ("head_branch", "release"), ("head_branch", "refs/tags/main"),
                            ("path", ".github/workflows/release.yml"), ("status", "in_progress"),
                            ("conclusion", "failure"), ("conclusion", "cancelled"),
@@ -367,7 +367,7 @@ class TrustedSourcePreparation(unittest.TestCase):
     def test_sonar_classifies_only_the_exact_packaging_fixture_runners(self):
         source = (ROOT / "sonar-project.properties").read_text()
         self.assertEqual(re.findall(r"(?m)^sonar.sources=(.*)$", source), ["."])
-        self.assertEqual(re.findall(r"(?m)^sonar.tests=(.*)$", source), ["packaging,apps/filmcraft-web/tests"])
+        self.assertEqual(re.findall(r"(?m)^sonar.tests=(.*)$", source), ["packaging,apps/hopecut-pro-web/tests"])
         inclusions = re.findall(r"(?m)^sonar.test.inclusions=(.*)$", source)
         self.assertEqual(len(inclusions), 1)
         entries = inclusions[0].split(",")
@@ -375,7 +375,7 @@ class TrustedSourcePreparation(unittest.TestCase):
                     "packaging/macos/nightly_plist_tests.py", "packaging/macos/nightly_sign_tests.py",
                     "packaging/windows/nightly-package-tests.ps1",
                     "packaging/windows/nightly-signing-tests.ps1", "packaging/nightly-release-tests.py",
-                    "apps/filmcraft-web/tests/smoke.mjs"}
+                    "apps/hopecut-pro-web/tests/smoke.mjs"}
         self.assertEqual(set(entries), expected, "classify exact fixtures, never production helpers or wildcard scope")
         self.assertEqual(len(entries), len(expected), "duplicate fixture classification")
 
@@ -463,7 +463,7 @@ class TrustedSourcePreparation(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^    - cron: '([^']+)'$", nightly_events), ["0 3 * * *"])
         producer_name = re.findall(r"(?m)^name: (.+)$", nightly)
         dispatcher = DISPATCHER.read_text()
-        self.assertEqual(producer_name, ["FilmCraft unsigned nightly"])
+        self.assertEqual(producer_name, ["HopeCUT Pro unsigned nightly"])
         self.assertIn("workflows: [" + producer_name[0] + "]", dispatcher)
 
     def test_signer_serialization_contract_is_enforced(self):
@@ -475,8 +475,8 @@ class TrustedSourcePreparation(unittest.TestCase):
             ("cancel-in-progress: false", "cancel-in-progress: true"),
             ("cancel-in-progress: false", "cancel-in-progress: ${{ github.event_name == 'push' }}"),
             ("cancel-in-progress: false\n", ""),
-            ("group: filmcraft-nightly-release", "group: ${{ github.run_id }}"),
-            ("group: filmcraft-nightly-release", "group: release-${{ github.ref }}"),
+            ("group: hopecut-pro-nightly-release", "group: ${{ github.run_id }}"),
+            ("group: hopecut-pro-nightly-release", "group: release-${{ github.ref }}"),
             ("concurrency:\n", "concurrency: ${{ github.run_id }}\n"),
             ("concurrency:\n", "  concurrency:\n"),
         ):
@@ -551,11 +551,11 @@ class NightlyEnabledCallers(unittest.TestCase):
     """Producer, dispatcher and signer run only in their exact context, for the reviewed actors."""
 
     GUARDS = {
-        "nightly.yml": "github.repository == 'storytold/filmcraft' && github.ref == 'refs/heads/main' && "
+        "nightly.yml": "github.repository == 'biswajitkhilar/hopecut-pro' && github.ref == 'refs/heads/main' && "
                        "github.ref_type == 'branch' && (github.event_name == 'schedule' || "
                        "github.event_name == 'workflow_dispatch')",
-        "nightly-dispatch.yml": "github.repository == 'storytold/filmcraft' && github.event_name == 'workflow_run'",
-        "nightly-sign.yml": "github.repository == 'storytold/filmcraft' && github.event_name == 'workflow_dispatch' && "
+        "nightly-dispatch.yml": "github.repository == 'biswajitkhilar/hopecut-pro' && github.event_name == 'workflow_run'",
+        "nightly-sign.yml": "github.repository == 'biswajitkhilar/hopecut-pro' && github.event_name == 'workflow_dispatch' && "
                             "github.ref == 'refs/heads/nightly-signer' && github.ref_type == 'branch'",
     }
 
@@ -639,7 +639,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
                     "max_artifact_bytes", "platforms"}
         self.assertEqual(set(self.policy), expected)
         self.assertEqual(self.policy["schema"], "craft-nightly-release-policy/v3")
-        self.assertEqual(self.policy["repository"], "storytold/filmcraft")
+        self.assertEqual(self.policy["repository"], "biswajitkhilar/hopecut-pro")
         self.assertEqual(self.policy["release_branch"], SIGNER_BRANCH, "the signer runs on its dedicated branch")
         self.assertIs(type(self.policy["repository_id"]), int)
         self.assertGreater(self.policy["repository_id"], 0)
@@ -676,7 +676,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
         candidate = self.policy["candidate_policy"]
         self.assertEqual(set(candidate), {"schema", "epoch", "repository", "branch", "required_workflows", "sonar"})
         self.assertEqual(candidate["schema"], "craft-nightly-candidate-policy/v3")
-        self.assertEqual((candidate["repository"], candidate["branch"]), ("storytold/filmcraft", "main"))
+        self.assertEqual((candidate["repository"], candidate["branch"]), ("biswajitkhilar/hopecut-pro", "main"))
         self.assertTrue(isinstance(candidate["epoch"], str) and 0 < len(candidate["epoch"]) <= 128)
         rows = candidate["required_workflows"]
         self.assertTrue(rows)
@@ -833,7 +833,7 @@ class LinuxNightlyLaunchers(unittest.TestCase):
     """Contracts for the Linux Nightly launchers: their source, and the profile root each one passes."""
 
     DATA = 'data="${XDG_DATA_HOME:-${HOME:-}/.local/share}"'
-    PROFILE = 'profile="$data/filmcraft-nightly/profile"'
+    PROFILE = 'profile="$data/hopecut-pro-nightly/profile"'
 
     def launchers(self):
         """The distro artifacts' launchers. The plain Nightly tar is the canonical shared template
@@ -868,7 +868,7 @@ class LinuxNightlyLaunchers(unittest.TestCase):
     def profile_root(self, name, source, box, env):
         """Runs one launcher with an argv recorder as its GUI and returns the profile root it named."""
         tree = box / name.replace("/", "-")
-        gui = {"tarball": "filmcraft-bin", "arch": ".filmcraft-nightly/filmcraft", "apprun": "usr/bin/filmcraft"}
+        gui = {"tarball": "hopecut-pro-bin", "arch": ".hopecut-pro-nightly/hopecut-pro", "apprun": "usr/bin/hopecut-pro"}
         recorder = tree / gui.get(name, "gui")
         recorder.parent.mkdir(parents=True, exist_ok=True)
         recorder.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
@@ -900,7 +900,7 @@ class LinuxNightlyLaunchers(unittest.TestCase):
                 home.mkdir(parents=True)
                 (box / "home").symlink_to("var/home")
                 linked = box / "home/some one"
-                below = "filmcraft-nightly/profile"
+                below = "hopecut-pro-nightly/profile"
                 # A new account, with no data folder yet, then the same one with it in place.
                 for _ in range(2):
                     root = self.profile_root(name, source, box, {"HOME": linked})
@@ -914,12 +914,12 @@ class LinuxNightlyLaunchers(unittest.TestCase):
         for name, source in self.launchers().items():
             with self.subTest(launcher=name), tempfile.TemporaryDirectory() as temp:
                 box = Path(temp).resolve()
-                below = "filmcraft-nightly/profile"
+                below = "hopecut-pro-nightly/profile"
                 # A link below the data folder: the app's fence sees it and refuses.
                 data = box / "data"
                 data.mkdir()
                 (box / "elsewhere").mkdir()
-                (data / "filmcraft-nightly").symlink_to(box / "elsewhere")
+                (data / "hopecut-pro-nightly").symlink_to(box / "elsewhere")
                 env = {"HOME": box, "XDG_DATA_HOME": data}
                 self.assertEqual(self.profile_root(name, source, box, env), str(data / below))
                 # A data folder on a drive that isn't there must not be created on this one.
@@ -936,7 +936,7 @@ class LinuxNightlyTarTemplate(unittest.TestCase):
     """The plain Nightly tar's launcher is the canonical shared template, byte for byte.
 
     It is rendered from craft-common-actions scripts/nightly-launcher.sh.in for this app's registry
-    row (entrypoint `filmcraft`, binary `filmcraft-bin`, identity ai.storyteller.filmcraft.nightly),
+    row (entrypoint `hopecut-pro`, binary `hopecut-pro-bin`, identity com.webyt.hopecutpro.nightly),
     which is what the shared nightly producer checks the archive's entry point against.
     """
 
@@ -944,8 +944,8 @@ class LinuxNightlyTarTemplate(unittest.TestCase):
         source = (ROOT / "packaging/linux/nightly-launch.sh").read_text()
         self.assertIn("# Nightly launcher generated by craft-common-actions scripts/nightly-launcher.sh.in.", source)
         self.assertIn('dir=$(CDPATH=\'\' cd -- "$(dirname -- "$0")" && pwd -P)', source)
-        self.assertIn('target="$dir/filmcraft-bin"', source)
-        self.assertIn('profile_root="${XDG_DATA_HOME:-$HOME/.local/share}/ai.storyteller.filmcraft.nightly"', source)
+        self.assertIn('target="$dir/hopecut-pro-bin"', source)
+        self.assertIn('profile_root="${XDG_DATA_HOME:-$HOME/.local/share}/com.webyt.hopecutpro.nightly"', source)
         # The Launcher's own profile line passes through; a version query answers with one plain
         # `--version`; every other argument is wrapped in the fixed profile.
         self.assertIn('  --launch-profile) exec "$target" "$@" ;;', source)
@@ -959,20 +959,20 @@ class LinuxNightlyTarTemplate(unittest.TestCase):
                           'exec "$target" --launch-profile nightly-v1 --profile-root "$profile_root" -- "$@"'])
 
     def test_no_linux_wrapper_routes_the_profile_through_the_environment(self):
-        # The flavor refuses FILMCRAFT_DATA_DIR with a nightly profile: a wrapper that exported it
+        # The flavor refuses HOPECUT_PRO_DATA_DIR with a nightly profile: a wrapper that exported it
         # would make its own package exit 2.
         offenders = [path.name for path in sorted((ROOT / "packaging/linux").iterdir())
-                     if path.suffix in {".sh", ".yml", ".yaml"} and "FILMCRAFT_DATA_DIR" in path.read_text(errors="ignore")]
+                     if path.suffix in {".sh", ".yml", ".yaml"} and "HOPECUT_PRO_DATA_DIR" in path.read_text(errors="ignore")]
         self.assertEqual(offenders, [], "the Launcher owns the Nightly root, not the environment")
 
     def test_the_package_keeps_the_gui_off_path_and_the_mediatypes_off_the_entry(self):
         package = (ROOT / "packaging/linux/package.sh").read_text()
-        self.assertIn("/usr/lib/filmcraft-nightly/filmcraft", package)
+        self.assertIn("/usr/lib/hopecut-pro-nightly/hopecut-pro", package)
         self.assertEqual(package.count("'/<mediatype>/d'"), 2, "the deb/rpm and AppImage metainfo")
-        self.assertIn("--features filmcraft/neural-voices", package)
-        self.assertIn("--features filmcraft/neural-voices", (ROOT / "packaging/nightly-common.sh").read_text(),
+        self.assertIn("--features hopecut-pro/neural-voices", package)
+        self.assertIn("--features hopecut-pro/neural-voices", (ROOT / "packaging/nightly-common.sh").read_text(),
                       "the Nightly tar must keep the voices the official package builds with")
-        self.assertIn("--features filmcraft/neural-voices", (ROOT / "packaging/windows/nightly.ps1").read_text(),
+        self.assertIn("--features hopecut-pro/neural-voices", (ROOT / "packaging/windows/nightly.ps1").read_text(),
                       "the Windows Nightly must keep the voices the official package builds with")
         self.assertIn('Icon=$NIGHTLY_DESK_ID', package)
         # The drop commands are a prefix of the first sed expression: `sed "$DROP_LIB_TREE" -e ...`
@@ -984,14 +984,14 @@ class LinuxNightlyTarTemplate(unittest.TestCase):
 
     def test_the_appimage_apprun_is_a_script_only_for_nightly(self):
         package = (ROOT / "packaging/linux/package.sh").read_text()
-        # Stable keeps Dylan's `ln -s usr/bin/filmcraft AppRun`: installing the script there would
+        # Stable keeps Dylan's `ln -s usr/bin/hopecut-pro AppRun`: installing the script there would
         # write desktop entries and icons on every stable start, which is new stable behaviour.
-        section = package[package.index('  APPDIR="$WORK/FilmCraft.AppDir"'):]
+        section = package[package.index('  APPDIR="$WORK/HopeCUT Pro.AppDir"'):]
         nightly, stable = section.split("\n  else\n", 1)
         self.assertIn('install -Dm755 "$HERE/AppRun" "$APPDIR/AppRun"', nightly, "the Nightly installs the AppRun script")
-        self.assertNotIn("ln -s usr/bin/filmcraft", nightly, "a Nightly AppRun must not be a symlink")
+        self.assertNotIn("ln -s usr/bin/hopecut-pro", nightly, "a Nightly AppRun must not be a symlink")
         self.assertNotIn('install -Dm755 "$HERE/AppRun"', stable, "stable installs no desktop entry or icon on start")
-        self.assertIn('ln -s usr/bin/filmcraft "$APPDIR/AppRun"', stable)
+        self.assertIn('ln -s usr/bin/hopecut-pro "$APPDIR/AppRun"', stable)
         self.assertIn('$0 == "CHANNEL=stable" { print "CHANNEL=nightly-v1"; next }', nightly)
         apprun = ROOT / "packaging/linux/AppRun"
         self.assertTrue(apprun.is_file() and not apprun.is_symlink())
@@ -999,15 +999,15 @@ class LinuxNightlyTarTemplate(unittest.TestCase):
 
     def test_the_plain_nightly_tar_ships_the_launcher_beside_the_gui(self):
         archive = (ROOT / "packaging/nightly-archive.py").read_text()
-        self.assertIn('{"filmcraft", "filmcraft-bin", "filmcraft-nightly.png"}', archive)
-        self.assertIn('"filmcraft", "filmcraft-bin", "filmcraft-nightly.png", "README.md"', archive)
-        self.assertIn('"$STAGE/filmcraft-bin"', (ROOT / "packaging/linux/nightly.sh").read_text())
+        self.assertIn('{"hopecut-pro", "hopecut-pro-bin", "hopecut-pro-nightly.png"}', archive)
+        self.assertIn('"hopecut-pro", "hopecut-pro-bin", "hopecut-pro-nightly.png", "README.md"', archive)
+        self.assertIn('"$STAGE/hopecut-pro-bin"', (ROOT / "packaging/linux/nightly.sh").read_text())
         check = (ROOT / "packaging/linux/nightly-check.sh").read_text()
-        self.assertIn("for name in filmcraft filmcraft-bin filmcraft-nightly.png", check)
+        self.assertIn("for name in hopecut-pro hopecut-pro-bin hopecut-pro-nightly.png", check)
 
     def test_the_nightly_flatpak_install_keeps_the_launcher_and_drops_the_mime_tree(self):
         source = (ROOT / "packaging/linux/flatpak-bundle.sh").read_text()
-        self.assertIn("/app/libexec/filmcraft", source)
+        self.assertIn("/app/libexec/hopecut-pro", source)
         self.assertIn("/share\\/mime\\/packages\\//d", source)
         self.assertIn("--talk-name=org\\.freedesktop\\.Flatpak/d", source)
 
@@ -1260,7 +1260,7 @@ class NightlySignerBranchTrustClosure(unittest.TestCase):
         (_, guard), = job_conditions(sign.split("\njobs:\n", 1)[1])
         self.assertIn("github.ref == 'refs/heads/" + SIGNER_BRANCH + "'", guard)
         self.assertNotIn("refs/heads/release", sign, "the signer no longer runs on the stable branch")
-        self.assertEqual(re.findall(r"(?m)^      app-name: (\S+)$", sign), ["filmcraft"], "the shared signer needs the reviewed registry app")
+        self.assertEqual(re.findall(r"(?m)^      app-name: (\S+)$", sign), ["hopecut-pro"], "the shared signer needs the reviewed registry app")
         dispatch = inline_scripts(DISPATCHER)[0]
         self.assertEqual(re.findall(r"'ref': '([^']+)'", dispatch), ["refs/heads/" + SIGNER_BRANCH])
         self.assertEqual(json.loads(INSTALLED_POLICY.read_text())["release_branch"], SIGNER_BRANCH)

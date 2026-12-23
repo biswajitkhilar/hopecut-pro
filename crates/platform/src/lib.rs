@@ -1,14 +1,14 @@
 //! OS media integration (layer L5): hardware video decoding and encoding through the operating
 //! system's codecs.
 //!
-//! [`register`] puts the platform's hardware decoder factory in front of FilmCraft's own decoders
-//! (`filmcraft_codecs::register_video_decoder`). Today that is VideoToolbox on macOS for H.264
+//! [`register`] puts the platform's hardware decoder factory in front of HopeCUT Pro's own decoders
+//! (`hopecut_pro_codecs::register_video_decoder`). Today that is VideoToolbox on macOS for H.264
 //! (`avcC`) and HEVC (`hvcC`) streams, 8- and 10-bit, 4:2:0 and 4:2:2, and VP9 (`vpcC`) / AV1
 //! (`av1C`) at 4:2:0; Media Foundation / DXVA on
 //! Windows; NVDEC ([`nvdec`], NVIDIA's driver) and VA-API ([`vaapi`]) on Linux (VA-API for H.264,
 //! HEVC, VP8, VP9 and AV1; NVDEC for H.264, HEVC and VP8); on other systems (and on Linux with
 //! neither) registration does nothing and reports [`Availability::Unavailable`]. It also registers
-//! a hardware H.264 encoder factory (`filmcraft_export::register_encoder`) that only acts when an
+//! a hardware H.264 encoder factory (`hopecut_pro_export::register_encoder`) that only acts when an
 //! export asks for it (`ExportSettings::hardware_encoding` = `Auto`), see `hardware_encode`; on
 //! macOS and on Windows (NVENC, AMD AMF and Intel QSV, [`nvenc`], [`amf`], [`qsv`]) it also makes
 //! the H.265 export format available, and on Windows (Main 10) lets HDR sequences export as HDR H.265.
@@ -16,7 +16,7 @@
 //! Hardware decoding never makes a file undecodable:
 //!
 //! - the factory declines (falls through to the software decoder) when Settings ▸ Playback ▸
-//!   Hardware decoding is Off (`filmcraft_codecs::hw::set_hardware_decoding`), when the stream's
+//!   Hardware decoding is Off (`hopecut_pro_codecs::hw::set_hardware_decoding`), when the stream's
 //!   format is one the hardware path does not take, or when the OS cannot create a hardware
 //!   session for it (profile, size, no hardware decoder). The one exception is VideoToolbox VP9,
 //!   whose session is made at the first key frame (the entry may carry provisional defaults):
@@ -82,7 +82,7 @@ pub enum Availability {
 
 /// Register the platform's hardware video decoders and scale the default GOP frame budget
 /// with physical RAM (call once at startup; repeated calls are harmless). Streams they do not
-/// take, and every stream while hardware decoding is Off, keep using FilmCraft's own decoders.
+/// take, and every stream while hardware decoding is Off, keep using HopeCUT Pro's own decoders.
 pub fn register() -> Availability {
     static MEM_BUDGET_INIT: std::sync::Once = std::sync::Once::new();
     MEM_BUDGET_INIT.call_once(|| {
@@ -90,48 +90,48 @@ pub fn register() -> Availability {
             let budget = memory::default_frame_budget_for_ram(total_bytes);
             let gib = total_bytes as f64 / (1024.0 * 1024.0 * 1024.0);
             log::info!("System RAM: {:.1} GiB, configured GOP frame budget: {} MB", gib, budget >> 20);
-            filmcraft_codecs::set_frame_budget(budget);
+            hopecut_pro_codecs::set_frame_budget(budget);
         }
     });
 
     #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
     {
-        filmcraft_export::register_encoder(nvenc::export::factory);
+        hopecut_pro_export::register_encoder(nvenc::export::factory);
     }
     #[cfg(target_os = "macos")]
     {
-        filmcraft_codecs::register_video_decoder(videotoolbox_factory);
-        filmcraft_export::register_encoder(hardware_encode::videotoolbox_encoder_factory);
-        filmcraft_export::register_background_thread_start(|| {
+        hopecut_pro_codecs::register_video_decoder(videotoolbox_factory);
+        hopecut_pro_export::register_encoder(hardware_encode::videotoolbox_encoder_factory);
+        hopecut_pro_export::register_background_thread_start(|| {
             // a thread the system refuses to lower runs at the default priority, as before ADR 0002
             if let Err(e) = thread_priority::lower_current_thread() {
                 log::debug!("could not lower a background thread's priority: {e}");
             }
         });
-        filmcraft_export::register_format_probe(filmcraft_export::Format::Hevc, hardware_encode::hevc_available);
+        hopecut_pro_export::register_format_probe(hopecut_pro_export::Format::Hevc, hardware_encode::hevc_available);
         // the probe creates a hardware session (about 0.1 s): answer it now, off the UI thread,
         // before the first draw of the format list asks
         hardware_encode::warm_hevc_probe();
-        filmcraft_codecs::hw::set_hw_backend("VideoToolbox");
+        hopecut_pro_codecs::hw::set_hw_backend("VideoToolbox");
         Availability::Available("VideoToolbox")
     }
     // Export ▸ H.265: NVENC, AMD AMF and Intel QSV provide hardware encoding on Windows
     // (AMD AMF AV1 export is deferred to a follow-up pending RDNA 3/4 hardware verification).
     #[cfg(target_os = "windows")]
     {
-        filmcraft_export::register_format_probe(filmcraft_export::Format::Hevc, nvenc::hevc_available);
-        filmcraft_export::register_format_probe(filmcraft_export::Format::Hevc, amf::hevc_available);
-        filmcraft_export::register_format_probe(filmcraft_export::Format::Hevc, qsv::hevc_available);
-        filmcraft_export::register_format_probe(filmcraft_export::Format::Av1, qsv::av1_available);
+        hopecut_pro_export::register_format_probe(hopecut_pro_export::Format::Hevc, nvenc::hevc_available);
+        hopecut_pro_export::register_format_probe(hopecut_pro_export::Format::Hevc, amf::hevc_available);
+        hopecut_pro_export::register_format_probe(hopecut_pro_export::Format::Hevc, qsv::hevc_available);
+        hopecut_pro_export::register_format_probe(hopecut_pro_export::Format::Av1, qsv::av1_available);
         // HDR sequences export as HEVC Main 10 (PQ / HLG) only where an encoder has a 10-bit encoder
-        filmcraft_export::register_hdr_probe(filmcraft_export::Format::Hevc, nvenc::hevc_hdr_available);
-        filmcraft_export::register_hdr_probe(filmcraft_export::Format::Hevc, amf::hevc_hdr_available);
-        filmcraft_export::register_hdr_probe(filmcraft_export::Format::Hevc, qsv::hevc_hdr_available);
-        filmcraft_export::register_hdr_probe(filmcraft_export::Format::Av1, qsv::av1_hdr_available);
-        filmcraft_export::register_format_probe(filmcraft_export::Format::Av1, nvenc::av1_available);
-        filmcraft_export::register_hdr_probe(filmcraft_export::Format::Av1, nvenc::av1_hdr_available);
-        filmcraft_export::register_cqp_probe(filmcraft_export::Format::H264, nvenc::available);
-        filmcraft_export::register_cqp_probe(filmcraft_export::Format::Hevc, nvenc::hevc_available);
+        hopecut_pro_export::register_hdr_probe(hopecut_pro_export::Format::Hevc, nvenc::hevc_hdr_available);
+        hopecut_pro_export::register_hdr_probe(hopecut_pro_export::Format::Hevc, amf::hevc_hdr_available);
+        hopecut_pro_export::register_hdr_probe(hopecut_pro_export::Format::Hevc, qsv::hevc_hdr_available);
+        hopecut_pro_export::register_hdr_probe(hopecut_pro_export::Format::Av1, qsv::av1_hdr_available);
+        hopecut_pro_export::register_format_probe(hopecut_pro_export::Format::Av1, nvenc::av1_available);
+        hopecut_pro_export::register_hdr_probe(hopecut_pro_export::Format::Av1, nvenc::av1_hdr_available);
+        hopecut_pro_export::register_cqp_probe(hopecut_pro_export::Format::H264, nvenc::available);
+        hopecut_pro_export::register_cqp_probe(hopecut_pro_export::Format::Hevc, nvenc::hevc_available);
         nvenc::warm_hevc_probe();
         amf::warm_hevc_probe();
         qsv::warm_hevc_probe();
@@ -144,12 +144,12 @@ pub fn register() -> Availability {
         // Registration prepends. Preserve the AMF/NVENC order and let QSV handle exports
         // that neither takes. AMF hands H.264 and H.265 off to NVENC on hybrid systems.
         ENCODERS.call_once(|| {
-            filmcraft_export::register_encoder(qsv::export::factory);
-            filmcraft_export::register_encoder(nvenc::export::factory);
-            filmcraft_export::register_encoder(amf::export::factory);
+            hopecut_pro_export::register_encoder(qsv::export::factory);
+            hopecut_pro_export::register_encoder(nvenc::export::factory);
+            hopecut_pro_export::register_encoder(amf::export::factory);
         });
-        filmcraft_codecs::register_video_decoder(media_foundation_factory);
-        filmcraft_codecs::hw::set_hw_backend("Media Foundation");
+        hopecut_pro_codecs::register_video_decoder(media_foundation_factory);
+        hopecut_pro_codecs::hw::set_hw_backend("Media Foundation");
         Availability::Available("Media Foundation")
     }
     #[cfg(target_os = "linux")]
@@ -158,8 +158,8 @@ pub fn register() -> Availability {
         let mut available = match vaapi::va::probe() {
             Ok(driver) => {
                 ONCE.call_once(|| log::info!("hardware decoding through VA-API: {driver}"));
-                filmcraft_codecs::register_video_decoder(vaapi_factory);
-                filmcraft_codecs::hw::set_hw_backend("VA-API");
+                hopecut_pro_codecs::register_video_decoder(vaapi_factory);
+                hopecut_pro_codecs::hw::set_hw_backend("VA-API");
                 Availability::Available("VA-API")
             }
             Err(why) => {
@@ -174,8 +174,8 @@ pub fn register() -> Availability {
             Ok(driver) => {
                 static NVDEC: std::sync::Once = std::sync::Once::new();
                 NVDEC.call_once(|| log::info!("hardware decoding through NVDEC: {driver}"));
-                filmcraft_codecs::register_video_decoder(nvdec_factory);
-                filmcraft_codecs::hw::set_hw_backend("NVDEC");
+                hopecut_pro_codecs::register_video_decoder(nvdec_factory);
+                hopecut_pro_codecs::hw::set_hw_backend("NVDEC");
                 available = Availability::Available("NVDEC");
             }
             Err(why) => log::info!("no NVDEC hardware decoding: {why}"),
@@ -189,13 +189,13 @@ pub fn register() -> Availability {
         // thread that opens a hardware session, and the CLI is short-lived: a fast export finishes
         // and the process exits while the probe is still inside the driver, whose exit handler then
         // waits on a join that the probe cannot reach because it is on a driver mutex. Measured by
-        // @tydude001 on Linux with an NVIDIA GPU, `filmcraft-cli --test cli` hung in 21 of 45 runs
+        // @tydude001 on Linux with an NVIDIA GPU, `hopecut-pro-cli --test cli` hung in 21 of 45 runs
         // with the thread started and in 0 of 45 without it. Whoever answers that properly should
         // join the probe before shutdown rather than not starting it.
         #[cfg(target_pointer_width = "64")]
         {
-            filmcraft_export::register_format_probe(filmcraft_export::Format::Hevc, nvenc::hevc_available);
-            filmcraft_export::register_hdr_probe(filmcraft_export::Format::Hevc, nvenc::hevc_hdr_available);
+            hopecut_pro_export::register_format_probe(hopecut_pro_export::Format::Hevc, nvenc::hevc_available);
+            hopecut_pro_export::register_hdr_probe(hopecut_pro_export::Format::Hevc, nvenc::hevc_hdr_available);
         }
         available
     }
@@ -209,19 +209,19 @@ pub fn register() -> Availability {
 pub fn registered() -> bool {
     #[cfg(target_os = "macos")]
     {
-        filmcraft_codecs::video_decoder_registered(videotoolbox_factory)
+        hopecut_pro_codecs::video_decoder_registered(videotoolbox_factory)
     }
     #[cfg(target_os = "windows")]
     {
-        filmcraft_codecs::video_decoder_registered(media_foundation_factory)
+        hopecut_pro_codecs::video_decoder_registered(media_foundation_factory)
     }
     #[cfg(target_os = "linux")]
     {
         #[cfg(target_pointer_width = "64")]
-        if filmcraft_codecs::video_decoder_registered(nvdec_factory) {
+        if hopecut_pro_codecs::video_decoder_registered(nvdec_factory) {
             return true;
         }
-        filmcraft_codecs::video_decoder_registered(vaapi_factory)
+        hopecut_pro_codecs::video_decoder_registered(vaapi_factory)
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
@@ -232,13 +232,13 @@ pub fn registered() -> bool {
 /// Whether this system's hardware decoder takes the stream of `entry` (whatever the Hardware
 /// decoding setting says): diagnostics and tests. For VP9 this is the codec-level probe and
 /// layout check: its session is made at the first key frame (see [`videotoolbox::VtDecoder::new`]).
-pub fn hardware_decoder_for(entry: &filmcraft_isobmff::SampleEntry) -> bool {
+pub fn hardware_decoder_for(entry: &hopecut_pro_isobmff::SampleEntry) -> bool {
     #[cfg(target_os = "macos")]
     {
-        filmcraft_codecs::hw::NalStreamInfo::from_entry(entry)
+        hopecut_pro_codecs::hw::NalStreamInfo::from_entry(entry)
             .and_then(|r| r.ok())
-            .map(filmcraft_codecs::hw::StreamInfo::Nal)
-            .or_else(|| filmcraft_codecs::hw::FrameStreamInfo::from_entry(entry)?.ok().map(filmcraft_codecs::hw::StreamInfo::Frame))
+            .map(hopecut_pro_codecs::hw::StreamInfo::Nal)
+            .or_else(|| hopecut_pro_codecs::hw::FrameStreamInfo::from_entry(entry)?.ok().map(hopecut_pro_codecs::hw::StreamInfo::Frame))
             .is_some_and(|info| videotoolbox::VtDecoder::new(info).is_ok())
     }
     #[cfg(target_os = "windows")]
@@ -258,8 +258,8 @@ pub fn hardware_decoder_for(entry: &filmcraft_isobmff::SampleEntry) -> bool {
             // a driver that decodes only the other one. This answer is for the entry, so
             // require the entry's exact declared profile, by the same probe vp9_session
             // uses (no session is made to ask). The decoder itself is unchanged.
-            if let filmcraft_codecs::hw::StreamInfo::Frame(frame) = &info
-                && frame.codec == filmcraft_codecs::hw::FrameCodec::Vp9
+            if let hopecut_pro_codecs::hw::StreamInfo::Frame(frame) = &info
+                && frame.codec == hopecut_pro_codecs::hw::FrameCodec::Vp9
                 && !vaapi::vp9_driver_supports(frame.profile, frame.bit_depth)
             {
                 return false;
@@ -277,20 +277,20 @@ pub fn hardware_decoder_for(entry: &filmcraft_isobmff::SampleEntry) -> bool {
 /// The VideoToolbox factory: a [`HybridDecoder`] around [`videotoolbox::VtDecoder`] for `avcC` /
 /// `hvcC` / `vpcC` / `av1C` streams VideoToolbox can decode in hardware, `None` otherwise.
 #[cfg(target_os = "macos")]
-pub fn videotoolbox_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft_codecs::Result<Box<dyn filmcraft_codecs::VideoDecoder>>> {
-    if !filmcraft_codecs::hw::hardware_decoding() {
+pub fn videotoolbox_factory(entry: &hopecut_pro_isobmff::SampleEntry) -> Option<hopecut_pro_codecs::Result<Box<dyn hopecut_pro_codecs::VideoDecoder>>> {
+    if !hopecut_pro_codecs::hw::hardware_decoding() {
         return None;
     }
-    let info = filmcraft_codecs::hw::NalStreamInfo::from_entry(entry)
-        .and_then(|r| r.ok().map(filmcraft_codecs::hw::StreamInfo::Nal))
-        .or_else(|| filmcraft_codecs::hw::FrameStreamInfo::from_entry(entry)?.ok().map(filmcraft_codecs::hw::StreamInfo::Frame))?;
+    let info = hopecut_pro_codecs::hw::NalStreamInfo::from_entry(entry)
+        .and_then(|r| r.ok().map(hopecut_pro_codecs::hw::StreamInfo::Nal))
+        .or_else(|| hopecut_pro_codecs::hw::FrameStreamInfo::from_entry(entry)?.ok().map(hopecut_pro_codecs::hw::StreamInfo::Frame))?;
     match videotoolbox::VtDecoder::new(info.clone()) {
         // VideoToolbox builds its VP9 session from the first key frame, so the hybrid takes
         // that key frame as the parameter baseline; entry-based backends keep the entry's.
         Ok(vt) => Some(Ok(Box::new(HybridDecoder::new(Box::new(vt), entry.clone(), info).defer_vp9_baseline()))),
         Err(why) => {
             log::info!("hardware decoding declined for {} video: {why}", entry.codec.name());
-            filmcraft_codecs::hw::note_hw_declined_because("VideoToolbox", entry, &why);
+            hopecut_pro_codecs::hw::note_hw_declined_because("VideoToolbox", entry, &why);
             None
         }
     }
@@ -300,8 +300,8 @@ pub fn videotoolbox_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<fi
 /// H.264 / HEVC / VP8 / VP9 / AV1 streams a Direct3D-aware decoder MFT can decode with DXVA on
 /// this system's GPU, `None` otherwise.
 #[cfg(target_os = "windows")]
-pub fn media_foundation_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft_codecs::Result<Box<dyn filmcraft_codecs::VideoDecoder>>> {
-    if !filmcraft_codecs::hw::hardware_decoding() {
+pub fn media_foundation_factory(entry: &hopecut_pro_isobmff::SampleEntry) -> Option<hopecut_pro_codecs::Result<Box<dyn hopecut_pro_codecs::VideoDecoder>>> {
+    if !hopecut_pro_codecs::hw::hardware_decoding() {
         return None;
     }
     let info = media_foundation::stream_info(entry)?;
@@ -309,7 +309,7 @@ pub fn media_foundation_factory(entry: &filmcraft_isobmff::SampleEntry) -> Optio
         Ok(mf) => Some(Ok(Box::new(HybridDecoder::new(Box::new(mf), entry.clone(), info)))),
         Err(why) => {
             log::info!("hardware decoding declined for {} video: {why}", entry.codec.name());
-            filmcraft_codecs::hw::note_hw_declined_because("Media Foundation", entry, &why);
+            hopecut_pro_codecs::hw::note_hw_declined_because("Media Foundation", entry, &why);
             None
         }
     }
@@ -319,8 +319,8 @@ pub fn media_foundation_factory(entry: &filmcraft_isobmff::SampleEntry) -> Optio
 /// and AV1 streams this system's VA-API driver decodes, `None` otherwise (other codecs keep the
 /// software decoders).
 #[cfg(target_os = "linux")]
-pub fn vaapi_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft_codecs::Result<Box<dyn filmcraft_codecs::VideoDecoder>>> {
-    if !filmcraft_codecs::hw::hardware_decoding() {
+pub fn vaapi_factory(entry: &hopecut_pro_isobmff::SampleEntry) -> Option<hopecut_pro_codecs::Result<Box<dyn hopecut_pro_codecs::VideoDecoder>>> {
+    if !hopecut_pro_codecs::hw::hardware_decoding() {
         return None;
     }
     let info = vaapi::stream_info(entry)?;
@@ -328,7 +328,7 @@ pub fn vaapi_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft
         Ok(va) => Some(Ok(Box::new(HybridDecoder::new(Box::new(va), entry.clone(), info)))),
         Err(why) => {
             log::info!("hardware decoding declined for {} video: {why}", entry.codec.name());
-            filmcraft_codecs::hw::note_hw_declined_because("VA-API", entry, &why);
+            hopecut_pro_codecs::hw::note_hw_declined_because("VA-API", entry, &why);
             None
         }
     }
@@ -338,8 +338,8 @@ pub fn vaapi_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft
 /// streams this system's NVIDIA GPU decodes, `None` otherwise (VA-API and the software decoders keep
 /// those).
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
-pub fn nvdec_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft_codecs::Result<Box<dyn filmcraft_codecs::VideoDecoder>>> {
-    if !filmcraft_codecs::hw::hardware_decoding() {
+pub fn nvdec_factory(entry: &hopecut_pro_isobmff::SampleEntry) -> Option<hopecut_pro_codecs::Result<Box<dyn hopecut_pro_codecs::VideoDecoder>>> {
+    if !hopecut_pro_codecs::hw::hardware_decoding() {
         return None;
     }
     let info = nvdec::stream_info(entry)?;
@@ -350,9 +350,9 @@ pub fn nvdec_factory(entry: &filmcraft_isobmff::SampleEntry) -> Option<filmcraft
             // VA-API is the next candidate only for the streams it parses: for one it does not
             // parse it is never asked, so its registration must not swallow the decline.
             // With VA-API behind this factory, that one counts the decline (or takes the stream).
-            let vaapi_counts = filmcraft_codecs::video_decoder_registered(vaapi_factory) && vaapi::stream_info(entry).is_some();
+            let vaapi_counts = hopecut_pro_codecs::video_decoder_registered(vaapi_factory) && vaapi::stream_info(entry).is_some();
             if !vaapi_counts {
-                filmcraft_codecs::hw::note_hw_declined_because("NVDEC", entry, &why);
+                hopecut_pro_codecs::hw::note_hw_declined_because("NVDEC", entry, &why);
             }
             None
         }

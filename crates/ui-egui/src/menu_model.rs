@@ -1,14 +1,14 @@
 //! The menu bar model: the nine menus built from the app's state, and the per-pass sync of the
 //! menu bar the framework draws and the native menu.
 
-use craft::menu::{
+use webyt::menu::{
     Gate, ItemRole, ItemState, LanguageChoice, LanguageLabels, LanguageMenu, LanguageRow, LayoutOptions, MenuBar, MenuRole, Node, Row, ThemeChoice,
     ThemeLabels, ThemeMenu, ThemeRow, apply_keymap, apply_state, from_items, mac_layout,
 };
 
-use craft::ui::contract::Tracked;
+use webyt::ui::contract::Tracked;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::dock::PanelKind;
 use crate::menus::{self, UI_COMMANDS};
 
@@ -62,9 +62,9 @@ pub fn list(bar: &MenuBar) -> Vec<MenuEntry> {
 pub fn shipped() -> Vec<MenuEntry> {
     // English whatever language this thread's interface shows
     crate::i18n::in_english(|| {
-        let mut session = filmcraft_engine::Session::default();
+        let mut session = hopecut_pro_engine::Session::default();
         session.prefs.general.interface_language = "en".into();
-        let app = FilmcraftApp::new(session, &egui::Context::default());
+        let app = HopeCutApp::new(session, &egui::Context::default());
         list(&build(&app))
     })
 }
@@ -74,7 +74,7 @@ fn translate(text: &str) -> String {
 }
 
 /// The rows of every menu but the language and appearance submenus.
-fn rows(app: &FilmcraftApp) -> Vec<Row> {
+fn rows(app: &HopeCutApp) -> Vec<Row> {
     let prefs = &app.session.prefs;
     let hint = |row: Row| match crate::links::menu_hint(&row.command.id) {
         Some(text) => row.tooltip(text),
@@ -88,7 +88,7 @@ fn rows(app: &FilmcraftApp) -> Vec<Row> {
         _ => false,
     };
     let mut rows: Vec<Row> = Vec::new();
-    for c in filmcraft_engine::command_specs() {
+    for c in hopecut_pro_engine::command_specs() {
         if c.menu.is_empty() {
             continue;
         }
@@ -104,7 +104,7 @@ fn rows(app: &FilmcraftApp) -> Vec<Row> {
                 ))
             }
             // Clip ▸ Link says what Cmd+L will do, as the Timeline's clip menu does (#1103)
-            None if c.id == "clip.link" && filmcraft_engine::commands::link_unlinks(&app.session, &app.session.state.selection) => {
+            None if c.id == "clip.link" && hopecut_pro_engine::commands::link_unlinks(&app.session, &app.session.state.selection) => {
                 Row::new(c.menu, c.id, translate("Unlink")).english("Unlink")
             }
             None => Row::new(c.menu, c.id, translate(c.label)).english(c.label),
@@ -149,13 +149,13 @@ fn rows(app: &FilmcraftApp) -> Vec<Row> {
 }
 
 /// The label an Edit ▸ Label or Markers ▸ Add Colored Marker command stands for.
-fn label_choice_of(id: &str) -> Option<filmcraft_project::Label> {
-    id.strip_prefix("edit.label.").and_then(filmcraft_project::Label::from_name).or_else(|| filmcraft_engine::marker_color_commands::color_of(id))
+fn label_choice_of(id: &str) -> Option<hopecut_pro_project::Label> {
+    id.strip_prefix("edit.label.").and_then(hopecut_pro_project::Label::from_name).or_else(|| hopecut_pro_engine::marker_color_commands::color_of(id))
 }
 
 /// The Appearance choice the theme client shows: the system mode, or the theme of the shown mode's slot.
-fn current_theme(app: &FilmcraftApp) -> ThemeChoice {
-    use craft::theme::ModeChoice;
+fn current_theme(app: &HopeCutApp) -> ThemeChoice {
+    use webyt::theme::ModeChoice;
     let shown = app.theme.shown();
     let dark = match shown.mode {
         Some(ModeChoice::Dark) => true,
@@ -167,14 +167,14 @@ fn current_theme(app: &FilmcraftApp) -> ThemeChoice {
 }
 
 /// The menu bar of the app's current state.
-pub fn build(app: &FilmcraftApp) -> MenuBar {
+pub fn build(app: &HopeCutApp) -> MenuBar {
     let mut bar = from_items(&MENUS, &rows(app));
     for (title, role) in [("File", MenuRole::File), ("Edit", MenuRole::Edit), ("View", MenuRole::View), ("Window", MenuRole::Window), ("Help", MenuRole::Help)]
     {
         bar.tag_menu(title, role);
     }
-    bar.tag_item(&craft::menu::CommandRef::new("app.about"), ItemRole::About);
-    bar.tag_item(&craft::menu::CommandRef::new("app.quit"), ItemRole::Quit);
+    bar.tag_item(&webyt::menu::CommandRef::new("app.about"), ItemRole::About);
+    bar.tag_item(&webyt::menu::CommandRef::new("app.quit"), ItemRole::Quit);
     bar.tag_submenu(MenuRole::Edit, "Preferences", ItemRole::Settings);
 
     let choice = match app.session.prefs.general.interface_language.as_str() {
@@ -240,7 +240,7 @@ fn theme_rows() -> Vec<ThemeRow> {
         .iter()
         .map(|(_, saved, name)| {
             let (id, mode) = crate::appearance::theme_for(saved);
-            ThemeRow::new(id, mode == craft::theme::Mode::Dark, translate(name))
+            ThemeRow::new(id, mode == webyt::theme::Mode::Dark, translate(name))
         })
         .collect()
 }
@@ -248,7 +248,7 @@ fn theme_rows() -> Vec<ThemeRow> {
 /// Runs the keymap, command states and text-editing gate into the menu bar, syncs the held
 /// native menu on every OS (creating one on macOS when none is held) and invokes the clicked
 /// rows through `menus::invoke`.
-pub(crate) fn sync(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn sync(app: &mut HopeCutApp, ctx: &egui::Context) {
     let field = ctx.text_edit_focused();
     let editing = field || app.ui.gfx_edit.is_some();
     // The rows read the preferences, the workspaces and the theme client, which carry no revision to key on, so the
@@ -275,7 +275,7 @@ pub(crate) fn sync(app: &mut FilmcraftApp, ctx: &egui::Context) {
     let generation = menus::catalog_generation(app);
     #[cfg(target_os = "macos")]
     if app.native_menu.is_none() {
-        app.native_menu = craft::menu::mac::install(ctx, &app.menu_bar);
+        app.native_menu = webyt::menu::mac::install(ctx, &app.menu_bar);
     }
     let mut clicks = Vec::new();
     if let Some(native) = app.native_menu.as_mut() {
@@ -304,17 +304,17 @@ pub(crate) fn sync(app: &mut FilmcraftApp, ctx: &egui::Context) {
 /// commands while the window's input is dropped, a file dialog holding the app modal among them (#2018); the
 /// built-in Quit still runs, so Quit works while a dialog is open, as on macOS.
 fn native_quit(bar: &MenuBar) -> MenuBar {
-    fn walk(nodes: &mut [craft::menu::Node], quit: &craft::menu::CommandRef) {
+    fn walk(nodes: &mut [webyt::menu::Node], quit: &webyt::menu::CommandRef) {
         for node in nodes {
             match node {
-                craft::menu::Node::Item(item) if item.command.id == "app.quit" && item.command.params.is_null() => item.command = quit.clone(),
-                craft::menu::Node::Submenu { children, .. } => walk(children, quit),
+                webyt::menu::Node::Item(item) if item.command.id == "app.quit" && item.command.params.is_null() => item.command = quit.clone(),
+                webyt::menu::Node::Submenu { children, .. } => walk(children, quit),
                 _ => {}
             }
         }
     }
     let mut bar = bar.clone();
-    let quit = craft::menu::Builtin::Quit.command();
+    let quit = webyt::menu::Builtin::Quit.command();
     for menu in &mut bar.menus {
         walk(&mut menu.children, &quit);
     }
@@ -326,12 +326,12 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use craft::menu::{Backend, CommandRef, Dispatch, Event, Item, NativeMenu};
+    use webyt::menu::{Backend, CommandRef, Dispatch, Event, Item, NativeMenu};
 
     use super::*;
 
-    fn default_app() -> FilmcraftApp {
-        FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default())
+    fn default_app() -> HopeCutApp {
+        HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default())
     }
 
     /// A native backend that keeps the last bar it was synced with.
@@ -375,7 +375,7 @@ mod tests {
         let mut app = default_app();
         let seen = Rc::new(RefCell::new(None));
         app.native_menu = Some(NativeMenu::new(Box::new(Recorder(seen.clone()))));
-        let snapshot = |app: &mut FilmcraftApp| {
+        let snapshot = |app: &mut HopeCutApp| {
             sync(app, &ctx);
             seen.borrow().clone().expect("native menu")
         };
@@ -389,14 +389,14 @@ mod tests {
                 })
                 .unwrap_or_else(|| panic!("{name} missing from Window > Workspaces"));
             assert!(item.enabled);
-            assert_eq!(item.kind, craft::menu::ItemKind::Check(current));
+            assert_eq!(item.kind, webyt::menu::ItemKind::Check(current));
         };
         let mut bar = snapshot(&mut app);
         for name in ["YouTube", "Reels"] {
-            let before = craft::menu::structure_key(&bar);
+            let before = webyt::menu::structure_key(&bar);
             menus::invoke(&mut app, &ctx, "window.workspace.saveAs", serde_json::json!({"name": name})).unwrap();
             bar = snapshot(&mut app);
-            assert_ne!(craft::menu::structure_key(&bar), before, "saving {name} must rebuild the native menu");
+            assert_ne!(webyt::menu::structure_key(&bar), before, "saving {name} must rebuild the native menu");
             check(&bar, name, true);
         }
         check(&bar, "YouTube", false);
@@ -484,10 +484,10 @@ mod tests {
     #[test]
     fn edit_label_menu_swatch_uses_current_custom_palette() {
         let mut app = default_app();
-        let iris = |app: &FilmcraftApp| build(app).find(&CommandRef::new("edit.label.iris")).map(|it| it.swatch);
+        let iris = |app: &HopeCutApp| build(app).find(&CommandRef::new("edit.label.iris")).map(|it| it.swatch);
         let before = iris(&app);
         assert!(before.is_some_and(|s| s.is_some()), "the premise: Iris has a row and a swatch");
-        let key = filmcraft_engine::settings::label_id(filmcraft_project::Label::Iris);
+        let key = hopecut_pro_engine::settings::label_id(hopecut_pro_project::Label::Iris);
         app.session.prefs.labels.colors.get_mut(&key).expect("Iris has a colour").color = "#12ab34".into();
         let after = iris(&app);
         assert!(after.is_some_and(|s| s.is_some()) && after != before, "{before:?} -> {after:?}");
@@ -503,7 +503,7 @@ mod tests {
         let _english = crate::i18n::English::hold();
         let mut app = default_app();
         app.session.execute("file.openDemoProject", json!({})).unwrap();
-        let label = |app: &FilmcraftApp| build(app).find(&CommandRef::new("clip.link")).map(|it| it.label.clone()).unwrap_or_default();
+        let label = |app: &HopeCutApp| build(app).find(&CommandRef::new("clip.link")).map(|it| it.label.clone()).unwrap_or_default();
         assert_eq!(label(&app), "Link", "nothing selected yet");
         let q = app.session.active_sequence().unwrap().clone();
         let linked = q.all_tracks().flat_map(|t| &t.items).find(|i| i.link.is_some()).unwrap().id;
@@ -523,7 +523,7 @@ mod tests {
         let _english = crate::i18n::English::hold();
         let ctx = egui::Context::default();
         let mut app = default_app();
-        let generation = |app: &FilmcraftApp| menus::catalog(app).expect("the catalog builds").generation();
+        let generation = |app: &HopeCutApp| menus::catalog(app).expect("the catalog builds").generation();
         let first = generation(&app);
         assert_eq!(generation(&app), first, "nothing changed");
         app.session.shortcuts.notify_changed();
@@ -539,8 +539,8 @@ mod tests {
     /// a glyph the icon set has.
     #[test]
     fn every_tool_command_carries_a_glyph_of_the_icon_set() {
-        use craft::behavior::IconId;
-        use craft::ui::primitives::has_icon;
+        use webyt::behavior::IconId;
+        use webyt::ui::primitives::has_icon;
         let catalog = menus::catalog(&default_app()).expect("the catalog builds");
         for tool in crate::state::Tool::ALL {
             let def = catalog.defs().iter().find(|def| def.command.id == tool.command_id()).expect("every tool has a command");

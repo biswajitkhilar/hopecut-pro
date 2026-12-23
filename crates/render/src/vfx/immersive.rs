@@ -7,7 +7,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use filmcraft_project::EffectInstance;
+use hopecut_pro_project::EffectInstance;
 use rayon::prelude::*;
 
 use super::{FxCtx, Image, add_light, blend_simple, bv, chv, cv, fbm, fv, hash01, highlights, lerp3, lin, luma, smoothstep};
@@ -268,7 +268,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             });
         }
         "vr_color_gradients" => {
-            let pts: Vec<(V3, [f32; 3])> = filmcraft_project::effect::VR_GRADIENT_POINTS
+            let pts: Vec<(V3, [f32; 3])> = hopecut_pro_project::effect::VR_GRADIENT_POINTS
                 .into_iter()
                 .take(e.vr_gradient_point_count())
                 .map(|[color, longitude, latitude]| {
@@ -371,7 +371,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                         if invert {
                             g = 1.0 - g;
                         }
-                        let gl = filmcraft_color::srgb_to_linear(g);
+                        let gl = hopecut_pro_color::srgb_to_linear(g);
                         let p = &mut row[x * 4..x * 4 + 4];
                         let base = Image::unpremul([p[0], p[1], p[2], p[3]]);
                         let o = lerp3(base, blend_simple(mode, base, [gl; 3]), op);
@@ -415,7 +415,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             // A positive Pan turns VR Projection the other way than VR Rotate Sphere, as in the
             // reference (#6340); instances saved before that keep the old direction.
             let pan = fv(e, "pan", cx) as f64;
-            let pan = if e.effect == "vr_projection" && bv(e, filmcraft_project::effect::REFERENCE_SIGN) { -pan } else { pan };
+            let pan = if e.effect == "vr_projection" && bv(e, hopecut_pro_project::effect::REFERENCE_SIGN) { -pan } else { pan };
             let r = rotation(fv(e, "tilt", cx) as f64, pan, fv(e, "roll", cx) as f64);
             let fov = if e.effect == "vr_projection" { fv(e, "fov", cx) as f64 } else { 360.0 };
             let stretch = e.effect == "vr_projection" && bv(e, "stretch");

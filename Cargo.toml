@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+exclude = ["vendor/webyt"]
 members = ["crates/*", "apps/*", "xtask"]
 default-members = ["crates/*", "apps/*", "xtask"]
 
@@ -11,43 +12,43 @@ rust-version = "1.95"
 repository = "https://github.com/biswajitkhilar/hopecut-pro"
 
 [workspace.dependencies]
-craft-preview-policy = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-psd = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-preview-policy = { path = "vendor/webyt/crates/preview-policy" }
+webyt-psd = { version = "0.1.0", path = "vendor/webyt/crates/psd" }
 # Shared bounded classic TIFF directory traversal.
-craft-tiff = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-tiff = { version = "0.1.0", path = "vendor/webyt/crates/tiff" }
 # The YCbCr codec for stills; the same craft-tiff revision that DNG and craft-raw use.
-craft-tiff-ycbcr = { package = "craft-tiff", version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-tiff-ycbcr = { package = "webyt-tiff", version = "0.1.0", path = "vendor/webyt/crates/tiff" }
 # internal
-filmcraft-time = { path = "crates/time" }
-filmcraft-geom = { path = "crates/geom" }
-filmcraft-color = { path = "crates/color" }
-filmcraft-bitstream = { path = "crates/bitstream" }
-filmcraft-isobmff = { path = "crates/isobmff" }
-filmcraft-matroska = { path = "crates/matroska" }
-filmcraft-cfb = { path = "crates/cfb" }
-filmcraft-dng = { path = "crates/dng" }
-filmcraft-audio-dsp = { path = "crates/audio-dsp" }
-filmcraft-frame = { path = "crates/frame" }
-filmcraft-media = { path = "crates/media" }
-filmcraft-codecs = { path = "crates/codecs" }
-filmcraft-project = { path = "crates/project" }
-filmcraft-edit = { path = "crates/edit" }
-filmcraft-interchange = { path = "crates/interchange" }
-filmcraft-text = { path = "crates/text" }
-filmcraft-captions = { path = "crates/captions" }
-filmcraft-tts = { path = "crates/tts" }
-filmcraft-tts-text = { path = "crates/tts-text" }
-filmcraft-roto = { path = "crates/roto" }
-filmcraft-render = { path = "crates/render" }
-filmcraft-gpu = { path = "crates/gpu" }
-filmcraft-scopes = { path = "crates/scopes" }
-filmcraft-export = { path = "crates/export" }
-filmcraft-format = { path = "crates/format" }
-filmcraft-engine = { path = "crates/engine" }
-filmcraft-ui-egui = { path = "crates/ui-egui" }
-filmcraft-automation = { path = "crates/automation" }
-filmcraft-platform = { path = "crates/platform" }
-filmcraft-testkit = { path = "crates/testkit" }
+hopecut-pro-time = { path = "crates/time" }
+hopecut-pro-geom = { path = "crates/geom" }
+hopecut-pro-color = { path = "crates/color" }
+hopecut-pro-bitstream = { path = "crates/bitstream" }
+hopecut-pro-isobmff = { path = "crates/isobmff" }
+hopecut-pro-matroska = { path = "crates/matroska" }
+hopecut-pro-cfb = { path = "crates/cfb" }
+hopecut-pro-dng = { path = "crates/dng" }
+hopecut-pro-audio-dsp = { path = "crates/audio-dsp" }
+hopecut-pro-frame = { path = "crates/frame" }
+hopecut-pro-media = { path = "crates/media" }
+hopecut-pro-codecs = { path = "crates/codecs" }
+hopecut-pro-project = { path = "crates/project" }
+hopecut-pro-edit = { path = "crates/edit" }
+hopecut-pro-interchange = { path = "crates/interchange" }
+hopecut-pro-text = { path = "crates/text" }
+hopecut-pro-captions = { path = "crates/captions" }
+hopecut-pro-tts = { path = "crates/tts" }
+hopecut-pro-tts-text = { path = "crates/tts-text" }
+hopecut-pro-roto = { path = "crates/roto" }
+hopecut-pro-render = { path = "crates/render" }
+hopecut-pro-gpu = { path = "crates/gpu" }
+hopecut-pro-scopes = { path = "crates/scopes" }
+hopecut-pro-export = { path = "crates/export" }
+hopecut-pro-format = { path = "crates/format" }
+hopecut-pro-engine = { path = "crates/engine" }
+hopecut-pro-ui-egui = { path = "crates/ui-egui" }
+hopecut-pro-automation = { path = "crates/automation" }
+hopecut-pro-platform = { path = "crates/platform" }
+hopecut-pro-testkit = { path = "crates/testkit" }
 
 # foundation
 thiserror = "2"
@@ -62,59 +63,59 @@ exr = { version = "1.74", default-features = false, features = ["rayon"] }
 proptest = "1"
 roxmltree = "0.21"
 # Shared OpenEXR ZIP chunk compression and inflation.
-craft-exr = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-exr = { version = "0.1.0", path = "vendor/webyt/crates/exr" }
 # DPX still reader, on the same commit as craft-media.
-craft-dpx = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-dpx = { version = "0.1.0", path = "vendor/webyt/crates/dpx" }
 # Shared YUV4MPEG2 parser and frame index.
-craft-fcproj-format = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-font-catalog = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false }
-craft-fonts-build = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-y4m = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-fcproj-format = { version = "0.1.0", path = "vendor/webyt/crates/fcproj-format" }
+webyt-font-catalog = { version = "0.1.0", path = "vendor/webyt/crates/font-catalog", default-features = false }
+webyt-fonts-build = { version = "0.1.0", path = "vendor/webyt/crates/fonts-build" }
+webyt-y4m = { version = "0.1.0", path = "vendor/webyt/crates/y4m" }
 # Shared lossless JPEG decoding for DNG.
-craft-raw = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false }
+webyt-raw = { version = "0.1.0", path = "vendor/webyt/crates/raw", default-features = false }
 # Shared Radiance HDR reader with bounded direct RGBA output.
-craft-hdr = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-tga = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-sniff = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-doc = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-cms = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-image-codecs = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false }
-# Shared OMF Bento container; its object model stays in FilmCraft.
-craft-aaf = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-cfb = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-docpath = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-hdr = { version = "0.1.0", path = "vendor/webyt/crates/hdr" }
+webyt-tga = { version = "0.1.0", path = "vendor/webyt/crates/tga" }
+webyt-sniff = { version = "0.1.0", path = "vendor/webyt/crates/sniff" }
+webyt-doc = { version = "0.1.0", path = "vendor/webyt/crates/doc" }
+webyt-cms = { version = "0.1.0", path = "vendor/webyt/crates/cms" }
+webyt-image-codecs = { version = "0.1.0", path = "vendor/webyt/crates/image-codecs", default-features = false }
+# Shared OMF Bento container; its object model stays in HopeCUT Pro.
+webyt-aaf = { version = "0.1.0", path = "vendor/webyt/crates/aaf" }
+webyt-cfb = { version = "0.1.0", path = "vendor/webyt/crates/cfb" }
+webyt-docpath = { version = "0.1.0", path = "vendor/webyt/crates/docpath" }
 # Transcript export: Word documents, and the package of Hangul ones.
-craft-docx = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-wordmodel = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-xml = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-zip = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-# The audio codecs (AAC, AC-3, FLAC, MP1/MP2, Opus) and the containers come from craft-libs. Both
+webyt-docx = { version = "0.1.0", path = "vendor/webyt/crates/docx" }
+webyt-wordmodel = { version = "0.1.0", path = "vendor/webyt/crates/wordmodel" }
+webyt-xml = { version = "0.1.0", path = "vendor/webyt/crates/xml" }
+webyt-zip = { version = "0.1.0", path = "vendor/webyt/crates/zip" }
+# The audio codecs (AAC, AC-3, FLAC, MP1/MP2, Opus) and the containers come from the WebYT libraries. Both
 # are on one commit, so the types they share (CodecParams, ByteSource) are the same.
-craft-media = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false }
-craft-media-source = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-audio = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false, features = ["aac-decode", "aac-encode", "rayon", "ac3-decode", "mpa-decode", "mp3-decode", "decode-native", "symphonia", "opus-decode", "flac-decode", "flac-encode", "mp3-encode"] }
+webyt-media = { version = "0.1.0", path = "vendor/webyt/crates/media", default-features = false }
+webyt-media-source = { version = "0.1.0", path = "vendor/webyt/crates/media-source" }
+webyt-audio = { version = "0.1.0", path = "vendor/webyt/crates/audio", default-features = false, features = ["aac-decode", "aac-encode", "rayon", "ac3-decode", "mpa-decode", "mp3-decode", "decode-native", "symphonia", "opus-decode", "flac-decode", "flac-encode", "mp3-encode"] }
 # The video codecs (including H.264 encode, APV encode, ProRes, DNxHD / DNxHR and decoders), on the same commit as craft-media.
-craft-video = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", features = ["h264-decode", "h264-encode", "hevc-decode", "vp9-decode", "av1-decode", "vp8-decode", "mpeg2", "apv", "prores", "dnx", "threads"] }
+webyt-video = { version = "0.1.0", path = "vendor/webyt/crates/video", features = ["h264-decode", "h264-encode", "hevc-decode", "vp9-decode", "av1-decode", "vp8-decode", "mpeg2", "apv", "prores", "dnx", "threads"] }
 # Exact time, EDL / ALE and the interchange report; serde for the project file's time fields.
-craft-timeline = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-time = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-timeline = { version = "0.1.0", path = "vendor/webyt/crates/timeline" }
+webyt-time = { version = "0.1.0", path = "vendor/webyt/crates/time" }
 # Premiere project reader, onto craft-timeline's shared project.
-craft-prproj = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-prproj = { version = "0.1.0", path = "vendor/webyt/crates/prproj" }
 # Speech-to-text (Whisper transcription, the model catalogue and its consent-gated downloads).
-craft-asr = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-captions = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-color = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-asr = { version = "0.1.0", path = "vendor/webyt/crates/asr" }
+webyt-captions = { version = "0.1.0", path = "vendor/webyt/crates/captions" }
+webyt-color = { version = "0.1.0", path = "vendor/webyt/crates/color" }
 # The HLG → SDR conversion (the BT.2100 OOTF at an SDR display's system gamma) and its reference values.
-craft-color-transform = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt-color-transform = { version = "0.1.0", path = "vendor/webyt/crates/color-transform" }
 
 # ui
 # Shared frontend components; keep this dependency above the engine boundary.
-craft = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", default-features = false }
-craft-ui = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-behavior = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+webyt = { version = "0.1.0", path = "vendor/webyt/crates/webyt", default-features = false }
+webyt-ui = { version = "0.1.0", path = "vendor/webyt/crates/ui" }
+webyt-behavior = { path = "vendor/webyt/crates/behavior" }
+webyt-theme = { path = "vendor/webyt/crates/theme" }
 # egui 0.37: bundled fonts are opt-in, and the monochrome symbol/emoji faces moved to their own
-# feature. FilmCraft paints ✔ ✓ ✖ ⚡ ⚠ ⚙ ♪ ☑ in panel chrome, so both features are part of the
+# feature. HopeCUT Pro paints ✔ ✓ ✖ ⚡ ⚠ ⚙ ♪ ☑ in panel chrome, so both features are part of the
 # production font policy (system_fonts stays off).
 egui = { version = "0.37", features = ["default_fonts", "monochrome_emoji_fonts"] }
 # Resizable table columns (About ▸ Contributors / Models); no image loaders.
@@ -122,7 +123,7 @@ egui_extras = { version = "0.37", default-features = false }
 eframe = { version = "0.37", default-features = false }
 egui_kittest = "0.37"
 # craft-update: app-specific pretend versions apply to startup and manual checks.
-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa", features = ["ui"] }
+webyt-update = { path = "vendor/webyt/crates/update", version = "=0.1.0", features = ["ui"] }
 rfd = "0.17"
 
 [workspace.lints.rust]
@@ -148,17 +149,17 @@ opt-level = 1
 debug = "line-tables-only"
 
 # Codec hot loops: debug-build tests (RFC/oracle vectors) are minutes slower below opt-level 3.
-[profile.dev.package.filmcraft-dng]
+[profile.dev.package.hopecut-pro-dng]
 opt-level = 3
 
-[profile.dev.package.craft-audio]
+[profile.dev.package.webyt-audio]
 opt-level = 3
 
-[profile.dev.package.craft-video]
+[profile.dev.package.webyt-video]
 opt-level = 3
 
 # Audio effects: realtime-factor tests and long convolution / spectral runs.
-[profile.dev.package.filmcraft-audio-dsp]
+[profile.dev.package.hopecut-pro-audio-dsp]
 opt-level = 3
 
 [profile.release]
@@ -168,16 +169,12 @@ codegen-units = 1
 # Keep the complete egui family and native event bridge on reviewed fork commits.
 [patch.crates-io]
 # BEGIN port-kit framework overrides
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-hayro = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-vello_common = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
-vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "52b9746cbc2f5e2952f63bedda247643cd0614fa" }
+
+hayro-syntax = { path = "vendor/webyt/vendor/hayro-syntax" }
+hayro-jbig2 = { path = "vendor/webyt/vendor/hayro-jbig2" }
+
+linesweeper = { path = "vendor/webyt/vendor/linesweeper" }
+
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
 epaint = { git = "https://github.com/storytold/egui.git", rev = "327a96f97134fe6b677b902a02534d4583043c4c" }
@@ -213,11 +210,11 @@ winit = { git = "https://github.com/storytold/winit.git", rev = "60d49bec0ab21a0
 # cl's app mode (craft-libs docs/development.md, "App workspaces"): every command selects these packages,
 # so egui, eframe and the craft crates resolve to one feature set and build once per target dir.
 [workspace.metadata.cl]
-selection = ["filmcraft", "filmcraft-audio-dsp", "filmcraft-automation", "filmcraft-bitstream", "filmcraft-captions", "filmcraft-cfb", "filmcraft-cli", "filmcraft-codecs", "filmcraft-color", "filmcraft-dng", "filmcraft-edit", "filmcraft-engine", "filmcraft-export", "filmcraft-format", "filmcraft-frame", "filmcraft-geom", "filmcraft-golden", "filmcraft-gpu", "filmcraft-interchange", "filmcraft-isobmff", "filmcraft-matroska", "filmcraft-media", "filmcraft-platform", "filmcraft-project", "filmcraft-render", "filmcraft-scopes", "filmcraft-testkit", "filmcraft-text", "filmcraft-time", "filmcraft-tts", "filmcraft-tts-text", "filmcraft-ui-egui", "filmcraft-web"]
-tracked = ["egui", "eframe", "craft-ui", "craft-update", "craft-i18n", "craft-media", "craft-audio", "craft-video", "craft-timeline"]
+selection = ["hopecut-pro", "hopecut-pro-audio-dsp", "hopecut-pro-automation", "hopecut-pro-bitstream", "hopecut-pro-captions", "hopecut-pro-cfb", "hopecut-pro-cli", "hopecut-pro-codecs", "hopecut-pro-color", "hopecut-pro-dng", "hopecut-pro-edit", "hopecut-pro-engine", "hopecut-pro-export", "hopecut-pro-format", "hopecut-pro-frame", "hopecut-pro-geom", "hopecut-pro-golden", "hopecut-pro-gpu", "hopecut-pro-interchange", "hopecut-pro-isobmff", "hopecut-pro-matroska", "hopecut-pro-media", "hopecut-pro-platform", "hopecut-pro-project", "hopecut-pro-render", "hopecut-pro-roto", "hopecut-pro-scopes", "hopecut-pro-testkit", "hopecut-pro-text", "hopecut-pro-time", "hopecut-pro-tts", "hopecut-pro-tts-text", "hopecut-pro-ui-egui", "hopecut-pro-web"]
+tracked = ["egui", "eframe", "webyt-ui", "webyt-update", "webyt-i18n", "webyt-media", "webyt-audio", "webyt-video", "webyt-timeline"]
 # Build scripts track these (the app's Windows resources, the fonts directory): a value in one command and
 # not the next rebuilds everything above them.
-unset_env = ["FILMCRAFT_REQUIRE_WINRES", "CRAFT_FONTS_REQUIRED"]
+unset_env = ["HOPECUT_PRO_REQUIRE_WINRES", "CRAFT_FONTS_REQUIRED"]
 # cargo test runs each test on a 2 MiB thread; CI runs every test in its own process under nextest,
 # whose main thread has 8 MiB. The UI integration tests need the same.
 set_env = { RUST_MIN_STACK = "8388608" }

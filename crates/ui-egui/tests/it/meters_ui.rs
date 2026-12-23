@@ -5,7 +5,7 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 
 use crate::support::{Drive, build, builder, demo_session, driver, start};
-use filmcraft_ui_egui::{AudioOut, FilmcraftApp};
+use hopecut_pro_ui_egui::{AudioOut, HopeCutApp};
 use serde_json::{Value, json};
 
 type Fill = Box<dyn FnMut(&mut [f32], usize) + Send>;
@@ -48,7 +48,7 @@ impl Driver {
         let (tx, rx) = channel();
         let fill = Arc::new(Mutex::new(None));
         let starts = Arc::new(AtomicUsize::new(0));
-        let mut app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let mut app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         app.audio = Some(Box::new(Out { fill: fill.clone(), starts: starts.clone() }));
         let harness = build(builder(), app);
         start(Driver { harness, tx, fill, starts })
@@ -59,7 +59,7 @@ impl Driver {
     }
     /// The level the left bar shows, in dB.
     fn left_db(&mut self) -> f32 {
-        let host = craft::ui::runtime::windows::WindowHost::of(&self.harness.ctx);
+        let host = webyt::ui::runtime::windows::WindowHost::of(&self.harness.ctx);
         let tree = host.access_tree_view(egui::ViewportId::ROOT).expect("access tree");
         let node = tree.keys().into_iter().find(|&node| tree.key_of(node) == Some("audioMeters.channel.L")).expect("left channel");
         tree.numeric_of(node).and_then(|numeric| numeric.value).expect("left channel level") as f32
@@ -205,7 +205,7 @@ fn a_released_meter_hold_leaves_no_level_behind() {
 fn the_meters_follow_the_mix_width_over_cached_levels() {
     let mut d = Driver::demo();
     let bars = |d: &mut Driver| {
-        let host = craft::ui::runtime::windows::WindowHost::of(&d.harness.ctx);
+        let host = webyt::ui::runtime::windows::WindowHost::of(&d.harness.ctx);
         let tree = host.access_tree_view(egui::ViewportId::ROOT).expect("access tree");
         tree.keys().into_iter().filter(|&node| tree.key_of(node).is_some_and(|key| key.starts_with("audioMeters.channel."))).count()
     };

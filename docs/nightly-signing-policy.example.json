@@ -1,6 +1,6 @@
 {
   "schema": "craft-nightly-release-policy/v3",
-  "repository": "storytold/filmcraft",
+  "repository": "biswajitkhilar/hopecut-pro",
   "repository_id": null,
   "producer_workflow_id": null,
   "producer_workflow_path": ".github/workflows/nightly.yml",
@@ -14,7 +14,7 @@
   "candidate_policy": {
     "schema": "craft-nightly-candidate-policy/v3",
     "epoch": null,
-    "repository": "storytold/filmcraft",
+    "repository": "biswajitkhilar/hopecut-pro",
     "branch": "main",
     "required_workflows": null,
     "sonar": {

@@ -22,14 +22,14 @@ pub trait AudioOut {
     /// Apply Settings ▸ Audio Hardware (device class/output, buffer size, sample rate). Takes
     /// effect at the next `start`; `document_rate` is the sequence sample rate for "Attempt to
     /// force hardware to document sample rate".
-    fn configure(&mut self, _hw: &filmcraft_engine::settings::AudioHardwarePrefs, _document_rate: Option<u32>) {}
+    fn configure(&mut self, _hw: &hopecut_pro_engine::settings::AudioHardwarePrefs, _document_rate: Option<u32>) {}
     /// A hardware note for the status bar — e.g. the default output device could not be opened
     /// and a fallback device is in use, or no output device was found — or None.
     fn note(&self) -> Option<String> {
         None
     }
     /// Stands in for a hardware note, for automation (`ui.set {audio}`); `None` ends the stand-in.
-    // No `Note` type is reachable from here (`filmcraft_audio` has none; the desktop's is private), so the stand-in takes the text `note` returns
+    // No `Note` type is reachable from here (`hopecut_pro_audio` has none; the desktop's is private), so the stand-in takes the text `note` returns
     fn simulate_note(&self, _note: Option<String>) {}
 }
 
@@ -63,7 +63,7 @@ pub struct HostHooks {
     /// System Language. Without it, System Language is English.
     pub system_languages: Option<Box<dyn Fn() -> Vec<String>>>,
     /// Fetch the interface font for a language code the app cannot draw yet (the web build's
-    /// Chinese). The host answers with `FilmcraftApp::complete_web_font` for the same id.
+    /// Chinese). The host answers with `HopeCutApp::complete_web_font` for the same id.
     pub request_language_font: Option<Box<dyn FnMut(&str, u64)>>,
     /// Open dialog for a JSON file (shortcut preset import): filter name, extensions → path.
     pub pick_open_file: Option<Box<dyn FnMut(&str, &[&str]) -> Option<String>>>,
@@ -84,7 +84,7 @@ pub struct HostHooks {
     /// Edit Original, Help ▸ Reveal Log Files).
     pub open_path: Option<Box<dyn FnMut(&str, bool) -> Result<(), String>>>,
     /// Show a file dialog without blocking the UI thread and answer on the returned channel with
-    /// the chosen paths (none: cancelled). With it, `FilmcraftApp::pick` keeps the frame loop
+    /// the chosen paths (none: cancelled). With it, `HopeCutApp::pick` keeps the frame loop
     /// running while the dialog is open (the desktop app on Linux, #260); without it the
     /// synchronous pickers above are used.
     pub run_dialog: Option<Box<dyn FnMut(crate::native_dialogs::FileDialog) -> std::sync::mpsc::Receiver<Vec<String>>>>,
@@ -113,7 +113,7 @@ pub enum ClipboardMedia {
 }
 
 /// Reads the system appearance (Settings ▸ Appearance ▸ Appearance Mode ▸ Sync with system).
-// Kept for readers not yet migrated: SystemThemeFn (apps/filmcraft/src/appearance.rs); remove when they migrate
+// Kept for readers not yet migrated: SystemThemeFn (apps/hopecut-pro/src/appearance.rs); remove when they migrate
 pub type SystemThemeFn = Box<dyn Fn(&egui::Context) -> Option<egui::Theme>>;
 
 /// The command a [`HostHooks::pick_file_for_relink`] caller runs with the chosen file, for hosts

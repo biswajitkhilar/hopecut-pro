@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::support::{Drive, Launch, builder, demo_session, driver};
-use filmcraft_engine::Session;
-use filmcraft_engine::autosave::AutosaveConfig;
+use hopecut_pro_engine::Session;
+use hopecut_pro_engine::autosave::AutosaveConfig;
 use serde_json::json;
 
 driver!(Driver);

@@ -1,18 +1,18 @@
 //! The control channel's timeline queries (`ui.timeline.hit`, `ui.timeline.locate`) over the last
 //! shown pass's rows, axis and edge zones, and the runtime's answer to what a press would grab.
 
-use craft::timeline::ui::clips::{CLIP, CLIP_END, CLIP_START};
-use craft::timeline::ui::edge_trim;
-use craft::timeline::ui::ruler::{SCRUB, WORK_BAR, WORK_END, WORK_START};
-use craft::timeline::ui::transition::{TRANSITION, TRANSITION_CUT, TRANSITION_IN, TRANSITION_OUT};
-use craft::timeline::ui::{LineOwner, line_part_owner};
-use craft::timeline::{ClipEdge, TrimKind};
-use craft::ui::runtime::pointer::{press_winner_at, shapes_at};
+use webyt::timeline::ui::clips::{CLIP, CLIP_END, CLIP_START};
+use webyt::timeline::ui::edge_trim;
+use webyt::timeline::ui::ruler::{SCRUB, WORK_BAR, WORK_END, WORK_START};
+use webyt::timeline::ui::transition::{TRANSITION, TRANSITION_CUT, TRANSITION_IN, TRANSITION_OUT};
+use webyt::timeline::ui::{LineOwner, line_part_owner};
+use webyt::timeline::{ClipEdge, TrimKind};
+use webyt::ui::runtime::pointer::{press_winner_at, shapes_at};
 use egui::Pos2;
-use filmcraft_project::ClipId;
+use hopecut_pro_project::ClipId;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// The protocol's name of a trim kind; `None` for the kinds a press at an edge never starts.
 fn kind_name(kind: TrimKind) -> Option<&'static str> {
@@ -38,7 +38,7 @@ fn edge_name(edge: ClipEdge) -> &'static str {
 /// tool with `mods` starts at a clip's edge (null when it would not trim), or `volume` on a clip's
 /// volume line. A transition's span and its cut answer `transition`, with the edge its end zones resize.
 /// Before the first shown pass, and off the shown parts and rows, it answers `none`.
-pub(crate) fn hit_json(app: &FilmcraftApp, ctx: &egui::Context, pos: Pos2, mods: egui::Modifiers) -> Value {
+pub(crate) fn hit_json(app: &HopeCutApp, ctx: &egui::Context, pos: Pos2, mods: egui::Modifiers) -> Value {
     let none = json!({"hit": "none"});
     if !app.tl.lays_out(app.session.state.active_sequence) {
         return none;
@@ -134,7 +134,7 @@ pub(crate) fn hit_json(app: &FilmcraftApp, ctx: &egui::Context, pos: Pos2, mods:
 }
 
 /// Screen point of a clip (centre, or its in/out edge).
-pub(crate) fn locate(app: &FilmcraftApp, clip: u64, edge: Option<&str>) -> Option<(f32, f32)> {
+pub(crate) fn locate(app: &HopeCutApp, clip: u64, edge: Option<&str>) -> Option<(f32, f32)> {
     if !app.tl.lays_out(app.session.state.active_sequence) {
         return None;
     }

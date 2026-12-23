@@ -80,7 +80,7 @@ fn rle(t: &[u8]) -> Vec<u8> {
 
 /// A zlib stream, as OpenEXR writers make it (with its Adler-32).
 fn zlib(t: &[u8]) -> Vec<u8> {
-    craft_exr::zlib::zlib(t, &mut craft_exr::zlib::Tables::default())
+    webyt_exr::zlib::zlib(t, &mut webyt_exr::zlib::Tables::default())
 }
 
 /// Encode one sample of type `ty` (0 uint, 1 half, 2 float).
@@ -175,7 +175,7 @@ fn exr_file_with(
 
 fn floats(d: &Decoded) -> &[f32] {
     match &d.frame.data {
-        filmcraft_frame::PixelData::RgbaF32(p) => p,
+        hopecut_pro_frame::PixelData::RgbaF32(p) => p,
         _ => panic!("EXR frames are float"),
     }
 }
@@ -308,8 +308,8 @@ fn still_source_reports_exr() {
     assert_eq!(s.info().kind, MediaKind::Still);
     assert_eq!((v.width, v.height, v.codec.as_str(), v.has_alpha), (4, 4, "EXR", true));
     assert_eq!(v.pixel_format, "RGBA 16-bit float");
-    let fr = s.video_frame(crate::FrameRequest::full(filmcraft_time::Tick(0))).unwrap();
-    assert!(matches!(fr.data, filmcraft_frame::PixelData::RgbaF32(_)));
+    let fr = s.video_frame(crate::FrameRequest::full(hopecut_pro_time::Tick(0))).unwrap();
+    assert!(matches!(fr.data, hopecut_pro_frame::PixelData::RgbaF32(_)));
 }
 
 #[test]
@@ -438,7 +438,7 @@ fn half_plane(w: usize, h: usize, c: usize) -> Vec<exr::prelude::f16> {
 /// the uncompressed file's pixels exactly, the lossy ones pixels near them.
 #[test]
 fn every_written_compression_decodes() {
-    use craft_exr::decode::{Channel, Compression, Samples, write};
+    use webyt_exr::decode::{Channel, Compression, Samples, write};
     let (w, h) = (37usize, 45usize); // more than one block for every compression, the last partial
     let chans: Vec<Channel> =
         ["A", "B", "G", "R"].iter().enumerate().map(|(c, n)| Channel { name: (*n).into(), samples: Samples::F16(half_plane(w, h, c)) }).collect();

@@ -6,9 +6,9 @@
 //! only. The closest verified Large fp32 video export is the two-graph export in
 //! [`SOURCE`]: an encoder run once per frame and a tracking step whose memory bank is an input
 //! and an output (the app keeps the bank). Every file is pinned to a revision and checked
-//! against its SHA-256 when downloaded (the downloader is [`filmcraft_tts::download`] (feature
+//! against its SHA-256 when downloaded (the downloader is [`hopecut_pro_tts::download`] (feature
 //! `download`), run by the engine after the user confirms). Nothing here is bundled with
-//! FilmCraft or committed to the repository.
+//! HopeCUT Pro or committed to the repository.
 //!
 //! Licences: SAM 2.1 weights and code by Meta, Apache-2.0
 //! (https://github.com/facebookresearch/sam2/blob/main/LICENSE); the ONNX export by
@@ -18,7 +18,7 @@
 
 use std::path::{Path, PathBuf};
 
-pub use filmcraft_tts::catalog::ModelFile;
+pub use hopecut_pro_tts::catalog::ModelFile;
 
 /// Directory name of the package under the models directory.
 pub const PACKAGE_ID: &str = "sam2.1-large-video";
@@ -88,7 +88,7 @@ mod tests {
             assert!(!f.name.contains('/'), "flat package layout: {}", f.name);
         }
         assert_eq!(size(), 909_133_579, "{}", size());
-        let dir = std::env::temp_dir().join(format!("filmcraft-roto-cat-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hopecut-pro-roto-cat-{}", std::process::id()));
         assert!(!installed(&dir));
         assert_eq!(missing_bytes(&dir), size());
     }

@@ -8,9 +8,9 @@
 //! [`PCM_BLOCK`] samples with exact timestamps). Encoded access units come from the export's audio
 //! encoder; each block's timestamp is its first sample.
 
-use craft_media::matroska::{Color, LacingMode, MkvWriter, MuxOptions, TrackKind, TrackSpec};
-use filmcraft_isobmff::{CodecConfig, SampleEntry};
-use filmcraft_time::FrameRate;
+use webyt_media::matroska::{Color, LacingMode, MkvWriter, MuxOptions, TrackKind, TrackSpec};
+use hopecut_pro_isobmff::{CodecConfig, SampleEntry};
+use hopecut_pro_time::FrameRate;
 
 use crate::output::Out;
 use crate::pcm::{self, PcmContainer};
@@ -215,7 +215,7 @@ impl MkvMux {
         } else {
             (!name.is_empty()).then(|| name.to_string())
         };
-        let mut opts = MuxOptions { doc_type: "matroska".into(), writing_app: "FilmCraft".into(), title, ..MuxOptions::default() };
+        let mut opts = MuxOptions { doc_type: "matroska".into(), writing_app: "HopeCUT Pro".into(), title, ..MuxOptions::default() };
         opts.lacing = LacingMode::None;
         // every refusal is above: a refused export must not truncate the file already at the path
         let out = Out::create(settings)?;
@@ -332,7 +332,7 @@ mod tests {
     /// found before the output is created (and truncated).
     #[test]
     fn a_refused_export_does_not_truncate_the_existing_file() {
-        let dir = std::env::temp_dir().join(format!("filmcraft-mkv-refuse-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hopecut-pro-mkv-refuse-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("keep.mkv").to_string_lossy().into_owned();
         std::fs::write(&path, b"precious").unwrap();

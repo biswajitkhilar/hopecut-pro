@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use filmcraft_captions::{Document, Format};
-use filmcraft_edit as edit;
-use filmcraft_edit::Edge;
-use filmcraft_project::{CaptionAlign, CaptionAnchor, CaptionFormat, CaptionStyle, CaptionTrack, ClipId, SequenceSettings, TrackId};
-use filmcraft_time::{Tick, TimeDisplay, format_time};
+use hopecut_pro_captions::{Document, Format};
+use hopecut_pro_edit as edit;
+use hopecut_pro_edit::Edge;
+use hopecut_pro_project::{CaptionAlign, CaptionAnchor, CaptionFormat, CaptionStyle, CaptionTrack, ClipId, SequenceSettings, TrackId};
+use hopecut_pro_time::{Tick, TimeDisplay, format_time};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
@@ -143,7 +143,7 @@ impl CaptionStyleLibrary {
         if bytes.len() as u64 > MAX_STYLE_PRESET_FILE_BYTES {
             return Err("caption style presets would exceed the 1 MiB file limit".into());
         }
-        filmcraft_format::atomic_write(&dir.join(STYLE_PRESET_FILE), &bytes).map_err(|e| e.to_string())
+        hopecut_pro_format::atomic_write(&dir.join(STYLE_PRESET_FILE), &bytes).map_err(|e| e.to_string())
     }
 }
 
@@ -292,14 +292,14 @@ pub fn detect(path: &str, bytes: &[u8]) -> Option<Format> {
     if !matches!(ext.as_deref(), Some("srt" | "vtt" | "scc" | "webvtt" | "mcc" | "stl" | "ttml" | "dfxp" | "xml")) {
         return None;
     }
-    filmcraft_captions::detect(bytes, ext.as_deref())
+    hopecut_pro_captions::detect(bytes, ext.as_deref())
 }
 
 /// Import a caption file as a new caption track in the active sequence (a new sequence is made
 /// when none is open), snapped to the sequence's frames. The track's language is `language`, else
 /// the file's (TTML `xml:lang`), else `en`. One undo step.
 pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, name: Option<&str>, language: Option<&str>) -> Result<Value> {
-    let mut doc = filmcraft_captions::parse(bytes, format).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let mut doc = hopecut_pro_captions::parse(bytes, format).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let stem = std::path::Path::new(path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Captions".into());
     let track_name = name.map(str::to_string).unwrap_or_else(|| stem.clone());
     let seq_id = match s.state.active_sequence.filter(|id| s.project.sequence(*id).is_some()) {
@@ -320,10 +320,10 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, name: O
         && doc.labels.is_some()
         && !doc.count_from(start_label(q))
     {
-        let start = filmcraft_time::format_timecode_frames(q.start_timecode, rate, q.settings.drop_frame);
+        let start = hopecut_pro_time::format_timecode_frames(q.start_timecode, rate, q.settings.drop_frame);
         doc.warnings.push(format!("the file's time codes start before the sequence's start timecode {start}, so they count from 00:00:00:00"));
     }
-    doc.snap_to_frames(filmcraft_captions::FrameRate { num: rate.num, den: rate.den });
+    doc.snap_to_frames(hopecut_pro_captions::FrameRate { num: rate.num, den: rate.den });
     let n = doc.cues.len();
     let warnings = doc.warnings.clone();
     let (tid, language) = s.edit(&format!("Import Captions {stem}"), |p, st| {
@@ -334,7 +334,7 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format, name: O
             next += 1;
             v
         };
-        let mut track = filmcraft_captions::track_from_document(&doc, tid, &track_name, filmcraft_captions::track_format(format), &mut alloc);
+        let mut track = hopecut_pro_captions::track_from_document(&doc, tid, &track_name, hopecut_pro_captions::track_format(format), &mut alloc);
         if let Some(language) = language {
             track.language = language.to_string();
         }
@@ -371,10 +371,10 @@ pub fn delete(s: &mut Session, ids: &[ClipId], ripple: bool) -> Result<Value> {
 pub fn copy(s: &mut Session) -> usize {
     let Some(q) = s.active_sequence() else { return 0 };
     let sel = &s.state.caption_selection;
-    let picked: Vec<(usize, filmcraft_project::Caption)> =
+    let picked: Vec<(usize, hopecut_pro_project::Caption)> =
         q.caption_tracks.iter().enumerate().flat_map(|(ti, t)| t.captions.iter().filter(|c| sel.contains(&c.id)).map(move |c| (ti, c.clone()))).collect();
     let min = picked.iter().map(|(_, c)| c.start).min().unwrap_or_default();
-    s.state.caption_clipboard = picked.into_iter().map(|(ti, c)| (ti, filmcraft_project::Caption { start: c.start - min, ..c })).collect();
+    s.state.caption_clipboard = picked.into_iter().map(|(ti, c)| (ti, hopecut_pro_project::Caption { start: c.start - min, ..c })).collect();
     s.state.clipboard.clear();
     s.state.clipboard_markers.clear();
     s.state.clipboard_transitions.clear();
@@ -389,14 +389,14 @@ pub fn paste(s: &mut Session, insert: bool) -> Result<Value> {
     let at = s.playhead();
     let clip = s.state.caption_clipboard.clone();
     let span = clip.iter().map(|(_, c)| c.end()).max().unwrap_or_default();
-    let mut by_track: Vec<(TrackId, Vec<filmcraft_project::Caption>)> = Vec::new();
+    let mut by_track: Vec<(TrackId, Vec<hopecut_pro_project::Caption>)> = Vec::new();
     {
         let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
         for (ti, c) in clip {
             let Some(t) = q.caption_tracks.get(ti).or(q.caption_tracks.last()) else {
                 return Err(bad("edit.paste", "the sequence has no caption track to paste into"));
             };
-            let c = filmcraft_project::Caption { start: c.start + at, ..c };
+            let c = hopecut_pro_project::Caption { start: c.start + at, ..c };
             match by_track.iter_mut().find(|(id, _)| *id == t.id) {
                 Some((_, v)) => v.push(c),
                 None => by_track.push((t.id, vec![c])),
@@ -419,7 +419,7 @@ pub fn paste(s: &mut Session, insert: bool) -> Result<Value> {
     Ok(json!({"captions": ids.iter().map(|c| c.0).collect::<Vec<_>>()}))
 }
 
-fn caption_json(s: &Session, c: &filmcraft_project::Caption) -> Value {
+fn caption_json(s: &Session, c: &hopecut_pro_project::Caption) -> Value {
     let q = s.active_sequence();
     let (rate, df) = q.map(|q| (q.settings.frame_rate, q.settings.drop_frame)).unwrap_or_default();
     let tc = |t: Tick| format_time(t, rate, df, TimeDisplay::Timecode, 48_000);
@@ -457,10 +457,10 @@ fn track_json(s: &Session, t: &CaptionTrack, index: usize) -> Value {
     })
 }
 
-/// `q`'s start timecode label read as a time ([`filmcraft_captions::label_time`]): what SCC and MCC
+/// `q`'s start timecode label read as a time ([`hopecut_pro_captions::label_time`]): what SCC and MCC
 /// time codes count from on export, and are counted back from on import.
-pub(crate) fn start_label(q: &filmcraft_project::Sequence) -> Tick {
-    filmcraft_captions::label_time(q.start_timecode, q.settings.frame_rate, q.settings.drop_frame)
+pub(crate) fn start_label(q: &hopecut_pro_project::Sequence) -> Tick {
+    hopecut_pro_captions::label_time(q.start_timecode, q.settings.frame_rate, q.settings.drop_frame)
 }
 
 fn export(s: &mut Session, p: &Value) -> Result<Value> {
@@ -470,36 +470,36 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let tid = track_param(s, p).ok_or_else(|| bad("captions.export", "no caption track"))?;
     let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let track = seq.caption_track(tid).ok_or_else(|| bad("captions.export", "no such caption track"))?;
-    let mut doc: Document = filmcraft_captions::document_from_track(track, Tick::ZERO);
+    let mut doc: Document = hopecut_pro_captions::document_from_track(track, Tick::ZERO);
     doc.start_timecode = start_label(seq); // SCC and MCC count from it
     let df = bool_p(p, "dropFrame").unwrap_or(true);
     let mut opts =
-        filmcraft_captions::write_options(df, Some(filmcraft_captions::FrameRate { num: seq.settings.frame_rate.num, den: seq.settings.frame_rate.den }));
+        hopecut_pro_captions::write_options(df, Some(hopecut_pro_captions::FrameRate { num: seq.settings.frame_rate.num, den: seq.settings.frame_rate.den }));
     if bool_p(p, "everyFrame").unwrap_or(false) {
         // to where an Entire Sequence export of the programme ends, which renders at least a frame
         let end = seq.export_end(Tick::ZERO).max(seq.settings.frame_rate.frame_duration());
         opts.every_frame_until = Some(every_frame_until("captions.export", "everyFrame", format, seq.settings.frame_rate, end)?);
     }
-    let warnings = filmcraft_captions::charset_warnings(&doc, format, opts);
+    let warnings = hopecut_pro_captions::charset_warnings(&doc, format, opts);
     let n = doc.cues.len();
     let bytes = write_streamed(s, &path, &doc, format, opts).map_err(|e| EngineError::Other(e.to_string()))?;
     Ok(json!({"path": path, "format": format.name(), "captions": n, "bytes": bytes, "warnings": warnings}))
 }
 
 /// The end of an MCC with a packet on every frame (`option` asked for it) up to `end`, for
-/// [`WriteOptions::every_frame_until`](filmcraft_captions::WriteOptions::every_frame_until). MCC is
+/// [`WriteOptions::every_frame_until`](hopecut_pro_captions::WriteOptions::every_frame_until). MCC is
 /// written at 29.97 fps, so there is one packet per video frame only when `rate`, the sequence's or
 /// the export's, is 29.97 fps: any other rate is refused, as is another format or more than the 24
 /// hours an MCC time code counts.
-pub(crate) fn every_frame_until(cmd: &str, option: &str, format: Format, rate: filmcraft_time::FrameRate, end: Tick) -> Result<Tick> {
-    let mcc = filmcraft_captions::mcc::RATE;
+pub(crate) fn every_frame_until(cmd: &str, option: &str, format: Format, rate: hopecut_pro_time::FrameRate, end: Tick) -> Result<Tick> {
+    let mcc = hopecut_pro_captions::mcc::RATE;
     if format != Format::Mcc {
         return Err(bad(cmd, format!("`{option}` is for MCC files, not {}", format.name())));
     }
     if rate != mcc {
         return Err(bad(cmd, format!("`{option}` needs {mcc} video, as MCC is written at {mcc}, and this is {rate}")));
     }
-    if end > mcc.tick_of(filmcraft_captions::mcc::MAX_PADDED_FRAMES) {
+    if end > mcc.tick_of(hopecut_pro_captions::mcc::MAX_PADDED_FRAMES) {
         return Err(bad(cmd, format!("`{option}` covers at most 24 hours, and this is longer")));
     }
     Ok(end)
@@ -507,11 +507,11 @@ pub(crate) fn every_frame_until(cmd: &str, option: &str, format: Format, rate: f
 
 /// Write `doc` to `path` as it is made, so an MCC with a packet on every frame of a long programme
 /// is never held in memory. Returns the bytes written.
-pub(crate) fn write_streamed(s: &Session, path: &str, doc: &Document, format: Format, opts: filmcraft_captions::WriteOptions) -> std::io::Result<u64> {
+pub(crate) fn write_streamed(s: &Session, path: &str, doc: &Document, format: Format, opts: hopecut_pro_captions::WriteOptions) -> std::io::Result<u64> {
     let mut bytes = 0u64;
     s.services.write_file_with(path, &mut |out: &mut dyn std::io::Write| -> std::io::Result<()> {
         let mut out = Counted { inner: out, bytes: 0 };
-        filmcraft_captions::write_to(&mut out, doc, format, opts)?;
+        hopecut_pro_captions::write_to(&mut out, doc, format, opts)?;
         bytes = out.bytes;
         Ok(())
     })?;
@@ -859,7 +859,7 @@ pub fn commands() -> Vec<CommandSpec> {
             }
             let d = delta_p(s, p).ok_or_else(|| bad("captions.duplicate", "need `delta` or `deltaFrames`"))?;
             let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
-            let mut by_track: Vec<(TrackId, Vec<filmcraft_project::Caption>)> = Vec::new();
+            let mut by_track: Vec<(TrackId, Vec<hopecut_pro_project::Caption>)> = Vec::new();
             for id in &ids {
                 let (tid, c) = q.find_caption(*id).ok_or(EngineError::Edit(edit::EditError::NoItem(*id)))?;
                 match by_track.iter_mut().find(|(t, _)| *t == tid) {
@@ -876,7 +876,7 @@ pub fn commands() -> Vec<CommandSpec> {
             let new = s.edit_sequence("Duplicate Captions", |q, ctx, st| {
                 let mut new = Vec::new();
                 for (tid, caps) in &by_track {
-                    let moved: Vec<_> = caps.iter().map(|c| filmcraft_project::Caption { start: c.start + d, ..c.clone() }).collect();
+                    let moved: Vec<_> = caps.iter().map(|c| hopecut_pro_project::Caption { start: c.start + d, ..c.clone() }).collect();
                     new.extend(edit::captions::overwrite_captions(q, *tid, &moved, ctx)?);
                 }
                 st.caption_selection = new.clone();
@@ -939,7 +939,7 @@ pub fn commands() -> Vec<CommandSpec> {
             let path = str_p(p, "path").ok_or_else(|| bad("captions.import", "need `path`"))?.to_string();
             let bytes = s.services.read_file(&path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
             let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-            let format = filmcraft_captions::detect(&bytes, ext.as_deref()).ok_or_else(|| EngineError::Other(format!("{path}: not a caption file")))?;
+            let format = hopecut_pro_captions::detect(&bytes, ext.as_deref()).ok_or_else(|| EngineError::Other(format!("{path}: not a caption file")))?;
             import(s, &path, &bytes, format, str_p(p, "name"), str_p(p, "language"))
         }),
         spec(

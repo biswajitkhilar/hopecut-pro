@@ -44,7 +44,7 @@ impl MixStore {
             use std::sync::atomic::{AtomicU64, Ordering};
             static COUNTER: AtomicU64 = AtomicU64::new(0);
             let dir = dir.map_or_else(std::env::temp_dir, Path::to_path_buf);
-            let name = format!("filmcraft-loudness-{}-{}.f32", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
+            let name = format!("hopecut-pro-loudness-{}-{}.f32", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
             let path = dir.join(name);
             let mut opts = std::fs::OpenOptions::new();
             opts.read(true).write(true).create_new(true);

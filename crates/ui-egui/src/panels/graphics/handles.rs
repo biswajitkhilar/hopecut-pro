@@ -1,8 +1,8 @@
 use super::canvas::unscale;
 use super::text_of;
 use super::{LayerContent, LayerView, Value, Vec2, json};
-use craft::behavior::geometry::BoxState;
-use craft::behavior::kurbo::Point;
+use webyt::behavior::geometry::BoxState;
+use webyt::behavior::kurbo::Point;
 
 /// The `graphics.set` properties that turn the layer's box `before` into `after`, both in the
 /// units `v.to_screen` maps the layer to, as Premiere Pro edits a graphic layer through its box:
@@ -88,6 +88,6 @@ pub(super) fn props_for(v: &LayerView, before: &BoxState, after: &BoxState) -> V
 }
 
 /// Paragraph text: wrapped in a box (vertical text never is).
-pub(super) fn is_paragraph(t: &filmcraft_project::graphic::TextProps) -> bool {
+pub(super) fn is_paragraph(t: &hopecut_pro_project::graphic::TextProps) -> bool {
     t.box_width > 0.0 && !t.vertical
 }

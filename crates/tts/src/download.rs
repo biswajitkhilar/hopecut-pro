@@ -3,7 +3,7 @@
 //! checked, then it is renamed into place. A wrong checksum deletes the part file and fails. Pure
 //! Rust TLS (rustls + RustCrypto) with the operating system's certificate verifier.
 //!
-//! Moved unchanged from `filmcraft_speech::models::download_files` when speech-to-text moved to
+//! Moved unchanged from `hopecut_pro_speech::models::download_files` when speech-to-text moved to
 //! craft-asr. craft-asr's own downloader takes Hugging Face hosts only, and the package's CMUdict
 //! comes from GitHub.
 

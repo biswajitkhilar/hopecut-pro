@@ -2,14 +2,14 @@
 
 use serde_json::Value;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 #[cfg(not(target_arch = "wasm32"))]
-use craft::ui::dialog::DialogHost;
+use webyt::ui::dialog::DialogHost;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::update::stack_dialogs::{CheckChoice, UpdateCheckDialog, UpdateWords};
+use webyt::update::stack_dialogs::{CheckChoice, UpdateCheckDialog, UpdateWords};
 #[cfg(not(target_arch = "wasm32"))]
-use craft::update::updater::{Action, Status, Updater};
+use webyt::update::updater::{Action, Status, Updater};
 
 #[cfg_attr(target_arch = "wasm32", derive(Default))]
 pub(crate) struct Runtime {
@@ -49,7 +49,7 @@ pub(crate) fn check_status(v: &Value) -> Result<crate::control_holds::Apply, Str
     #[cfg(not(target_arch = "wasm32"))]
     {
         if v.is_null() {
-            return Ok(Box::new(|app: &mut crate::FilmcraftApp| {
+            return Ok(Box::new(|app: &mut crate::HopeCutApp| {
                 app.updates_rt.status_override = None;
                 app.updates_rt.manual_window_open = false;
             }));
@@ -57,14 +57,14 @@ pub(crate) fn check_status(v: &Value) -> Result<crate::control_holds::Apply, Str
         let text = |value: &Value, key: &str| value.get(key).and_then(Value::as_str).map(str::to_string);
         if let Some(available) = v.get("available") {
             let version = text(available, "version").ok_or("`updater.available` needs `version`")?;
-            let release = craft::update::Release {
+            let release = webyt::update::Release {
                 tag: text(available, "tag").unwrap_or_else(|| format!("v{version}")),
-                version: craft::update::parse_version(&version),
+                version: webyt::update::parse_version(&version),
                 name: text(available, "name").unwrap_or_else(|| format!("HopeCUT Pro {version}")),
                 html_url: text(available, "url").unwrap_or_default(),
                 ..Default::default()
             };
-            return Ok(Box::new(move |app: &mut crate::FilmcraftApp| app.updates_rt.updater.offer(release)));
+            return Ok(Box::new(move |app: &mut crate::HopeCutApp| app.updates_rt.updater.offer(release)));
         }
         let detail = text(v, "detail").unwrap_or_default();
         let status = match text(v, "status").ok_or("`updater` needs `status` or `available`")?.as_str() {
@@ -79,7 +79,7 @@ pub(crate) fn check_status(v: &Value) -> Result<crate::control_holds::Apply, Str
             "installFailed" => Status::InstallFailed(detail),
             other => return Err(format!("unknown updater status `{other}`")),
         };
-        Ok(Box::new(move |app: &mut crate::FilmcraftApp| app.updates_rt.status_override = Some(status)))
+        Ok(Box::new(move |app: &mut crate::HopeCutApp| app.updates_rt.status_override = Some(status)))
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -119,7 +119,7 @@ fn translate(text: &str, args: &[(&str, &str)]) -> String {
 /// `{app} {running}` placeholders; a language without those rows keeps the English.
 #[cfg(not(target_arch = "wasm32"))]
 fn update_words() -> UpdateWords {
-    use craft::i18n::{WordSet, Words};
+    use webyt::i18n::{WordSet, Words};
     fn own(key: &str) -> Option<&str> {
         Some(crate::i18n::t(key)).filter(|text| *text != key)
     }
@@ -137,7 +137,7 @@ fn update_words() -> UpdateWords {
 #[cfg(test)]
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn update_texts() -> Vec<&'static str> {
-    use craft::i18n::WordSet;
+    use webyt::i18n::WordSet;
     // The two bridged words are looked up under HopeCUT Pro's own catalog keys (`update_words`).
     let mut out: Vec<&'static str> = UpdateWords::WORDS
         .iter()
@@ -151,7 +151,7 @@ pub(crate) fn update_texts() -> Vec<&'static str> {
     out
 }
 
-impl FilmcraftApp {
+impl HopeCutApp {
     /// Whether the app asks for a newer release when it starts (off until the desktop app turns it on).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_startup_update_check(&mut self, on: bool) {
@@ -167,7 +167,7 @@ impl FilmcraftApp {
     }
 }
 
-pub(crate) fn check(app: &mut FilmcraftApp) -> Result<Value, String> {
+pub(crate) fn check(app: &mut HopeCutApp) -> Result<Value, String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         if app.updates_rt.disabled {
@@ -187,7 +187,7 @@ pub(crate) fn check(app: &mut FilmcraftApp) -> Result<Value, String> {
     }
 }
 
-pub(crate) fn tick(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn tick(app: &mut HopeCutApp, ctx: &egui::Context) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let rt = &mut app.updates_rt;
@@ -206,7 +206,7 @@ pub(crate) fn tick(app: &mut FilmcraftApp, ctx: &egui::Context) {
     let _ = (app, ctx);
 }
 
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn show(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         if app.updates_rt.disabled {
@@ -221,10 +221,10 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
         rt.manual_window_open = result_window_open(rt.manual_window_open, status, rt.check_requested);
         sync_check_dialog(rt);
         // Production's update dialogs stood their buttons at the end edge, the main one filled.
-        craft::ui::runtime::env::with_env(
+        webyt::ui::runtime::env::with_env(
             ui,
             |overrides| {
-                overrides.values.set(craft::ui::sections::DialogFooterLook::End);
+                overrides.values.set(webyt::ui::sections::DialogFooterLook::End);
             },
             |ui| rt.dialogs.run(ui),
         );
@@ -257,9 +257,9 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 
     #[cfg(target_arch = "wasm32")]
     if app.updates_rt.manual_window_open {
-        use craft::ui::contract::Bind;
-        use craft::ui::dialog::Prompt;
-        use craft::ui::sections::{DialogRole, FooterButton};
+        use webyt::ui::contract::Bind;
+        use webyt::ui::dialog::Prompt;
+        use webyt::ui::sections::{DialogRole, FooterButton};
 
         let mut still_open = true;
         let shown = Prompt::new(tl!("HopeCUT Pro Updates"), tl!("Update check is not supported in the web browser."))
@@ -286,7 +286,7 @@ fn result_window_open(open: bool, status: &Status, check_requested: bool) -> boo
 /// status, or closes it once it should not.
 #[cfg(not(target_arch = "wasm32"))]
 fn sync_check_dialog(rt: &mut Runtime) {
-    use craft::ui::dialog::StackDialog;
+    use webyt::ui::dialog::StackDialog;
     if !rt.manual_window_open {
         if let Some(id) = rt.dialogs.get::<UpdateCheckDialog>().map(StackDialog::id) {
             rt.dialogs.close_by_id(id);
@@ -314,7 +314,7 @@ fn sync_check_dialog(rt: &mut Runtime) {
 
 /// Starts an update that waits for the app to exit. Called from `on_exit`; dropping the updater
 /// does the same, and later calls do nothing.
-pub(crate) fn exiting(app: &mut FilmcraftApp) {
+pub(crate) fn exiting(app: &mut HopeCutApp) {
     #[cfg(not(target_arch = "wasm32"))]
     app.updates_rt.updater.start_pending_update();
     #[cfg(target_arch = "wasm32")]
@@ -331,7 +331,7 @@ mod tests {
     /// waits forever if the answer never comes. A copy the launcher manages ignores the offer and
     /// fails the test.
     #[cfg(not(target_arch = "wasm32"))]
-    fn offer_and_wait(updater: &mut Updater, release: craft::update::Release) {
+    fn offer_and_wait(updater: &mut Updater, release: webyt::update::Release) {
         let ctx = egui::Context::default();
         updater.offer(release);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -373,7 +373,7 @@ mod tests {
         }
         crate::i18n::set_lang(&egui::Context::default(), crate::i18n::code_lang("fr").unwrap());
         let ctx = egui::Context::default();
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         let mut dialog = UpdateCheckDialog::new("1.2.3").words(update_words());
         dialog.set_status(Status::UpToDate);
         app.updates_rt.dialogs.open(dialog);
@@ -414,17 +414,17 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn update_notes_link_reaches_the_desktop_host() {
-        use craft::ui::runtime::open::OpenRequest;
+        use webyt::ui::runtime::open::OpenRequest;
         let ctx = egui::Context::default();
-        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let mut app = HopeCutApp::new(hopecut_pro_engine::Session::default(), &ctx);
         let url = "https://github.com/biswajitkhilar/hopecut-pro/releases/tag/v99.0.0";
         offer_and_wait(
             &mut app.updates_rt.updater,
-            craft::update::Release { tag: "v99.0.0".into(), version: craft::update::parse_version("99.0.0"), html_url: url.into(), ..Default::default() },
+            webyt::update::Release { tag: "v99.0.0".into(), version: webyt::update::parse_version("99.0.0"), html_url: url.into(), ..Default::default() },
         );
         crate::framework::install_headless(&ctx);
         ctx.global_style_mut(|style| style.animation_time = 0.0);
-        let frame = |app: &mut FilmcraftApp, events| {
+        let frame = |app: &mut HopeCutApp, events| {
             crate::framework::before_input(&ctx, app);
             let mut output = ctx.run_ui(
                 egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0))), events, ..Default::default() },
@@ -435,7 +435,7 @@ mod tests {
         };
         frame(&mut app, vec![]);
         let output = frame(&mut app, vec![]);
-        let link = craft::update::stack_dialogs::UpdateWords::default().whats_new.as_str().to_owned();
+        let link = webyt::update::stack_dialogs::UpdateWords::default().whats_new.as_str().to_owned();
         fn position(shape: &egui::Shape, link: &str) -> Option<egui::Pos2> {
             match shape {
                 egui::Shape::Vec(shapes) => shapes.iter().find_map(|shape| position(shape, link)),
@@ -450,7 +450,7 @@ mod tests {
         // later frame runs, so nothing is opened for real.
         frame(&mut app, vec![egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE }]);
         frame(&mut app, vec![egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE }]);
-        let opened: Vec<Option<String>> = craft::ui::runtime::frame::take_output(&ctx)
+        let opened: Vec<Option<String>> = webyt::ui::runtime::frame::take_output(&ctx)
             .opened
             .into_iter()
             .map(|request| match request {
@@ -492,7 +492,7 @@ mod nightly_tests {
     /// manual check says so instead of offering a release from another channel.
     #[test]
     fn a_nightly_app_never_asks_the_stable_updater() {
-        let mut app = crate::FilmcraftApp::new(filmcraft_engine::Session::default(), &egui::Context::default());
+        let mut app = crate::HopeCutApp::new(hopecut_pro_engine::Session::default(), &egui::Context::default());
         app.set_startup_update_check(true);
         app.disable_updates();
         assert!(super::check(&mut app).unwrap_err().contains("WebYT Launcher"));

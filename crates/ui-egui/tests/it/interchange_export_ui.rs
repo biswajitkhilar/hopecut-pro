@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, builder, driver, start};
-use craft::host::{Picked, ScriptedFiles};
-use craft::window::system::NoWindows;
-use filmcraft_engine::Session;
-use filmcraft_ui_egui::{
-    FilmcraftApp,
+use webyt::host::{Picked, ScriptedFiles};
+use webyt::window::system::NoWindows;
+use hopecut_pro_engine::Session;
+use hopecut_pro_ui_egui::{
+    HopeCutApp,
     framework::{self, HostServices},
 };
 use serde_json::json;
@@ -23,7 +23,7 @@ impl Driver {
 
     fn with_files(session: Session, save_to: std::path::PathBuf, files: ScriptedFiles) -> Self {
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
         let files = Arc::new(files);
         let host_files = files.clone();
         let harness = builder().build_eframe(move |cc| {
@@ -64,8 +64,8 @@ fn mix(mut s: Session) -> Session {
             [x, x]
         })
         .collect();
-    let bytes: Arc<[u8]> = filmcraft_engine::previews::write_wav_f32(&inter, 48_000).into();
-    let item = filmcraft_engine::commands::import_bytes(&mut s, "/tone.wav", bytes, None).unwrap();
+    let bytes: Arc<[u8]> = hopecut_pro_engine::previews::write_wav_f32(&inter, 48_000).into();
+    let item = hopecut_pro_engine::commands::import_bytes(&mut s, "/tone.wav", bytes, None).unwrap();
     s.execute("timeline.place", json!({"item": item.0, "audioTrack": "A1", "seconds": 0.0})).unwrap();
     s
 }
@@ -103,10 +103,10 @@ fn aaf_and_omf_export_dialogs() {
     d.frames(4);
     d.answer_save("aaf");
     let aaf = std::fs::read(dir.join("Mix.aaf")).expect("Mix.aaf written");
-    assert!(filmcraft_interchange::aaf::sniff(&aaf));
-    let (imp, extracted, _) = filmcraft_interchange::aaf::import(&aaf, &Default::default()).unwrap();
+    assert!(hopecut_pro_interchange::aaf::sniff(&aaf));
+    let (imp, extracted, _) = hopecut_pro_interchange::aaf::import(&aaf, &Default::default()).unwrap();
     assert_eq!(extracted.len(), 2, "embedded, broken out to two mono essences");
-    let (_, ch, sr, bits) = filmcraft_interchange::wav::parse_wav(&extracted[0].wav).unwrap();
+    let (_, ch, sr, bits) = hopecut_pro_interchange::wav::parse_wav(&extracted[0].wav).unwrap();
     assert_eq!((ch, sr, bits), (1, 48_000, 24));
     assert_eq!(imp.sequences.len(), 1);
 
@@ -126,7 +126,7 @@ fn aaf_and_omf_export_dialogs() {
     d.frames(4);
     d.answer_save("omf");
     let omf = std::fs::read(dir.join("Mix.omf")).expect("Mix.omf written");
-    assert!(filmcraft_interchange::omf::sniff(&omf));
+    assert!(hopecut_pro_interchange::omf::sniff(&omf));
     let audio_dir = dir.join("Mix Audio Files");
     let aifs: Vec<_> = std::fs::read_dir(&audio_dir).unwrap().filter_map(|e| e.ok()).filter(|e| e.path().extension().is_some_and(|x| x == "aif")).collect();
     assert_eq!(aifs.len(), 1, "one trimmed AIFF");
@@ -151,7 +151,7 @@ fn aaf_export_writes_the_sequence_its_settings_opened_for() {
     d.frames(4);
     d.answer_save("aaf");
     let aaf = std::fs::read(dir.join("Mix.aaf")).expect("Mix.aaf written");
-    let (_, extracted, _) = filmcraft_interchange::aaf::import(&aaf, &Default::default()).unwrap();
+    let (_, extracted, _) = hopecut_pro_interchange::aaf::import(&aaf, &Default::default()).unwrap();
     assert!(!extracted.is_empty(), "the file holds Mix's tone, not the empty Other");
     let _ = std::fs::remove_dir_all(dir);
 }

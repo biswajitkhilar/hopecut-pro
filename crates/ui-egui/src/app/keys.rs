@@ -2,12 +2,12 @@
 //! interface runs reaches `menus::invoke_with_paste` from here, once per frame. The rules a key press adds on top
 //! apply to `FireSource::Key` only.
 
-use craft::ui::runtime::commands::{FirePhase, FireSource, Fired};
+use webyt::ui::runtime::commands::{FirePhase, FireSource, Fired};
 use serde_json::{Value, json};
 
-use super::{FilmcraftApp, PanelKind, menus};
+use super::{HopeCutApp, PanelKind, menus};
 
-impl FilmcraftApp {
+impl HopeCutApp {
     /// Runs the commands fired since the last frame, in order. Called on the first logic pass only: that pass owns the
     /// frame's input, and a later pass of the same frame finds `fired` empty, so nothing runs twice.
     pub(crate) fn handle_shortcuts(&mut self, ctx: &egui::Context) {
@@ -225,21 +225,21 @@ fn is_transport(id: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use craft::keymap::CommandRef;
-    use craft::ui::runtime::commands::{FirePhase, FireSource, Fired};
+    use webyt::keymap::CommandRef;
+    use webyt::ui::runtime::commands::{FirePhase, FireSource, Fired};
     use serde_json::json;
 
-    use crate::FilmcraftApp;
+    use crate::HopeCutApp;
 
-    fn press(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, phase: FirePhase) {
+    fn press(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, phase: FirePhase) {
         app.fired.push(Fired::new(CommandRef::new(id), FireSource::Key, phase, 0.0));
         app.handle_shortcuts(ctx);
     }
 
-    fn demo_app() -> FilmcraftApp {
-        let mut session = filmcraft_engine::Session::default();
+    fn demo_app() -> HopeCutApp {
+        let mut session = hopecut_pro_engine::Session::default();
         session.execute("file.openDemoProject", json!({})).unwrap();
-        FilmcraftApp::new(session, &egui::Context::default())
+        HopeCutApp::new(session, &egui::Context::default())
     }
 
     /// Holding Space sends one press and then OS key repeats: Play/Stop runs once, not once per repeat, or playback
@@ -279,7 +279,7 @@ mod tests {
         app.session.state.selection.clear();
         app.session.prefs.timeline.ripple_delete_clip_under_playhead = true;
         app.ui.focused = crate::dock::PanelKind::Timeline;
-        let present = |app: &FilmcraftApp| app.session.active_sequence().unwrap().find_item(clip).is_some();
+        let present = |app: &HopeCutApp| app.session.active_sequence().unwrap().find_item(clip).is_some();
 
         press(&mut app, &ctx, "edit.rippleDelete", FirePhase::Repeat);
         assert!(present(&app), "a repeat deletes nothing");
@@ -288,7 +288,7 @@ mod tests {
     }
 
     /// The demo with the playhead over a clip on the targeted tracks, the Timeline focused and the preference on.
-    fn ripple_app() -> (FilmcraftApp, filmcraft_project::ClipId) {
+    fn ripple_app() -> (HopeCutApp, hopecut_pro_project::ClipId) {
         let mut app = demo_app();
         for track in ["V2", "V3", "A2", "A3"] {
             app.session.execute("timeline.setTrack", json!({"track": track, "syncLock": false})).unwrap();
@@ -300,7 +300,7 @@ mod tests {
         (app, clip)
     }
 
-    fn present(app: &FilmcraftApp, clip: filmcraft_project::ClipId) -> bool {
+    fn present(app: &HopeCutApp, clip: hopecut_pro_project::ClipId) -> bool {
         app.session.active_sequence().unwrap().find_item(clip).is_some()
     }
 

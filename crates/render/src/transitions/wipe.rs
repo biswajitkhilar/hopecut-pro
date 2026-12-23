@@ -4,7 +4,7 @@
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-use filmcraft_project::EffectInstance;
+use hopecut_pro_project::EffectInstance;
 
 use super::cards::{Card, eye, focal_for};
 use super::{Tx, mix, paint, smoothstep};
@@ -281,9 +281,9 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 std::array::from_fn(|i| a[i] * (1.0 - incoming) + b[i] * incoming)
             })
         }
-        "radial_wipe" if matches!(t.e.param("style").map(|p| &p.value), Some(filmcraft_project::ParamValue::Choice(1))) => {
+        "radial_wipe" if matches!(t.e.param("style").map(|p| &p.value), Some(hopecut_pro_project::ParamValue::Choice(1))) => {
             // Ease only the new iris. Keep the original fan and shared wipe clock intact.
-            let p = filmcraft_project::keyframe::cubic_bezier_y_for_x(0.4, 0.0, 0.8, 1.0, t.p as f64) as f32;
+            let p = hopecut_pro_project::keyframe::cubic_bezier_y_for_x(0.4, 0.0, 0.8, 1.0, t.p as f64) as f32;
             let iris = Tx { p, ..*t };
             let roundness = t.frac("roundness").clamp(0.0, 1.0);
             let (s, c) = t.num("angle").to_radians().sin_cos();
@@ -347,7 +347,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 along + idx * along_len * 0.6 / n
             })
         }
-        "plateau_wipe" if filmcraft_project::vtransition::plateau_lift(t.e) => plateau(t),
+        "plateau_wipe" if hopecut_pro_project::vtransition::plateau_lift(t.e) => plateau(t),
         "plateau_wipe" => {
             let (dx, dy) = super::wipe::angle_dir(t.num("angle"));
             let n = t.num("plateaus").round().clamp(1.0, 64.0);
@@ -362,7 +362,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             })
         }
         "stretch_wipe" => {
-            let (dx, dy) = if t.choice("direction") == filmcraft_project::vtransition::STRETCH_CUSTOM { angle_dir(t.num("angle")) } else { t.dir() };
+            let (dx, dy) = if t.choice("direction") == hopecut_pro_project::vtransition::STRETCH_CUSTOM { angle_dir(t.num("angle")) } else { t.dir() };
             let s_len = t.px("stretch").max(1.0);
             let (lo, hi) = field_range(w, h, &|x: f32, y: f32| x * dx + y * dy);
             let e = lo - s_len + t.p * (hi - lo + 2.0 * s_len);

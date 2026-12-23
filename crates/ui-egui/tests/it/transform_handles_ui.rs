@@ -4,14 +4,14 @@
 //! step per drag, keying the playhead when the stopwatch is on. Clicking an effect header selects
 //! it and only its arrow twirls it; double-clicking a clip's picture selects its Motion.
 //!
-//! With `FILMCRAFT_UI_SHOTS=<dir>` the tests also render the UI with wgpu and write PNGs there.
+//! With `HOPECUT_PRO_UI_SHOTS=<dir>` the tests also render the UI with wgpu and write PNGs there.
 
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, demo_session, driver, save_settled_shot, start};
-use filmcraft_project::{ClipId, ParamValue};
-use filmcraft_time::Tick;
-use filmcraft_ui_egui::FilmcraftApp;
+use hopecut_pro_project::{ClipId, ParamValue};
+use hopecut_pro_time::Tick;
+use hopecut_pro_ui_egui::HopeCutApp;
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -20,15 +20,15 @@ impl Driver {
     fn demo() -> Self {
         let session = demo_session();
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(session, &egui::Context::default()).with_control(rx);
-        let shots = std::env::var_os("FILMCRAFT_UI_SHOTS").map(std::path::PathBuf::from);
+        let app = HopeCutApp::new(session, &egui::Context::default()).with_control(rx);
+        let shots = std::env::var_os("HOPECUT_PRO_UI_SHOTS").map(std::path::PathBuf::from);
         // frames 1/60 s apart, so that two clicks make a double-click
         let mut b = crate::support::harness().with_size(egui::vec2(1600.0, 980.0)).with_step_dt(1.0 / 60.0).with_max_steps(10_000);
         if shots.is_some() {
             b = b.wgpu().with_pixels_per_point(1.0);
         }
         let harness = b.build_eframe(move |cc| {
-            filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+            hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
             app
         });
         let mut d = start(Driver { harness, tx });
@@ -216,7 +216,7 @@ fn a_drag_keys_the_playhead_and_headers_select_while_arrows_twirl() {
     d.exec("effects.toggleAnimation", json!({"clip": clip, "effect": "motion", "param": "position"}));
     let key0 = d.param(clip, "motion", "position").1;
     assert_eq!(key0.len(), 1);
-    d.exec("playhead.set", json!({"time": mid + filmcraft_time::TICKS_PER_SECOND}));
+    d.exec("playhead.set", json!({"time": mid + hopecut_pro_time::TICKS_PER_SECOND}));
     d.frames(2);
     // clicking a property (its name) selects Motion too
     let (sx, sy) = d.center("effectControls.motion.scale.stopwatch");
@@ -230,7 +230,7 @@ fn a_drag_keys_the_playhead_and_headers_select_while_arrows_twirl() {
     let (moved, keys) = d.param(clip, "motion", "position");
     assert_eq!(keys.len(), 2, "a keyframe at the playhead: {keys:?}");
     assert!(keys.contains(&key0[0]));
-    assert_ne!(moved, ParamValue::Vec2(filmcraft_geom::Vec2::new(p0.0, p0.1)));
+    assert_ne!(moved, ParamValue::Vec2(hopecut_pro_geom::Vec2::new(p0.0, p0.1)));
     assert_eq!(d.undo_len(), undo + 1);
     // the first keyframe keeps its value
     d.exec("playhead.set", json!({"time": mid}));
@@ -300,7 +300,7 @@ fn transform_effect_handles_and_double_click_selection() {
     let seq = d.exec("sequence.inspect", json!({}));
     let overlay = seq["video"][1]["items"][0]["clip"].as_u64().unwrap();
     let start = seq["video"][1]["items"][0]["start"].as_i64().unwrap();
-    d.exec("playhead.set", json!({"time": start + filmcraft_time::TICKS_PER_SECOND}));
+    d.exec("playhead.set", json!({"time": start + hopecut_pro_time::TICKS_PER_SECOND}));
     d.frames(3);
     let pic = d.rect("program.picture");
     d.ok("ui.click", json!({"x": pic[0] + pic[2] * 0.8, "y": pic[1] + pic[3] * 0.76, "count": 2}));
@@ -320,7 +320,7 @@ fn transform_effect_handles_and_double_click_selection() {
         .iter()
         .find(|it| {
             let (s, l) = (it["start"].as_i64().unwrap(), it["duration"].as_i64().unwrap());
-            (s..s + l).contains(&(start + filmcraft_time::TICKS_PER_SECOND))
+            (s..s + l).contains(&(start + hopecut_pro_time::TICKS_PER_SECOND))
         })
         .unwrap()["clip"]
         .as_u64()
@@ -340,7 +340,7 @@ fn backspace_in_effect_controls_removes_the_selected_effect_not_the_clip() {
         d.click(&format!("effectControls.effect.{fx}.twirl"));
     }
     d.click("effectControls.effect.transform");
-    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::EffectControls, "the click focused Effect Controls");
+    assert_eq!(d.app().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::EffectControls, "the click focused Effect Controls");
     let has = |d: &mut Driver, fx: &str| d.app().session.active_sequence().unwrap().find_item(ClipId(clip)).is_some_and(|(_, it)| it.effect(fx).is_some());
     assert!(has(&mut d, "transform"));
     d.ok("ui.key", json!({"key": "Backspace"}));
@@ -349,7 +349,7 @@ fn backspace_in_effect_controls_removes_the_selected_effect_not_the_clip() {
     assert!(!has(&mut d, "transform"), "the selected effect is gone");
     // Motion is fixed: Backspace leaves both alone
     d.click("effectControls.effect.motion");
-    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::EffectControls, "the click focused Effect Controls");
+    assert_eq!(d.app().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::EffectControls, "the click focused Effect Controls");
     d.ok("ui.key", json!({"key": "Backspace"}));
     d.frames(3);
     assert!(has(&mut d, "motion"));
@@ -367,7 +367,7 @@ fn backspace_in_effect_controls_removes_the_selected_mask_not_the_clip() {
         d.click(&format!("effectControls.effect.{fx}.twirl"));
     }
     d.click("effectControls.effect.transform");
-    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::EffectControls, "the click focused Effect Controls");
+    assert_eq!(d.app().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::EffectControls, "the click focused Effect Controls");
     d.exec("masks.add", json!({"clip": clip, "effect": "transform", "shape": "ellipse"}));
     d.frames(2);
     let st = |d: &mut Driver| {
@@ -389,7 +389,7 @@ fn backspace_in_effect_controls_removes_the_selected_mask_not_the_clip() {
 /// not fall through to `edit.clear` (#1354 review).
 #[test]
 fn clear_keys_in_effect_controls_never_fall_through_to_the_clip() {
-    use filmcraft_ui_egui::dock::PanelKind;
+    use hopecut_pro_ui_egui::dock::PanelKind;
     let mut d = Driver::demo();
     let (clip, _) = d.first_clip();
     let clip_there = |d: &mut Driver| d.app().session.active_sequence().unwrap().find_item(ClipId(clip)).is_some();
@@ -565,17 +565,17 @@ fn clear_in_effect_controls_removes_a_shown_transition() {
     d.click(&format!("timeline.transition.{trn}"));
     d.frames(2);
     d.ok("ui.set", json!({"focused": "EffectControls"}));
-    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::EffectControls);
+    assert_eq!(d.app().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::EffectControls);
     d.ok("ui.key", json!({"key": "Shift+Delete"}));
     d.frames(3);
     assert!(
-        d.app().session.active_sequence().unwrap().all_tracks().flat_map(|t| t.transitions.iter()).any(|x| x.id == filmcraft_project::TransitionId(trn)),
+        d.app().session.active_sequence().unwrap().all_tracks().flat_map(|t| t.transitions.iter()).any(|x| x.id == hopecut_pro_project::TransitionId(trn)),
         "Ripple Delete is consumed, the transition stays"
     );
     d.ok("ui.key", json!({"key": "Backspace"}));
     d.frames(3);
     assert!(
-        !d.app().session.active_sequence().unwrap().all_tracks().flat_map(|t| t.transitions.iter()).any(|x| x.id == filmcraft_project::TransitionId(trn)),
+        !d.app().session.active_sequence().unwrap().all_tracks().flat_map(|t| t.transitions.iter()).any(|x| x.id == hopecut_pro_project::TransitionId(trn)),
         "Clear removes the transition"
     );
     let clips = d.app().session.active_sequence().unwrap().all_tracks().flat_map(|t| t.items.iter()).count();

@@ -14,12 +14,12 @@
 //! (`program.motionPath.<clip>.keyframe.<media ticks>`) but cannot be dragged. Edit Position keyframes in Effect
 //! Controls.
 
-use craft::behavior::{CanvasView, kurbo::Point};
-use craft::ui::primitives::{ContentPainterCx, StrokeWidth};
+use webyt::behavior::{CanvasView, kurbo::Point};
+use webyt::ui::primitives::{ContentPainterCx, StrokeWidth};
 use egui::{Pos2, Rect, Stroke, StrokeKind, Vec2, vec2};
-use filmcraft_project::Interpolation;
+use hopecut_pro_project::Interpolation;
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 
 /// Keyframes past this many are ignored, so a hostile project cannot make the overlay allocate.
 const MAX_KEYFRAMES: usize = 512;
@@ -56,7 +56,7 @@ pub(crate) struct MotionPath {
 
 /// The paths of the selected clips under the playhead whose Motion Position has keyframes; `None`
 /// when there are none.
-pub(crate) fn path(app: &FilmcraftApp) -> Option<MotionPath> {
+pub(crate) fn path(app: &HopeCutApp) -> Option<MotionPath> {
     let seq = app.session.active_sequence()?;
     let ph = app.session.playhead();
     let mut clips = Vec::new();

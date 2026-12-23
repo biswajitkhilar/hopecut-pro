@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use filmcraft_project::{ItemId, ItemKind, Label, ParamValue};
-use filmcraft_time::{FrameRate, Tick};
+use hopecut_pro_project::{ItemId, ItemKind, Label, ParamValue};
+use hopecut_pro_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -163,7 +163,7 @@ fn categories_follow_premiere_order() {
             "plugins",
             "timeline",
             "trim",
-            // FilmCraft's own: the agent settings, after the reference categories
+            // HopeCUT Pro's own: the agent settings, after the reference categories
             "integrations"
         ]
     );
@@ -409,14 +409,14 @@ fn still_image_default_duration_and_indeterminate_timebase() {
     set(&mut s, "timeline.stillImageDuration", json!(3));
     let end = s.active_sequence().unwrap().duration();
     let r = s.execute("timeline.place", json!({"item": still.0, "track": "V1", "time": end.0})).unwrap();
-    let clip = filmcraft_project::ClipId(r["clips"][0].as_u64().unwrap());
+    let clip = hopecut_pro_project::ClipId(r["clips"][0].as_u64().unwrap());
     let dur = s.active_sequence().unwrap().find_item(clip).unwrap().1.duration;
     assert_eq!(dur, rate.snap_nearest(Tick::from_seconds_f64(3.0)));
     // in frames
     s.execute("prefs.set", json!({"values": {"timeline.stillImageUnit": "frames", "timeline.stillImageDuration": 10}})).unwrap();
     let end = s.active_sequence().unwrap().duration();
     let r = s.execute("timeline.place", json!({"item": still.0, "track": "V1", "time": end.0})).unwrap();
-    let clip = filmcraft_project::ClipId(r["clips"][0].as_u64().unwrap());
+    let clip = hopecut_pro_project::ClipId(r["clips"][0].as_u64().unwrap());
     assert_eq!(s.active_sequence().unwrap().find_item(clip).unwrap().1.duration, rate.tick_of(10));
     // Source monitor insert of a still uses it too
     s.execute("source.open", json!({"item": still.0})).unwrap();
@@ -483,7 +483,7 @@ fn label_defaults_names_and_colours() {
     assert_eq!(s.project.item(seq).unwrap().label, Label::Teal);
     // movie / video-only / audio-only media
     let l = &s.prefs.labels;
-    use filmcraft_media::MediaKind as K;
+    use hopecut_pro_media::MediaKind as K;
     assert_eq!(l.for_media(K::Movie, true, true), Label::Iris);
     assert_eq!(l.for_media(K::Movie, true, false), Label::Violet);
     assert_eq!(l.for_media(K::AudioOnly, false, true), Label::Caribbean);
@@ -504,7 +504,7 @@ fn default_media_scaling() {
     let place = |s: &mut Session, item: ItemId| {
         let end = s.active_sequence().unwrap().duration();
         let r = s.execute("timeline.place", json!({"item": item.0, "track": "V1", "time": end.0})).unwrap();
-        let c = filmcraft_project::ClipId(r["clips"][0].as_u64().unwrap());
+        let c = hopecut_pro_project::ClipId(r["clips"][0].as_u64().unwrap());
         s.active_sequence().unwrap().find_item(c).unwrap().1.clone()
     };
     let fitted = place(&mut s, big);
@@ -555,7 +555,7 @@ fn media_cache_location_policy_and_clean() {
     assert_eq!(cache, dir.join("data").join("Media Cache"));
     // unsaved projects keep their previews in the media cache
     assert!(s.previews.dir().unwrap().starts_with(cache.join("Previews")), "{:?}", s.previews.dir());
-    // a custom location moves them, into a folder of FilmCraft's own inside it
+    // a custom location moves them, into a folder of HopeCUT Pro's own inside it
     let location = dir.join("cache2");
     set(&mut s, "mediaCache.location", json!(location.to_string_lossy()));
     let custom = location.join(settings::CUSTOM_CACHE_FOLDER);
@@ -595,7 +595,7 @@ fn media_cache_location_policy_and_clean() {
 }
 
 /// #2772: a custom media cache location is a folder the user picked (the home folder, a footage
-/// folder), so the policy and "Delete…" work in a folder of FilmCraft's own inside it and leave
+/// folder), so the policy and "Delete…" work in a folder of HopeCUT Pro's own inside it and leave
 /// everything else alone; neither a symlink inside the cache nor one in place of it is followed.
 #[test]
 fn media_cache_cleaning_keeps_the_files_of_the_chosen_folder() {
@@ -685,14 +685,14 @@ fn graphics_text_uses_the_text_settings() {
 
 #[test]
 fn auto_transcribe_on_import_and_transcription_defaults() {
-    use filmcraft_project::{Transcript, Word};
+    use hopecut_pro_project::{Transcript, Word};
     let dir = tmp_dir("prefs-transcribe");
     let mov = dir.join("talk.mov");
-    crate::media_test_util::make_movie(&mov, filmcraft_media::DemoScene::OceanSunset, 64, 36, 24);
+    crate::media_test_util::make_movie(&mov, hopecut_pro_media::DemoScene::OceanSunset, 64, 36, 24);
     let mut s = Session::default();
     let mut t = Transcript { language: "en".into(), ..Default::default() };
     t.words.push(Word::new("hello", Tick::ZERO, Tick::from_seconds_f64(0.4)));
-    s.transcriber = Some(std::sync::Arc::new(craft_asr::transcribe::FixedTranscriber { transcript: crate::transcript::to_asr(t), id: "fixed".into() }));
+    s.transcriber = Some(std::sync::Arc::new(webyt_asr::transcribe::FixedTranscriber { transcript: crate::transcript::to_asr(t), id: "fixed".into() }));
     // off by default
     let r = s.execute("file.import", json!({"paths": [mov.to_string_lossy()]})).unwrap();
     let a = ItemId(r["items"][0].as_u64().unwrap());
@@ -714,16 +714,16 @@ fn auto_transcribe_on_import_and_transcription_defaults() {
 
 #[test]
 fn auto_transcribe_sequence_clips_after_insertion() {
-    use filmcraft_project::{Transcript, Word};
+    use hopecut_pro_project::{Transcript, Word};
     let dir = tmp_dir("prefs-sequence-transcribe");
     let mov = dir.join("talk.mov");
-    crate::media_test_util::make_movie(&mov, filmcraft_media::DemoScene::OceanSunset, 64, 36, 24);
+    crate::media_test_util::make_movie(&mov, hopecut_pro_media::DemoScene::OceanSunset, 64, 36, 24);
     let mut missing = Vec::new();
     for (command, audio) in [("source.insert", true), ("source.overwrite", true), ("timeline.place", true), ("timeline.place", false)] {
         let mut s = Session::default();
         let mut t = Transcript { language: "en".into(), ..Default::default() };
         t.words.push(Word::new("hello", Tick::ZERO, Tick::from_seconds_f64(0.4)));
-        s.transcriber = Some(std::sync::Arc::new(craft_asr::transcribe::FixedTranscriber { transcript: crate::transcript::to_asr(t), id: "fixed".into() }));
+        s.transcriber = Some(std::sync::Arc::new(webyt_asr::transcribe::FixedTranscriber { transcript: crate::transcript::to_asr(t), id: "fixed".into() }));
         set(&mut s, "mediaAnalysis.autoTranscribe", json!(true));
         assert_eq!(s.prefs.media_analysis.auto_transcribe_scope, "sequenceClips");
         let r = s.execute("file.import", json!({"paths": [mov.to_string_lossy()]})).unwrap();
@@ -754,23 +754,23 @@ struct SequenceRecognizer {
     outcome: &'static str,
 }
 
-impl craft_asr::transcribe::Transcriber for SequenceRecognizer {
+impl webyt_asr::transcribe::Transcriber for SequenceRecognizer {
     fn id(&self) -> String {
         "sequence-test".into()
     }
     fn transcribe(
         &self,
         audio: &[f32],
-        _: &craft_asr::transcribe::Options,
-        _: craft_asr::transcribe::ProgressFn,
-    ) -> Result<craft_asr::transcribe::Transcript, craft_asr::transcribe::SpeechError> {
+        _: &webyt_asr::transcribe::Options,
+        _: webyt_asr::transcribe::ProgressFn,
+    ) -> Result<webyt_asr::transcribe::Transcript, webyt_asr::transcribe::SpeechError> {
         self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         assert!(!audio.is_empty(), "the synthetic audio must decode");
         match self.outcome {
-            "error" => Err(craft_asr::transcribe::SpeechError::Io("test recognizer failed".into())),
+            "error" => Err(webyt_asr::transcribe::SpeechError::Io("test recognizer failed".into())),
             "panic" => panic!("test recognizer panicked"),
-            _ => Ok(crate::transcript::to_asr(filmcraft_project::Transcript {
-                words: vec![filmcraft_project::Word::new("hello", Tick::ZERO, Tick::from_seconds_f64(0.4))],
+            _ => Ok(crate::transcript::to_asr(hopecut_pro_project::Transcript {
+                words: vec![hopecut_pro_project::Word::new("hello", Tick::ZERO, Tick::from_seconds_f64(0.4))],
                 source: self.id(),
                 ..Default::default()
             })),
@@ -835,7 +835,7 @@ fn auto_transcribe_sequence_clips_share_undo_and_preserve_existing_transcripts()
         s.execute("source.insert", json!({})).unwrap();
         assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
         let after = s.project.to_json();
-        assert_eq!(filmcraft_project::Project::from_json(&after).unwrap().to_json(), after);
+        assert_eq!(hopecut_pro_project::Project::from_json(&after).unwrap().to_json(), after);
         assert_eq!(s.history.undo.len(), (undo.len() + 1).min(limit));
         if limit > 0 {
             if limit > 1 {
@@ -945,7 +945,7 @@ fn transcription_without_speech_to_text_says_so() {
     }
     let dir = tmp_dir("prefs-no-speech");
     let mov = dir.join("talk.mov");
-    crate::media_test_util::make_movie(&mov, filmcraft_media::DemoScene::OceanSunset, 64, 36, 24);
+    crate::media_test_util::make_movie(&mov, hopecut_pro_media::DemoScene::OceanSunset, 64, 36, 24);
     // off: an import reports nothing
     let r = s.execute("file.import", json!({"paths": [mov.to_string_lossy()]})).unwrap();
     assert_eq!(r["errors"], json!([]));
@@ -957,7 +957,7 @@ fn transcription_without_speech_to_text_says_so() {
     assert!(!s.project.transcripts.contains_key(&ItemId(r["items"][0].as_u64().unwrap())));
     // with a transcriber installed (a host's), the command is enabled again
     s.transcriber =
-        Some(std::sync::Arc::new(craft_asr::transcribe::FixedTranscriber { transcript: crate::transcript::to_asr(Default::default()), id: "fixed".into() }));
+        Some(std::sync::Arc::new(webyt_asr::transcribe::FixedTranscriber { transcript: crate::transcript::to_asr(Default::default()), id: "fixed".into() }));
     assert!(s.is_enabled("transcript.generate"));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -967,10 +967,10 @@ fn hardware_decoding_setting_drives_the_decoder_switch() {
     let mut s = Session::default();
     assert_eq!(s.prefs.playback.hardware_decoding, "auto", "Auto by default");
     set(&mut s, "playback.hardwareDecoding", json!("off"));
-    assert!(!filmcraft_codecs::hw::hardware_decoding(), "Off reaches the decoder registry");
+    assert!(!hopecut_pro_codecs::hw::hardware_decoding(), "Off reaches the decoder registry");
     assert!(s.execute("prefs.set", json!({"key": "playback.hardwareDecoding", "value": "gpu"})).is_err());
     set(&mut s, "playback.hardwareDecoding", json!("auto"));
-    assert!(filmcraft_codecs::hw::hardware_decoding());
+    assert!(hopecut_pro_codecs::hw::hardware_decoding());
     assert!(settings::field("playback.hardwareDecoding").is_some_and(|f| f.wired && matches!(f.kind, Kind::Choice(_))));
     // External Video Output has nothing behind it yet: it stays in the schema and round-trips, and
     // the dialog greys it out with the "not available yet" hint instead of pretending it works.

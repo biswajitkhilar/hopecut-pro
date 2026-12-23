@@ -14,11 +14,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use filmcraft_project::{Mask, MaskPath, ParamValue, TrackMethod};
-use filmcraft_roto::catalog;
-use filmcraft_roto::session::runtime_dll;
-use filmcraft_roto::tracker::{Tracker, mask_contour, prepare_frame};
-use filmcraft_time::Tick;
+use hopecut_pro_project::{Mask, MaskPath, ParamValue, TrackMethod};
+use hopecut_pro_roto::catalog;
+use hopecut_pro_roto::session::runtime_dll;
+use hopecut_pro_roto::tracker::{Tracker, mask_contour, prepare_frame};
+use hopecut_pro_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, clip_p, has_seq, str_p, time_p, u64_p};
@@ -57,7 +57,7 @@ fn models_dir() -> Result<PathBuf> {
 /// Open the tracker from the downloaded model, with the runtime library next to the exe.
 pub(crate) fn open_tracker(models_dir: &Path) -> std::result::Result<Tracker, String> {
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default();
-    filmcraft_roto::session::open(models_dir, &runtime_dll(&exe_dir)).map(Tracker::new).map_err(|e| e.to_string())
+    hopecut_pro_roto::session::open(models_dir, &runtime_dll(&exe_dir)).map(Tracker::new).map_err(|e| e.to_string())
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -68,9 +68,9 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// when it finishes (see [`poll`]).
 pub struct PendingSeed {
     pub job: u64,
-    pub clip: filmcraft_project::ClipId,
+    pub clip: hopecut_pro_project::ClipId,
     /// Sequence the clip lives in.
-    pub seq: filmcraft_project::ItemId,
+    pub seq: hopecut_pro_project::ItemId,
     /// (media time, path) in tracking order.
     pub keys: Arc<Mutex<Vec<(Tick, MaskPath)>>>,
     /// `Session::document_epoch` when the job started; a different value means the project was replaced.
@@ -80,7 +80,7 @@ pub struct PendingSeed {
 /// What `roto.seed` tracks, and where the track starts.
 pub(crate) struct RotoTrack {
     /// The click (or the mask's centre) in clip pixels.
-    pub seed: filmcraft_geom::Vec2,
+    pub seed: hopecut_pro_geom::Vec2,
     /// Clip size in clip pixels.
     pub clip_size: (f64, f64),
     pub mt0: Tick,
@@ -100,14 +100,14 @@ pub(crate) fn track_frames(
     cfg: &RotoTrack,
     frame: &dyn Fn(Tick) -> Option<(usize, usize, Vec<u8>)>,
     push: &mut dyn FnMut(Tick, MaskPath),
-    progress: &filmcraft_export::Progress,
+    progress: &hopecut_pro_export::Progress,
 ) -> (u64, Option<String>) {
     use std::sync::atomic::Ordering;
     let (clip_w, clip_h) = cfg.clip_size;
-    let to_clip = |out: &filmcraft_roto::tracker::MaskOut| -> Option<MaskPath> {
+    let to_clip = |out: &hopecut_pro_roto::tracker::MaskOut| -> Option<MaskPath> {
         let pts = mask_contour(&out.mask, out.mask_w, out.mask_h)?;
-        let scaled: Vec<filmcraft_geom::Vec2> =
-            pts.iter().map(|p| filmcraft_geom::Vec2::new(p.x * clip_w / out.mask_w as f64, p.y * clip_h / out.mask_h as f64)).collect();
+        let scaled: Vec<hopecut_pro_geom::Vec2> =
+            pts.iter().map(|p| hopecut_pro_geom::Vec2::new(p.x * clip_w / out.mask_w as f64, p.y * clip_h / out.mask_h as f64)).collect();
         Some(MaskPath::polygon(&scaled))
     };
     let Some((w, h, rgba)) = frame(cfg.mt0) else {
@@ -149,7 +149,7 @@ pub(crate) fn track_frames(
 
 /// Resolve the target clip: an explicit `clip`, the selected mask's clip, or the first selected
 /// video clip (the same rule as `masks.track`).
-pub(crate) fn target_clip(s: &Session, p: &Value) -> Result<filmcraft_project::ClipId> {
+pub(crate) fn target_clip(s: &Session, p: &Value) -> Result<hopecut_pro_project::ClipId> {
     if let Some(c) = clip_p(p, "clip") {
         return Ok(c);
     }
@@ -161,7 +161,7 @@ pub(crate) fn target_clip(s: &Session, p: &Value) -> Result<filmcraft_project::C
         .selection
         .iter()
         .copied()
-        .find(|c| seq.find_item(*c).and_then(|(t, _)| seq.track(t)).is_some_and(|t| t.kind == filmcraft_project::TrackKind::Video))
+        .find(|c| seq.find_item(*c).and_then(|(t, _)| seq.track(t)).is_some_and(|t| t.kind == hopecut_pro_project::TrackKind::Video))
         .ok_or_else(|| bad("roto", "select a video clip (or pass `clip`)"))
 }
 
@@ -181,7 +181,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         .get("point")
         .and_then(|v| v.as_array())
         .filter(|a| a.len() == 2)
-        .and_then(|a| Some(filmcraft_geom::Vec2::new(a[0].as_f64()?, a[1].as_f64()?)))
+        .and_then(|a| Some(hopecut_pro_geom::Vec2::new(a[0].as_f64()?, a[1].as_f64()?)))
         .ok_or_else(|| bad("roto.seed", "pass `point`: [x, y] in clip pixels"))?;
     let models = models_dir()?;
     if !catalog::installed(&models) {
@@ -215,7 +215,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("roto.seed", if backward { "already at the clip's first frame" } else { "already at the clip's last frame" }));
     }
     let src = s.source(it.item).ok_or_else(|| EngineError::Other("the clip has no media to track".into()))?;
-    let size = filmcraft_render::source_size(&s.project, it.item).ok_or_else(|| bad("roto.seed", "the clip has no picture"))?;
+    let size = hopecut_pro_render::source_size(&s.project, it.item).ok_or_else(|| bad("roto.seed", "the clip has no picture"))?;
     let clip_size = (size.0 as f64, size.1 as f64);
     let id = s.next_job_id();
     let job = Job::new(id, format!("Rotoscope {}", it.name), JobKind::Other);
@@ -228,7 +228,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         let frame = |t: Tick| -> Option<(usize, usize, Vec<u8>)> {
             // Decode small: the tracker resizes to 1024×1024 itself.
             let scale = (1024.0 / size.0.max(size.1) as f64).min(1.0) as f32;
-            let f = src.video_frame(filmcraft_media::FrameRequest { time: t, scale }).ok()?;
+            let f = src.video_frame(hopecut_pro_media::FrameRequest { time: t, scale }).ok()?;
             let rgba = f.to_rgba8();
             Some((f.width as usize, f.height as usize, rgba))
         };
@@ -243,7 +243,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         let secs = t0.elapsed().as_secs_f64();
         let r = match &err {
             Some(e) if e != "stopped" => Err(e.clone()),
-            _ => Ok(filmcraft_export::Report {
+            _ => Ok(hopecut_pro_export::Report {
                 path: String::new(),
                 frames: done,
                 seconds: secs,
@@ -267,7 +267,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         run();
         poll(s);
     } else {
-        crate::export_tools::spawn_job(s, id, "filmcraft-roto-seed", run)?;
+        crate::export_tools::spawn_job(s, id, "hopecut-pro-roto-seed", run)?;
     }
     let st = s.jobs.iter().find(|j| j.id == id).map(Job::to_json).unwrap_or(Value::Null);
     Ok(json!({"job": id, "frames": steps, "status": st}))
@@ -287,7 +287,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
         use std::sync::atomic::Ordering;
         let t0 = web_time::Instant::now();
         let mut done = 0u64;
-        let r = filmcraft_tts::download::download_files(&dir, catalog::FILES, &mut |bytes, _, file| {
+        let r = hopecut_pro_tts::download::download_files(&dir, catalog::FILES, &mut |bytes, _, file| {
             done = bytes;
             prog.done.store(done, Ordering::Relaxed);
             *lock(&prog.status) = format!("Downloading {file} · {} of {} MB", bytes / 1_048_576, catalog::size() / 1_048_576);
@@ -306,7 +306,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
                     catalog::FILES[1].size
                 );
                 match std::fs::write(dir.join("LICENSE.txt"), licence) {
-                    Ok(()) => Ok(filmcraft_export::Report {
+                    Ok(()) => Ok(hopecut_pro_export::Report {
                         path: dir.display().to_string(),
                         frames: 0,
                         seconds: t0.elapsed().as_secs_f64(),
@@ -332,7 +332,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
     if wait || cfg!(target_arch = "wasm32") {
         run();
     } else {
-        crate::export_tools::spawn_job(s, id, "filmcraft-roto-download", run)?;
+        crate::export_tools::spawn_job(s, id, "hopecut-pro-roto-download", run)?;
     }
     let st = s.jobs.iter().find(|j| j.id == id).map(Job::to_json).unwrap_or(Value::Null);
     Ok(json!({"job": id, "bytes": catalog::size(), "status": st}))
@@ -389,11 +389,11 @@ pub fn poll(s: &mut Session) {
         let key = format!("roto-seed-{job_id}");
         let r = s.edit_merged("Rotoscope", &key, move |pr, _| {
             let q = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
-            let (_, it) = q.find_item_mut(target).ok_or(filmcraft_edit::EditError::NoItem(target))?;
+            let (_, it) = q.find_item_mut(target).ok_or(hopecut_pro_edit::EditError::NoItem(target))?;
             let ei = match it.effects.iter().position(|e| e.effect == "roto_brush") {
                 Some(ei) => ei,
                 None => {
-                    let def = filmcraft_project::find_effect("roto_brush").ok_or_else(|| EngineError::Other("the Roto Brush effect is missing".into()))?;
+                    let def = hopecut_pro_project::find_effect("roto_brush").ok_or_else(|| EngineError::Other("the Roto Brush effect is missing".into()))?;
                     it.effects.push(def.instance());
                     it.effects.len() - 1
                 }

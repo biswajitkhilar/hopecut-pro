@@ -9,8 +9,8 @@
 
 use std::sync::Arc;
 
-use filmcraft_frame::VideoFrame;
-use filmcraft_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use hopecut_pro_frame::VideoFrame;
+use hopecut_pro_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use image::ImageDecoder;
 use image::metadata::Orientation;
 
@@ -127,7 +127,7 @@ fn transposes(orientation: Orientation) -> bool {
 /// come from its embedded PNG, which requires opening the bundle.
 pub fn probe_geometry(name: &str, bytes: &[u8]) -> Option<(u32, u32, Orientation)> {
     if avif::sniff(bytes) {
-        let (w, h) = craft_image_codecs::probe_size(bytes).ok()?;
+        let (w, h) = webyt_image_codecs::probe_size(bytes).ok()?;
         return (u64::from(w) * u64::from(h) <= MAX_PIXELS).then_some((w, h, Orientation::NoTransforms));
     }
     if exr::sniff(bytes) {
@@ -246,7 +246,7 @@ pub fn probe_geometry_reader(name: &str, r: &dyn crate::ByteReader) -> Option<(u
         if len > HEADER_PREFIX_MAX && avif::sniff(&prefix) {
             // The shared size probe validates every box in its input. Keep complete
             // metadata when the read budget ends partway through a sized media payload.
-            for entry in craft_media::isobmff::boxes::boxes(&prefix).allow_truncated() {
+            for entry in webyt_media::isobmff::boxes::boxes(&prefix).allow_truncated() {
                 let entry = entry.ok()?;
                 if entry.truncated && entry.kind == b"mdat" {
                     return probe_geometry(name, &prefix[..entry.offset]);
@@ -306,7 +306,7 @@ impl StillSource {
                 par: (1, 1),
                 codec,
                 pixel_format: if has_alpha { "RGBA 8-bit".into() } else { "RGB 8-bit".into() },
-                color: filmcraft_color::ColorInfo::SRGB_FULL,
+                color: hopecut_pro_color::ColorInfo::SRGB_FULL,
                 has_alpha,
                 bitrate: None,
                 hdr: None,
@@ -334,7 +334,7 @@ impl MediaSource for StillSource {
     fn video_frame(&self, _req: FrameRequest) -> Result<Arc<VideoFrame>> {
         Ok(self.frame.clone())
     }
-    fn audio(&self, _start: i64, _frames: usize, _sample_rate: u32) -> Result<filmcraft_frame::AudioBuffer> {
+    fn audio(&self, _start: i64, _frames: usize, _sample_rate: u32) -> Result<hopecut_pro_frame::AudioBuffer> {
         Err(MediaError::NoStream("audio"))
     }
 }

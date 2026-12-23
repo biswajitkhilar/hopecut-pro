@@ -2,13 +2,13 @@
 //! private editing session for the current visit. Its example takes play in a private Source monitor, so practice
 //! edits, marks and transport never edit, save or play the user's project.
 
-use filmcraft_engine::Session;
-use filmcraft_media::{DemoScene, Generator, generators::GeneratorSource};
-use filmcraft_project::{BinEntry, Label, MediaRef, Project, ScriptElement, ScriptLine, ScriptLineId};
-use filmcraft_time::Tick;
+use hopecut_pro_engine::Session;
+use hopecut_pro_media::{DemoScene, Generator, generators::GeneratorSource};
+use hopecut_pro_project::{BinEntry, Label, MediaRef, Project, ScriptElement, ScriptLine, ScriptLineId};
+use hopecut_pro_time::Tick;
 use std::sync::Weak;
 
-use super::{Arc, FilmcraftApp, ItemId, ItemKind, ScriptDocument, Value, json};
+use super::{Arc, HopeCutApp, ItemId, ItemKind, ScriptDocument, Value, json};
 use crate::dock::PanelKind;
 
 const DIALOGUE_COLUMNS: usize = 35;
@@ -52,7 +52,7 @@ pub(crate) struct Practice {
     item: ItemId,
     sources: Weak<Project>,
     examples: Arc<Project>,
-    preview: Option<Box<FilmcraftApp>>,
+    preview: Option<Box<HopeCutApp>>,
 }
 
 impl Practice {
@@ -72,7 +72,7 @@ impl Practice {
                 Arc::make_mut(&mut session.project).items.insert(item.id, item.clone());
                 item.id
             } else {
-                filmcraft_engine::demo::add_generator(&mut examples, &session.media, GeneratorSource::demo(scene), scene.file_name(), Label::Iris, None)
+                hopecut_pro_engine::demo::add_generator(&mut examples, &session.media, GeneratorSource::demo(scene), scene.file_name(), Label::Iris, None)
             };
             example_sources.push((scene, source));
         }
@@ -166,7 +166,7 @@ impl HelpExchange {
             DemoScene::Plasma => 3,
             _ => 1,
         };
-        let view = filmcraft_engine::clip_ops::source_view(session, source).ok_or(tl!("Example clip unavailable"))?;
+        let view = hopecut_pro_engine::clip_ops::source_view(session, source).ok_or(tl!("Example clip unavailable"))?;
         let frames = view.rate.frame_at(view.end - view.start);
         for reset in 0..resets {
             let question_only = scene == DemoScene::Dunes && reset == 0;
@@ -237,7 +237,7 @@ fn help_document() -> Result<(ScriptDocument, Vec<HelpExchange>), String> {
 }
 
 /// Shows Help: a fresh practice script, whatever the last visit changed.
-pub(super) fn open(app: &mut FilmcraftApp) {
+pub(super) fn open(app: &mut HopeCutApp) {
     close_example(app);
     match Practice::new(&app.session) {
         Ok(help) => {
@@ -252,7 +252,7 @@ pub(super) fn open(app: &mut FilmcraftApp) {
 }
 
 /// The shown document: the open project script, else Help's practice script while Help is shown.
-pub(super) fn document(app: &FilmcraftApp) -> Option<Arc<ScriptDocument>> {
+pub(super) fn document(app: &HopeCutApp) -> Option<Arc<ScriptDocument>> {
     if let Some(id) = app.ui.script.item {
         match &app.session.project.item(ItemId(id))?.kind {
             ItemKind::Script(doc) => Some(Arc::clone(doc)),
@@ -263,18 +263,18 @@ pub(super) fn document(app: &FilmcraftApp) -> Option<Arc<ScriptDocument>> {
     }
 }
 
-fn practice(app: &FilmcraftApp) -> Option<&Practice> {
+fn practice(app: &HopeCutApp) -> Option<&Practice> {
     app.script_practice.as_ref().filter(|_| app.ui.script.practicing)
 }
 
 /// The edit revision of the shown document's session.
-pub(super) fn revision(app: &FilmcraftApp) -> u64 {
+pub(super) fn revision(app: &HopeCutApp) -> u64 {
     practice(app).map_or(app.session.revision, |help| help.session.revision)
 }
 
 /// Undo and Redo's enabled state while Help is shown, from its own history; `None` for other commands or when Help
 /// is not shown.
-pub(crate) fn history_enabled(app: &FilmcraftApp, id: &str) -> Option<bool> {
+pub(crate) fn history_enabled(app: &HopeCutApp, id: &str) -> Option<bool> {
     let help = practice(app)?;
     match id {
         "edit.undo" => Some(help.session.history.can_undo()),
@@ -285,7 +285,7 @@ pub(crate) fn history_enabled(app: &FilmcraftApp, id: &str) -> Option<bool> {
 
 /// Runs a Script command: one on Help's script (its `item` is null) and Undo or Redo while Help is shown run in the
 /// private session; everything else runs in the project's. A cue on an example clip opens it in the private monitor.
-pub(crate) fn execute(app: &mut FilmcraftApp, id: &str, mut params: Value) -> Result<Value, String> {
+pub(crate) fn execute(app: &mut HopeCutApp, id: &str, mut params: Value) -> Result<Value, String> {
     let history = matches!(id, "edit.undo" | "edit.redo");
     let practice_edit = id.starts_with("script.") && params.get("item").is_some_and(Value::is_null);
     if !app.ui.script.practicing || !(history || practice_edit) {
@@ -324,27 +324,27 @@ pub(crate) fn execute(app: &mut FilmcraftApp, id: &str, mut params: Value) -> Re
 
 /// The private project of the example clip `source`, while Help is shown. An example that isn't in the user's bins
 /// uses a private Source monitor: its ordinary playback, marks and transport can never edit or save the user's project.
-pub(super) fn examples(app: &FilmcraftApp, source: ItemId) -> Option<Arc<Project>> {
+pub(super) fn examples(app: &HopeCutApp, source: ItemId) -> Option<Arc<Project>> {
     let project = &practice(app)?.examples;
     project.item(source).map(|_| project.clone())
 }
 
 /// The session `source` belongs to: Help's for an example clip, else the project's.
-pub(super) fn source_session(app: &FilmcraftApp, source: ItemId) -> &Session {
+pub(super) fn source_session(app: &HopeCutApp, source: ItemId) -> &Session {
     practice(app).filter(|help| help.examples.item(source).is_some()).map_or(&app.session, |help| &help.session)
 }
 
 /// The app whose Source monitor is shown: the private example monitor while it shows, else `app`.
-pub(crate) fn visible_source(app: &FilmcraftApp) -> &FilmcraftApp {
+pub(crate) fn visible_source(app: &HopeCutApp) -> &HopeCutApp {
     visible_example(app).unwrap_or(app)
 }
 
 /// Whether Source shows an example clip of Help.
-pub(crate) fn example_visible(app: &FilmcraftApp) -> bool {
+pub(crate) fn example_visible(app: &HopeCutApp) -> bool {
     visible_example(app).is_some()
 }
 
-fn visible_example(app: &FilmcraftApp) -> Option<&FilmcraftApp> {
+fn visible_example(app: &HopeCutApp) -> Option<&HopeCutApp> {
     app.script_practice
         .as_ref()
         .and_then(|help| help.preview.as_deref())
@@ -352,13 +352,13 @@ fn visible_example(app: &FilmcraftApp) -> Option<&FilmcraftApp> {
 }
 
 /// The private example monitor, when one is open.
-pub(crate) fn example_monitor(app: &mut FilmcraftApp) -> Option<&mut FilmcraftApp> {
+pub(crate) fn example_monitor(app: &mut HopeCutApp) -> Option<&mut HopeCutApp> {
     app.script_practice.as_mut()?.preview.as_deref_mut()
 }
 
 /// Runs `show` on the private example monitor with the app's audio output and automation registry, so what it draws
 /// and plays is the app's; `None` when no example shows. A monitor of a project that was closed since is closed.
-pub(crate) fn with_example_monitor<R>(app: &mut FilmcraftApp, show: impl FnOnce(&mut FilmcraftApp) -> R) -> Option<R> {
+pub(crate) fn with_example_monitor<R>(app: &mut HopeCutApp, show: impl FnOnce(&mut HopeCutApp) -> R) -> Option<R> {
     if app.script_practice.as_ref()?.preview.as_ref().is_some_and(|monitor| !Arc::ptr_eq(&monitor.session.project_instance, &app.session.project_instance)) {
         close_example(app);
     }
@@ -373,7 +373,7 @@ pub(crate) fn with_example_monitor<R>(app: &mut FilmcraftApp, show: impl FnOnce(
 }
 
 /// Closes the private example monitor, stopping its playback; Source shows the project's clip again.
-pub(crate) fn close_example(app: &mut FilmcraftApp) {
+pub(crate) fn close_example(app: &mut HopeCutApp) {
     if let Some(mut monitor) = app.script_practice.as_mut().and_then(|help| help.preview.take()) {
         std::mem::swap(&mut monitor.audio, &mut app.audio);
         monitor.stop_source();
@@ -383,7 +383,7 @@ pub(crate) fn close_example(app: &mut FilmcraftApp) {
 
 /// Shows a take's `source` in Source without taking the keys: an example clip in the private monitor, a project clip
 /// in the project's Source (opened only when another clip shows).
-pub(super) fn open_take_source(app: &mut FilmcraftApp, source: ItemId) -> Result<(), String> {
+pub(super) fn open_take_source(app: &mut HopeCutApp, source: ItemId) -> Result<(), String> {
     if examples(app, source).is_some() {
         return open_example(app, source, None, false);
     }
@@ -396,7 +396,7 @@ pub(super) fn open_take_source(app: &mut FilmcraftApp, source: ItemId) -> Result
 
 /// Opens the example clip `source` in the private Source monitor, at `time` when given, and shows Source; `focus`
 /// false leaves the keys with the panel that had them.
-pub(super) fn open_example(app: &mut FilmcraftApp, source: ItemId, time: Option<Tick>, focus: bool) -> Result<(), String> {
+pub(super) fn open_example(app: &mut HopeCutApp, source: ItemId, time: Option<Tick>, focus: bool) -> Result<(), String> {
     app.stop_source();
     let help = app.script_practice.as_mut().ok_or(tl!("Open Help first"))?;
     let monitor = help.preview.get_or_insert_with(|| {
@@ -406,7 +406,7 @@ pub(super) fn open_example(app: &mut FilmcraftApp, source: ItemId, time: Option<
         session.media = app.session.media.clone();
         session.prefs = app.session.prefs.clone();
         // The monitor draws in the app's window; its own repaint wake goes to a context of its own.
-        let mut monitor = Box::new(FilmcraftApp::with_frames(session, app.frames.clone(), &egui::Context::default()));
+        let mut monitor = Box::new(HopeCutApp::with_frames(session, app.frames.clone(), &egui::Context::default()));
         monitor.ui.focused = PanelKind::Source;
         monitor
     });
@@ -432,8 +432,8 @@ pub(super) fn open_example(app: &mut FilmcraftApp, source: ItemId, time: Option<
 mod tests {
     use super::*;
 
-    fn app() -> FilmcraftApp {
-        FilmcraftApp::new(Session::default(), &egui::Context::default())
+    fn app() -> HopeCutApp {
+        HopeCutApp::new(Session::default(), &egui::Context::default())
     }
 
     #[test]
@@ -507,7 +507,7 @@ mod tests {
         let mut session = Session::default();
         session.execute("file.newSequence", json!({"name":"Program","fps":24})).unwrap();
         let ctx = egui::Context::default();
-        let mut app = FilmcraftApp::new(session, &ctx);
+        let mut app = HopeCutApp::new(session, &ctx);
         open(&mut app);
         let source = document(&app).unwrap().slates[0].takes[0].source.unwrap();
         open_example(&mut app, source, None, false).unwrap();
@@ -535,7 +535,7 @@ mod tests {
         let mut session = Session::default();
         session.execute("file.newSequence", json!({})).unwrap();
         let ctx = egui::Context::default();
-        let mut app = FilmcraftApp::new(session, &ctx);
+        let mut app = HopeCutApp::new(session, &ctx);
         open(&mut app);
         let project = app.session.project.clone();
         let doc = document(&app).unwrap();

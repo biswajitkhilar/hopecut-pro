@@ -2,9 +2,9 @@
 //! reused once its reply is in. A dead idle connection is dropped for a fresh one before use, and a
 //! request that was never written is resent once; any later failure is returned, not retried.
 //!
-//! Two ways in: `filmcraft --control` takes the token in an `auth` request once per connection
-//! (`FILMCRAFT_CONTROL_TOKEN`, [`BridgeClient::new`]); the server the app runs for agents (the ArtCraft Launcher's switch,
-//! `craft::automation::agents::AgentLink`) takes the challenge handshake once per connection
+//! Two ways in: `hopecut-pro --control` takes the token in an `auth` request once per connection
+//! (`HOPECUT_PRO_CONTROL_TOKEN`, [`BridgeClient::new`]); the server the app runs for agents (the WebYT Launcher's switch,
+//! `webyt::automation::agents::AgentLink`) takes the challenge handshake once per connection
 //! ([`BridgeClient::signed_in`]): the app first proves it holds the token, and the token itself never
 //! crosses the wire.
 
@@ -27,7 +27,7 @@ type Conn = (BufReader<tokio::net::tcp::OwnedReadHalf>, tokio::net::tcp::OwnedWr
 
 /// How a connection proves it may drive the app.
 enum Auth {
-    /// The token in an `auth` request once per connection (`filmcraft --control`, the framework's
+    /// The token in an `auth` request once per connection (`hopecut-pro --control`, the framework's
     /// control server), inherited from the same owner-controlled environment as the desktop app.
     Token(Option<String>),
     /// The challenge handshake once per connection (the agent link's server), with the token from
@@ -46,10 +46,10 @@ pub struct BridgeClient {
 }
 
 impl BridgeClient {
-    /// `addr` such as `127.0.0.1:9886` (loopback only). Reads `FILMCRAFT_CONTROL_TOKEN`
+    /// `addr` such as `127.0.0.1:9886` (loopback only). Reads `HOPECUT_PRO_CONTROL_TOKEN`
     /// from the environment; each connection authenticates before its first request.
     pub fn new(addr: impl Into<String>) -> Result<Self, AutomationError> {
-        Self::with_auth(addr.into(), Auth::Token(std::env::var("FILMCRAFT_CONTROL_TOKEN").ok()))
+        Self::with_auth(addr.into(), Auth::Token(std::env::var("HOPECUT_PRO_CONTROL_TOKEN").ok()))
     }
 
     /// The open app's agent server at `addr` (`127.0.0.1:<port>` from its connection file), signing in
@@ -170,7 +170,7 @@ impl BridgeClient {
     /// program owns the port. The classic case is a different tool's server, which used to
     /// surface as a bare JSON parse error (#3313).
     fn wrong_server(addr: &str) -> String {
-        format!("{addr} is not a FilmCraft control server: something else is listening on this port")
+        format!("{addr} is not a HopeCUT Pro control server: something else is listening on this port")
     }
 
     /// A new connection to the app, not signed in yet ([`Self::sign_in`]).
@@ -196,23 +196,23 @@ impl BridgeClient {
     fn cannot_connect(&self, e: &std::io::Error) -> String {
         match self.auth {
             Auth::Handshake(_) => format!(
-                "cannot connect to FilmCraft on {} ({e}): it may have quit or stopped taking agents; open FilmCraft again and check that agents are on in its Settings ▸ AI Integrations (with the suite's AI-MCP flag: ArtCraft Launcher › Settings › AI agents)",
+                "cannot connect to HopeCUT Pro on {} ({e}): it may have quit or stopped taking agents; open HopeCUT Pro again and check that agents are on in its Settings ▸ AI Integrations (with the suite's AI-MCP flag: WebYT Launcher › Settings › AI agents)",
                 self.addr
             ),
             Auth::Token(_) => format!(
-                "cannot connect to {} ({e}); start the app with `filmcraft --control <port>` and set FILMCRAFT_CONTROL_TOKEN to the same 64-hex-character value on both sides (see docs/control-protocol.md)",
+                "cannot connect to {} ({e}); start the app with `hopecut-pro --control <port>` and set HOPECUT_PRO_CONTROL_TOKEN to the same 64-hex-character value on both sides (see docs/control-protocol.md)",
                 self.addr
             ),
         }
     }
 
-    /// The challenge handshake (`craft::automation::security::ServerHandshake`): send a nonce, check the
+    /// The challenge handshake (`webyt::automation::security::ServerHandshake`): send a nonce, check the
     /// app's proof that it holds the token, then send this side's proof. Nothing derived from the
     /// token is sent before the app has proved itself, so a program that took the port of an app
     /// that quit learns nothing.
     async fn handshake(&self, conn: &mut Conn, token: &str) -> Result<(), AutomationError> {
-        use craft::automation::security::{AUTH_METHOD, CHALLENGE_METHOD, ProofRole, generate_nonce, handshake_proof, proof_matches};
-        let refused = |why: &str| AutomationError::Bridge(format!("FilmCraft on {} refused the agent connection: {why}", self.addr));
+        use webyt::automation::security::{AUTH_METHOD, CHALLENGE_METHOD, ProofRole, generate_nonce, handshake_proof, proof_matches};
+        let refused = |why: &str| AutomationError::Bridge(format!("HopeCUT Pro on {} refused the agent connection: {why}", self.addr));
         let client_nonce = generate_nonce().map_err(|e| AutomationError::Bridge(e.to_string()))?;
         let challenge = self.auth_frame(conn, CHALLENGE_METHOD, json!({"clientNonce": client_nonce})).await?;
         if challenge.get("ok") != Some(&Value::Bool(true)) {
@@ -222,7 +222,7 @@ impl BridgeClient {
         let (server_nonce, server_proof) = (field("serverNonce"), field("serverProof"));
         if !proof_matches(token, ProofRole::Server, &client_nonce, &server_nonce, &server_proof) {
             return Err(AutomationError::Bridge(format!(
-                "the program on {} did not prove it is the FilmCraft that published the agent connection; start FilmCraft again",
+                "the program on {} did not prove it is the HopeCUT Pro that published the agent connection; start HopeCUT Pro again",
                 self.addr
             )));
         }
@@ -253,7 +253,7 @@ impl BridgeClient {
     /// before the connection's first request.
     async fn token_auth(&self, conn: &mut Conn, token: Option<&str>) -> Result<(), AutomationError> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let line = format!("{}\n", json!({"id": id, "method": craft::automation::security::AUTH_METHOD, "params": {"token": token.unwrap_or("")}}));
+        let line = format!("{}\n", json!({"id": id, "method": webyt::automation::security::AUTH_METHOD, "params": {"token": token.unwrap_or("")}}));
         conn.1.write_all(line.as_bytes()).await.map_err(|e| AutomationError::Bridge(e.to_string()))?;
         let reply = read_reply(conn, id, &self.addr).await?;
         reply_result(&reply)?;
@@ -266,7 +266,7 @@ async fn read_reply(conn: &mut Conn, id: u64, addr: &str) -> Result<Value, Autom
     let closed = || AutomationError::Bridge(format!("{addr} closed the connection without a reply"));
     let mut buf = String::new();
     let n =
-        tokio::time::timeout(craft::automation::client::CALL_TIMEOUT, (&mut conn.0).take(craft::automation::client::MAX_REPLY_BYTES + 1).read_line(&mut buf))
+        tokio::time::timeout(webyt::automation::client::CALL_TIMEOUT, (&mut conn.0).take(webyt::automation::client::MAX_REPLY_BYTES + 1).read_line(&mut buf))
             .await
             .map_err(|_| AutomationError::Bridge("timeout".into()))?
             .map_err(|e| {
@@ -279,7 +279,7 @@ async fn read_reply(conn: &mut Conn, id: u64, addr: &str) -> Result<Value, Autom
     if n == 0 {
         return Err(closed());
     }
-    if n as u64 > craft::automation::client::MAX_REPLY_BYTES || !buf.ends_with('\n') {
+    if n as u64 > webyt::automation::client::MAX_REPLY_BYTES || !buf.ends_with('\n') {
         return Err(AutomationError::Bridge("reply exceeds the limit or is incomplete".into()));
     }
     let wrong_server = || AutomationError::Bridge(BridgeClient::wrong_server(addr));
@@ -342,7 +342,7 @@ pub(crate) mod tests {
             let mut polls = 0;
             while let Ok(Some(line)) = lines.next_line().await {
                 let req: Value = serde_json::from_str(&line).unwrap();
-                if req["method"] == craft::automation::security::AUTH_METHOD {
+                if req["method"] == webyt::automation::security::AUTH_METHOD {
                     w.write_all(format!("{}\n", json!({"id": req["id"], "ok": true})).as_bytes()).await.unwrap();
                     continue;
                 }
@@ -378,7 +378,7 @@ pub(crate) mod tests {
         let b = BridgeClient::new(addr.as_str()).unwrap();
         let err = b.call("ui.inspect", json!({})).await.unwrap_err().to_string();
         assert!(err.contains("--control"), "{err}");
-        assert!(err.contains("FILMCRAFT_CONTROL_TOKEN"), "{err}");
+        assert!(err.contains("HOPECUT_PRO_CONTROL_TOKEN"), "{err}");
     }
 
     /// A blocking bridge export runs as an app job (#91, #92): the app never sees `wait: true` (it
@@ -431,7 +431,7 @@ pub(crate) mod tests {
                     let mut lines = BufReader::new(r).lines();
                     while let Ok(Some(line)) = lines.next_line().await {
                         let req: Value = serde_json::from_str(&line).unwrap();
-                        if req["method"] == craft::automation::security::AUTH_METHOD {
+                        if req["method"] == webyt::automation::security::AUTH_METHOD {
                             let _ = w.lock().await.write_all(format!("{}\n", json!({"id": req["id"], "ok": true})).as_bytes()).await;
                             continue;
                         }
@@ -505,7 +505,7 @@ pub(crate) mod tests {
         addr
     }
 
-    /// A non-FilmCraft reply used to surface as `bad reply: …` (a JSON parse error) or a bare
+    /// A non-HopeCUT Pro reply used to surface as `bad reply: …` (a JSON parse error) or a bare
     /// `app: error`; the port's real owner is named instead (#3313).
     #[tokio::test]
     async fn a_reply_from_another_program_is_named() {
@@ -520,7 +520,7 @@ pub(crate) mod tests {
             let b = BridgeClient::new(addr.clone()).unwrap();
             let e = b.call("ui.inspect", json!({})).await.unwrap_err();
             let e = e.to_string();
-            assert!(e.contains("not a FilmCraft control server") && e.contains(&addr), "{reply}: {e}");
+            assert!(e.contains("not a HopeCUT Pro control server") && e.contains(&addr), "{reply}: {e}");
         }
     }
 
@@ -613,7 +613,7 @@ pub(crate) mod tests {
                     let mut lines = BufReader::new(r).lines();
                     while let Ok(Some(line)) = lines.next_line().await {
                         let req: Value = serde_json::from_str(&line).unwrap();
-                        if req["method"] == craft::automation::security::AUTH_METHOD {
+                        if req["method"] == webyt::automation::security::AUTH_METHOD {
                             let _ = w.write_all(format!("{}\n", json!({"id": req["id"], "ok": true})).as_bytes()).await;
                             continue;
                         }
@@ -679,7 +679,7 @@ pub(crate) mod tests {
                     let req: Value = serde_json::from_str(&line).unwrap();
                     let reply = format!("{}\n", json!({"id": req["id"], "ok": true, "result": "done"}));
                     let _ = w.write_all(reply.as_bytes()).await;
-                    if req["method"] != craft::automation::security::AUTH_METHOD {
+                    if req["method"] != webyt::automation::security::AUTH_METHOD {
                         break;
                     }
                 }
@@ -728,7 +728,7 @@ pub(crate) mod tests {
             assert_eq!(seen[i]["params"]["token"], token);
         }
         for i in [1, 2, 4] {
-            assert_ne!(seen[i]["method"], craft::automation::security::AUTH_METHOD);
+            assert_ne!(seen[i]["method"], webyt::automation::security::AUTH_METHOD);
             assert!(seen[i].get("token").is_none());
         }
     }
@@ -736,10 +736,10 @@ pub(crate) mod tests {
     pub(crate) const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     const OTHER: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 
-    /// A stand-in for the agent link's server (`craft::automation::server`): the challenge handshake
+    /// A stand-in for the agent link's server (`webyt::automation::server`): the challenge handshake
     /// with `token`, then every request answered with `{"window": true}`. Every line is recorded.
     pub(crate) async fn agent_server(token: &'static str) -> (String, Arc<Mutex<Vec<Value>>>) {
-        use craft::automation::security::{AuthStep, ServerHandshake};
+        use webyt::automation::security::{AuthStep, ServerHandshake};
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap().to_string();
         let seen = Arc::new(Mutex::new(Vec::new()));
@@ -775,15 +775,15 @@ pub(crate) mod tests {
     }
 
     /// An agent connection that can't be reached (the app quit after publishing it) points to
-    /// opening FilmCraft and the launcher's switch, not to `--control` and its token.
+    /// opening HopeCUT Pro and the launcher's switch, not to `--control` and its token.
     #[tokio::test]
-    async fn a_lost_agent_connection_says_to_open_filmcraft() {
+    async fn a_lost_agent_connection_says_to_open_hopecut_pro() {
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let addr = listener.local_addr().unwrap().to_string();
         drop(listener);
         let err = BridgeClient::signed_in(addr, TOKEN.to_string()).unwrap().call("ui.inspect", json!({})).await.unwrap_err().to_string();
         assert!(err.contains("AI agents"), "{err}");
-        assert!(!err.contains("FILMCRAFT_CONTROL_TOKEN"), "{err}");
+        assert!(!err.contains("HOPECUT_PRO_CONTROL_TOKEN"), "{err}");
     }
 
     /// The agent link's server takes the challenge handshake once per connection: the token never

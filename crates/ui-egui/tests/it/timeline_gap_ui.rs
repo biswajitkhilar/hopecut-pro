@@ -1,13 +1,13 @@
 //! Headless UI test of gaps in the Timeline (#648, #668): clicking empty time between two clips
 //! selects the gap (drawn as a light block), and Delete, Backspace or the gap's right-click menu
-//! (Ripple Delete) closes it, as in Premiere Pro. The real `FilmcraftApp` under `egui_kittest`,
+//! (Ripple Delete) closes it, as in Premiere Pro. The real `HopeCutApp` under `egui_kittest`,
 //! driven over the control channel.
 
 use std::sync::mpsc::channel;
 
 use crate::support::{Drive, demo_session, driver, start};
-use filmcraft_engine::project::ClipId;
-use filmcraft_ui_egui::FilmcraftApp;
+use hopecut_pro_engine::project::ClipId;
+use hopecut_pro_ui_egui::HopeCutApp;
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -31,13 +31,13 @@ impl Driver {
         let v1 = &s.active_sequence().unwrap().video_tracks[0];
         let (a, b) = (v1.items[0].id, v1.items[1].id);
         let (tx, rx) = channel();
-        let app = FilmcraftApp::new(s, &egui::Context::default()).with_control(rx);
+        let app = HopeCutApp::new(s, &egui::Context::default()).with_control(rx);
         let mut builder = crate::support::harness().with_size(egui::vec2(1600.0, 980.0)).with_max_steps(10_000);
-        if std::env::var_os("FILMCRAFT_UI_SHOTS").is_some() {
+        if std::env::var_os("HOPECUT_PRO_UI_SHOTS").is_some() {
             builder = builder.wgpu();
         }
         let harness = builder.build_eframe(move |cc| {
-            filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+            hopecut_pro_ui_egui::framework::install_headless(&cc.egui_ctx);
             app
         });
         let d = start(Driver { harness, tx });
@@ -45,7 +45,7 @@ impl Driver {
     }
 
     fn shot(&mut self, name: &str) {
-        let Some(dir) = std::env::var_os("FILMCRAFT_UI_SHOTS").map(std::path::PathBuf::from) else { return };
+        let Some(dir) = std::env::var_os("HOPECUT_PRO_UI_SHOTS").map(std::path::PathBuf::from) else { return };
         self.frames(3);
         std::fs::create_dir_all(&dir).unwrap();
         self.harness.render().unwrap().save(dir.join(format!("{name}.png"))).unwrap();

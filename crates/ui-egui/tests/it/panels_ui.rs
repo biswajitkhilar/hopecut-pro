@@ -2,7 +2,7 @@
 //! footer), Metadata (edit a field by typing, undo), Timecode, Events, Progress and the Reference
 //! Monitor, each opened from Window ▸ and driven by automation id through the control channel.
 //!
-//! Set `FILMCRAFT_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write `panels-*.png`.
+//! Set `HOPECUT_PRO_UI_SNAPSHOT_DIR=<dir>` to also render offscreen with wgpu and write `panels-*.png`.
 
 #![allow(dead_code)]
 
@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::support::{Drive, Launch, builder, demo_session, driver, save_snapshot, with_snapshots};
 use egui_kittest::kittest::{By, Queryable};
-use filmcraft_engine::Session;
+use hopecut_pro_engine::Session;
 use serde_json::{Value, json};
 
 driver!(Driver);
@@ -42,10 +42,10 @@ impl Driver {
     /// what it shows). `None` when the row shows no icon, or no single row has the key.
     fn row_icon(&mut self, row: &str) -> Option<egui::Rect> {
         let ctx = self.harness.ctx.clone();
-        let tree = craft::ui::runtime::windows::WindowHost::of(&ctx).access_tree_view(egui::ViewportId::ROOT)?;
+        let tree = webyt::ui::runtime::windows::WindowHost::of(&ctx).access_tree_view(egui::ViewportId::ROOT)?;
         let nodes = tree.find_key(row);
         let [node] = nodes.as_slice() else { return None };
-        let icon = craft::ui::testing::pointer::part_rect_of_node(&ctx, (*node).into(), craft::behavior::PartKey::new("icon"))?;
+        let icon = webyt::ui::testing::pointer::part_rect_of_node(&ctx, (*node).into(), webyt::behavior::PartKey::new("icon"))?;
         let bounds = tree.bounds_of(*node)?;
         assert!(bounds.contains_rect(icon), "{row}'s icon {icon:?} lies inside the row {bounds:?}");
         Some(icon)
@@ -103,7 +103,7 @@ fn every_panel_opens_from_the_window_menu() {
 /// and closing every panel still leaves a dock that Window ▸ can reopen panels into.
 #[test]
 fn panel_menu_maximize_restores_and_an_empty_dock_reopens() {
-    use filmcraft_ui_egui::dock::PanelKind;
+    use hopecut_pro_ui_egui::dock::PanelKind;
     let dir = tempfile::tempdir().unwrap();
     let mut d = Driver::open(crate::support::in_browser_dir(crate::support::demo_session(), dir.path()), crate::support::builder());
     let layout = d.app().ui.dock.clone();
@@ -268,7 +268,7 @@ fn metadata_panel_edits_a_field_with_undo() {
     let mut d = Driver::demo();
     let item = d.app().session.project.items.values().filter(|i| i.as_media().is_some()).map(|i| i.id).min().unwrap();
     d.app().session.state.project_selection = vec![item];
-    d.app().ui.focused = filmcraft_ui_egui::dock::PanelKind::Project;
+    d.app().ui.focused = hopecut_pro_ui_egui::dock::PanelKind::Project;
     d.ok("ui.menu.invoke", json!({"id": "window.panel.Metadata"}));
     d.ok("ui.set", json!({"focused": "Project"}));
     d.frames(3);
@@ -362,12 +362,12 @@ fn events_and_progress_panels() {
 fn progress_panel_cancels_and_hides_finished_jobs() {
     let mut d = Driver::demo();
     d.exec("events.clear", json!({}));
-    let job = filmcraft_engine::Job {
+    let job = hopecut_pro_engine::Job {
         id: 4242,
         label: "Export demo.mp4".into(),
         progress: Arc::new(Default::default()),
         result: Arc::new(std::sync::Mutex::new(None)),
-        kind: filmcraft_engine::JobKind::Other,
+        kind: hopecut_pro_engine::JobKind::Other,
     };
     job.progress.total.store(10, std::sync::atomic::Ordering::Relaxed);
     job.progress.done.store(4, std::sync::atomic::Ordering::Relaxed);
@@ -395,7 +395,7 @@ fn progress_panel_cancels_and_hides_finished_jobs() {
 /// display loads, and a row with no chosen display saves without the key.
 #[test]
 fn an_old_ui_state_with_seen_and_explicit_displays_loads() {
-    use filmcraft_ui_egui::panels::panel_state::PanelsState;
+    use hopecut_pro_ui_egui::panels::panel_state::PanelsState;
     let old: PanelsState = serde_json::from_value(json!({
         "events": {"seen": 7},
         "timecode": {"rows": [{"mode": "current", "display": "Timecode"}]}
@@ -450,7 +450,7 @@ fn reference_monitor_parks_gangs_and_shows_scopes() {
 }
 
 /// Select two different sources using the same Project-row and Timeline-clip clicks as an editor.
-fn inspector_selection_driver() -> (Driver, filmcraft_project::ItemId, filmcraft_project::ItemId, filmcraft_project::ClipId) {
+fn inspector_selection_driver() -> (Driver, hopecut_pro_project::ItemId, hopecut_pro_project::ItemId, hopecut_pro_project::ClipId) {
     let mut d = Driver::demo();
     let seq = d.app().session.active_sequence().unwrap();
     let a = seq.video_tracks[0].items[0].item;
@@ -464,7 +464,7 @@ fn inspector_selection_driver() -> (Driver, filmcraft_project::ItemId, filmcraft
         .children
         .iter()
         .find_map(|entry| match entry {
-            filmcraft_project::BinEntry::Bin(bin) if bin.name == "Footage" => Some(bin.id.0),
+            hopecut_pro_project::BinEntry::Bin(bin) if bin.name == "Footage" => Some(bin.id.0),
             _ => None,
         })
         .unwrap();
@@ -574,7 +574,7 @@ fn info_shows_a_subclip_the_media_rows_of_its_movie() {
     // Make Subclip selects the subclip it makes
     let subclip = d.exec("clip.makeSubclip", json!({"item": movie.0, "startFrame": 24, "endFrame": 48}))["item"].as_u64().unwrap();
     d.frames(3);
-    let name = d.app().session.project.item(filmcraft_project::ItemId(subclip)).unwrap().name.clone();
+    let name = d.app().session.project.item(hopecut_pro_project::ItemId(subclip)).unwrap().name.clone();
     assert_eq!(d.label("info.item"), name, "Info shows the subclip");
     assert_eq!(rows(&mut d), movie_rows);
 }
@@ -592,10 +592,10 @@ fn info_shows_a_subclip_duration_at_its_media_rate() {
     d.frames(3);
     let want = {
         let project = &d.app().session.project;
-        let it = project.item(filmcraft_project::ItemId(subclip)).unwrap();
+        let it = project.item(hopecut_pro_project::ItemId(subclip)).unwrap();
         let rate = project.resolve_media(it.id).expect("the subclip has its media").1.frame_rate();
-        assert_ne!(rate, filmcraft_time::FrameRate::default(), "the media carries a rate of its own");
-        filmcraft_time::format_time(it.duration(), rate, false, filmcraft_time::TimeDisplay::Timecode, 48000)
+        assert_ne!(rate, hopecut_pro_time::FrameRate::default(), "the media carries a rate of its own");
+        hopecut_pro_time::format_time(it.duration(), rate, false, hopecut_pro_time::TimeDisplay::Timecode, 48000)
     };
     assert_eq!(d.info_row("Duration"), Some(want), "Info reads the subclip's duration at the media's rate");
 }
@@ -618,7 +618,7 @@ fn info_shows_a_drop_frame_items_duration_drop_frame() {
 /// has in English.
 fn dolby_vision_clip() -> (Driver, String) {
     let mut session = demo_session();
-    let dv = filmcraft_engine::dolby_vision::DolbyVisionSummary::from_record(&[1, 0, 0x10, 0x25, 0x40]).expect("an 8.4 configuration");
+    let dv = hopecut_pro_engine::dolby_vision::DolbyVisionSummary::from_record(&[1, 0, 0x10, 0x25, 0x40]).expect("an 8.4 configuration");
     let project = Arc::make_mut(&mut session.project);
     let movie = project.items.values().filter(|i| i.as_media().is_some_and(|m| m.info.has_video())).map(|i| i.id).min().expect("a movie");
     let video = project.item_mut(movie).and_then(|i| i.as_media_mut()).and_then(|m| m.info.video.as_mut()).expect("its video");
@@ -634,7 +634,7 @@ fn dolby_vision_clip() -> (Driver, String) {
 #[test]
 fn info_names_a_clip_s_dolby_vision_configuration() {
     let (mut d, label) = dolby_vision_clip();
-    assert_eq!(d.info_row(filmcraft_engine::dolby_vision::CAPTION), Some(label));
+    assert_eq!(d.info_row(hopecut_pro_engine::dolby_vision::CAPTION), Some(label));
 }
 
 /// The Properties dialog (File ▸ Get Media File Properties for ▸ Selection…) names it too.
@@ -644,7 +644,7 @@ fn properties_name_a_clip_s_dolby_vision_configuration() {
     d.ok("ui.menu.invoke", json!({"id": "file.mediaProperties"}));
     d.frames(2);
     let line = d.value("properties.file.0.dolbyVision");
-    assert!(line.starts_with(filmcraft_engine::dolby_vision::CAPTION) && line.contains(&label), "the Properties dialog's line: {line:?}");
+    assert!(line.starts_with(hopecut_pro_engine::dolby_vision::CAPTION) && line.contains(&label), "the Properties dialog's line: {line:?}");
 }
 
 #[test]
@@ -720,11 +720,11 @@ fn inspectors_follow_reselected_project_items_and_clear_without_stale_targets() 
 
 #[test]
 fn inspector_source_defaults_when_loading_an_older_ui_state() {
-    let ui = filmcraft_ui_egui::state::UiState::default();
+    let ui = hopecut_pro_ui_egui::state::UiState::default();
     let mut saved = serde_json::to_value(&ui).unwrap();
     saved["panels"].as_object_mut().unwrap().remove("inspectorSource");
-    let restored: filmcraft_ui_egui::state::UiState = serde_json::from_value(saved).unwrap();
-    assert_eq!(restored.panels.inspector_source, filmcraft_ui_egui::panels::panel_state::InspectorSource::Project);
+    let restored: hopecut_pro_ui_egui::state::UiState = serde_json::from_value(saved).unwrap();
+    assert_eq!(restored.panels.inspector_source, hopecut_pro_ui_egui::panels::panel_state::InspectorSource::Project);
     assert_eq!(restored.panels.scopes, ui.panels.scopes);
 }
 
@@ -741,7 +741,7 @@ fn middle_closing_an_inactive_project_tab_keeps_the_inspector_target() {
     let revision = d.app().session.revision;
 
     // The dock closes a tab by a middle click only where its tabs show close buttons, which
-    // FilmCraft's do not: the inactive tab closes from its panel command instead.
+    // HopeCUT Pro's do not: the inactive tab closes from its panel command instead.
     d.ok("ui.panel.close", json!({"panel": "Project"}));
     d.frames(3);
     assert!(!d.has("panel.tab.Project"), "closing the inactive tab removes it");
@@ -776,7 +776,7 @@ fn metadata_custom_name_edits_without_renaming_clip() {
     assert_eq!(d.app().session.project.item(item).unwrap().metadata["Name"], "original");
     d.snapshot("panels-metadata-custom", Some("metadata."));
     // Engine-visible identities remain separate from their display labels.
-    let fields = filmcraft_engine::panels::metadata_fields(&d.app().session.project, item, String::from);
+    let fields = hopecut_pro_engine::panels::metadata_fields(&d.app().session.project, item, String::from);
     assert!(fields.iter().any(|f| f.id == "Name" && f.value == name));
     assert!(fields.iter().any(|f| f.id == "metadata:Name" && f.value == "original"));
 }
@@ -847,7 +847,7 @@ fn opening_a_clip_in_source_focuses_it_so_space_plays_it() {
     d.exec("source.open", json!({"item": a.0}));
     d.frames(3);
     assert_eq!(d.app().session.state.source_item, Some(a));
-    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::Source, "Source takes focus");
+    assert_eq!(d.app().ui.focused, hopecut_pro_ui_egui::dock::PanelKind::Source, "Source takes focus");
     assert!(!d.app().source_playback.clock.playing);
     d.ok("ui.key", json!({"key": "Space"}));
     d.frames(2);
@@ -857,7 +857,7 @@ fn opening_a_clip_in_source_focuses_it_so_space_plays_it() {
 /// #3669: a closed Source panel is reopened (not left hidden) when a clip opens in it.
 #[test]
 fn opening_a_clip_in_source_reopens_a_closed_source_panel() {
-    use filmcraft_ui_egui::dock::PanelKind;
+    use hopecut_pro_ui_egui::dock::PanelKind;
     let (mut d, a, _, _) = inspector_selection_driver();
     d.ok("ui.panel.close", json!({"panel": PanelKind::Source.id()}));
     d.frames(2);
@@ -871,7 +871,7 @@ fn opening_a_clip_in_source_reopens_a_closed_source_panel() {
 /// #3669: another maximized panel no longer hides the Source monitor that just got focus.
 #[test]
 fn opening_a_clip_in_source_clears_another_panels_maximize() {
-    use filmcraft_ui_egui::dock::PanelKind;
+    use hopecut_pro_ui_egui::dock::PanelKind;
     let (mut d, a, _, _) = inspector_selection_driver();
     d.app().ui.keys.maximized = Some(PanelKind::Project);
     d.exec("source.open", json!({"item": a.0}));
@@ -884,7 +884,7 @@ fn opening_a_clip_in_source_clears_another_panels_maximize() {
 /// stand-in moved to another queue item leaves the first one.
 #[test]
 fn debug_jobs_touch_only_their_own_stand_ins() {
-    use filmcraft_engine::export_tools::QueueStatus;
+    use hopecut_pro_engine::export_tools::QueueStatus;
     let dir = tempfile::tempdir().unwrap();
     let mut d = Driver::demo();
     let add = |d: &mut Driver, name: &str| {
@@ -897,7 +897,7 @@ fn debug_jobs_touch_only_their_own_stand_ins() {
     };
     // a live job encoding item A
     let live = 9_001;
-    d.app().session.jobs.push(filmcraft_engine::Job::new(live, "Export".into(), filmcraft_engine::JobKind::Queue));
+    d.app().session.jobs.push(hopecut_pro_engine::Job::new(live, "Export".into(), hopecut_pro_engine::JobKind::Queue));
     if let Some(item) = d.app().session.export_queue.items.iter_mut().find(|item| item.id == a) {
         (item.status, item.job) = (QueueStatus::Encoding, Some(live));
     }
@@ -926,9 +926,9 @@ fn debug_jobs_touch_only_their_own_stand_ins() {
 /// stays attached, and clearing the hold leaves it.
 #[test]
 fn a_tts_hold_leaves_a_real_synthesis_attached() {
-    use filmcraft_ui_egui::panels::tts::Pending;
+    use hopecut_pro_ui_egui::panels::tts::Pending;
     let mut d = Driver::demo();
-    d.app().session.jobs.push(filmcraft_engine::Job::new(4_242, "Synthesizing speech".into(), filmcraft_engine::JobKind::Other));
+    d.app().session.jobs.push(hopecut_pro_engine::Job::new(4_242, "Synthesizing speech".into(), hopecut_pro_engine::JobKind::Other));
     let real = Pending { cmd: "tts.create".into(), params: json!({}), play: false, job: 4_242 };
     d.app().ui.tts.pending = Some(real);
     let reply = d.call("ui.set", json!({"ttsHold": {"synthesizing": true}}));
@@ -941,7 +941,7 @@ fn a_tts_hold_leaves_a_real_synthesis_attached() {
 /// pipelines `ui.panel.show` and `ui.elements` finds the shown panel's widgets.
 #[test]
 fn a_request_behind_a_layout_change_reads_the_new_layout() {
-    use filmcraft_ui_egui::control::ControlRequest;
+    use hopecut_pro_ui_egui::control::ControlRequest;
     let mut d = Driver::demo();
     assert!(d.ids("timecode.row.").is_empty(), "the demo layout shows no Timecode panel");
     let (show, show_reply) = ControlRequest::new("ui.panel.show", json!({"panel": "Timecode"}));
@@ -977,8 +977,8 @@ fn a_dock_tab_widget_id_from_ui_elements_takes_focus() {
 }
 
 /// Two connected displays, as the chooser lists them, whatever machine the test runs on.
-fn two_displays() -> Vec<filmcraft_ui_egui::state::MonitorChoice> {
-    let display = |index: usize, name: &str, x: i32, primary: bool| filmcraft_ui_egui::state::MonitorChoice {
+fn two_displays() -> Vec<hopecut_pro_ui_egui::state::MonitorChoice> {
+    let display = |index: usize, name: &str, x: i32, primary: bool| hopecut_pro_ui_egui::state::MonitorChoice {
         index,
         name: name.to_string(),
         width: 1920,
@@ -990,8 +990,8 @@ fn two_displays() -> Vec<filmcraft_ui_egui::state::MonitorChoice> {
     vec![display(0, "Left", 0, true), display(1, "Right", 1920, false)]
 }
 
-fn list_displays(displays: Option<Result<Vec<filmcraft_ui_egui::state::MonitorChoice>, String>>) {
-    filmcraft_ui_egui::panels::keyboard::set_displays_for_test(displays);
+fn list_displays(displays: Option<Result<Vec<hopecut_pro_ui_egui::state::MonitorChoice>, String>>) {
+    hopecut_pro_ui_egui::panels::keyboard::set_displays_for_test(displays);
 }
 
 fn chooser_is_open(d: &mut Driver) -> bool {
@@ -1169,8 +1169,8 @@ fn the_chooser_says_why_full_screen_failed() {
 
 #[test]
 fn a_monitor_floating_with_other_panels_goes_full_screen_alone() {
-    use craft_behavior::dock::{Action, DockPlacement};
-    use filmcraft_ui_egui::dock::PanelKind;
+    use webyt_behavior::dock::{Action, DockPlacement};
+    use hopecut_pro_ui_egui::dock::PanelKind;
     list_displays(Some(Ok(two_displays())));
     let mut d = Driver::demo();
     // the Program monitor and the Source monitor share one floating window
@@ -1195,7 +1195,7 @@ fn full_screen_on_monitor_reopens_a_closed_monitor() {
     let mut d = Driver::demo();
     let startup = d.app().ui.dock.clone();
     d.ok("ui.panel.close", json!({"panel": "Program"}));
-    assert!(!d.app().ui.dock.contains(&filmcraft_ui_egui::dock::PanelKind::Program));
+    assert!(!d.app().ui.dock.contains(&hopecut_pro_ui_egui::dock::PanelKind::Program));
     let r = d.ok("ui.menu.invoke", json!({"id": "view.monitorFullScreen", "params": {"display": 1}}));
     assert_eq!(r["fullScreen"], true);
     assert_eq!(d.app().ui.dock.floating.len(), 1, "the reopened Program monitor floats");
@@ -1231,7 +1231,7 @@ fn restore_program_monitor_rebuilds_each_workspace_startup_slot() {
     // The preview does not always start merely right of the Source: in All Panels it shares a
     // nested split with the Lumetri Color column, and the Color/Captions workspaces use their
     // own split size. Restore must reproduce the workspace's startup frame, not a generic one.
-    use filmcraft_ui_egui::dock::{WORKSPACES, slug};
+    use hopecut_pro_ui_egui::dock::{WORKSPACES, slug};
     for name in WORKSPACES {
         let mut d = Driver::demo();
         d.ok("ui.menu.invoke", json!({"id": format!("window.workspace.{}", slug(name))}));
@@ -1249,7 +1249,7 @@ fn restore_program_monitor_rebuilds_each_workspace_startup_slot() {
         d.frames(3);
         assert_eq!(d.app().ui.dock, startup, "{name}: the restored layout stays after the next frames");
         let focused = d.app().ui.focused;
-        assert!(filmcraft_ui_egui::dock::LayoutExt::visible_panels(&d.app().ui.dock).contains(&focused), "{name}: the focused {focused:?} is on show");
+        assert!(hopecut_pro_ui_egui::dock::LayoutExt::visible_panels(&d.app().ui.dock).contains(&focused), "{name}: the focused {focused:?} is on show");
     }
 }
 

@@ -4,10 +4,10 @@
 
 use std::path::Path;
 
-use filmcraft_media::FrameRequest;
-use filmcraft_media::raw::{DemosaicQuality, RawSettings, WhiteBalance};
-use filmcraft_project::ItemId;
-use filmcraft_time::FrameRate;
+use hopecut_pro_media::FrameRequest;
+use hopecut_pro_media::raw::{DemosaicQuality, RawSettings, WhiteBalance};
+use hopecut_pro_project::ItemId;
+use hopecut_pro_time::FrameRate;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -23,8 +23,8 @@ const XYZ_TO_709: [f64; 9] = [3.2406, -1.5372, -0.4986, -0.9689, 1.8758, 0.0415,
 /// A CinemaDNG frame: 24 × 16 RGGB, 12-bit lossless JPEG, a flat neutral grey at `level` shot
 /// under D65 (as-shot neutral 1, 1, 1), 24 fps.
 fn frame(level: f64) -> Vec<u8> {
-    use filmcraft_dng::tiff::tags;
-    use filmcraft_dng::writer::{Compression, Options, Value, write};
+    use hopecut_pro_dng::tiff::tags;
+    use hopecut_pro_dng::writer::{Compression, Options, Value, write};
     let px: Vec<u16> = (0..W * H).map(|_| (level * 4095.0).round() as u16).collect();
     let o = Options {
         width: W,
@@ -74,7 +74,7 @@ fn import_folder(s: &mut Session, dir: &Path) -> ItemId {
 fn rgb(s: &Session, item: ItemId, i: i64) -> [f32; 3] {
     let src = s.media.source_for(&s.project, item, &*s.services).unwrap();
     let f = src.video_frame(FrameRequest::full(FrameRate::FPS_24.tick_of(i))).unwrap();
-    let filmcraft_frame::PixelData::RgbaF32(px) = &f.data else { panic!("linear float frames") };
+    let hopecut_pro_frame::PixelData::RgbaF32(px) = &f.data else { panic!("linear float frames") };
     let at = ((H / 2) * f.width as usize + W / 2) * 4;
     [px[at], px[at + 1], px[at + 2]]
 }
@@ -222,7 +222,7 @@ fn demosaic_quality_and_reduced_resolution_requests() {
     }
     // half-resolution playback asks the source for a smaller picture; it is never smaller than asked
     let src = s.media.source_for(&s.project, id, &*s.services).unwrap();
-    let half = src.video_frame(FrameRequest { time: filmcraft_time::Tick::ZERO, scale: 0.5 }).unwrap();
+    let half = src.video_frame(FrameRequest { time: hopecut_pro_time::Tick::ZERO, scale: 0.5 }).unwrap();
     assert!((12..24).contains(&half.width) && (8..16).contains(&half.height), "{}x{}", half.width, half.height);
 }
 
@@ -235,12 +235,12 @@ fn settings_apply_to_dng_stills_and_cinemadng_mxf() {
     std::fs::write(&still, frame(0.25)).unwrap();
     let sid = item_of(&s.execute("file.import", json!({"paths": [still.to_string_lossy()]})).unwrap());
     // CinemaDNG in MXF (CinemaDNG specification §7), written by our MXF writer
-    let rate = craft_media::mxf::Rational::new(24, 1);
-    let mut cfg = craft_media::mxf::WriterConfig::new(craft_media::mxf::Pattern::Op1a, rate, craft_media::mxf::PackageIds::from_seed("raw", "A001_C004"));
-    cfg.picture = Some(craft_media::mxf::PictureDesc::new(craft_media::mxf::PictureCoding::CinemaDng { linear_raw: false }, W as u32, H as u32));
-    let mut w = craft_media::mxf::MxfWriter::new(std::io::Cursor::new(Vec::new()), cfg).unwrap();
+    let rate = webyt_media::mxf::Rational::new(24, 1);
+    let mut cfg = webyt_media::mxf::WriterConfig::new(webyt_media::mxf::Pattern::Op1a, rate, webyt_media::mxf::PackageIds::from_seed("raw", "A001_C004"));
+    cfg.picture = Some(webyt_media::mxf::PictureDesc::new(webyt_media::mxf::PictureCoding::CinemaDng { linear_raw: false }, W as u32, H as u32));
+    let mut w = webyt_media::mxf::MxfWriter::new(std::io::Cursor::new(Vec::new()), cfg).unwrap();
     for i in 0..3 {
-        w.push_picture(&frame(level(i)), craft_media::mxf::FrameInfo::intra()).unwrap();
+        w.push_picture(&frame(level(i)), webyt_media::mxf::FrameInfo::intra()).unwrap();
     }
     let mxf = dir.join("A001_C004.mxf");
     std::fs::write(&mxf, w.finish().unwrap().into_inner()).unwrap();
@@ -299,10 +299,10 @@ fn saving_current_and_legacy_projects_preserves_raw_settings_and_scripts() {
     assert_eq!(settings["exposure"], 0.5);
     let script_before = source.execute("script.inspect", script_params.clone()).unwrap();
 
-    for schema in [18, filmcraft_format::SCHEMA_VERSION] {
+    for schema in [18, hopecut_pro_format::SCHEMA_VERSION] {
         let path = dir.join(format!("raw-script-v{schema}.fcproj"));
         source.execute("file.saveCopy", json!({"path": path})).unwrap();
-        if schema < filmcraft_format::SCHEMA_VERSION {
+        if schema < hopecut_pro_format::SCHEMA_VERSION {
             // An older schema-18 pin could already write Script items.
             let mut document: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
             document["schema_version"] = json!(schema);
@@ -316,7 +316,7 @@ fn saving_current_and_legacy_projects_preserves_raw_settings_and_scripts() {
 
         let mut reopened = Session::default();
         let opened = reopened.execute("file.open", json!({"path": path})).unwrap();
-        assert_eq!(opened["schemaVersion"], filmcraft_format::SCHEMA_VERSION);
+        assert_eq!(opened["schemaVersion"], hopecut_pro_format::SCHEMA_VERSION);
         assert_eq!(reopened.execute("media.rawInfo", raw_params.clone()).unwrap()["settings"], settings);
         assert_eq!(reopened.execute("script.inspect", script_params.clone()).unwrap(), script_before);
     }
@@ -389,19 +389,19 @@ fn only_camera_raw_footage_has_source_settings() {
 
 /// A three-frame CinemaDNG MXF whose frame `i` is a grey of `level(i) + lift`.
 fn write_mxf(path: &Path, seed: &str, lift: f64) {
-    let rate = craft_media::mxf::Rational::new(24, 1);
-    let mut cfg = craft_media::mxf::WriterConfig::new(craft_media::mxf::Pattern::Op1a, rate, craft_media::mxf::PackageIds::from_seed("raw", seed));
-    cfg.picture = Some(craft_media::mxf::PictureDesc::new(craft_media::mxf::PictureCoding::CinemaDng { linear_raw: false }, W as u32, H as u32));
-    let mut w = craft_media::mxf::MxfWriter::new(std::io::Cursor::new(Vec::new()), cfg).unwrap();
+    let rate = webyt_media::mxf::Rational::new(24, 1);
+    let mut cfg = webyt_media::mxf::WriterConfig::new(webyt_media::mxf::Pattern::Op1a, rate, webyt_media::mxf::PackageIds::from_seed("raw", seed));
+    cfg.picture = Some(webyt_media::mxf::PictureDesc::new(webyt_media::mxf::PictureCoding::CinemaDng { linear_raw: false }, W as u32, H as u32));
+    let mut w = webyt_media::mxf::MxfWriter::new(std::io::Cursor::new(Vec::new()), cfg).unwrap();
     for i in 0..3 {
-        w.push_picture(&frame(level(i) + lift), craft_media::mxf::FrameInfo::intra()).unwrap();
+        w.push_picture(&frame(level(i) + lift), webyt_media::mxf::FrameInfo::intra()).unwrap();
     }
     std::fs::write(path, w.finish().unwrap().into_inner()).unwrap();
 }
 
-fn centre(src: &filmcraft_media::SharedSource, i: i64) -> [f32; 3] {
+fn centre(src: &hopecut_pro_media::SharedSource, i: i64) -> [f32; 3] {
     let f = src.video_frame(FrameRequest::full(FrameRate::FPS_24.tick_of(i))).unwrap();
-    let filmcraft_frame::PixelData::RgbaF32(px) = &f.data else { panic!("linear float frames") };
+    let hopecut_pro_frame::PixelData::RgbaF32(px) = &f.data else { panic!("linear float frames") };
     let at = ((H / 2) * f.width as usize + W / 2) * 4;
     [px[at], px[at + 1], px[at + 2]]
 }
@@ -409,7 +409,7 @@ fn centre(src: &filmcraft_media::SharedSource, i: i64) -> [f32; 3] {
 /// The frame as export and Render Previews read it: through a full-resolution provider with
 /// sources of its own.
 fn owned_rgb(s: &Session, item: ItemId, i: i64) -> [f32; 3] {
-    use filmcraft_render::SourceProvider;
+    use hopecut_pro_render::SourceProvider;
     let job = s.media.full_res_provider(s.project.clone(), s.services.clone()).own_sources();
     let own = job.source(item).unwrap();
     let shared = s.media.full_res_source(&s.project, item, &*s.services).unwrap();

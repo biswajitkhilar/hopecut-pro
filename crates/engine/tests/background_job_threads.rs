@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use filmcraft_engine::Session;
+use hopecut_pro_engine::Session;
 use serde_json::{Value, json};
 
 /// Holds every thread of the global rayon pool until dropped.
@@ -46,7 +46,7 @@ impl Drop for GlobalPoolHeld {
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let d = filmcraft_testkit::workspace_root().join("target").join("export-tests").join(format!("engine-{name}-{}", std::process::id()));
+    let d = hopecut_pro_testkit::workspace_root().join("target").join("export-tests").join(format!("engine-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

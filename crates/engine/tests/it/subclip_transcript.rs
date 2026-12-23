@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
-use craft_asr::transcribe::FixedTranscriber;
-use filmcraft_engine::Session;
-use filmcraft_project::{ItemId, ItemKind, TrackItem, Transcript, Word};
-use filmcraft_time::{Tick, TimeRange};
+use webyt_asr::transcribe::FixedTranscriber;
+use hopecut_pro_engine::Session;
+use hopecut_pro_project::{ItemId, ItemKind, TrackItem, Transcript, Word};
+use hopecut_pro_time::{Tick, TimeRange};
 use serde_json::{Value, json};
 
 struct Setup {
@@ -31,7 +31,7 @@ fn setup() -> Setup {
         t.words.push(Word::new(text, at(x), at(y)));
     }
     t.normalize();
-    s.transcriber = Some(Arc::new(FixedTranscriber { transcript: filmcraft_engine::transcript::to_asr(t), id: "fixed".into() }));
+    s.transcriber = Some(Arc::new(FixedTranscriber { transcript: hopecut_pro_engine::transcript::to_asr(t), id: "fixed".into() }));
     let media = a.item;
     s.execute("source.open", json!({"item": media.0})).unwrap();
     s.execute("project.setMarks", json!({"item": media.0, "in": at(0.55).0, "out": at(3.6).0})).unwrap();

@@ -1,20 +1,20 @@
-use super::{DEFAULT_PRESET, FilmcraftApp, NonBlank, builtin_presets, is_export_busy, json, preset_key};
-use craft::behavior::overlay::{Align, Side};
-use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
-use craft::host::PickRequest;
-use craft::theme::variant::Tone;
-use craft::ui::buttons::{Button, Link};
-use craft::ui::contract::overlay::{Anchor, Place};
-use craft::ui::contract::{Bind, CollectionEvent, LeastWidth, Props as _, RowHeight, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
-use craft::ui::display::{Icon, Shade, Text};
-use craft::ui::layout::RowAlign;
-use craft::ui::layout_components::Row;
-use craft::ui::list::{List, ListRow};
-use craft::ui::popover::Popover;
-use craft::ui::primitives::IconSpec;
-use craft::ui::primitives::Wrap;
-use craft::ui::style::TypeRole;
-use craft::ui::text::TextField;
+use super::{DEFAULT_PRESET, HopeCutApp, NonBlank, builtin_presets, is_export_busy, json, preset_key};
+use webyt::behavior::overlay::{Align, Side};
+use webyt::behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
+use webyt::host::PickRequest;
+use webyt::theme::variant::Tone;
+use webyt::ui::buttons::{Button, Link};
+use webyt::ui::contract::overlay::{Anchor, Place};
+use webyt::ui::contract::{Bind, CollectionEvent, LeastWidth, Props as _, RowHeight, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use webyt::ui::display::{Icon, Shade, Text};
+use webyt::ui::layout::RowAlign;
+use webyt::ui::layout_components::Row;
+use webyt::ui::list::{List, ListRow};
+use webyt::ui::popover::Popover;
+use webyt::ui::primitives::IconSpec;
+use webyt::ui::primitives::Wrap;
+use webyt::ui::style::TypeRole;
+use webyt::ui::text::TextField;
 use std::borrow::Cow;
 
 /// The preset rows Quick Export shows before its list scrolls: production's 220-point list held nine of its
@@ -22,7 +22,7 @@ use std::borrow::Cow;
 const QUICK_PRESET_ROWS: u16 = 9;
 
 /// Presets offered by Quick Export: favourites first, then the common delivery presets.
-fn quick_presets(app: &FilmcraftApp) -> Vec<String> {
+fn quick_presets(app: &HopeCutApp) -> Vec<String> {
     let mut v: Vec<String> =
         app.session.export_presets.all().iter().filter(|p| app.session.export_presets.is_favorite(&p.name)).map(|p| p.name.clone()).collect();
     for p in builtin_presets().into_iter().filter(|p| p.category == "Match Source" || p.category == "Web & Social").map(|p| p.name) {
@@ -35,7 +35,7 @@ fn quick_presets(app: &FilmcraftApp) -> Vec<String> {
 
 /// Resolve the Quick Export path and whether its folder follows the default. Keep the file name
 /// across folder and preset changes, swapping extensions that belong to another export format.
-fn quick_file(app: &FilmcraftApp, default_dir: std::path::PathBuf, seq_name: &str, ext: &str) -> (Option<String>, bool) {
+fn quick_file(app: &HopeCutApp, default_dir: std::path::PathBuf, seq_name: &str, ext: &str) -> (Option<String>, bool) {
     let path = &app.ui.export.quick_path;
     let p = std::path::Path::new(path);
     let folder = path.ends_with(['/', '\\']);
@@ -48,7 +48,7 @@ fn quick_file(app: &FilmcraftApp, default_dir: std::path::PathBuf, seq_name: &st
     let file = match name {
         // Sequence names come from the project, not from this Quick Export interaction. Keep
         // metadata in one filename component before joining it to the selected/default folder.
-        None => format!("{}.{}", filmcraft_engine::export_tools::file_safe(seq_name), ext),
+        None => format!("{}.{}", hopecut_pro_engine::export_tools::file_safe(seq_name), ext),
         Some(n) if cur.eq_ignore_ascii_case(ext) => n.to_string(),
         Some(n) if !cur.is_empty() && app.session.export_presets.all().iter().any(|x| x.settings.extension().eq_ignore_ascii_case(cur)) => {
             std::path::Path::new(n).with_extension(ext).to_string_lossy().to_string()
@@ -75,7 +75,7 @@ impl DisplayOrder<String> for Rows<'_> {
 impl ItemSource<String> for Rows<'_> {}
 
 /// Shows the Quick Export popover at its header button.
-pub fn quick_export(app: &mut FilmcraftApp, ui: &mut egui::Ui, opener: &egui::Response) {
+pub fn quick_export(app: &mut HopeCutApp, ui: &mut egui::Ui, opener: &egui::Response) {
     if opener.clicked() {
         app.ui.export.quick_open = !app.ui.export.quick_open;
     }
@@ -177,8 +177,8 @@ pub fn quick_export(app: &mut FilmcraftApp, ui: &mut egui::Ui, opener: &egui::Re
             // Production's Export was a round-ended accent pill, 88 points across.
             go = Button::new(tl!("Export"))
                 .enabled(!busy)
-                .variant(craft::ui::buttons::PILL_ACCEPT)
-                .least_width(craft::ui::contract::LeastWidth::Points(88))
+                .variant(webyt::ui::buttons::PILL_ACCEPT)
+                .least_width(webyt::ui::contract::LeastWidth::Points(88))
                 .automation_key("quickExport.go")
                 .show(ui)
                 .clicked();

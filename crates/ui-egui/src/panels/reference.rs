@@ -7,30 +7,30 @@
 //! `reference.display.<composite|scopes>`, `reference.scope.<kind>` (right-click menu in Scopes
 //! mode), `reference.scopes.view.<kind>`. State: `ui.panels.reference`.
 
-use craft::theme::Variant;
-use craft::theme::variant::Tone;
-use craft::timeline::ui::transport::TransportButton;
-use craft::timeline::ui::{FramePreview, OutlineAround};
-use craft::ui::bars::{Bar, BarKind};
-use craft::ui::buttons::{ActiveLook, Button, IconButton, ToggleButton};
-use craft::ui::contract::{Bind, Entry, Pad, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::Text;
-use craft::ui::layout_components::Stack;
-use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::pickers::Select;
-use craft::ui::style::TypeRole;
+use webyt::theme::Variant;
+use webyt::theme::variant::Tone;
+use webyt::timeline::ui::transport::TransportButton;
+use webyt::timeline::ui::{FramePreview, OutlineAround};
+use webyt::ui::bars::{Bar, BarKind};
+use webyt::ui::buttons::{ActiveLook, Button, IconButton, ToggleButton};
+use webyt::ui::contract::{Bind, Entry, Pad, Props as _, Show as _, ShowContainer as _};
+use webyt::ui::display::Text;
+use webyt::ui::layout_components::Stack;
+use webyt::ui::menu::{Menu, MenuItem};
+use webyt::ui::pickers::Select;
+use webyt::ui::style::TypeRole;
 use egui::{Pos2, Rect, vec2};
-use filmcraft_scopes::ScopeKind;
-use filmcraft_time::{Tick, format_time};
+use hopecut_pro_scopes::ScopeKind;
+use hopecut_pro_time::{Tick, format_time};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::frames::{FrameKey, Target};
 use crate::panels::monitor::{fit, quantize_scale};
 use crate::panels::panel_state::RefDisplay;
 use crate::panels::scopes::{ScopesView, frame_signal, show_scopes};
 
 /// The frame the Reference Monitor shows (None without a sequence).
-pub fn frame(app: &FilmcraftApp) -> Option<i64> {
+pub fn frame(app: &HopeCutApp) -> Option<i64> {
     let q = app.session.active_sequence()?;
     let rate = q.settings.frame_rate;
     let r = &app.ui.panels.reference;
@@ -39,7 +39,7 @@ pub fn frame(app: &FilmcraftApp) -> Option<i64> {
     Some(rate.frame_at(t).clamp(0, last))
 }
 
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut HopeCutApp, ui: &mut egui::Ui, rect: Rect) {
     let Some(seq_id) = app.session.state.active_sequence else {
         FramePreview::new(tl!("Reference"), None).status(tl!("(no sequences)")).show_at(ui, rect);
         return;
@@ -74,13 +74,13 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                     // The current time as the other monitors write theirs: large, in the accent.
                     Text::new(tc.clone()).role(TypeRole::BodyLarge).tone(Tone::Accent).automation_key("reference.timecode").show(ui);
                     // The step buttons draw the Program transport's step glyphs, as production's bar did.
-                    let back = IconButton::new(TransportButton::StepBack.icon_in(craft::timeline::ui::TransportLook::Media, false))
+                    let back = IconButton::new(TransportButton::StepBack.icon_in(webyt::timeline::ui::TransportLook::Media, false))
                         .label(tl!("Step Back 1 Frame"))
                         .tooltip(tl!("Step Back 1 Frame"))
                         .automation_key("reference.stepBack")
                         .show(ui)
                         .clicked();
-                    let forward = IconButton::new(TransportButton::StepForward.icon_in(craft::timeline::ui::TransportLook::Media, false))
+                    let forward = IconButton::new(TransportButton::StepForward.icon_in(webyt::timeline::ui::TransportLook::Media, false))
                         .label(tl!("Step Forward 1 Frame"))
                         .tooltip(tl!("Step Forward 1 Frame"))
                         .automation_key("reference.stepForward")

@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::shortcut_presets as presets;
-use craft::keymap::Chord;
-use filmcraft_project::ParamValue;
+use webyt::keymap::Chord;
+use hopecut_pro_project::ParamValue;
 use serde_json::json;
 
 fn demo() -> Session {
@@ -18,7 +18,7 @@ fn items(s: &Session, kind: TrackKind, idx: usize) -> Vec<(u64, Tick, Tick)> {
     s.active_sequence().unwrap().tracks(kind)[idx].items.iter().map(|i| (i.id.0, i.start, i.end())).collect()
 }
 
-fn clip(s: &Session, id: u64) -> filmcraft_project::TrackItem {
+fn clip(s: &Session, id: u64) -> hopecut_pro_project::TrackItem {
     s.active_sequence().unwrap().find_item(ClipId(id)).unwrap().1.clone()
 }
 
@@ -40,7 +40,7 @@ fn target_v1(s: &mut Session) {
 fn shortcut_tables_have_no_key_used_twice_in_one_scope() {
     let tables: [(&str, Vec<presets::Entry>); 5] = [
         ("Premiere", presets::premiere()),
-        ("FilmCraft panels", presets::FILMCRAFT_PANEL.iter().chain(presets::PREMIERE_PANEL).copied().collect()),
+        ("HopeCUT Pro panels", presets::HOPECUT_PRO_PANEL.iter().chain(presets::PREMIERE_PANEL).copied().collect()),
         ("Final Cut", presets::FINAL_CUT.to_vec()),
         ("Avid", presets::AVID.to_vec()),
         ("Resolve", presets::RESOLVE.to_vec()),
@@ -300,7 +300,7 @@ fn text_layer_keys_change_size_leading_alignment_and_position() {
     s.execute("timeline.select", json!({"clips": [c]})).unwrap();
     let layer = |s: &Session| {
         let it = clip(s, c);
-        let idx = filmcraft_project::graphic::layer_indices(&it.effects);
+        let idx = hopecut_pro_project::graphic::layer_indices(&it.effects);
         it.effects[*idx.last().unwrap()].clone()
     };
     let f = |s: &Session, p: &str| layer(s).params[p].value.as_f64().unwrap_or(f64::NAN);
@@ -381,7 +381,7 @@ fn poster_frame_and_export_frame() {
 fn a_subclip_poster_frame_lands_on_the_frame_its_movie_takes() {
     let (mut s, media, direct, nested) = crate::media_test_util::subclip_chain(10, 90);
     let rate = s.project.item_rate(media);
-    assert_ne!(rate, filmcraft_time::FrameRate::default(), "the movie carries a rate of its own");
+    assert_ne!(rate, hopecut_pro_time::FrameRate::default(), "the movie carries a rate of its own");
     // a third of the way into media frame 40
     let t = rate.tick_of(40) + Tick(rate.frame_duration().0 / 3);
     let poster = |s: &mut Session, item: ItemId| s.execute("clip.setPosterFrame", json!({"item": item.0, "time": t.0})).unwrap()["posterFrame"].clone();

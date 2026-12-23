@@ -2,15 +2,15 @@
 
 use std::borrow::Cow;
 
-use craft::behavior::{ColumnKey, ColumnWidth, DisplayOrder, ItemSource};
-use craft::ui::contract::{Bind, CollectionEvent, ColumnSpec, SelectMode, ShowCollection as _, ToggleColumn};
-use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::list::{ListRow, RowEvent, ToggleCell, ToggleState};
-use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::table::Table;
+use webyt::behavior::{ColumnKey, ColumnWidth, DisplayOrder, ItemSource};
+use webyt::ui::contract::{Bind, CollectionEvent, ColumnSpec, SelectMode, ShowCollection as _, ToggleColumn};
+use webyt::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use webyt::ui::list::{ListRow, RowEvent, ToggleCell, ToggleState};
+use webyt::ui::patterns::form_dialogs::FormDialog;
+use webyt::ui::table::Table;
 use serde_json::{Value, json};
 
-use crate::FilmcraftApp;
+use crate::HopeCutApp;
 use crate::panels::{chooser, dialogs};
 
 const SHOW: ColumnKey = ColumnKey::new("show");
@@ -27,20 +27,20 @@ struct Choices<'a> {
 
 impl Choices<'_> {
     fn position(&self, at: usize) -> Option<usize> {
-        let name = filmcraft_engine::media_browser::ALL_COLUMNS[at];
+        let name = hopecut_pro_engine::media_browser::ALL_COLUMNS[at];
         self.chosen.iter().position(|c| c == name)
     }
 }
 
 impl DisplayOrder<usize> for Choices<'_> {
     fn len(&self) -> usize {
-        filmcraft_engine::media_browser::ALL_COLUMNS.len()
+        hopecut_pro_engine::media_browser::ALL_COLUMNS.len()
     }
     fn key(&self, at: usize) -> usize {
         at
     }
     fn text(&self, at: usize) -> Option<Cow<'_, str>> {
-        Some(Cow::Borrowed(filmcraft_engine::media_browser::ALL_COLUMNS[at]))
+        Some(Cow::Borrowed(hopecut_pro_engine::media_browser::ALL_COLUMNS[at]))
     }
 }
 
@@ -49,7 +49,7 @@ impl ItemSource<usize> for Choices<'_> {
         *column == SHOW && self.position(at).is_some()
     }
     fn toggle_enabled(&self, at: usize, _: &ColumnKey) -> bool {
-        filmcraft_engine::media_browser::ALL_COLUMNS[at] != "Name"
+        hopecut_pro_engine::media_browser::ALL_COLUMNS[at] != "Name"
     }
 }
 
@@ -79,7 +79,7 @@ impl StackDialog for EditColumnsDialog {
             let source = Choices { chosen: columns };
             let specs = vec![ColumnSpec::toggle(SHOW, tl!("Show"), ToggleColumn::sweepable()), ColumnSpec::new(NAME, tl!("Column"), ColumnWidth::fill(1.0))];
             let table = Table::<usize>::new(tl!("Columns"), specs).select(SelectMode::Single).header(false).show_items(ui, &source, &mut |_, cx| {
-                let name = filmcraft_engine::media_browser::ALL_COLUMNS[cx.at];
+                let name = hopecut_pro_engine::media_browser::ALL_COLUMNS[cx.at];
                 let row = ListRow::new(crate::i18n::t(name)).cells(cx.cells()).toggle(
                     ToggleCell::check(SHOW, ToggleState::of(source.toggled(cx.at, &SHOW)), crate::i18n::t(name)).key(format!("mediaBrowser.columns.{name}")),
                 );
@@ -100,7 +100,7 @@ impl StackDialog for EditColumnsDialog {
                 match event {
                     CollectionEvent::Toggle(edit) => {
                         let Some(toggle) = edit.value() else { continue };
-                        let name = filmcraft_engine::media_browser::ALL_COLUMNS[toggle.key];
+                        let name = hopecut_pro_engine::media_browser::ALL_COLUMNS[toggle.key];
                         let at = edited.iter().position(|c| c == name);
                         match (at, toggle.on) {
                             (None, true) => edited.push(name.to_owned()),
@@ -111,7 +111,7 @@ impl StackDialog for EditColumnsDialog {
                         }
                     }
                     CollectionEvent::Item(row, RowEvent::Trailing { part, .. }) => {
-                        let name = filmcraft_engine::media_browser::ALL_COLUMNS[row];
+                        let name = hopecut_pro_engine::media_browser::ALL_COLUMNS[row];
                         if let Some(at) = edited.iter().position(|c| c == name) {
                             chooser::apply_move(&mut edited, at, part);
                         }
@@ -131,7 +131,7 @@ impl StackDialog for EditColumnsDialog {
 }
 
 /// Open the Media Browser column chooser.
-pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn open(app: &mut HopeCutApp, ctx: &egui::Context) {
     let dialog = EditColumnsDialog { columns: app.session.prefs.media_browser.columns.clone() };
     dialogs::host(ctx).with(|host| {
         host.open(dialog);
@@ -139,7 +139,7 @@ pub(crate) fn open(app: &mut FilmcraftApp, ctx: &egui::Context) {
 }
 
 /// Apply an accepted column selection.
-pub(crate) fn pump(app: &mut FilmcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut HopeCutApp, ctx: &egui::Context) {
     let columns = dialogs::host(ctx).with(|host| host.take::<EditColumnsDialog>().and_then(DialogResult::ok));
     if let Some(columns) = columns
         && let Err(error) = app.session.execute("mediaBrowser.settings", json!({"columns": columns}))

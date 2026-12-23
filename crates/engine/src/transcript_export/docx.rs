@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use craft_wordmodel::{Block, CharProps, Document, Paragraph, Run};
+use webyt_wordmodel::{Block, CharProps, Document, Paragraph, Run};
 
 use super::Script;
 
@@ -39,14 +39,14 @@ fn document(script: &Script) -> Document {
 
 /// The `.docx` package of `script`, written by craft-docx (through craft-opc and craft-zip).
 pub(crate) fn write(script: &Script) -> Result<Vec<u8>, String> {
-    craft_docx::write(&document(script)).map_err(|error| error.to_string())
+    webyt_docx::write(&document(script)).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::Paragraph as ScriptParagraph;
     use super::*;
-    use filmcraft_time::Tick;
+    use hopecut_pro_time::Tick;
 
     fn script() -> Script {
         Script {
@@ -64,7 +64,7 @@ mod tests {
     fn craft_docx_round_trips_title_paragraphs_and_bold_labels() {
         let bytes = write(&script()).unwrap();
         assert_eq!(&bytes[..2], b"PK");
-        let reopened = craft_docx::read(&bytes).unwrap();
+        let reopened = webyt_docx::read(&bytes).unwrap();
         let paragraphs = reopened.body.iter().filter_map(|block| block.as_para()).collect::<Vec<_>>();
         assert_eq!(paragraphs.len(), 3);
         assert_eq!(paragraphs[0].text, "Scene <1>");
@@ -80,7 +80,7 @@ mod tests {
         let mut script = script();
         script.timecodes = false;
         script.speakers = false;
-        let reopened = craft_docx::read(&write(&script).unwrap()).unwrap();
+        let reopened = webyt_docx::read(&write(&script).unwrap()).unwrap();
         let para = reopened.body.last().and_then(|block| block.as_para()).unwrap();
         assert_eq!(para.text, "Second line");
         assert!(para.runs.iter().all(|run| run.props.bold != Some(true)));
