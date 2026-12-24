@@ -104,7 +104,7 @@ fn valid_file(path: &Path, file: &ModelFile) -> bool {
     format!("{:x}", hasher.finalize()).eq_ignore_ascii_case(file.sha256)
 }
 
-fn agent() -> ureq::Agent {
+pub fn agent() -> ureq::Agent {
     let provider = std::sync::Arc::new(rustls_rustcrypto::provider());
     ureq::Agent::config_builder()
         .tls_config(

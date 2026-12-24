@@ -56,6 +56,12 @@ fn check_files(directory: &std::path::Path, files: &[(&str, u64, &str)]) -> Mode
     }
 }
 
+pub(crate) fn runtime_installed(root: &std::path::Path) -> bool {
+    let dir = root.join("hq-runtime");
+    dir.join("env/Scripts/python.exe").is_file()
+        && std::fs::read_to_string(dir.join("ready")).is_ok_and(|s| s == webyt_asr::manifest::sha256_hex(include_bytes!("hq-requirements.txt")))
+}
+
 impl Model {
     /// Compare against the verified catalogue bundled with this release. Reads every byte
     /// of installed packages, so call from a worker, never from the display loop.
@@ -64,12 +70,16 @@ impl Model {
         let files: Vec<_> = match self.id {
             roto::PACKAGE_ID => roto::FILES.iter().map(|f| (f.name, f.size, f.sha256)).collect(),
             voices::PACKAGE_ID => voices::FILES.iter().map(|f| (f.name, f.size, f.sha256)).collect(),
+            id if self.command == "roto.download" => {
+                hopecut_pro_roto::advanced::PACKAGES.iter().filter(|m| m.id == id).flat_map(|m| m.files).map(|f| (f.name, f.size, f.sha256)).collect()
+            }
             id => match webyt_asr::transcribe::models::find(id) {
                 Some(m) => m.files.iter().map(|f| (f.name, f.size, f.sha256)).collect(),
                 None => return ModelState::Unreadable,
             },
         };
-        check_files(&root.join(self.id), &files)
+        let status = check_files(&root.join(self.id), &files);
+        if self.id == "hq-runtime" && status == ModelState::Current && !runtime_installed(&root) { ModelState::UpdateOrRepair } else { status }
     }
 
     /// Start the registered transfer without blocking the editor or starting an edit.
@@ -78,7 +88,7 @@ impl Model {
         if self.command == "tts.downloadVoices" {
             params["verify"] = serde_json::json!(true);
         }
-        if self.command == "transcript.downloadModel" {
+        if self.command == "transcript.downloadModel" || self.command == "roto.download" {
             params["model"] = serde_json::json!(self.id);
         }
         session.execute(self.command, params)
@@ -103,6 +113,27 @@ pub fn catalogue() -> Vec<Model> {
         supported: masks::roto_available(),
         command: "roto.download",
     }];
+    for pack in hopecut_pro_roto::advanced::PACKAGES {
+        rows.push(Model {
+            id: pack.id,
+            name: pack.name,
+            source: pack.source,
+            license: if pack.id == "wan-video" {
+                "Wan 2.1 and UMT5 · Local video · Windows x64 Vulkan · allow 8 GB of disk space"
+            } else if pack.id == "hq-runtime" {
+                "Installer only · Downloads Python and CPU libraries separately. Allow 4 GB of disk space."
+            } else {
+                "Apache-2.0"
+            },
+            bytes: pack.files.iter().map(|f| f.size).sum(),
+            installed: dir.is_some_and(|d| {
+                (pack.id != "hq-runtime" || runtime_installed(d))
+                    && pack.files.iter().all(|f| d.join(pack.id).join(f.name).metadata().is_ok_and(|m| m.len() == f.size))
+            }),
+            supported: masks::roto_available(),
+            command: "roto.download",
+        });
+    }
     rows.extend(webyt_asr::transcribe::models::catalogue().iter().map(|model| Model {
         id: model.id,
         name: model.name,

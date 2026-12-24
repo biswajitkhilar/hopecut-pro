@@ -1,5 +1,15 @@
 # Changelog
 
+## HopeCUT Pro 0.21.7 - Unreleased
+
+- Generate media in Edit → Preferences → AI. Cloudflare FLUX.1 Schnell sends a text prompt only when you choose the cloud action. Your Cloudflare plan determines charges. Wan 2.1 generates silent video locally after an optional 6.8 GB download.
+- The latest generated file can be imported into the current project. See [AI setup and testing](docs/ai-217.md).
+
+- Object Selection now uses a white precision ring over the Program picture. The centre shows + to add and − to subtract, including while holding Alt. The mask outline and gesture lines are thinner.
+- Optional local object detection uses Grounding DINO Tiny, SAM-HQ Base and ViTMatte Small to prepare outlines for a paused frame. Hover across detected objects to preview the cached shapes, then click to keep the visible outline. SAM 2.1 handles tracking and selections outside the detected regions.
+- In Edit → Preferences → AI, install Rotoscope, the Object Selection runtime and the three new models. Frame analysis runs locally on the CPU and may take tens of seconds. The eye button turns hover previews off for direct SAM selection.
+- Edge refinement produces editable polygon outlines. Semi-transparent hair detail is not retained as a separate alpha channel.
+
 ## HopeCUT Pro 0.21.6 - 2026-12-24
 
 - Uncovered areas of the Program canvas now appear off-white around scaled or moved clips. Black footage, the transparency grid and exports retain their original appearance. The editable composite view uses live frames to preserve transparency.

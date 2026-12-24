@@ -33,8 +33,9 @@ fn spec(id: &'static str, label: &'static str, params: &'static str, run: Run) -
 
 pub(crate) fn commands() -> Vec<CommandSpec> {
     vec![
-        spec("roto.seed", "Rotoscope Object", r#"{"clip":id?,"point":[x,y],"brush":[[x,y]]?,"shape":"brush"|"rectangle"|"lasso"?,"refine":bool?,"subtract":bool?,"selectionOnly":bool?,"frames":n?,"direction":"forward"|"backward"?,"wait":bool?}"#, seed),
-        CommandSpec { enabled: always, journal: false, ..spec("roto.download", "Download Rotoscope Model", r#"{"wait":bool?}"#, download) },
+        CommandSpec {enabled:always,journal:false,..spec("ai.generate","Generate Media",r#"{"kind":"flux"|"wan","prompt":string,"sendPrompt":bool?}"#,crate::generation::start)},
+        spec("roto.seed", "Rotoscope Object", r#"{"clip":id?,"point":[x,y],"brush":[[x,y]]?,"shape":"brush"|"rectangle"|"lasso"?,"proposal":[[x,y]]?,"refine":bool?,"subtract":bool?,"selectionOnly":bool?,"frames":n?,"direction":"forward"|"backward"?,"wait":bool?}"#, seed),
+        CommandSpec { enabled: always, journal: false, ..spec("roto.download", "Download Rotoscope Model", r#"{"model":string?,"wait":bool?}"#, download) },
         CommandSpec {
             id: "roto.status",
             label: "Rotoscope Model Status",
@@ -288,6 +289,13 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         }
         _ => return Err(bad("roto.seed", "shape must be brush, rectangle or lasso")),
     };
+    // Commit the exact visible HQ outline. Later masks.track uses this path as its memory seed.
+    let proposal = if selection_only && prior.is_none() && labels == [1.] && p["proposal"].is_array() {
+        let path: Vec<[f64;2]> = serde_json::from_value(p["proposal"].clone()).map_err(|_|invalid())?;
+        if !(3..=8192).contains(&path.len()) || !path.iter().all(|[x,y]|(0.0..clip_size.0).contains(x) && (0.0..clip_size.1).contains(y))
+            || crate::hq::hit(std::slice::from_ref(&path),[point.x,point.y]).is_none() {return Err(invalid());}
+        Some(MaskPath::polygon(&path.iter().map(|p|hopecut_pro_geom::Vec2::new(p[0],p[1])).collect::<Vec<_>>()))
+    } else {None};
     let id = s.next_job_id();
     let job = Job::new(id, format!("Rotoscope {}", it.name), JobKind::Other);
     job.progress.total.store(steps as u64, std::sync::atomic::Ordering::Relaxed);
@@ -303,14 +311,14 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
             let rgba = f.to_rgba8();
             Some((f.width as usize, f.height as usize, rgba))
         };
-        let (err, done) = match open_tracker(&models) {
+        let (err, done) = if let Some(path)=proposal {lock(&out).push((mt0,path));(None,0)} else {match open_tracker(&models) {
             Err(e) => (Some(e), 0u64),
             Ok(mut tracker) => {
                 let cfg = RotoTrack { points, prior, labels, offset: 0, clip_size, mt0, frame_duration: fd, steps, backward };
                 let (d, e) = track_frames(&mut tracker, &cfg, &frame, &mut |t, path| lock(&out).push((t, path)), &prog);
                 (e, d)
             }
-        };
+        }};
         let secs = t0.elapsed().as_secs_f64();
         let r = match &err {
             Some(e) if e != "stopped" => Err(e.clone()),
@@ -349,42 +357,47 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
 /// package directory naming the licence and the source.
 fn download(s: &mut Session, p: &Value) -> Result<Value> {
     let models = models_dir()?;
-    if crate::ai_models::downloading(s, catalog::PACKAGE_ID) {
-        return Err(bad("roto.download", "the Rotoscope model is already downloading"));
-    }
-    let dir = catalog::package_dir(&models);
+    let model = str_p(p,"model").unwrap_or(catalog::PACKAGE_ID);
+    let (package,name,files,licence) = if model == catalog::PACKAGE_ID {
+        (catalog::PACKAGE_ID,catalog::PACKAGE_NAME,catalog::FILES,format!("{}\nSource: {}\nRevision: {}\n",catalog::LICENSE,catalog::SOURCE,catalog::REVISION))
+    } else {
+        let m=hopecut_pro_roto::advanced::PACKAGES.iter().find(|m|m.id==model).ok_or_else(||bad("roto.download","unknown model"))?;
+        let notice=if matches!(m.id,"hq-runtime"|"wan-video") {"See included runtime notices and individual component licences."}else{"Apache-2.0"};
+        (m.id,m.name,m.files,format!("{notice}\nSource: {}\n",m.source))
+    };
+    if crate::ai_models::downloading(s, package) {return Err(bad("roto.download","this model is already downloading"));}
+    let dir = models.join(package);
+    let bytes:u64=files.iter().map(|f|f.size).sum();
     let id = s.next_job_id();
-    let mut job = Job::new(id, format!("Downloading {}", catalog::PACKAGE_NAME), JobKind::Other);
-    job.model_download = Some(catalog::PACKAGE_ID);
-    job.progress.total.store(catalog::missing_bytes(&models), std::sync::atomic::Ordering::Relaxed);
+    let mut job = Job::new(id, format!("Downloading {name}"), JobKind::Other);
+    job.model_download = Some(package);
+    job.progress.total.store(bytes, std::sync::atomic::Ordering::Relaxed);
     let (prog, res) = (job.progress.clone(), job.result.clone());
     let run = move || {
         use std::sync::atomic::Ordering;
         let t0 = web_time::Instant::now();
-        let r = hopecut_pro_tts::download::download_files(&dir, catalog::FILES, &mut |bytes, total, file| {
+        let r = hopecut_pro_tts::download::download_files(&dir, files, &mut |bytes, total, file| {
             prog.total.store(total, Ordering::Relaxed);
             prog.done.store(bytes, Ordering::Relaxed);
             *lock(&prog.status) = format!("Downloading {file} · {} of {} MB", bytes / 1_048_576, total / 1_048_576);
             !prog.cancel.load(Ordering::Relaxed)
         });
+        let r=r.map_err(|e|e.to_string()).and_then(|()| {
+            if package=="hq-runtime"{
+                prog.total.store(0,Ordering::Relaxed);
+                *lock(&prog.status)="Installing the private CPU runtime…".into();
+                crate::hq::install(&dir,&prog.cancel)?;
+            }
+            Ok(())
+        });
         let r = match r {
             Ok(()) => {
-                let licence = format!(
-                    "{}\nSource: {}\nRevision: {}\nFiles: {} ({} bytes), {} ({} bytes)\n",
-                    catalog::LICENSE,
-                    catalog::SOURCE,
-                    catalog::REVISION,
-                    catalog::ENCODER,
-                    catalog::FILES[0].size,
-                    catalog::TRACK,
-                    catalog::FILES[1].size
-                );
                 match std::fs::write(dir.join("LICENSE.txt"), licence) {
                     Ok(()) => Ok(hopecut_pro_export::Report {
                         path: dir.display().to_string(),
                         frames: 0,
                         seconds: t0.elapsed().as_secs_f64(),
-                        bytes: catalog::size(),
+                        bytes,
                         render_fps: 0.0,
                         ..Default::default()
                     }),
@@ -394,7 +407,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
             Err(e) => Err(e.to_string()),
         };
         match &r {
-            Ok(_) => *lock(&prog.status) = format!("Downloaded the Rotoscope model ({} MB)", catalog::size() / 1_048_576),
+            Ok(_) => *lock(&prog.status) = format!("Downloaded {name} ({} MB)", bytes / 1_048_576),
             Err(e) => {
                 *lock(&prog.error) = Some(e.clone());
                 *lock(&prog.status) = e.clone();
@@ -412,7 +425,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
         crate::export_tools::spawn_job(s, id, "hopecut-pro-roto-download", run)?;
     }
     let st = s.jobs.iter().find(|j| j.id == id).map(Job::to_json).unwrap_or(Value::Null);
-    Ok(json!({"job": id, "bytes": catalog::size(), "status": st}))
+    Ok(json!({"job": id, "bytes": bytes, "status": st}))
 }
 
 /// `roto.status`: whether the model is installed, how much is still missing, and the licence.

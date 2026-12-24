@@ -19,9 +19,10 @@ speech-download = ["webyt-asr/download"]
 neural-voices = ["hopecut-pro-tts/kokoro", "hopecut-pro-tts/download", "speech-download"]
 # Rotoscope (SAM 2.1 Large on ONNX Runtime, DirectML first + CPU fallback) and its model
 # download. Off by default and in wasm builds, like neural-voices.
-roto = ["hopecut-pro-roto/ort", "hopecut-pro-roto/download"]
+roto = ["dep:base64", "hopecut-pro-roto/ort", "hopecut-pro-roto/download"]
 
 [dependencies]
+base64 = { version = "=0.22.1", optional = true }
 # `control`: the agent settings saved in the preferences (`integrations`); no UI and no network, every target.
 webyt = { workspace = true, features = ["keymap", "control"] }
 hopecut-pro-time = { workspace = true }

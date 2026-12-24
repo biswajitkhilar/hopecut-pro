@@ -88,6 +88,11 @@ fn ai_preferences_list_local_packages_without_starting_downloads() {
     d.menu("app.settings.ai");
     d.frames(3);
     assert_eq!(d.draft()["page"], "ai");
+    if hopecut_pro_engine::masks::roto_available() {
+        for key in ["settings.ai.prompt", "settings.ai.flux", "settings.ai.wan", "settings.ai.checkUpdates"] {
+            assert!(d.has(key), "missing {key}");
+        }
+    }
     let models = hopecut_pro_engine::ai_models::catalogue();
     assert!(models.iter().any(|m| m.command == "roto.download"));
     assert!(models.iter().any(|m| m.command == "tts.downloadVoices"));
@@ -455,5 +460,25 @@ fn preferences_sidebar_keeps_the_clicked_page() {
         d.harness.get_by_role_and_label(egui::accesskit::Role::ListItem, label).click();
         d.frames(4);
         assert_eq!(d.draft()["page"], page);
+    }
+}
+
+#[test]
+fn object_selection_cursor_and_ai_preferences_controls() {
+    let mut d = Driver::demo();
+    d.click("program.objectSelection");
+    for key in ["program.objectHover","program.objectBox","program.objectLasso","program.objectSubtract"] {
+        assert!(d.has(key), "missing {key}");
+    }
+    for mode in ["program.objectAdd","program.objectSubtract"] {
+        d.click(mode);
+        let [x,y,w,h] = d.element("program.picture").unwrap();
+        let at = egui::pos2(x+w/2.,y+h/2.);
+        crate::support::step(&mut d.harness, |i| i.events.push(egui::Event::PointerMoved(at)));
+        d.frames(2);
+        assert_eq!(d.harness.output().platform_output.cursor_icon, egui::CursorIcon::None, "{mode}");
+        crate::support::step(&mut d.harness, |i| i.events.push(egui::Event::PointerMoved(egui::pos2(5.,5.))));
+        d.frames(2);
+        assert_ne!(d.harness.output().platform_output.cursor_icon, egui::CursorIcon::None);
     }
 }

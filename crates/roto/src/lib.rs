@@ -12,6 +12,7 @@
 //! occlusion can lose the track — the user re-clicks the object to correct it. Tracking runs
 //! on a background job with a progress bar and never freezes editing.
 
+pub mod advanced;
 pub mod catalog;
 pub mod contour;
 pub mod selection;

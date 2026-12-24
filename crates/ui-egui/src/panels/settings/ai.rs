@@ -18,6 +18,8 @@ use webyt::ui::style::TypeRole;
 #[derive(Clone, Debug, Default)]
 pub(super) struct Page {
     models: Vec<Model>,
+    prompt: String,
+    generation_error: Option<String>,
     verified: Results,
     checking: Option<Arc<Mutex<Option<Results>>>>,
     refresh_at: f64,
@@ -27,12 +29,21 @@ pub(super) struct Page {
 impl SettingsModel<'_> {
     pub(super) fn ai_models(&mut self, ui: &mut Ui) -> bool {
         let now = ui.ctx().input(|input| input.time);
+        if hopecut_pro_engine::masks::roto_available() {
+            self.generation(ui);
+        }
         // File metadata is refreshed only while this page is visible. Job progress is live.
         if self.draft.ai.models.is_empty() || now >= self.draft.ai.refresh_at {
             self.draft.ai.models = ai_models::catalogue();
             self.draft.ai.refresh_at = now + 1.0;
         }
         text_line(ui, tl!("Download once to use these models on this computer. Downloads continue when you close Preferences."));
+        text_line(
+            ui,
+            tl!(
+                "For advanced hover selection install Rotoscope, Object Selection runtime, Grounding DINO, SAM-HQ and ViTMatte. Turn on the eye in Object Selection and pause on a frame."
+            ),
+        );
         let page = &mut self.draft.ai;
         let ready = page.checking.as_ref().and_then(|pending| pending.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take());
         if let Some(results) = ready {
@@ -72,6 +83,51 @@ impl SettingsModel<'_> {
         false
     }
 
+    fn generation(&mut self, ui: &mut Ui) {
+        use webyt::ui::{contract::Bind, text::TextField};
+        Text::new(tl!("Generate media")).role(TypeRole::BodyStrong).show(ui);
+        let page = &mut self.draft.ai;
+        TextField::new(tl!("Prompt").to_string(), Bind::bound(&mut page.prompt)).automation_key("settings.ai.prompt").show(ui);
+        let enabled = !page.prompt.trim().is_empty();
+        text_line(ui, tl!("Wan 2.1 runs locally. Download it below for a 640 × 352 clip with 33 frames."));
+        let local = Button::new(tl!("Generate local video")).enabled(enabled).automation_key("settings.ai.wan").show(ui).clicked();
+        text_line(
+            ui,
+            tl!(
+                "FLUX sends only the prompt to Cloudflare. Paid accounts may incur charges. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Windows before launching HopeCUT."
+            ),
+        );
+        let cloud = Button::new(tl!("Send prompt to Cloudflare and generate image")).enabled(enabled).automation_key("settings.ai.flux").show(ui).clicked();
+        if cloud || local {
+            let args = json!({"kind":if cloud{"flux"}else{"wan"},"sendPrompt":cloud,"prompt":page.prompt});
+            page.generation_error = self.app.session.execute("ai.generate", args).err().map(|e| e.to_string());
+        }
+        for label in ["Generate video · Wan 2.1", "Generate image · Cloudflare FLUX"] {
+            let Some(job) = self.app.session.jobs.iter().rev().find(|j| j.label == label) else { continue };
+            let id = job.id;
+            text_line(ui, label);
+            if job.progress.finished.load(Ordering::Acquire) {
+                let status = job.progress.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+                let ok = job.progress.error.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_none();
+                text_line(ui, &status);
+                if ok
+                    && std::path::Path::new(&status).is_file()
+                    && Button::new(tl!("Import into current project")).automation_key(format!("settings.ai.import.{id}")).show(ui).clicked()
+                {
+                    page.generation_error = self.app.session.execute("file.import", json!({"paths":[status]})).err().map(|e| e.to_string());
+                }
+            } else {
+                Progress::indeterminate().show(ui);
+                if Button::new(tl!("Cancel generation")).automation_key(format!("settings.ai.stop.{id}")).show(ui).clicked() {
+                    page.generation_error = self.app.session.execute("jobs.cancel", json!({"job":id})).err().map(|e| e.to_string());
+                }
+            }
+        }
+        if let Some(error) = &page.generation_error {
+            text_line(ui, error);
+        }
+    }
+
     fn model_row(&mut self, ui: &mut Ui, model: &Model) {
         let id = model.id;
         let state = self.draft.ai.verified.get(id).copied();
@@ -94,7 +150,7 @@ impl SettingsModel<'_> {
             let done = job.progress.done.load(Ordering::Relaxed);
             let total = job.progress.total.load(Ordering::Relaxed);
             let (progress, label) = if total == 0 {
-                (Progress::indeterminate(), tl!("Checking files…").to_string())
+                (Progress::indeterminate(), if id == "hq-runtime" { tl!("Installing local CPU runtime…") } else { tl!("Checking files…") }.to_string())
             } else {
                 let fraction = (done as f32 / total as f32).clamp(0.0, 1.0);
                 (Progress::new(fraction), format!("{:.0}%  ·  {} / {}", fraction * 100.0, mb(done), mb(total)))

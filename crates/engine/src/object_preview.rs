@@ -11,12 +11,42 @@ pub struct Preview {
     requests: mpsc::SyncSender<Point>,
     results: Arc<Mutex<Vec<Answer>>>,
     last: Option<Point>,
+    analyzing: Arc<std::sync::atomic::AtomicBool>,
+    proposals: Arc<Mutex<Vec<Vec<Point>>>>,
     error: Arc<Mutex<Option<String>>>,
 }
 
+pub fn advanced_available() -> bool {
+    #[cfg(feature = "roto")]
+    {
+        crate::transcript::models_dir().is_some_and(|d| crate::hq::ready(&d) && crate::ai_models::runtime_installed(&d))
+    }
+    #[cfg(not(feature = "roto"))]
+    {
+        false
+    }
+}
+
 impl Preview {
+    pub fn analyzing(&self) -> bool {
+        self.analyzing.load(std::sync::atomic::Ordering::Acquire)
+    }
+    pub fn cached_object(&self, point: Point) -> Option<Vec<Point>> {
+        #[cfg(feature = "roto")]
+        {
+            crate::hq::hit(&self.proposals.lock().unwrap_or_else(std::sync::PoisonError::into_inner), point)
+        }
+        #[cfg(not(feature = "roto"))]
+        {
+            let _ = (&self.proposals, point);
+            None
+        }
+    }
     /// None while the worker is busy. An empty polygon is a completed miss.
     pub fn at(&mut self, point: Point) -> Result<Option<Vec<Point>>, String> {
+        if let Some(path) = self.cached_object(point) {
+            return Ok(Some(path));
+        }
         let results = self.results.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(error) = self.error.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {
             return Err(format!("Object preview failed: {error}"));
@@ -67,6 +97,10 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
     let (w, h) = (width.max(1) as f64, height.max(1) as f64);
     let (requests, rx) = mpsc::sync_channel::<Point>(1);
     let results = Arc::new(Mutex::new(Vec::new()));
+    let proposals = Arc::new(Mutex::new(Vec::new()));
+    let objects = proposals.clone();
+    let analyzing = Arc::new(std::sync::atomic::AtomicBool::new(advanced_available()));
+    let busy = analyzing.clone();
     let cache = results.clone();
     let error = Arc::new(Mutex::new(None));
     let failure = error.clone();
@@ -82,7 +116,31 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
             let preview = || -> Result<(), String> {
                 let scale = (1024. / w.max(h)).min(1.) as f32;
                 let f = source.video_frame(hopecut_pro_media::FrameRequest { time, scale }).map_err(|e| e.to_string())?;
-                let image = hopecut_pro_roto::tracker::prepare_frame(&f.to_rgba8(), f.width as usize, f.height as usize);
+                let rgba = f.to_rgba8();
+                if busy.load(std::sync::atomic::Ordering::Acquire) {
+                    let root = models.clone();
+                    let (fw, fh) = (f.width as usize, f.height as usize);
+                    let pixels = rgba.clone();
+                    let active = busy.clone();
+                    let problem = failure.clone();
+                    std::thread::Builder::new()
+                        .name("hq-detection".into())
+                        .spawn(move || {
+                            static DETECTOR: Mutex<()> = Mutex::new(());
+                            let _permit = DETECTOR.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                            let stale = || Arc::strong_count(&objects) == 1;
+                            if stale() {
+                                return;
+                            }
+                            match crate::hq::run(&root, &pixels, fw, fh, (w, h), stale) {
+                                Ok(paths) => *objects.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = paths,
+                                Err(e) => *problem.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(e),
+                            }
+                            active.store(false, std::sync::atomic::Ordering::Release);
+                        })
+                        .map_err(|e| e.to_string())?;
+                }
+                let image = hopecut_pro_roto::tracker::prepare_frame(&rgba, f.width as usize, f.height as usize);
                 let exe = std::env::current_exe().map_err(|e| e.to_string())?;
                 let dll = runtime_dll(exe.parent().ok_or("No runtime folder")?);
                 let mut sam = hopecut_pro_roto::session::open(&models, &dll).map_err(|e| e.to_string())?;
@@ -120,9 +178,10 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
                 Ok(())
             };
             if let Err(error) = preview() {
+                busy.store(false, std::sync::atomic::Ordering::Release);
                 *failure.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(error);
             }
         })
         .map_err(|e| e.to_string())?;
-    Ok(Preview { requests, results, last: None, error })
+    Ok(Preview { requests, results, last: None, error, proposals, analyzing })
 }

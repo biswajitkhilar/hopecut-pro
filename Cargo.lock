@@ -3245,7 +3245,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "chrono",
  "cpal",
@@ -3273,14 +3273,14 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-audio-dsp"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-testkit",
 ]
 
 [[package]]
 name = "hopecut-pro-automation"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "base64 0.23.1",
  "hopecut-pro-engine",
@@ -3298,14 +3298,14 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-bitstream"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "webyt-media",
 ]
 
 [[package]]
 name = "hopecut-pro-captions"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-color",
  "hopecut-pro-project",
@@ -3316,14 +3316,14 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-cfb"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "webyt-cfb",
 ]
 
 [[package]]
 name = "hopecut-pro-cli"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-automation",
  "hopecut-pro-codecs",
@@ -3345,7 +3345,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-codecs"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-bitstream",
  "hopecut-pro-color",
@@ -3373,7 +3373,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-color"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "proptest",
  "serde",
@@ -3383,7 +3383,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-dng"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-dng",
  "image",
@@ -3397,7 +3397,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-edit"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-geom",
  "hopecut-pro-media",
@@ -3410,8 +3410,9 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-engine"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "dirs",
  "hopecut-pro-audio-dsp",
@@ -3457,7 +3458,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-export"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "flate2",
  "hopecut-pro-audio-dsp",
@@ -3492,7 +3493,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-format"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "chrono",
  "hopecut-pro-media",
@@ -3509,7 +3510,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-frame"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-color",
  "hopecut-pro-time",
@@ -3519,7 +3520,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-geom"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "proptest",
  "serde",
@@ -3527,7 +3528,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-golden"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-color",
  "hopecut-pro-frame",
@@ -3544,7 +3545,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-gpu"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "bytemuck",
  "hopecut-pro-color",
@@ -3566,7 +3567,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-interchange"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-cfb",
  "hopecut-pro-color",
@@ -3587,7 +3588,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-isobmff"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-testkit",
  "proptest",
@@ -3597,7 +3598,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-matroska"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-testkit",
  "serde_json",
@@ -3606,7 +3607,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-media"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "exr",
  "hopecut-pro-color",
@@ -3638,7 +3639,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-platform"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "ash",
  "hopecut-pro-bitstream",
@@ -3673,7 +3674,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-project"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-color",
  "hopecut-pro-geom",
@@ -3688,7 +3689,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-render"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-audio-dsp",
  "hopecut-pro-captions",
@@ -3709,7 +3710,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-roto"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-geom",
  "hopecut-pro-tts",
@@ -3722,7 +3723,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-scopes"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-color",
  "serde",
@@ -3731,7 +3732,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-testkit"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "chrono",
  "png 0.18.1",
@@ -3740,7 +3741,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-text"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "harfrust 0.12.0",
  "hopecut-pro-color",
@@ -3755,7 +3756,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-time"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "webyt-time",
  "webyt-timeline",
@@ -3763,7 +3764,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-tts"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -3782,7 +3783,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-tts-text"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "chrono",
  "serde",
@@ -3791,7 +3792,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-ui-egui"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "cpu-time",
  "display-info",
@@ -3840,7 +3841,7 @@ dependencies = [
 
 [[package]]
 name = "hopecut-pro-web"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "eframe",
  "egui",
@@ -11233,7 +11234,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.21.6"
+version = "0.21.7"
 dependencies = [
  "hopecut-pro-testkit",
  "serde_json",

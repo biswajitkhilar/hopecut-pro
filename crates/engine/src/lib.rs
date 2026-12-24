@@ -12,6 +12,10 @@
 
 pub mod aaf_omf;
 pub mod ai_models;
+#[cfg(feature="roto")]
+mod hq;
+#[cfg(feature="roto")]
+mod generation;
 pub mod object_preview;
 pub mod autosave;
 pub mod captions;
