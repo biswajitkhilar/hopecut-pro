@@ -71,3 +71,6 @@ hopecut-pro-dng = { workspace = true, features = ["writer"] }
 hopecut-pro-isobmff = { workspace = true }
 # Matroska files with a Dolby Vision configuration for the Dolby Vision tests
 hopecut-pro-matroska = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+hopecut-pro-platform = { workspace = true }

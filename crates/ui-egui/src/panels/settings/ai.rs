@@ -94,7 +94,7 @@ impl SettingsModel<'_> {
         text_line(
             ui,
             tl!(
-                "FLUX sends only the prompt to Cloudflare. Paid accounts may incur charges. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Windows before launching HopeCUT."
+                "FLUX sends only the prompt to Cloudflare. Paid accounts may incur charges. In Windows Credential Manager, add a generic credential named WebYT.HopeCUT.WorkersAI with your account ID as username and Workers AI token as password."
             ),
         );
         let cloud = Button::new(tl!("Send prompt to Cloudflare and generate image")).enabled(enabled).automation_key("settings.ai.flux").show(ui).clicked();

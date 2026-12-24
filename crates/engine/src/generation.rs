@@ -24,10 +24,12 @@ fn image_bytes(body: Vec<u8>) -> Result<Vec<u8>, String> {
 }
 
 fn flux(prompt: &str, dir: &Path, cancel: &AtomicBool) -> Result<PathBuf, String> {
-    let id = std::env::var("CLOUDFLARE_ACCOUNT_ID").unwrap_or_default();
-    let token = std::env::var("CLOUDFLARE_API_TOKEN").unwrap_or_default();
+    #[cfg(windows)]
+    let (id, token) = hopecut_pro_platform::workers_credentials::workers_credentials()?;
+    #[cfg(not(windows))]
+    let (id, token) = (std::env::var("CLOUDFLARE_ACCOUNT_ID").unwrap_or_default(), std::env::var("CLOUDFLARE_API_TOKEN").unwrap_or_default());
     if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) || token.is_empty() || token.chars().any(char::is_control) {
-        return Err("Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Windows and restart HopeCUT Pro.".into());
+        return Err("Check the Workers AI account ID and token.".into());
     }
     if cancel.load(Ordering::Relaxed) {
         return Err("Cancelled".into());
@@ -177,6 +179,15 @@ pub(crate) fn start(s: &mut Session, p: &Value) -> crate::Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "Requires an authorized Workers Free account and uses one image request"]
+    fn flux_live_free() {
+        let out = tempfile::tempdir().unwrap();
+        let image = flux("A yellow ceramic cup on a wooden table in daylight", out.path(), &AtomicBool::new(false)).unwrap();
+        assert!(image.metadata().unwrap().len() > 1024);
+        fs::copy(image, PathBuf::from(std::env::var_os("HOPECUT_TEST_OUTPUT").unwrap()).join("Flux-test.jpg")).unwrap();
+    }
+
     #[test]
     fn flux_accepts_wrapped_or_binary_jpeg_only() {
         let bytes = vec![255, 216, 255, 224, 0, 2, 255, 217];

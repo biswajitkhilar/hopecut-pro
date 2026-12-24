@@ -358,3 +358,7 @@ pub fn nvdec_factory(entry: &hopecut_pro_isobmff::SampleEntry) -> Option<hopecut
         }
     }
 }
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub mod workers_credentials;

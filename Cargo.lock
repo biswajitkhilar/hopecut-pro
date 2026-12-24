@@ -3429,6 +3429,7 @@ dependencies = [
  "hopecut-pro-isobmff",
  "hopecut-pro-matroska",
  "hopecut-pro-media",
+ "hopecut-pro-platform",
  "hopecut-pro-project",
  "hopecut-pro-render",
  "hopecut-pro-roto",
@@ -3670,6 +3671,7 @@ dependencies = [
  "webyt-video",
  "wgpu",
  "windows",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
