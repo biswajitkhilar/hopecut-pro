@@ -187,6 +187,17 @@ fn constrain_correction(previous: &Array4<f32>, logits: &mut [f32], points: &[(f
     }
 }
 
+// Evaluate the editable outline, since a disconnected raw mask can lose
+// a requested part when it is converted to a polygon.
+fn accepts_guides(path: &[hopecut_pro_geom::Vec2], points: &[(f32, f32)], labels: &[f32], positives_only: bool) -> bool {
+    let scale = MASK_SIZE as f64 / MODEL_SIZE as f64;
+    points.iter().zip(labels).all(|(&(x,y),&label)| {
+        if positives_only && label == 0. { return true; }
+        let inside = contour::contains(path, hopecut_pro_geom::Vec2::new(x as f64 * scale, y as f64 * scale));
+        inside == (label == 1.)
+    })
+}
+
 impl Tracker {
     pub fn new(session: RotoSession) -> Self {
         Tracker { session, bank: Bank::empty(), seeded: false, recent: [None; 3] }
@@ -211,7 +222,18 @@ impl Tracker {
         }
         let features = self.session.encode(frame)?;
         let mask = prior.map(prompt_mask);
-        let out = self.session.track_step(TrackArgs { features: &features, bank: None, points, labels, mask_in: mask.as_ref(), binarize: true })?;
+        let mut out = self.session.track_step(TrackArgs { features: &features, bank: None, points, labels, mask_in: mask.as_ref(), binarize: true })?;
+        // For a mixed correction (e.g. concave lasso), an old mask can lock
+        // onto the wrong subject. Retry on the same embedding only when an
+        // explicitly included point is missing. Keep the original on failure.
+        if mask.is_some() && labels.contains(&1.) && labels.contains(&0.) && labels.iter().all(|&l| l == 0. || l == 1.)
+            && !mask_contour(&out.mask, out.mask_w, out.mask_h).is_some_and(|p| accepts_guides(&p, points, labels, true))
+            && let Ok(other) = self.session.track_step(TrackArgs { features: &features, bank: None, points, labels, mask_in: None, binarize: true })
+            && other.score > 0.
+            && mask_contour(&other.mask, other.mask_w, other.mask_h).is_some_and(|p| accepts_guides(&p, points, labels, false))
+        {
+            out = other;
+        }
         self.bank = Bank::empty();
         push_frame(&mut self.bank, &out)?;
         self.seeded = true;
@@ -332,6 +354,17 @@ pub fn mask_contour(mask: &[f32], w: usize, h: usize) -> Option<Vec<hopecut_pro_
 mod tests {
     use super::*;
     use ndarray::Array4;
+
+    #[test]
+    fn mixed_guides_require_explicit_inclusions_and_exclusions() {
+        use hopecut_pro_geom::Vec2;
+        let path = [Vec2::new(0.,0.),Vec2::new(10.,0.),Vec2::new(10.,10.),Vec2::new(0.,10.)];
+        let points = [(20.,20.),(80.,80.)];
+        assert!(accepts_guides(&path,&points,&[1.,0.],false));
+        assert!(!accepts_guides(&path,&points,&[0.,1.],true));
+        assert!(!accepts_guides(&path,&[(20.,20.),(24.,24.)],&[1.,0.],false));
+        assert!(!accepts_guides(&[],&points,&[1.,0.],true));
+    }
 
     #[test]
     fn brush_edits_preserve_untouched_regions() {

@@ -73,7 +73,7 @@ pub fn trace_near(mask: &[f32], w: usize, h: usize, threshold: f32, tolerance: f
     Some(path)
 }
 
-fn contains(path: &[Vec2], p: Vec2) -> bool {
+pub(crate) fn contains(path: &[Vec2], p: Vec2) -> bool {
     path.iter().zip(path.iter().cycle().skip(1))
         .filter(|(a,b)| (a.y > p.y) != (b.y > p.y) && p.x < (b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)
         .count() % 2 == 1
