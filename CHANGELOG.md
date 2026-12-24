@@ -1,5 +1,12 @@
 # Changelog
 
+## HopeCUT Pro 0.21.6 - 2026-12-24
+
+- Uncovered areas of the Program canvas now appear off-white around scaled or moved clips. Black footage, the transparency grid and exports retain their original appearance. The editable composite view uses live frames to preserve transparency.
+- In Object Selection, use Rectangle or Lasso to guide SAM, or toggle the eye to preview a new object while paused. Click the active shape again for the brush. Use Add and Subtract to correct an outline.
+- Single clicks now retry uncertain selections with nearby points and favour the region you clicked. Inference stays on your PC.
+- Edit → Preferences → AI can check installed files against this release’s model catalogue and update or repair mismatched files.
+
 ## HopeCUT Pro 0.21.5 - 2026-12-23
 
 - Select an object in the Program monitor with a click or short brush stroke. Refine the red selection with Add or Subtract before applying a cutout.

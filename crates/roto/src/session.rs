@@ -262,6 +262,68 @@ impl RotoSession {
     /// Run one track step. The bank is `None` on the seed frame (`use_mem` 0); on later frames
     /// it is the bank the app keeps, and `points` is the single padding point.
     pub fn track_step(&mut self, args: TrackArgs<'_>) -> std::result::Result<TrackOut, RotoError> {
+        // A single click can confidently identify only one piece of an object. Probe
+        // nearby points at the scale of that piece using the same frame embedding.
+        // Never widen an explicit brush/box, an edited mask or a tracking step.
+        let mut best = self.decode(&args)?;
+        if args.bank.is_some()
+            || args.mask_in.is_some()
+            || args.labels != [1.]
+            || args.points.len() != 1
+            || best.iou >= 0.90
+            || best.score <= 0.
+            || best.mask_w == 0
+            || best.mask_h == 0
+        {
+            return Ok(best);
+        }
+        let (x, y) = args.points[0];
+        let (w, h) = (best.mask_w, best.mask_h);
+        let (cx, cy) = ((x * w as f32 / 1024.) as usize, (y * h as f32 / 1024.) as usize);
+        if cx >= w || cy >= h {
+            return Ok(best);
+        }
+        let center = cy * w + cx;
+        let mut bounds = (w, h, 0usize, 0usize);
+        let mut count = 0;
+        for (i, &v) in best.mask.iter().enumerate() {
+            if v >= 0. {
+                count += 1;
+                bounds.0 = bounds.0.min(i % w);
+                bounds.1 = bounds.1.min(i / w);
+                bounds.2 = bounds.2.max(i % w);
+                bounds.3 = bounds.3.max(i / w);
+            }
+        }
+        if count < 12 {
+            return Ok(best);
+        }
+        let span = ((bounds.2 - bounds.0) as f32 / w as f32).max((bounds.3 - bounds.1) as f32 / h as f32) * 1024.;
+        for radius in [(span * 0.38).min(82.), (span * 0.56).min(125.)] {
+            let cross = [(x, y), (x - radius, y), (x + radius, y), (x, y - radius), (x, y + radius)];
+            if cross.iter().any(|&(a, b)| !(0.0..1024.).contains(&a) || !(0.0..1024.).contains(&b)) {
+                continue;
+            }
+            let Ok(other) =
+                self.decode(&TrackArgs { features: args.features, bank: None, mask_in: None, points: &cross, labels: &[1.; 5], binarize: args.binarize })
+            else {
+                continue;
+            };
+            if other.score <= 0. || other.iou < best.iou + 0.02 || !other.mask.get(center).is_some_and(|v| *v >= 0.) {
+                continue;
+            }
+            let area = other.mask.iter().filter(|&&v| v >= 0.).count();
+            if area <= count * 24 && area * 5 < w * h * 4 {
+                best = other;
+                if best.iou >= 0.90 {
+                    break;
+                }
+            }
+        }
+        Ok(best)
+    }
+
+    fn decode(&mut self, args: &TrackArgs<'_>) -> std::result::Result<TrackOut, RotoError> {
         let bank = args.bank.unwrap_or(&DUMMY_BANK);
         let n = args.points.len().max(1);
         // `coords` is [1,n,2]: three dimensions, so an `Array3`, not an `Array4`.
@@ -292,7 +354,7 @@ impl RotoSession {
                 "labels" => Value::from_array(labels.into_dyn()).map_err(|e| RotoError::Inference(e.to_string()))?,
                 "mask_in" => Value::from_array(mask_in.clone().into_dyn()).map_err(|e| RotoError::Inference(e.to_string()))?,
                 "has_mask" => scalar(if args.mask_in.is_some() { 1.0 } else { 0.0 })?,
-                "multimask" => scalar(0.0)?,
+                "multimask" => scalar(if args.bank.is_none() && args.mask_in.is_none() && args.labels == [1.] { 1. } else { 0. })?,
                 "binarize" => scalar(if args.binarize { 1.0 } else { 0.0 })?,
             ])
             .map_err(|e| RotoError::Inference(format!("track step: {e}")))?;

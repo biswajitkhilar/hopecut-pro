@@ -780,7 +780,7 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
                                         break;
                                     }
                                     let cfg = crate::roto::RotoTrack {
-                                        points: Vec::new(), prior: Some(start_path.clone()), subtract: false, offset: done,
+                                        points: Vec::new(), prior: Some(start_path.clone()), labels: Vec::new(), offset: done,
                                         clip_size: (size.0 as f64, size.1 as f64), mt0, frame_duration: fd, steps: count, backward: reverse,
                                     };
                                     let (d, e) = crate::roto::track_frames(&mut tracker, &cfg, &frame, &mut |t, p| {

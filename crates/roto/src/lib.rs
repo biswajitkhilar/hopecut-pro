@@ -14,6 +14,7 @@
 
 pub mod catalog;
 pub mod contour;
+pub mod selection;
 #[cfg(feature = "ort")]
 pub mod session;
 #[cfg(feature = "ort")]

@@ -448,3 +448,12 @@ fn fs_full(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
     return vec4(select(hi, lo, c <= vec3(0.0031308)), 1.0);
 }
+
+// Match the CPU monitor texture: gamma-encoded, premultiplied by coverage.
+@fragment
+fn fs_monitor(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let c = textureLoad(accum, vec2<i32>(pos.xy), 0);
+    let a = clamp(c.a, 0.0, 1.0);
+    let straight = clamp(c.rgb / max(a, 0.000001), vec3(0.0), vec3(1.0));
+    return vec4(linear_to_srgb(straight) * a, a);
+}

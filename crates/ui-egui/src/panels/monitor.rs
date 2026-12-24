@@ -73,8 +73,9 @@ fn prepare_picture(app: &mut HopeCutApp, ctx: &egui::Context, which: Which, mv: 
         _ => app.session.render_revision(),
     };
     let channel = display.is_channel();
-    // the GPU compositor's output is opaque, so the Transparency Grid takes the CPU frames
-    let grid = mv.transparency_grid && !channel;
+    // Keep the alpha channel underneath the editable Program canvas, including partial gaps.
+    let canvas = which == Which::Program && mv.display == DisplayMode::Composite && !app.ui.fullscreen_program;
+    let grid = (mv.transparency_grid || canvas) && !channel;
     let use_gpu = monitor_view::uses_gpu_compositor(app, which, mv);
     let res = monitor_view::compositor_resolution(res, use_gpu);
     // A timeline scrub stops the clock. Track only drags that change the
@@ -99,7 +100,7 @@ fn prepare_picture(app: &mut HopeCutApp, ctx: &egui::Context, which: Which, mv: 
                 resident_nv12: g.resident_nv12.as_ref().is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed)),
                 ..g.compositor.caps()
             };
-            Target::SequencePlan(s, caps)
+            if canvas { Target::SequencePlanLive(s, caps) } else { Target::SequencePlan(s, caps) }
         }
         (None, Target::Sequence(s)) if live => Target::SequenceLive(s),
         (_, t) => t,
@@ -205,7 +206,7 @@ struct PicturePass<'a> {
     name: &'a str,
 }
 
-/// Only timeline gaps use this preview color. A black frame in a clip remains black.
+/// Behind transparent pixels only. Opaque black footage keeps its original colour.
 const EMPTY_PREVIEW: egui::Color32 = egui::Color32::from_rgb(245, 245, 245);
 
 fn timeline_gap(app: &HopeCutApp) -> bool {
@@ -226,7 +227,11 @@ pub(super) fn object_tools(app: &mut HopeCutApp, ui: &mut egui::Ui) {
         clicked(&IconButton::new(IconId::new(icon)).label(tip).tooltip(tip).selected(on).automation_key(key).show(ui))
     };
     let toggle = button("layer_mask", "program.objectSelection", tl!("Object selection"), active);
-    let subtract = runtime(app, Which::Program).roto_subtract;
+    let rt = runtime(app, Which::Program);
+    let subtract = rt.roto_subtract;
+    let rectangle = active && button("rectangle", "program.objectBox", tl!("Rectangle selection · click again for brush"), rt.roto_shape == "rectangle");
+    let lasso = active && button("lasso", "program.objectLasso", tl!("Lasso selection · click again for brush"), rt.roto_shape == "lasso");
+    let hover = active && button("eye", "program.objectHover", tl!("Preview object on hover while paused"), rt.roto_hover);
     let add = active && button("plus", "program.objectAdd", tl!("Add to object selection"), !subtract);
     let remove = active && button("minus", "program.objectSubtract", tl!("Subtract from object selection"), subtract);
     let new = active && button("square", "program.objectNew", tl!("Start a new object mask"), false);
@@ -234,6 +239,15 @@ pub(super) fn object_tools(app: &mut HopeCutApp, ui: &mut egui::Ui) {
         super::graphics::select_tool(app, ui.ctx(), if active { Tool::Selection } else { Tool::Rotoscope });
         runtime_mut(app, Which::Program).roto_stroke.clear();
         runtime_mut(app, Which::Program).roto_subtract = false;
+    }
+    let rt = runtime_mut(app, Which::Program);
+    if rectangle || lasso {
+        let shape = if rectangle { "rectangle" } else { "lasso" };
+        rt.roto_shape = if rt.roto_shape == shape { "" } else { shape };
+        rt.roto_stroke.clear();
+    }
+    if hover {
+        rt.roto_hover = !rt.roto_hover;
     }
     if add || remove || new {
         runtime_mut(app, Which::Program).roto_subtract = remove;
@@ -275,6 +289,47 @@ fn object_overlay(painter: &egui::Painter, mut points: Vec<egui::Pos2>, rect: Re
     painter.extend(egui::Shape::dashed_line(&points, (1.8, egui::Color32::WHITE), 4.0, 4.0));
 }
 
+fn hover_outline(
+    app: &mut HopeCutApp, ctx: &egui::Context, cursor: egui::Pos2, point: webyt::behavior::kurbo::Point,
+) -> Option<Vec<webyt::behavior::kurbo::Point>> {
+    use webyt::behavior::kurbo::Point;
+    let now = ctx.input(|i| i.time);
+    let rt = runtime_mut(app, Which::Program);
+    let (last, since) = *rt.hover_start.get_or_insert((cursor, now));
+    if last.distance(cursor) > 2.0 {
+        rt.hover_start = Some((cursor, now));
+    }
+    if last.distance(cursor) > 2.0 || now - since < 0.25 {
+        ctx.request_repaint_after(std::time::Duration::from_millis(260));
+        return None;
+    }
+    let ph = app.session.playhead();
+    let seq = app.session.active_sequence()?;
+    let (_, item) = app.session.state.selection.iter().filter_map(|c| seq.find_item(*c))
+        .find(|(t, it)| ph >= it.start && ph < it.end() && seq.track(*t).is_some_and(|tr| tr.kind == hopecut_pro_project::TrackKind::Video))?;
+    let transform = super::masks::clip_to_doc(app, item, item.effect_time_at(ph))?;
+    let p = transform.inverse() * point;
+    let (width,height) = app.session.project.source_size(item.item)?;
+    if !(0.0..width as f64).contains(&p.x) || !(0.0..height as f64).contains(&p.y) { return None; }
+    let key = (app.session.document_epoch, app.session.render_revision(), item.id, ph);
+    let rt = runtime(app, Which::Program);
+    if rt.hover_frame != Some(key) || rt.hover_worker.is_none() {
+        let worker = hopecut_pro_engine::object_preview::start(&app.session, item.id);
+        let rt = runtime_mut(app, Which::Program);
+        rt.hover_frame = Some(key);
+        match worker {
+            Ok(worker) => rt.hover_worker = Some(worker),
+            Err(e) => { rt.roto_hover = false; app.ui.status = e; return None; }
+        }
+    }
+    let rt = runtime_mut(app, Which::Program);
+    match rt.hover_worker.as_mut()?.at([p.x,p.y]) {
+        Ok(Some(path)) => Some(path.into_iter().map(|[x,y]| transform * Point::new(x,y)).collect()),
+        Ok(None) => { ctx.request_repaint_after(std::time::Duration::from_millis(100)); None }
+        Err(e) => { rt.roto_hover = false; app.ui.status = e; None }
+    }
+}
+
 fn roto_seed_click(app: &mut HopeCutApp, stroke: &[webyt::behavior::kurbo::Point], subtract: bool) {
     if !hopecut_pro_engine::masks::roto_available() {
         app.ui.status = tl!("Rotoscope is not in this build").into();
@@ -313,7 +368,10 @@ fn roto_seed_click(app: &mut HopeCutApp, stroke: &[webyt::behavior::kurbo::Point
     let refine = app.session.state.selected_mask.is_some_and(|sel| {
         sel.clip == item.id && item.effects.get(sel.effect).is_some_and(|e| e.effect == "roto_brush" && sel.mask < e.masks.len())
     });
-    let params = json!({"clip": item.id.0, "point": point, "brush": points.collect::<Vec<_>>(), "refine": refine,
+    let rt = runtime_mut(app, Which::Program);
+    rt.hover_worker = None;
+    let shape = if stroke.len() > 1 && !rt.roto_shape.is_empty() { rt.roto_shape } else { "brush" };
+    let params = json!({"clip": item.id.0, "point": point, "shape": shape, "brush": points.collect::<Vec<_>>(), "refine": refine,
                         "subtract": subtract, "selectionOnly": true});
     match app.session.execute("roto.seed", params) {
         Ok(_) => {
@@ -473,7 +531,14 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
                                 if rt.roto_stroke.is_empty() {
                                     rt.roto_stroke.push(start.origin);
                                 }
-                                if rt.roto_stroke.len() < 63 && rt.roto_stroke.last().is_some_and(|p| p.distance(*pos) >= 8.0) {
+                                if rt.roto_shape == "rectangle" {
+                                    rt.roto_stroke.truncate(1);
+                                    rt.roto_stroke.push(*pos);
+                                } else if rt.roto_stroke.last().is_some_and(|p| p.distance(*pos) >= 8.0) {
+                                    // Keep the entire gesture even on large monitors. Leave space for release.
+                                    if rt.roto_stroke.len() >= 63 {
+                                        rt.roto_stroke = rt.roto_stroke.iter().step_by(2).copied().collect();
+                                    }
                                     rt.roto_stroke.push(*pos);
                                 }
                             }
@@ -483,6 +548,7 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
                                     if stroke.is_empty() {
                                         stroke.push(start.origin);
                                     } else {
+                                        if rt.roto_shape == "rectangle" { stroke.truncate(1); }
                                         stroke.push(*pos);
                                     }
                                     let points: Vec<_> = stroke.into_iter().map(|p| space.view.to_doc(p))
@@ -527,6 +593,27 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
                     Some(path.flatten(0.5).into_iter().map(|p| transform * Point::new(p.x, p.y)).collect::<Vec<_>>())
                 })
             } else { None };
+            let rt = runtime(app, which);
+            let shape = rt.roto_shape;
+            let preview = selecting && rt.roto_hover && !app.playback.playing && outline.is_none()
+                && !hopecut_pro_engine::object_preview::selecting(&app.session)
+                && app.program_shown.is_some_and(|key| rt.last_picture == Some((key.frame, key.revision)))
+                && rt.roto_stroke.is_empty() && !ui.input(|i| i.pointer.primary_down());
+            let outline = if preview {
+                ui.ctx().pointer_hover_pos().filter(|p| body.rect.contains(*p)).and_then(|p| {
+                    let space = canvas_space(&body.env)?;
+                    let point = space.view.to_doc(p);
+                    if point.x < 0. || point.y < 0. || point.x >= doc.x1 || point.y >= doc.y1 { return None; }
+                    hover_outline(app, ui.ctx(), p, point)
+                })
+            } else {
+                if which == Which::Program && !reference {
+                    let rt = runtime_mut(app, which);
+                    rt.hover_worker = None;
+                    rt.hover_start = None;
+                }
+                outline
+            };
             let brush = selecting.then(|| runtime(app, which).roto_stroke.clone());
             let mut picture_rect = None;
             let paint = AppPaint::new(|painter: &webyt::ui::primitives::ContentPainterCx<'_>, view: webyt::behavior::CanvasView| {
@@ -534,7 +621,7 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
                 picture_rect = Some(rect);
                 if cinema {
                     painter.painter.rect_filled(view.rect, 0.0, egui::Color32::BLACK);
-                } else if empty_preview {
+                } else if empty_preview || (which == Which::Program && !reference && !mv.transparency_grid && mv.display == DisplayMode::Composite) {
                     painter.painter.rect_filled(rect, 0.0, EMPTY_PREVIEW);
                 }
                 if let Some(texture) = texture.filter(|_| !empty_preview) {
@@ -544,7 +631,15 @@ fn picture_canvas(app: &mut HopeCutApp, ui: &mut egui::Ui, picture: PicturePass<
                     object_overlay(&painter.painter, points.iter().map(|p| view.to_screen(*p)).collect(), rect);
                 }
                 if let Some(brush) = &brush && brush.len() >= 2 {
-                    painter.painter.add(egui::Shape::line(brush.clone(), (4.0, egui::Color32::WHITE)));
+                    let mut path = brush.clone();
+                    if shape == "rectangle" {
+                        let bounds = Rect::from_two_pos(path[0], path[path.len()-1]);
+                        path = vec![bounds.min, bounds.right_top(), bounds.max, bounds.left_bottom(), bounds.min];
+                    } else if shape == "lasso" {
+                        path.push(path[0]);
+                    }
+                    let width = if shape.is_empty() { 4.0 } else { 1.5 };
+                    painter.painter.add(egui::Shape::line(path, (width, egui::Color32::WHITE)));
                 }
                 if let Some(path) = &path {
                     path_keys = path.paint(painter, &view);

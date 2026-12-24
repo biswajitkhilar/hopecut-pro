@@ -486,6 +486,11 @@ impl MonitorView {
 #[derive(Clone, Debug, Default)]
 pub struct MonitorRuntime {
     pub(crate) roto_subtract: bool,
+    pub(crate) roto_shape: &'static str,
+    pub(crate) roto_hover: bool,
+    pub(crate) hover_start: Option<(egui::Pos2, f64)>,
+    pub(crate) hover_frame: Option<(u64, u64, hopecut_pro_project::ClipId, hopecut_pro_time::Tick)>,
+    pub(crate) hover_worker: Option<hopecut_pro_engine::object_preview::Preview>,
     pub(crate) roto_stroke: Vec<egui::Pos2>,
     pub(crate) last_picture: Option<(i64, u64)>,
     pub(crate) editing_picture: bool,

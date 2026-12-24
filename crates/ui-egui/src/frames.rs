@@ -30,6 +30,8 @@ pub enum Target {
     /// a device that runs these caps. A plan made for other caps is another frame: it may hold
     /// steps this device would have to composite on the CPU, on the UI thread.
     SequencePlan(ItemId, hopecut_pro_render::plan::DeviceCaps),
+    /// Program monitor needs the live alpha channel, absent in pre-rendered previews.
+    SequencePlanLive(ItemId, hopecut_pro_render::plan::DeviceCaps),
     /// The Multi-Camera view's angle grid of a multi-camera source at its time: one page (grid
     /// side, 0 = automatic; page) of the shown angles, each at the job's scale.
     MulticamGrid(ItemId, u8, u16),
@@ -925,7 +927,7 @@ impl FrameServer {
     /// Whether the exact frame (image or plan) is ready.
     pub fn is_ready(&self, k: &FrameKey) -> bool {
         match k.target {
-            Target::SequencePlan(..) => self.shared.plans.lock().unwrap_or_else(PoisonError::into_inner).map.contains_key(k),
+            Target::SequencePlan(..) | Target::SequencePlanLive(..) => self.shared.plans.lock().unwrap_or_else(PoisonError::into_inner).map.contains_key(k),
             _ => self.shared.done.lock().unwrap_or_else(PoisonError::into_inner).map.contains_key(k),
         }
     }
@@ -947,7 +949,7 @@ impl FrameServer {
     pub fn recent(&self, key: FrameKey, dir: i64, max_back: i64, lag: u64) -> Option<FrameKey> {
         let keys = recent_keys(key, dir, max_back, lag);
         match key.target {
-            Target::SequencePlan(..) => {
+            Target::SequencePlan(..) | Target::SequencePlanLive(..) => {
                 let g = self.shared.plans.lock().unwrap_or_else(|e| e.into_inner());
                 keys.into_iter().find(|k| g.map.contains_key(k))
             }
@@ -1540,7 +1542,7 @@ fn run_job(sh: &Shared, job: &Job, pool: &Arc<MediaPool>, services: &Arc<dyn Ser
                     if job.cancel.load(Ordering::Relaxed) {
                         return false;
                     }
-                    if let Target::SequencePlan(seq, caps) = job.key.target {
+                    if let Target::SequencePlan(seq, caps) | Target::SequencePlanLive(seq, caps) = job.key.target {
                         let (plan, pv) = plan_job(job, seq, caps, pool, services, previews);
                         loading = hopecut_pro_media::pending::take();
                         if !job.cancel.load(Ordering::Relaxed) && !loading {
@@ -1635,7 +1637,8 @@ fn plan_job(
     previews: &PreviewStore,
 ) -> (hopecut_pro_render::plan::FramePlan, bool) {
     let opts = hopecut_pro_render::RenderOptions { scale: job.scale, captions: true, ..Default::default() };
-    if let Some(frame) = preview_frame(job, seq, pool, previews)
+    if !matches!(job.key.target, Target::SequencePlanLive(..))
+        && let Some(frame) = preview_frame(job, seq, pool, previews)
         && let Some(q) = job.project.sequence(seq)
     {
         // One full-frame layer: the preview scaled to the output size. Previews never contain
@@ -1685,7 +1688,7 @@ fn render_job(job: &Job, pool: &Arc<MediaPool>, services: &Arc<dyn Services>, pr
     let provider = provider(job, pool, services);
     let opts = hopecut_pro_render::RenderOptions { scale: job.scale, captions: true, ..Default::default() };
     let img = match job.key.target {
-        Target::Sequence(seq) | Target::SequencePlan(seq, _) | Target::SequenceLive(seq) => {
+        Target::Sequence(seq) | Target::SequencePlan(seq, _) | Target::SequencePlanLive(seq, _) | Target::SequenceLive(seq) => {
             let (w, h, px) = hopecut_pro_render::try_monitor_rgba8(&job.project, seq, job.time, opts, &provider)?;
             return Some((Rgba { w, h, px }, false));
         }

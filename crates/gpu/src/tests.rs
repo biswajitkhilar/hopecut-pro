@@ -5,6 +5,26 @@ use hopecut_pro_render::Blend;
 use hopecut_pro_render::plan::execute_cpu;
 
 #[test]
+fn program_preserves_uncovered_rows_and_opaque_black() {
+    let Some((dev, q)) = device() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    // Portrait canvas, uncovered top row and a black clip below it.
+    let frame = Arc::new(VideoFrame::rgba8(4, 6, [0, 0, 0, 255].repeat(24)));
+    let layer = PlanLayer::new(frame, Affine::translate(0., 2.), 1., Blend::Normal);
+    let plan = FramePlan::Layers { width: 4, height: 8, layers: vec![layer] };
+    let mut monitor = GpuCompositor::for_monitor(&dev, &q);
+    monitor.composite(&plan);
+    let (_, _, px) = monitor.read_output().expect("monitor readback");
+    assert_eq!(&px[..32], &[0; 32]);
+    assert_eq!(px[32..], [0, 0, 0, 255].repeat(24));
+    let mut export = GpuCompositor::new(&dev, &q);
+    export.composite(&plan);
+    assert_eq!(export.read_output().expect("export readback").2, [0, 0, 0, 255].repeat(32));
+}
+
+#[test]
 fn yuv_code_range_uniforms() {
     let mut mismatches = Vec::new();
     for bits in [8, 10, 12, 16] {

@@ -2,8 +2,8 @@
 //! a path: marching squares traces the mask's edge at sub-pixel accuracy, and
 //! Douglas–Peucker simplifies the trace to a polygon the editor can keyframe.
 //!
-//! Only the largest contour is kept: SAM 2 tracks one object, and anything else in the bitmap
-//! is noise from an occluder or a second object. An empty mask (the object is lost) is `None`,
+//! Prefer a contour containing the user's positive prompts. Without prompts, keep the
+//! largest silhouette. An empty mask (the object is lost) is `None`,
 //! and a mask that fills the whole frame is the frame rectangle.
 
 use hopecut_pro_geom::Vec2;
@@ -12,7 +12,12 @@ use hopecut_pro_geom::Vec2;
 /// simplified to at most the Douglas–Peucker `tolerance` (mask pixels). Points are in mask
 /// pixels: x is the column, y the row. `None` when the mask is empty.
 pub fn trace(mask: &[f32], w: usize, h: usize, threshold: f32, tolerance: f32) -> Option<Vec<Vec2>> {
-    if w < 2 || h < 2 || mask.len() < w * h {
+    trace_near(mask, w, h, threshold, tolerance, &[])
+}
+
+/// Coordinates of positive prompts are in mask pixels. Rank by votes first, area second.
+pub fn trace_near(mask: &[f32], w: usize, h: usize, threshold: f32, tolerance: f32, prompts: &[Vec2]) -> Option<Vec<Vec2>> {
+    if w < 2 || h < 2 || mask.len() < w.checked_mul(h)? {
         return None;
     }
     let inside = |x: usize, y: usize| mask[y * w + x] >= threshold;
@@ -26,9 +31,22 @@ pub fn trace(mask: &[f32], w: usize, h: usize, threshold: f32, tolerance: f32) -
     let loops = link_loops(segments);
     let mut best: Option<Vec<Vec2>> = None;
     let mut best_area = 0.0f64;
+    let mut best_hits = 0;
     for path in loops {
         let area = signed_area(&path).abs();
-        if area > best_area {
+        let hits = prompts
+            .iter()
+            .filter(|p| {
+                path.iter()
+                    .zip(path.iter().cycle().skip(1))
+                    .filter(|(a, b)| (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
+                    .count()
+                    % 2
+                    == 1
+            })
+            .count();
+        if hits > best_hits || (hits == best_hits && area > best_area) {
+            best_hits = hits;
             best_area = area;
             best = Some(path);
         }
@@ -183,6 +201,19 @@ fn simplify(path: &[Vec2], tolerance: f64) -> Vec<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prompt_beats_larger_disconnected_background() {
+        let mut mask = rect_mask(32, 24, 15, 3, 29, 20);
+        for y in 8..14 {
+            for x in 3..8 {
+                mask[y * 32 + x] = 1.0;
+            }
+        }
+        let hit = trace_near(&mask, 32, 24, 0.5, 0.25, &[Vec2::new(5.0, 10.0)]).unwrap();
+        assert!(hit.iter().all(|p| p.x < 12.0));
+        assert!(trace(&mask, 32, 24, 0.5, 0.25).unwrap().iter().all(|p| p.x > 12.0));
+    }
 
     fn rect_mask(w: usize, h: usize, x0: usize, y0: usize, x1: usize, y1: usize) -> Vec<f32> {
         let mut m = vec![0.0; w * h];

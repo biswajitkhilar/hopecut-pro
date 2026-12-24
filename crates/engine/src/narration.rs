@@ -451,7 +451,7 @@ fn render_job(s: &mut Session, p: &Value) -> Result<Value> {
 fn download_voices(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "tts.downloadVoices";
     let dir = crate::transcript::models_dir().ok_or_else(|| bad(cmd, "no data directory for voice models"))?;
-    if tts::catalog::installed(&dir) {
+    if tts::catalog::installed(&dir) && p.get("verify").and_then(Value::as_bool) != Some(true) {
         return Ok(json!({"job": null, "installed": true}));
     }
     if !cfg!(feature = "neural-voices") {
@@ -530,6 +530,6 @@ pub fn commands() -> Vec<CommandSpec> {
             render_job,
             false,
         ),
-        spec("tts.downloadVoices", "Download Natural Voices", r#"{"wait":bool?}"#, always, download_voices, false),
+        spec("tts.downloadVoices", "Download Natural Voices", r#"{"wait":bool?,"verify":bool?}"#, always, download_voices, false),
     ]
 }

@@ -12,6 +12,7 @@
 
 pub mod aaf_omf;
 pub mod ai_models;
+pub mod object_preview;
 pub mod autosave;
 pub mod captions;
 pub mod clip_ops;

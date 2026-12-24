@@ -63,7 +63,7 @@ pub fn name() -> &'static str {
 }
 
 /// Four-part Windows display version for About and the desktop CLI.
-pub const HOPECUT_DISPLAY_VERSION: &str = "0.21.5.0";
+pub const HOPECUT_DISPLAY_VERSION: &str = "0.21.6.0";
 
 /// The version the UI shows (About): the exact compiled identity, announced by the desktop app.
 /// Without one (unit tests, the web build) it is this crate's version.

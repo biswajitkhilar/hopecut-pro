@@ -33,7 +33,7 @@ fn spec(id: &'static str, label: &'static str, params: &'static str, run: Run) -
 
 pub(crate) fn commands() -> Vec<CommandSpec> {
     vec![
-        spec("roto.seed", "Rotoscope Object", r#"{"clip":id?,"point":[x,y],"brush":[[x,y]]?,"refine":bool?,"subtract":bool?,"selectionOnly":bool?,"frames":n?,"direction":"forward"|"backward"?,"wait":bool?}"#, seed),
+        spec("roto.seed", "Rotoscope Object", r#"{"clip":id?,"point":[x,y],"brush":[[x,y]]?,"shape":"brush"|"rectangle"|"lasso"?,"refine":bool?,"subtract":bool?,"selectionOnly":bool?,"frames":n?,"direction":"forward"|"backward"?,"wait":bool?}"#, seed),
         CommandSpec { enabled: always, journal: false, ..spec("roto.download", "Download Rotoscope Model", r#"{"wait":bool?}"#, download) },
         CommandSpec {
             id: "roto.status",
@@ -83,7 +83,7 @@ pub struct PendingSeed {
 /// What `roto.seed` tracks, and where the track starts.
 pub(crate) struct RotoTrack {
     pub points: Vec<hopecut_pro_geom::Vec2>,
-    pub subtract: bool,
+    pub labels: Vec<f32>,
     pub prior: Option<MaskPath>,
     pub offset: u64,
     /// Clip size in clip pixels.
@@ -109,8 +109,19 @@ pub(crate) fn track_frames(
 ) -> (u64, Option<String>) {
     use std::sync::atomic::Ordering;
     let (clip_w, clip_h) = cfg.clip_size;
-    let to_clip = |out: &hopecut_pro_roto::tracker::MaskOut| -> Option<MaskPath> {
-        let pts = mask_contour(&out.mask, out.mask_w, out.mask_h)?;
+    let to_clip = |out: &hopecut_pro_roto::tracker::MaskOut, seed: bool| -> Option<MaskPath> {
+        let pts = if seed && cfg.prior.is_none() {
+            use hopecut_pro_geom::Vec2;
+            let prompts = if cfg.labels == [2., 3.] {
+                vec![(cfg.points[0] + cfg.points[1]) * 0.5]
+            } else {
+                cfg.points.iter().zip(&cfg.labels).filter_map(|(p, &l)| (l == 1.).then_some(*p)).collect()
+            };
+            let hits = prompts.iter().map(|p| Vec2::new(p.x * out.mask_w as f64 / clip_w, p.y * out.mask_h as f64 / clip_h)).collect::<Vec<_>>();
+            hopecut_pro_roto::contour::trace_near(&out.mask, out.mask_w, out.mask_h, 0., 0.5, &hits)?
+        } else {
+            mask_contour(&out.mask, out.mask_w, out.mask_h)?
+        };
         let scaled: Vec<hopecut_pro_geom::Vec2> =
             pts.iter().map(|p| hopecut_pro_geom::Vec2::new(p.x * clip_w / out.mask_w as f64, p.y * clip_h / out.mask_h as f64)).collect();
         Some(MaskPath::polygon(&scaled))
@@ -122,7 +133,7 @@ pub(crate) fn track_frames(
     let scale = |p: hopecut_pro_geom::Vec2| ((p.x * 1024.0 / clip_w) as f32, (p.y * 1024.0 / clip_h) as f32);
     let prior = cfg.prior.as_ref().map(|path| path.flatten(0.5).into_iter().map(scale).collect::<Vec<_>>());
     let mut points: Vec<_> = cfg.points.iter().copied().map(scale).collect();
-    let mut labels = vec![if cfg.subtract { 0.0 } else { 1.0 }; points.len()];
+    let mut labels = cfg.labels.clone();
     if points.is_empty() {
         // Mask-only tracking starts with the actual edited silhouette.
         points.push((0.0, 0.0));
@@ -132,7 +143,7 @@ pub(crate) fn track_frames(
         Ok(out) => out,
         Err(e) => return (0, Some(format!("Rotoscope failed on the first frame: {e}"))),
     };
-    let Some(seed_path) = to_clip(&seed_out) else {
+    let Some(seed_path) = to_clip(&seed_out, true) else {
         return (0, Some("the click found no object to track — click inside the object".into()));
     };
     push(cfg.mt0, seed_path);
@@ -150,7 +161,7 @@ pub(crate) fn track_frames(
             Ok(out) => out,
             Err(e) => return (done, Some(format!("Rotoscope failed on frame {step}: {e}"))),
         };
-        if let Some(path) = to_clip(&out) {
+        if let Some(path) = to_clip(&out, false) {
             push(t, path);
         }
         done += 1;
@@ -256,6 +267,27 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
     if !points.iter().all(|p| p.x >= 0.0 && p.x < clip_size.0 && p.y >= 0.0 && p.y < clip_size.1) {
         return Err(bad("roto.seed", "click inside the selected clip"));
     }
+    use hopecut_pro_roto::selection;
+    let invalid = || bad("roto.seed", "drag a larger region inside the selected clip");
+    let (points, labels) = match str_p(p, "shape").unwrap_or("brush") {
+        "brush" => (points.clone(), vec![if subtract { 0. } else { 1. }; points.len()]),
+        "rectangle" if !subtract => (selection::rectangle(&points).ok_or_else(invalid)?, vec![2., 3.]),
+        shape @ ("rectangle" | "lasso") => {
+            if shape == "rectangle" {
+                use hopecut_pro_geom::Vec2;
+                let corners = selection::rectangle(&points).ok_or_else(invalid)?;
+                let (a, b) = (corners[0], corners[1]);
+                points = vec![a, Vec2::new(a.x,b.y), b, Vec2::new(b.x,a.y)];
+            }
+            let (samples, labels) = selection::lasso(&points).ok_or_else(invalid)?;
+            if subtract {
+                samples.into_iter().zip(labels).filter_map(|(pt,l)| (l == 1.).then_some((pt,0.))).unzip()
+            } else {
+                (samples, labels)
+            }
+        }
+        _ => return Err(bad("roto.seed", "shape must be brush, rectangle or lasso")),
+    };
     let id = s.next_job_id();
     let job = Job::new(id, format!("Rotoscope {}", it.name), JobKind::Other);
     job.progress.total.store(steps as u64, std::sync::atomic::Ordering::Relaxed);
@@ -274,7 +306,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         let (err, done) = match open_tracker(&models) {
             Err(e) => (Some(e), 0u64),
             Ok(mut tracker) => {
-                let cfg = RotoTrack { points, prior, subtract, offset: 0, clip_size, mt0, frame_duration: fd, steps, backward };
+                let cfg = RotoTrack { points, prior, labels, offset: 0, clip_size, mt0, frame_duration: fd, steps, backward };
                 let (d, e) = track_frames(&mut tracker, &cfg, &frame, &mut |t, path| lock(&out).push((t, path)), &prog);
                 (e, d)
             }

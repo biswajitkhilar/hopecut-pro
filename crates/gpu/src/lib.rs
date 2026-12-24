@@ -370,6 +370,15 @@ impl GpuCompositor {
 
     /// Builds the effect stage from `fx_source`, so a test can give it a shader that won't compile.
     fn with_fx_source(device: &wgpu::Device, queue: &wgpu::Queue, fx_source: &str) -> Self {
+        Self::with_output(device, queue, fx_source, "fs_full")
+    }
+
+    /// Preserve coverage for the Program monitor. Exports still resolve over black.
+    pub fn for_monitor(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        Self::with_output(device, queue, include_str!("fx.wgsl"), "fs_monitor")
+    }
+
+    fn with_output(device: &wgpu::Device, queue: &wgpu::Queue, fx_source: &str, output: &str) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("hopecut-pro-composite"),
             source: wgpu::ShaderSource::Wgsl(include_str!("composite.wgsl").into()),
@@ -487,7 +496,7 @@ impl GpuCompositor {
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("fs_full"),
+                entry_point: Some(output),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState { format: OUTPUT_FORMAT, blend: None, write_mask: wgpu::ColorWrites::ALL })],
             }),
