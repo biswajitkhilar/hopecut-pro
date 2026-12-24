@@ -211,18 +211,26 @@ mod tests {
         )
         .unwrap();
         let source = hopecut_pro_codecs::open_bytes("Wan.avi", fs::read(&path).unwrap().into()).unwrap();
-        let mut first = None;
+        // For this specific red-ball fixture, flicker and compression noise are not movement.
+        let mut positions = Vec::new();
         for i in 0..33 {
             let frame =
                 source.video_frame(hopecut_pro_media::FrameRequest { time: hopecut_pro_time::Tick::from_seconds_f64(i as f64 / 16.), scale: 1. }).unwrap();
             assert_eq!((frame.width, frame.height), (640, 352));
-            if i == 0 {
-                first = Some(frame.to_rgba8());
-            }
-            if i == 32 {
-                assert_ne!(first.as_ref().unwrap().as_slice() == frame.to_rgba8().as_slice(), true);
-            }
+            let rgba = frame.to_rgba8();
+            let mut xs: Vec<_> = rgba.chunks_exact(4).enumerate().filter_map(|(index, pixel)| {
+                let red = u16::from(pixel[0]);
+                let other = u16::from(pixel[1].max(pixel[2]));
+                (red > 170 && red * 5 > other * 12).then_some(index % 640)
+            }).collect();
+            assert!(xs.len() > 200, "Red subject lost at frame {i}");
+            let mid = xs.len() / 2;
+            positions.push(*xs.select_nth_unstable(mid).1);
         }
+        eprintln!("Red subject x positions: {positions:?}");
+        assert!(positions.iter().max().unwrap() - positions.iter().min().unwrap() >= 32, "Insufficient travel");
+        assert!(positions.windows(2).filter(|p| p[0].abs_diff(p[1]) >= 2).count() >= 8, "Motion is too intermittent");
+        assert!(positions.windows(2).all(|p| p[0].abs_diff(p[1]) < 100), "Abrupt position jump");
         fs::copy(path, root.join("verified-clip.avi")).unwrap();
     }
     #[test]

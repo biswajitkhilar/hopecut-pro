@@ -89,8 +89,8 @@ fn seg_dist2(px: f32, py: f32, a: [f32; 2], b: [f32; 2]) -> f32 {
 
 /// Coverage of one mask for row `y` into `out` (length = width). Reference per-row algorithm:
 /// winding from the row's sorted edge crossings, distance only against edges within the band.
-fn mask_row(m: &FlatMask, y: usize, out: &mut [f32]) {
-    let n = m.pts.len();
+fn mask_row(m: &FlatMask, edges: &[[[f32; 2]; 2]], y: usize, out: &mut [f32]) {
+    let n = edges.len();
     let py = y as f32 + 0.5;
     let b = band(m);
     let value = |sd: f32| {
@@ -105,9 +105,7 @@ fn mask_row(m: &FlatMask, y: usize, out: &mut [f32]) {
     let mut cross: Vec<(f32, i32)> = Vec::new();
     // edges within the band of this row: (a, b, min x, max x)
     let mut near: Vec<([f32; 2], [f32; 2], f32, f32)> = Vec::new();
-    for i in 0..n {
-        let a = m.pts[i];
-        let c = m.pts[(i + 1) % n];
+    for &[a, c] in edges {
         if (a[1] <= py) != (c[1] <= py) {
             let t = (py - a[1]) / (c[1] - a[1]);
             cross.push((a[0] + (c[0] - a[0]) * t, if c[1] > a[1] { 1 } else { -1 }));
@@ -138,6 +136,25 @@ fn mask_row(m: &FlatMask, y: usize, out: &mut [f32]) {
     }
 }
 
+/// A compound polygon walks the same connector in both directions. These
+/// pairs have zero winding and must not create a feather or expansion seam.
+pub fn mask_edges(m: &FlatMask) -> Vec<[[f32; 2]; 2]> {
+    let mut edges = Vec::with_capacity(m.pts.len());
+    let mut pending = std::collections::HashMap::new();
+    for (&a, &b) in m.pts.iter().zip(m.pts.iter().cycle().skip(1)) {
+        if a == b { continue; }
+        let key = (a.map(f32::to_bits), b.map(f32::to_bits));
+        if let Some(i) = pending.remove(&(key.1, key.0)) {
+            edges[i] = [a, a];
+        } else {
+            pending.insert(key, edges.len());
+            edges.push([a, b]);
+        }
+    }
+    edges.retain(|[a,b]| a != b);
+    edges
+}
+
 /// Combined coverage of `masks` over a `w`×`h` image, or `None` when there is no active mask
 /// (the effect applies everywhere).
 pub fn coverage(masks: &[FlatMask], w: usize, h: usize) -> Option<Vec<f32>> {
@@ -147,10 +164,11 @@ pub fn coverage(masks: &[FlatMask], w: usize, h: usize) -> Option<Vec<f32>> {
     if w == 0 {
         return Some(acc);
     }
+    let active: Vec<_> = masks.iter().filter(|m| m.mode != MaskMode::None).map(|m| (m, mask_edges(m))).collect();
     acc.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
         let mut tmp = vec![0.0f32; w];
-        for m in masks.iter().filter(|m| m.mode != MaskMode::None) {
-            mask_row(m, y, &mut tmp);
+        for (m, edges) in &active {
+            mask_row(m, edges, y, &mut tmp);
             for (a, v) in row.iter_mut().zip(&tmp) {
                 *a = m.mode.combine(*a, *v).clamp(0.0, 1.0);
             }
@@ -225,12 +243,11 @@ pub fn coverage_at(masks: &[FlatMask], x: f32, y: f32) -> Option<f32> {
     let first = masks.iter().find(|m| m.mode != MaskMode::None)?;
     let mut acc = first.mode.start();
     for m in masks.iter().filter(|m| m.mode != MaskMode::None) {
-        let n = m.pts.len();
+        let edges = mask_edges(m);
+        let n = edges.len();
         let mut wind = 0;
         let mut d2 = f32::INFINITY;
-        for i in 0..n {
-            let a = m.pts[i];
-            let c = m.pts[(i + 1) % n];
+        for [a, c] in edges {
             if (a[1] <= y) != (c[1] <= y) {
                 let t = (y - a[1]) / (c[1] - a[1]);
                 if a[0] + (c[0] - a[0]) * t < x {

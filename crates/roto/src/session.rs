@@ -132,9 +132,11 @@ fn ensure_env(dll: &Path) -> std::result::Result<Environment, RotoError> {
             ort::init_from(dll)
                 .map_err(|e| format!("could not load {dll:?}: {e}"))
                 .and_then(|b| b.build().map_err(|e| format!("could not start ONNX Runtime: {e}")))
+        } else if cfg!(windows) {
+            // Windows can resolve a system ONNX DLL with an incompatible ABI and panic.
+            Err(format!("Missing HopeCUT ONNX Runtime at {dll:?}. Repair the HopeCUT installation."))
         } else {
-            // No bundled library (a developer build, or Linux): let ort find one, and fail with
-            // its own error when there is none instead of pretending the model can run.
+            // On Linux use the system runtime.
             ort::init().build().map_err(|e| format!("could not start ONNX Runtime: {e}"))
         }
     }) {

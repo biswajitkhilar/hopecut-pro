@@ -46,6 +46,56 @@ pub struct Tracker {
     session: RotoSession,
     bank: Bank,
     seeded: bool,
+    recent: [Option<Footprint>; 3],
+}
+
+#[derive(Clone, Copy)]
+struct Footprint {
+    x: f32,
+    y: f32,
+    area: f32,
+    solid_center: bool,
+}
+
+impl Footprint {
+    fn from_output(out: &TrackOut) -> Option<Self> {
+        if out.score <= 0.0 || out.mask_w != MASK_SIZE || out.mask_h != MASK_SIZE {
+            return None;
+        }
+        let (mut x, mut y, mut n) = (0usize, 0usize, 0usize);
+        for (i, &value) in out.mask.iter().enumerate() {
+            if value > 0.0 {
+                x += i % MASK_SIZE;
+                y += i / MASK_SIZE;
+                n += 1;
+            }
+        }
+        if n < 20 { return None; }
+        let solid_center = out.mask.get(y / n * MASK_SIZE + x / n).is_some_and(|v| *v > 0.0);
+        Some(Self { x: x as f32 / n as f32, y: y as f32 / n as f32, area: n as f32, solid_center })
+    }
+
+    fn distance(self, other: Self) -> f32 {
+        (self.x - other.x).hypot(self.y - other.y)
+    }
+
+    fn similar(self, other: Self) -> bool {
+        (0.72..=1.38).contains(&(self.area / other.area))
+    }
+}
+
+// Challenge a jump only after three consistent, visible masks. A second point
+// inference must independently agree with the previous scale and trajectory.
+fn predicted_target(history: [Option<Footprint>; 3], current: Option<Footprint>) -> Option<Footprint> {
+    let [Some(a), Some(b), Some(c)] = history else { return None };
+    let current = current?;
+    if !c.solid_center || !a.similar(c) || !b.similar(c) || !current.similar(c) { return None; }
+    let radius = (c.area / std::f32::consts::PI).sqrt();
+    let expected = Footprint { x: 2.0*c.x-b.x, y: 2.0*c.y-b.y, ..c };
+    let error = (a.x+c.x-2.0*b.x).hypot(a.y+c.y-2.0*b.y);
+    (error < radius*0.5 && current.distance(expected) > radius*1.5
+        && (0.0..MASK_SIZE as f32).contains(&expected.x)
+        && (0.0..MASK_SIZE as f32).contains(&expected.y)).then_some(expected)
 }
 
 /// SAM 2's image normalisation (ImageNet mean and standard deviation, per channel).
@@ -104,9 +154,42 @@ fn prompt_mask(path: &[(f32, f32)]) -> Array4<f32> {
     logits
 }
 
+/// Keep a correction local to the model's changed regions touched by the brush.
+/// A positive brush cannot erase the old mask and a negative brush cannot add pixels.
+fn constrain_correction(previous: &Array4<f32>, logits: &mut [f32], points: &[(f32, f32)], add: bool) {
+    let Some(old) = previous.as_slice() else { return };
+    if old.len() != logits.len() || logits.len() != MASK_SIZE * MASK_SIZE { return; }
+    let mut changed: Vec<_> = logits.iter().zip(old).map(|(&new, &before)| (new > 0.) == add && (before > 0.) != add).collect();
+    let mut stack = Vec::new();
+    let cell = MODEL_SIZE as f32 / MASK_SIZE as f32;
+    for &(x, y) in points {
+        let col = ((x / cell) as usize).min(MASK_SIZE - 1);
+        let row = ((y / cell) as usize).min(MASK_SIZE - 1);
+        for j in row.saturating_sub(1)..=(row+1).min(MASK_SIZE-1) {
+            for i in col.saturating_sub(1)..=(col+1).min(MASK_SIZE-1) {
+                let index = j * MASK_SIZE + i;
+                if changed[index] { stack.push(index); }
+            }
+        }
+    }
+    let mut keep = vec![false; logits.len()];
+    while let Some(i) = stack.pop() {
+        if !changed[i] { continue; }
+        changed[i] = false;
+        keep[i] = true;
+        if i >= MASK_SIZE { stack.push(i - MASK_SIZE); }
+        if i + MASK_SIZE < logits.len() { stack.push(i + MASK_SIZE); }
+        if i % MASK_SIZE > 0 { stack.push(i - 1); }
+        if i % MASK_SIZE + 1 < MASK_SIZE { stack.push(i + 1); }
+    }
+    for (i, value) in logits.iter_mut().enumerate() {
+        if !keep[i] { *value = old[i]; }
+    }
+}
+
 impl Tracker {
     pub fn new(session: RotoSession) -> Self {
-        Tracker { session, bank: Bank::empty(), seeded: false }
+        Tracker { session, bank: Bank::empty(), seeded: false, recent: [None; 3] }
     }
 
     /// Which provider the sessions run on (DirectML when it works, CPU otherwise).
@@ -132,7 +215,14 @@ impl Tracker {
         self.bank = Bank::empty();
         push_frame(&mut self.bank, &out)?;
         self.seeded = true;
-        Ok(to_mask_out(out))
+        self.recent = [None, None, Footprint::from_output(&out)];
+        let mut result = to_mask_out(out);
+        if let Some(previous) = mask.as_ref()
+            && (labels.iter().all(|&l| l == 1.) || labels.iter().all(|&l| l == 0.))
+        {
+            constrain_correction(previous, &mut result.mask, points, labels[0] == 1.);
+        }
+        Ok(result)
     }
 
     /// Track the object on the next frame. The seed frame must have run first.
@@ -141,7 +231,7 @@ impl Tracker {
             return Err(RotoError::Inference("track a frame before seeding the object".into()));
         }
         let features = self.session.encode(frame)?;
-        let out = self.session.track_step(TrackArgs {
+        let mut out = self.session.track_step(TrackArgs {
             features: &features,
             bank: Some(&self.bank),
             points: &[(0.0, 0.0)],
@@ -149,6 +239,27 @@ impl Tracker {
             mask_in: None,
             binarize: false,
         })?;
+        let mut footprint = Footprint::from_output(&out);
+        if let Some(target) = predicted_target(self.recent, footprint) {
+            let scale = MODEL_SIZE as f32 / MASK_SIZE as f32;
+            let candidate = self.session.track_step(TrackArgs {
+                features: &features,
+                bank: None,
+                points: &[(target.x * scale, target.y * scale)],
+                labels: &[1.0],
+                mask_in: None,
+                binarize: true,
+            })?;
+            if let Some(found) = Footprint::from_output(&candidate)
+                && found.solid_center && found.similar(target)
+                && found.distance(target) < 0.35 * target.area.sqrt()
+                && candidate.score > 0.0 && candidate.iou >= 0.8
+            {
+                out = candidate;
+                footprint = Some(found);
+            }
+        }
+        self.recent = [self.recent[1], self.recent[2], footprint];
         // The graph already zeroes the mask and falls back to the no-object pointer while the
         // object is occluded, so the frame's memory is still the bank's to keep.
         push_frame(&mut self.bank, &out)?;
@@ -221,6 +332,34 @@ pub fn mask_contour(mask: &[f32], w: usize, h: usize) -> Option<Vec<hopecut_pro_
 mod tests {
     use super::*;
     use ndarray::Array4;
+
+    #[test]
+    fn brush_edits_preserve_untouched_regions() {
+        let mut old = Array4::from_elem((1,1,MASK_SIZE,MASK_SIZE), -4.);
+        old[[0,0,40,40]] = 4.;
+        old[[0,0,60,60]] = 4.;
+        let mut logits = vec![-4.; MASK_SIZE * MASK_SIZE];
+        logits[40 * MASK_SIZE + 41] = 4.;
+        logits[80 * MASK_SIZE + 80] = 4.;
+        constrain_correction(&old, &mut logits, &[(166.,162.)], true);
+        assert!(logits[40 * MASK_SIZE + 40] > 0. && logits[40 * MASK_SIZE + 41] > 0.);
+        assert!(logits[60 * MASK_SIZE + 60] > 0. && logits[80 * MASK_SIZE + 80] < 0.);
+        logits.fill(-4.);
+        constrain_correction(&old, &mut logits, &[(162.,162.)], false);
+        assert!(logits[40 * MASK_SIZE + 40] < 0. && logits[60 * MASK_SIZE + 60] > 0.);
+    }
+
+    #[test]
+    fn challenge_only_implausible_jumps_on_a_stable_track() {
+        let shape = |x| Some(Footprint { x, y: 64., area: 400., solid_center: true });
+        let history = [shape(20.), shape(25.), shape(30.)];
+        assert_eq!(predicted_target(history, shape(80.)).unwrap().x, 35.);
+        assert!(predicted_target(history, shape(36.)).is_none());
+        assert!(predicted_target(history, None).is_none());
+        assert!(predicted_target([None, shape(25.), shape(30.)], shape(80.)).is_none());
+        assert!(predicted_target([shape(90.), shape(25.), shape(30.)], shape(80.)).is_none());
+        assert!(predicted_target([shape(240.), shape(246.), shape(252.)], shape(180.)).is_none());
+    }
 
     #[test]
     fn mask_prompt_keeps_a_concave_object_and_its_notch() {

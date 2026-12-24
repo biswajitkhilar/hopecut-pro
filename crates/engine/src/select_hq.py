@@ -75,11 +75,23 @@ def proposals(rgb, root):
             values = mp(images=rgb[roi], trimaps=trimap, return_tensors="pt")
             alpha = matte(**values).alphas[0,0,:part.shape[0],:part.shape[1]].numpy()
             part[trimap == 128] = alpha[trimap == 128] >= 0.5
-        contours,_ = cv2.findContours(bit, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if contours:
-            path = cv2.approxPolyDP(max(contours, key=cv2.contourArea),0.65,True).reshape(-1,2)
-            if len(path) >= 3:
-                paths.append((abs(cv2.contourArea(path)),path.tolist()))
+        contours, hierarchy = cv2.findContours(bit, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        if not contours:
+            continue
+        outer = max(range(len(contours)), key=lambda i: cv2.contourArea(contours[i]))
+        path = cv2.approxPolyDP(contours[outer], 0.65, True).reshape(-1, 2)
+        if not 3 <= len(path) <= 8192:
+            continue
+        points = path.tolist()
+        # CCOMP gives holes opposite winding. Retrace the connector so the
+        # editable path keeps the opening without adding a feathered seam.
+        for i, (_, _, _, parent) in enumerate(hierarchy[0]):
+            if parent != outer or cv2.contourArea(contours[i]) < 8:
+                continue
+            hole = cv2.approxPolyDP(contours[i], 0.65, True).reshape(-1, 2).tolist()
+            if len(hole) >= 3 and len(points) + len(hole) + 2 <= 8192:
+                points.extend([points[0], *hole, hole[0]])
+        paths.append((abs(cv2.contourArea(path)), points))
     return [p for _,p in sorted(paths)]
 
 

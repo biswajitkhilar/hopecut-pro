@@ -27,6 +27,10 @@ pub fn advanced_available() -> bool {
     }
 }
 
+fn same_pixel(a: Point, b: Point) -> bool {
+    a[0].floor() == b[0].floor() && a[1].floor() == b[1].floor()
+}
+
 impl Preview {
     pub fn analyzing(&self) -> bool {
         self.analyzing.load(std::sync::atomic::Ordering::Acquire)
@@ -34,7 +38,12 @@ impl Preview {
     pub fn cached_object(&self, point: Point) -> Option<Vec<Point>> {
         #[cfg(feature = "roto")]
         {
-            crate::hq::hit(&self.proposals.lock().unwrap_or_else(std::sync::PoisonError::into_inner), point)
+            let detected = crate::hq::hit(&self.proposals.lock().unwrap_or_else(std::sync::PoisonError::into_inner), point);
+            detected.or_else(|| {
+                let results = self.results.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let (_, path) = results.iter().rev().find(|(p, _)| same_pixel(*p, point))?;
+                crate::hq::hit(std::slice::from_ref(path), point)
+            })
         }
         #[cfg(not(feature = "roto"))]
         {
@@ -51,7 +60,8 @@ impl Preview {
         if let Some(error) = self.error.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_ref() {
             return Err(format!("Object preview failed: {error}"));
         }
-        let near = |p: Point| (point[0] - p[0]).abs() < 2. && (point[1] - p[1]).abs() < 2.;
+        // Do not reuse a nearby point across a thin edge or an adjacent object.
+        let near = |p: Point| same_pixel(point, p);
         if let Some((_, outline)) = results.iter().rev().find(|(p, _)| near(*p)) {
             return Ok(Some(outline.clone()));
         }
@@ -122,7 +132,6 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
                     let (fw, fh) = (f.width as usize, f.height as usize);
                     let pixels = rgba.clone();
                     let active = busy.clone();
-                    let problem = failure.clone();
                     std::thread::Builder::new()
                         .name("hq-detection".into())
                         .spawn(move || {
@@ -134,7 +143,7 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
                             }
                             match crate::hq::run(&root, &pixels, fw, fh, (w, h), stale) {
                                 Ok(paths) => *objects.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = paths,
-                                Err(e) => *problem.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(e),
+                                Err(e) => log::warn!("Advanced object detection unavailable, using SAM point preview: {e}"),
                             }
                             active.store(false, std::sync::atomic::Ordering::Release);
                         })
@@ -184,4 +193,32 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
         })
         .map_err(|e| e.to_string())?;
     Ok(Preview { requests, results, last: None, error, proposals, analyzing })
+}
+
+#[cfg(all(test, feature = "roto"))]
+mod tests {
+    use super::Preview;
+    use std::sync::{Arc, Mutex, mpsc};
+
+    #[test]
+    fn cached_sam_outline_stays_on_the_selected_pixel() {
+        let (requests, rx) = mpsc::sync_channel(1);
+        let outline = vec![[0., 0.], [20., 0.], [20., 10.], [0., 10.]];
+        let mut preview = Preview {
+            requests,
+            results: Arc::new(Mutex::new(vec![([10.8, 5.], outline.clone())])),
+            last: None,
+            analyzing: Arc::default(),
+            proposals: Arc::default(),
+            error: Arc::default(),
+        };
+        assert_eq!(preview.cached_object([10.9, 5.]), Some(outline.clone()));
+        assert_eq!(preview.at([10.9, 5.]).unwrap(), Some(outline));
+        assert_eq!(preview.at([11.1, 5.]).unwrap(), None);
+        assert_eq!(rx.try_recv().unwrap(), [11.1, 5.]);
+        let smaller = vec![[10., 4.], [12., 4.], [12., 6.], [10., 6.]];
+        preview.proposals.lock().unwrap().push(smaller.clone());
+        assert_eq!(preview.at([10.9, 5.]).unwrap(), Some(smaller));
+        assert_eq!(preview.cached_object([21., 5.]), None);
+    }
 }

@@ -88,8 +88,9 @@ impl GpuMask {
         let mut pts: Vec<f32> = Vec::new();
         for m in &active {
             let start = (pts.len() / 2) as u32;
-            pts.extend(m.pts.iter().flatten());
-            for v in [start, m.pts.len() as u32, m.mode.index(), u32::from(m.inverted)] {
+            let edges = hopecut_pro_render::mask::mask_edges(m);
+            pts.extend(edges.iter().flatten().flatten());
+            for v in [start, edges.len() as u32, m.mode.index(), u32::from(m.inverted)] {
                 infos.extend_from_slice(&v.to_le_bytes());
             }
             for v in [m.feather, m.expansion, m.opacity, 0.0] {

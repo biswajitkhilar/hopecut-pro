@@ -73,8 +73,8 @@ fn mask_value(m: MaskInfo, p: vec2<f32>) -> f32 {
         var wind = 0;
         var d2 = band * band;
         for (var i = 0u; i < m.len; i = i + 1u) {
-            let a = pts[m.start + i];
-            let c = pts[m.start + (i + 1u) % m.len];
+            let a = pts[m.start + 2u * i];
+            let c = pts[m.start + 2u * i + 1u];
             if ((a.y <= p.y) != (c.y <= p.y)) {
                 let t = (p.y - a.y) / (c.y - a.y);
                 if (a.x + (c.x - a.x) * t < p.x) {

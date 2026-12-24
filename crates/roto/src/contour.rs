@@ -3,7 +3,7 @@
 //! Douglas–Peucker simplifies the trace to a polygon the editor can keyframe.
 //!
 //! Prefer a contour containing the user's positive prompts. Without prompts, keep the
-//! largest silhouette. An empty mask (the object is lost) is `None`,
+//! main silhouette, its openings and nearby substantial fragments. An empty mask is `None`,
 //! and a mask that fills the whole frame is the frame rectangle.
 
 use hopecut_pro_geom::Vec2;
@@ -28,30 +28,55 @@ pub fn trace_near(mask: &[f32], w: usize, h: usize, threshold: f32, tolerance: f
         return Some(vec![Vec2::new(0.0, 0.0), Vec2::new(w as f64, 0.0), Vec2::new(w as f64, h as f64), Vec2::new(0.0, h as f64)]);
     }
     let segments = trace_segments(mask, w, h, threshold, inside);
-    let loops = link_loops(segments);
-    let mut best: Option<Vec<Vec2>> = None;
-    let mut best_area = 0.0f64;
-    let mut best_hits = 0;
-    for path in loops {
-        let area = signed_area(&path).abs();
-        let hits = prompts
-            .iter()
-            .filter(|p| {
-                path.iter()
-                    .zip(path.iter().cycle().skip(1))
-                    .filter(|(a, b)| (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
-                    .count()
-                    % 2
-                    == 1
-            })
-            .count();
-        if hits > best_hits || (hits == best_hits && area > best_area) {
-            best_hits = hits;
-            best_area = area;
-            best = Some(path);
-        }
+    let mut loops = link_loops(segments);
+    // Logits sample pixel centres. Keep the frame boundary at the true edge.
+    for point in loops.iter_mut().flatten() {
+        if point.x > 0. && point.x < w as f64 { point.x += 0.5; }
+        if point.y > 0. && point.y < h as f64 { point.y += 0.5; }
     }
-    best.map(|path| simplify(&path, tolerance as f64))
+    let hits = |ring: &[Vec2]| prompts.iter().filter(|&&p| contains(ring, p)).count();
+    let (best, _) = loops.iter().enumerate().max_by(|(_, a), (_, b)| {
+        hits(a).cmp(&hits(b)).then_with(|| signed_area(a).abs().total_cmp(&signed_area(b).abs()))
+    })?;
+    let outer = loops.swap_remove(best);
+    let area = signed_area(&outer).abs();
+    // One model pixel can cover most of a thin limb on a distant subject.
+    // Preserve subpixel corners on objects below 2% of the frame.
+    let detail = if area < 0.02 * (w * h) as f64 { tolerance.min(0.25) } else { tolerance };
+    let mut path = simplify(&outer, detail as f64);
+    let mut remaining = 8192usize.saturating_sub(path.len());
+    for ring in loops {
+        let size = signed_area(&ring).abs();
+        if size < 4.0 || remaining < 5 { continue; }
+        let hole = contains(&outer, ring[0]);
+        // With an explicit click keep just its component. During tracking also
+        // preserve comparable fragments split by a foreground obstruction.
+        if !hole && (!prompts.is_empty() || size < area * 0.25 || size < 16.) { continue; }
+        let mut part = simplify(&ring, (tolerance as f64).min(0.5));
+        if part.len() < 3 || part.len()+2 > remaining { continue; }
+        if !hole {
+            let span = |points: &[Vec2]| points.iter().fold([f64::INFINITY,f64::INFINITY,0.,0.], |[l,t,r,b],p| [l.min(p.x),t.min(p.y),r.max(p.x),b.max(p.y)]);
+            let [l,t,r,b] = span(&outer);
+            let [x,y,z,q] = span(&ring);
+            if (l-z).max(x-r).max(t-q).max(y-b) > (r-l).max(b-t) { continue; }
+        }
+        if (signed_area(&part).signum() == signed_area(&outer).signum()) == hole { part.reverse(); }
+        // A double traversal connects rings in one editable polygon. The renderer
+        // cancels paired edges before evaluating feather and expansion.
+        let anchor = path[0];
+        remaining -= part.len()+2;
+        path.push(anchor);
+        let first = part[0];
+        path.extend(part);
+        path.push(first);
+    }
+    Some(path)
+}
+
+fn contains(path: &[Vec2], p: Vec2) -> bool {
+    path.iter().zip(path.iter().cycle().skip(1))
+        .filter(|(a,b)| (a.y > p.y) != (b.y > p.y) && p.x < (b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)
+        .count() % 2 == 1
 }
 
 /// One segment per cell edge crossing, as pairs of points in mask pixels.
@@ -63,6 +88,28 @@ fn trace_segments(mask: &[f32], w: usize, h: usize, threshold: f32, inside: impl
         Vec2::new(ax + (bx - ax) * t, ay + (by - ay) * t)
     };
     let mut out = Vec::new();
+    // Close runs that intersect the image boundary. Otherwise the loop linker
+    // can split a foreground object at the edge and drop part of its outline.
+    let mut border = |x: usize, y: usize, xx: usize, yy: usize| {
+        let a = inside(x, y);
+        let b = inside(xx, yy);
+        if !a && !b {
+            return;
+        }
+        let pos = |i: usize, n: usize| if i == n - 1 { n as f64 } else { i as f64 };
+        let start = Vec2::new(pos(x, w), pos(y, h));
+        let end = Vec2::new(pos(xx, w), pos(yy, h));
+        let crossing = || edge(x as f64, y as f64, v(x,y), xx as f64, yy as f64, v(xx,yy));
+        out.push((if a { start } else { crossing() }, if b { end } else { crossing() }));
+    };
+    for x in 0..w - 1 {
+        border(x, 0, x + 1, 0);
+        border(x, h - 1, x + 1, h - 1);
+    }
+    for y in 0..h - 1 {
+        border(0, y, 0, y + 1);
+        border(w - 1, y, w - 1, y + 1);
+    }
     for y in 0..h - 1 {
         for x in 0..w - 1 {
             // Corners: TL (x,y), TR (x+1,y), BR (x+1,y+1), BL (x,y+1); bits 1, 2, 4, 8.
@@ -201,6 +248,45 @@ fn simplify(path: &[Vec2], tolerance: f64) -> Vec<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn small_targets_keep_their_subpixel_outline() {
+        let mut m = rect_mask(256,256,100,100,115,111);
+        for y in 102..109 { m[y*256+115..y*256+121].fill(1.); }
+        let normal = trace(&m,256,256,0.5,1.).unwrap();
+        let fine = trace(&m,256,256,0.5,0.25).unwrap();
+        assert_eq!(normal, fine);
+        assert!(contains(&normal,Vec2::new(119.,104.)));
+        assert!(!contains(&normal,Vec2::new(119.,101.)));
+    }
+
+    #[test]
+    fn hollow_and_split_foreground_do_not_fill_the_gap() {
+        let mut mask = rect_mask(48, 40, 3, 3, 45, 37);
+        for y in 12..28 { mask[y*48+16..y*48+32].fill(0.); }
+        let ring = trace(&mask,48,40,0.5,0.5).unwrap();
+        assert!(!contains(&ring,Vec2::new(24.,20.)));
+        assert!(contains(&ring,Vec2::new(10.,20.)));
+        assert!((signed_area(&ring).abs() - (42.*34.-16.*16.)).abs() < 25.);
+        for y in 0..40 { mask[y*48+16..y*48+32].fill(0.); }
+        let split = trace(&mask,48,40,0.5,0.5).unwrap();
+        assert!(contains(&split,Vec2::new(10.,20.)));
+        assert!(contains(&split,Vec2::new(40.,20.)));
+        assert!(!contains(&split,Vec2::new(24.,20.)));
+        let seed = trace_near(&mask,48,40,0.5,0.5,&[Vec2::new(10.,20.)]).unwrap();
+        assert!(!contains(&seed,Vec2::new(40.,20.)));
+    }
+
+    #[test]
+    fn edge_and_corner_objects_keep_their_visible_area() {
+        for (x,y,r,b) in [(0,0,12,10),(9,5,20,20),(0,6,20,11),(7,0,12,20)] {
+            let mask = rect_mask(20,20,x,y,r,b);
+            let path = trace(&mask,20,20,0.5,0.25).unwrap();
+            let area = signed_area(&path).abs();
+            let expected = ((r-x)*(b-y)) as f64;
+            assert!((area-expected).abs() < expected * 0.15, "{path:?}: {area} vs {expected}");
+        }
+    }
 
     #[test]
     fn prompt_beats_larger_disconnected_background() {

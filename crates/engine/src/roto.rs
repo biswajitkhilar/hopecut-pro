@@ -292,7 +292,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
     // Commit the exact visible HQ outline. Later masks.track uses this path as its memory seed.
     let proposal = if selection_only && prior.is_none() && labels == [1.] && p["proposal"].is_array() {
         let path: Vec<[f64;2]> = serde_json::from_value(p["proposal"].clone()).map_err(|_|invalid())?;
-        if !(3..=8192).contains(&path.len()) || !path.iter().all(|[x,y]|(0.0..clip_size.0).contains(x) && (0.0..clip_size.1).contains(y))
+        if !(3..=8192).contains(&path.len()) || !path.iter().all(|[x,y]|(0.0..=clip_size.0).contains(x) && (0.0..=clip_size.1).contains(y))
             || crate::hq::hit(std::slice::from_ref(&path),[point.x,point.y]).is_none() {return Err(invalid());}
         Some(MaskPath::polygon(&path.iter().map(|p|hopecut_pro_geom::Vec2::new(p[0],p[1])).collect::<Vec<_>>()))
     } else {None};

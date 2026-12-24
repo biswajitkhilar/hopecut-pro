@@ -458,6 +458,24 @@ fn test_masks(scale: f32) -> Vec<hopecut_pro_render::mask::FlatMask> {
 }
 
 #[test]
+fn gpu_mask_compound_opening_has_no_feather_seam() {
+    let mut mask = test_masks(1.0).remove(0);
+    mask.pts = vec![[0.,0.],[40.,0.],[40.,40.],[0.,40.],[0.,0.],[12.,12.],[12.,28.],[28.,28.],[28.,12.],[12.,12.]];
+    mask.inverted = false;
+    mask.opacity = 1.;
+    mask.expansion = 0.;
+    mask.feather = 4.;
+    mask.mode = hopecut_pro_project::MaskMode::Add;
+    let masks = [mask];
+    let cpu = hopecut_pro_render::mask::coverage(&masks, 40, 40).unwrap();
+    assert_eq!(cpu[20*40+20], 0.);
+    assert_eq!(cpu[6*40+6], 1.);
+    let Some((dev,q)) = device() else { eprintln!("no GPU adapter; skipping"); return };
+    let gpu = crate::GpuMask::new(&dev,&q).coverage(&masks,40,40).unwrap();
+    assert!(cpu.iter().zip(gpu).all(|(a,b)| (a-b).abs() < 2e-4));
+}
+
+#[test]
 fn gpu_mask_coverage_matches_cpu() {
     let Some((dev, q)) = device() else {
         eprintln!("no GPU adapter; skipping");

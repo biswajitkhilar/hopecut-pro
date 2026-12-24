@@ -287,7 +287,17 @@ fn object_overlay(painter: &egui::Painter, mut points: Vec<egui::Pos2>, rect: Re
         }
     }
     painter.add(egui::Shape::mesh(mesh));
-    painter.extend(egui::Shape::dashed_line(&points, (1.0, egui::Color32::WHITE), 4.0, 4.0));
+    // Compound masks close each ring before returning to the outer anchor.
+    // Keep the dashed outline off the connector across a hole or occluder.
+    let mut start = 0;
+    while start + 3 < points.len() {
+        let end = (start + 3..points.len()).find(|&i| points[i] == points[start]).unwrap_or(points.len() - 1);
+        painter.extend(egui::Shape::dashed_line(&points[start..=end], (1.0, egui::Color32::WHITE), 4.0, 4.0));
+        start = end + 1;
+        if start < points.len() && points[start] == points[0] {
+            start += 1;
+        }
+    }
 }
 
 /// Keep the hot spot at the sampled pixel. The dark rim keeps the white tool
