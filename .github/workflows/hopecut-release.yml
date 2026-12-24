@@ -159,5 +159,8 @@ jobs:
           $arguments += @($assets.FullName)
           $arguments += @(Join-Path $dist 'SHA256SUMS.txt')
           $arguments += @('--title', "HopeCUT Pro $packageVersion", '--generate-notes')
+          if ($releaseTag -eq 'v0.21.7') {
+            $arguments += @('--prerelease', '--latest=false', '--notes-file', 'docs/ai-217.md')
+          }
           & gh @arguments
           if ($LASTEXITCODE -ne 0) { throw "GitHub release creation failed with exit code $LASTEXITCODE." }
