@@ -14,6 +14,7 @@
 //! - **Create a clip marker at each detected cut point**: a marker on the clip's master clip
 //!   (media time) at each cut.
 
+mod auto_edit;
 use std::sync::{Arc, Mutex};
 
 use hopecut_pro_project::{ClipId, ItemId, ItemKind, Label, Marker, MarkerId, MarkerKind, TrackKind};
@@ -45,17 +46,30 @@ pub(crate) fn scheduled_frames(duration: Tick, frame_duration: Tick, remaining: 
 const ANALYSIS_WIDTH: f64 = 256.0;
 
 pub(crate) fn commands() -> Vec<CommandSpec> {
-    vec![CommandSpec {
-        id: "clip.sceneEditDetection",
-        label: "Scene Edit Detection…",
-        menu: &["Clip"],
-        shortcut: None,
-        params: r#"{"clips":[id]?,"sensitivity":0..100=50,"minShotFrames":n=6,"applyCuts":bool=true,"createSubclips":bool=false,"generateMarkers":bool=false,"wait":bool=false}"#,
-        enabled: has_video_selection,
-        run: detect,
-        journal: true,
-        named: crate::commands::NamedKeys::NONE,
-    }]
+    vec![
+        CommandSpec {
+            id: "clip.autoEdit",
+            label: "AI Auto Edit — Motion Highlights",
+            menu: &["Clip"],
+            shortcut: None,
+            params: r#"{"clips":[id]?,"wait":bool=false}"#,
+            enabled: has_video_selection,
+            run: |s, p| analyse(s, p, true),
+            journal: true,
+            named: crate::commands::NamedKeys::NONE,
+        },
+        CommandSpec {
+            id: "clip.sceneEditDetection",
+            label: "Scene Edit Detection…",
+            menu: &["Clip"],
+            shortcut: None,
+            params: r#"{"clips":[id]?,"sensitivity":0..100=50,"minShotFrames":n=6,"applyCuts":bool=true,"createSubclips":bool=false,"generateMarkers":bool=false,"wait":bool=false}"#,
+            enabled: has_video_selection,
+            run: detect,
+            journal: true,
+            named: crate::commands::NamedKeys::NONE,
+        },
+    ]
 }
 
 fn has_video_selection(s: &Session) -> std::result::Result<(), String> {
@@ -68,6 +82,7 @@ fn has_video_selection(s: &Session) -> std::result::Result<(), String> {
 /// What to do with the cuts found.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SceneApply {
+    pub auto: bool,
     pub cuts: bool,
     pub subclips: bool,
     pub markers: bool,
@@ -76,6 +91,7 @@ pub struct SceneApply {
 /// One analysed clip.
 #[derive(Clone, Debug)]
 pub struct ClipScenes {
+    pub highlights: Vec<TimeRange>,
     pub clip: ClipId,
     pub name: String,
     /// The clip's media item (a subclip's parent).
@@ -141,6 +157,10 @@ fn unanalysed_warning(results: &[ClipScenes]) -> Option<String> {
 }
 
 fn detect(s: &mut Session, p: &Value) -> Result<Value> {
+    analyse(s, p, false)
+}
+
+fn analyse(s: &mut Session, p: &Value, auto: bool) -> Result<Value> {
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let fd = q.settings.frame_rate.frame_duration();
@@ -149,11 +169,12 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
         min_shot_frames: u64_p(p, "minShotFrames").unwrap_or(6).clamp(1, 10_000) as usize,
     };
     let apply = SceneApply {
+        auto,
         cuts: bool_p(p, "applyCuts").unwrap_or(true),
         subclips: bool_p(p, "createSubclips").unwrap_or(false),
         markers: bool_p(p, "generateMarkers").unwrap_or(false),
     };
-    if !(apply.cuts || apply.subclips || apply.markers) {
+    if !(auto || apply.cuts || apply.subclips || apply.markers) {
         return Err(bad("clip.sceneEditDetection", "choose at least one of applyCuts, createSubclips, generateMarkers"));
     }
     if s.scene_jobs.iter().any(|j| j.seq == seq_id) {
@@ -173,6 +194,9 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
         // clip duration, so it is capped (a day at 60 fps) rather than trusted.
         let n = scheduled_frames(it.duration, fd, &mut remaining)?;
         let capped = it.duration.0 / fd.0.max(1) > n;
+        if auto && (capped || it.reverse || it.frame_hold.is_some() || it.speed != 1.0) {
+            return Err(EngineError::Other("AI Auto Edit needs normal-speed forward clips within the analysis limit.".into()));
+        }
         // a reversed clip ends at its source in point (source_time_at(end) is one tick before it)
         let tail = capped.then(|| if it.reverse { it.source_in } else { it.source_time_at(it.end()) });
         let frames: Vec<(Tick, Tick)> = (0..n)
@@ -186,9 +210,13 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
     if work.is_empty() {
         return Err(EngineError::Other("none of the selected clips is a video clip with media to analyse".into()));
     }
+    if auto {
+        work.sort_by_key(|w| w.frames[0].0);
+    }
     let total: usize = work.iter().map(|w| w.frames.len()).sum();
     let id = s.next_job_id();
-    let label = format!("Scene Edit Detection ({} clip{})", work.len(), if work.len() == 1 { "" } else { "s" });
+    let title = if auto { "AI Auto Edit" } else { "Scene Edit Detection" };
+    let label = format!("{title} ({} clip{})", work.len(), if work.len() == 1 { "" } else { "s" });
     let job = crate::Job::new(id, label, crate::JobKind::Other);
     job.progress.total.store(total as u64, std::sync::atomic::Ordering::Relaxed);
     let results: Arc<Mutex<Option<Vec<ClipScenes>>>> = Arc::default();
@@ -201,6 +229,7 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
         let mut err = None;
         'clips: for w in &work {
             let mut det = SceneDetector::new();
+            let mut activity = auto_edit::Activity::default();
             for (k, (_, mt)) in w.frames.iter().enumerate() {
                 if prog.cancel.load(Ordering::Relaxed) {
                     err = Some("stopped".to_string());
@@ -208,7 +237,11 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 match w.src.video_frame(hopecut_pro_media::FrameRequest { time: *mt, scale: w.scale }) {
                     Ok(f) => {
-                        det.push_rgba(&f.to_rgba8(), f.width as usize, f.height as usize);
+                        let rgba = f.to_rgba8();
+                        if auto {
+                            activity.push(&rgba);
+                        }
+                        det.push_rgba(&rgba, f.width as usize, f.height as usize);
                     }
                     Err(e) => {
                         err = Some(format!("{}: can't decode frame {k}: {e}", w.name));
@@ -219,10 +252,18 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
                 prog.done.store(done, Ordering::Relaxed);
                 *lock(&prog.status) = format!("{}: frame {} of {}", w.name, k + 1, w.frames.len());
             }
-            let cuts: Vec<(Tick, Tick)> = det.cuts(&opts).into_iter().map(|i| w.frames[i]).collect();
+            let indices = det.cuts(&opts);
+            let highlights = if auto {
+                let fps = (Tick::from_seconds_f64(1.).0 / fd.0.max(1)).max(1) as usize;
+                activity.ranges(&indices, fps).into_iter().map(|(a, b)| TimeRange::from_bounds(w.frames[a].1, w.frames[b - 1].1 + fd)).collect()
+            } else {
+                Vec::new()
+            };
+            let cuts: Vec<(Tick, Tick)> = indices.into_iter().map(|i| w.frames[i]).collect();
             let (a, b) = (w.frames.first().map(|f| f.1).unwrap_or_default(), w.frames.last().map(|f| f.1).unwrap_or_default());
             let fdm = w.frames.get(1).map(|f| (f.1 - w.frames[0].1).abs()).unwrap_or(Tick(1)).max(Tick(1));
             found.push(ClipScenes {
+                highlights,
                 clip: w.clip,
                 name: w.name.clone(),
                 media_item: w.media_item,
@@ -236,6 +277,7 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
         *lock(&prog.status) = match &err {
             Some(e) if e == "stopped" => "Stopped: nothing was changed".into(),
             Some(e) => e.clone(),
+            None if auto => format!("Found {} motion highlight(s) in {done} frames", found.iter().map(|c| c.highlights.len()).sum::<usize>()),
             None => format!("Found {n_cuts} cut point(s) in {done} frame(s) ({secs:.1}s)"),
         };
         let r = match err {
@@ -265,7 +307,7 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(r) = lock(&results).as_ref() {
             out["clips"] = json!(
                 r.iter()
-                    .map(|c| json!({"clip": c.clip.0, "cuts": c.cuts.iter().map(|x| x.0.0).collect::<Vec<_>>(), "mediaCuts": c.cuts.iter().map(|x| x.1.0).collect::<Vec<_>>()}))
+                    .map(|c| json!({"clip": c.clip.0, "highlights": c.highlights.len(), "cuts": c.cuts.iter().map(|x| x.0.0).collect::<Vec<_>>(), "mediaCuts": c.cuts.iter().map(|x| x.1.0).collect::<Vec<_>>()}))
                     .collect::<Vec<_>>()
             );
             // poll applies the results and drops them, so its own warning list never reaches this reply
@@ -299,17 +341,21 @@ pub fn poll(s: &mut Session) {
         }
         let pj = s.scene_jobs.remove(i);
         let Some(results) = lock(&pj.results).take().filter(|_| !cancelled) else { continue };
+        let (command, title) = if pj.apply.auto { ("clip.autoEdit", "AI Auto Edit") } else { ("clip.sceneEditDetection", "Scene Edit Detection") };
         if pj.epoch != s.document_epoch {
-            s.error_toast("clip.sceneEditDetection", "Scene Edit Detection: the project was replaced; nothing was changed");
+            s.error_toast(command, format!("{title}: the project was replaced; nothing was changed"));
             continue;
         }
         if let Err(e) = apply_results(s, pj.seq, pj.apply, results) {
-            s.error_toast("clip.sceneEditDetection", format!("Scene Edit Detection: {e}"));
+            s.error_toast(command, format!("{title}: {e}"));
         }
     }
 }
 
 fn apply_results(s: &mut Session, seq_id: ItemId, apply: SceneApply, results: Vec<ClipScenes>) -> Result<Value> {
+    if apply.auto {
+        return auto_edit::assemble(s, seq_id, results);
+    }
     let n_cuts: usize = results.iter().map(|r| r.cuts.len()).sum();
     let warning = unanalysed_warning(&results);
     let warnings: Vec<&String> = warning.iter().collect();

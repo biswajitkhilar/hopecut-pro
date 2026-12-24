@@ -22,6 +22,26 @@ def load(cls, root, name):
     return cls.from_pretrained(str(root / name), local_files_only=True)
 
 
+def isolate_subject(mask, box):
+    """Keep the component best supported by the box, not a larger bystander."""
+    l, t, r, b = map(int, box)
+    if r <= l or b <= t:
+        return None
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+    if count < 2:
+        return None
+    inside = np.bincount(labels[t:b,l:r].ravel(), minlength=count)
+    area = stats[:,cv2.CC_STAT_AREA]
+    # Penalise spill and prefer the target over border fragments.
+    dx, dy = (r-l)//4, (b-t)//4
+    center = np.bincount(labels[t+dy:b-dy,l+dx:r-dx].ravel(), minlength=count)
+    score = (inside + center) * inside.astype(float) / np.maximum(area, 1)
+    score[(area < 12) | (inside < area * 0.70)] = 0
+    score[0] = 0
+    best = score.argmax()
+    return (labels == best).astype(np.uint8) if best else None
+
+
 @torch.inference_mode()
 def proposals(rgb, root):
     h, w = rgb.shape[:2]
@@ -32,11 +52,14 @@ def proposals(rgb, root):
     scores = pred.logits.sigmoid()[0].amax(-1).numpy()
     raw = pred.pred_boxes[0].numpy() * [w, h, w, h]
     raw[:, :2] -= raw[:, 2:] / 2
-    ids = cv2.dnn.NMSBoxes(raw.tolist(), scores.tolist(), 0.24, 0.65)
+    ids = cv2.dnn.NMSBoxes(raw.tolist(), scores.tolist(), 0.18, 0.65)
     boxes = []
     for idx in ids:
         x, y, a, b = raw[idx]
-        if min(a,b) >= 10 and a*b < 0.95*w*h:
+        # Fill spare slots with small or less confident proposals only.
+        if scores[idx] < 0.24 and (a*b > 0.12*w*h or len(boxes) >= 8):
+            continue
+        if min(a,b) >= 6 and a*b < 0.95*w*h:
             boxes.append([max(0,x), max(0,y), min(w,x+a), min(h,y+b)])
         if len(boxes) == 12:
             break
@@ -62,24 +85,28 @@ def proposals(rgb, root):
     masks = proc.image_processor.post_process_masks(result.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes)[0]
     paths = []
     for box, mask in zip(boxes, masks[:,0].numpy()):
-        bit = mask.astype(np.uint8)
-        l,t,r,b = map(int,box)
-        if bit.sum() < 20 or bit[t:b,l:r].sum() < bit.sum() * 0.70:
+        bit = isolate_subject(mask, box)
+        if bit is None:
             continue
         x,y,a,b = cv2.boundingRect(bit)
         roi = np.s_[max(0,y-12):y+b+12,max(0,x-12):x+a+12]
         part = bit[roi]
-        kernel = np.ones((5,5), np.uint8)
+        radius = 3 if min(a,b) < 32 else 5
+        kernel = np.ones((radius,radius), np.uint8)
         trimap = np.where(cv2.erode(part,kernel),255,np.where(cv2.dilate(part,kernel),128,0)).astype(np.uint8)
         if 255 in trimap and min(part.shape) >= 32:
             values = mp(images=rgb[roi], trimaps=trimap, return_tensors="pt")
             alpha = matte(**values).alphas[0,0,:part.shape[0],:part.shape[1]].numpy()
-            part[trimap == 128] = alpha[trimap == 128] >= 0.5
+            uncertain = trimap == 128
+            candidate = part.copy()
+            candidate[uncertain] = alpha[uncertain] >= 0.5
+            if 0.65 * part.sum() <= candidate.sum() <= 1.4 * part.sum():
+                part[:] = candidate
         contours, hierarchy = cv2.findContours(bit, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
         if not contours:
             continue
         outer = max(range(len(contours)), key=lambda i: cv2.contourArea(contours[i]))
-        path = cv2.approxPolyDP(contours[outer], 0.65, True).reshape(-1, 2)
+        path = cv2.approxPolyDP(contours[outer], 0.35 if min(a,b) < 32 else 0.65, True).reshape(-1, 2)
         if not 3 <= len(path) <= 8192:
             continue
         points = path.tolist()

@@ -233,6 +233,7 @@ fn a_capped_analysis_extends_the_last_subclip_to_the_clip_end_and_warns() {
     // a reversed clip runs down: its tail is below the first scheduled time
     assert_eq!(analysed_range(Tick(900), Tick(860), fd, Some(Tick(100))), TimeRange::from_bounds(Tick(100), Tick(910)));
     let scenes = |name: &str, unanalysed| ClipScenes {
+        highlights: vec![],
         clip: hopecut_pro_project::ClipId(1),
         name: name.into(),
         media_item: ItemId(2),
@@ -257,6 +258,7 @@ fn results_of_a_replaced_project_are_not_applied() {
     let cut = clip.start + half;
     let pending = |epoch| {
         let results = Arc::new(std::sync::Mutex::new(Some(vec![ClipScenes {
+            highlights: vec![],
             clip: clip.id,
             name: "c".into(),
             media_item: clip.item,
@@ -267,7 +269,7 @@ fn results_of_a_replaced_project_are_not_applied() {
         crate::scene_detect::PendingScene {
             job: u64::MAX,
             seq,
-            apply: crate::scene_detect::SceneApply { cuts: true, subclips: false, markers: false },
+            apply: crate::scene_detect::SceneApply { auto: false, cuts: true, subclips: false, markers: false },
             results,
             epoch,
         }
@@ -279,4 +281,31 @@ fn results_of_a_replaced_project_are_not_applied() {
     s.scene_jobs.push(pending(s.document_epoch));
     crate::scene_detect::poll(&mut s);
     assert_eq!(count(&s), before + 1, "the current project's result applies");
+}
+
+#[test]
+fn auto_edit_keeps_source_and_undo_removes_only_the_rough_cut() {
+    let dir = tmp_dir("auto-edit-motion");
+    let path = dir.join("action.mov");
+    make_cut_movie(&path, &[(DemoScene::OceanSunset, 36), (DemoScene::CityNight, 48), (DemoScene::Forest, 36)], 160, 90);
+    let (mut s, _, _) = session_with(&[&path]);
+    let original = s.state.active_sequence.unwrap();
+    assert!(!s.is_enabled("clip.autoEdit"));
+    let source = select_v1(&mut s);
+    assert!(s.is_enabled("clip.autoEdit"));
+    let before = s.history.undo.len();
+    s.execute("clip.autoEdit", json!({"wait":true})).unwrap();
+    let created = s.state.active_sequence.unwrap();
+    assert_ne!(original, created);
+    assert_eq!(s.project.sequence(original).unwrap().video_tracks[0].items[0].id, source);
+    let q = s.active_sequence().unwrap();
+    q.check().unwrap();
+    let clips = &q.video_tracks[0].items;
+    assert!(!clips.is_empty());
+    assert_eq!(clips[0].start, Tick::ZERO);
+    assert!(clips.windows(2).all(|w| w[0].end() == w[1].start));
+    assert_eq!(s.history.undo.len(), before + 1);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(s.project.sequence(created).is_none());
+    assert!(s.project.sequence(original).is_some());
 }

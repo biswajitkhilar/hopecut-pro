@@ -326,7 +326,7 @@ fn hover_outline(
     if last.distance(cursor) > 2.0 {
         rt.hover_start = Some((cursor, now));
     }
-    let moving = last.distance(cursor) > 2.0 || now - since < 0.25;
+    let moving = last.distance(cursor) > 2.0 || now - since < 0.12;
     let ph = app.session.playhead();
     let seq = app.session.active_sequence()?;
     let (_, item) = app.session.state.selection.iter().filter_map(|c| seq.find_item(*c))
@@ -338,9 +338,9 @@ fn hover_outline(
     let key = (app.session.document_epoch, app.session.render_revision(), item.id, ph);
     let rt = runtime(app, Which::Program);
     if moving {
-        ctx.request_repaint_after(std::time::Duration::from_millis(260));
+        ctx.request_repaint_after(std::time::Duration::from_millis(130));
         if rt.hover_frame != Some(key) {return None;}
-        return rt.hover_worker.as_ref()?.cached_object([p.x,p.y]).map(|path|path.into_iter().map(|[x,y]|transform*Point::new(x,y)).collect());
+        return rt.hover_worker.as_ref()?.moving_outline([p.x,p.y]).map(|path|path.into_iter().map(|[x,y]|transform*Point::new(x,y)).collect());
     }
     if rt.hover_frame != Some(key) || rt.hover_worker.is_none() {
         let worker = hopecut_pro_engine::object_preview::start(&app.session, item.id);

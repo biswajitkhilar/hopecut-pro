@@ -1,6 +1,12 @@
 # Changelog
 
-## HopeCUT Pro 0.21.7 - Unreleased
+## HopeCUT Pro 0.21.8 - In development
+
+- Select normal-speed video clips on the timeline and choose **Clip → AI Auto Edit — Motion Highlights**. HopeCUT learns two motion levels per clip, skips isolated transitions, and adds short handles around active sections. It assembles source footage with its original audio in a new sequence in timeline order. Undo removes the rough cut in one step. Clips with no sustained motion may contribute nothing. This mode does not interpret dialogue or copy timeline effects.
+- **Object Selection 2.0** shortens the hover delay, keeps nearby previews visible inside their mask during pointer travel and checks the exact position again after settling. Local detection considers smaller candidates and filters disconnected bystanders. Dense scenes and very small objects can still need manual correction.
+- Both features work locally. Auto Edit needs no model download. Object Selection uses the existing free Rotoscope model and optional advanced packages under **Edit → Preferences → AI**.
+
+## HopeCUT Pro 0.21.7 - Test release
 
 - Generate media in Edit → Preferences → AI. Cloudflare FLUX.1 Schnell sends a text prompt only when you choose the cloud action. Your Cloudflare plan determines charges. Wan 2.1 generates silent video locally after an optional 6.8 GB download.
 - The latest generated file can be imported into the current project. See [AI setup and testing](docs/ai-217.md).

@@ -51,6 +51,23 @@ impl Preview {
             None
         }
     }
+    /// During pointer travel only, reuse a recent SAM result while still inside
+    /// its contour. Settling or clicking always uses the precise point path.
+    pub fn moving_outline(&self, point: Point) -> Option<Vec<Point>> {
+        let exact = self.cached_object(point);
+        #[cfg(feature = "roto")]
+        if exact.is_none() {
+            let results = self.results.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            return results.iter().rev().find_map(|(p, path)| {
+                if (p[0] - point[0]).hypot(p[1] - point[1]) > 16.0 {
+                    return None;
+                }
+                crate::hq::hit(std::slice::from_ref(path), point)
+            });
+        }
+        exact
+    }
+
     /// None while the worker is busy. An empty polygon is a completed miss.
     pub fn at(&mut self, point: Point) -> Result<Option<Vec<Point>>, String> {
         if let Some(path) = self.cached_object(point) {
@@ -62,8 +79,9 @@ impl Preview {
         }
         // Do not reuse a nearby point across a thin edge or an adjacent object.
         let near = |p: Point| same_pixel(point, p);
-        if let Some((_, outline)) = results.iter().rev().find(|(p, _)| near(*p)) {
-            return Ok(Some(outline.clone()));
+        if results.iter().any(|(p, _)| near(*p)) {
+            // cached_object already checked containment. Never show a disconnected island.
+            return Ok(Some(Vec::new()));
         }
         if !self.last.is_some_and(near) {
             match self.requests.try_send(point) {
@@ -213,12 +231,16 @@ mod tests {
             error: Arc::default(),
         };
         assert_eq!(preview.cached_object([10.9, 5.]), Some(outline.clone()));
-        assert_eq!(preview.at([10.9, 5.]).unwrap(), Some(outline));
+        assert_eq!(preview.at([10.9, 5.]).unwrap(), Some(outline.clone()));
+        assert_eq!(preview.moving_outline([11.1, 5.]), Some(outline.clone()));
+        assert_eq!(preview.moving_outline([11.1, 10.2]), None);
         assert_eq!(preview.at([11.1, 5.]).unwrap(), None);
         assert_eq!(rx.try_recv().unwrap(), [11.1, 5.]);
         let smaller = vec![[10., 4.], [12., 4.], [12., 6.], [10., 6.]];
         preview.proposals.lock().unwrap().push(smaller.clone());
         assert_eq!(preview.at([10.9, 5.]).unwrap(), Some(smaller));
         assert_eq!(preview.cached_object([21., 5.]), None);
+        preview.results.lock().unwrap().push(([21.,5.],outline));
+        assert_eq!(preview.at([21.,5.]).unwrap(), Some(vec![]));
     }
 }
