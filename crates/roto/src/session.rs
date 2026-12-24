@@ -264,10 +264,51 @@ impl RotoSession {
     /// Run one track step. The bank is `None` on the seed frame (`use_mem` 0); on later frames
     /// it is the bank the app keeps, and `points` is the single padding point.
     pub fn track_step(&mut self, args: TrackArgs<'_>) -> std::result::Result<TrackOut, RotoError> {
+        let initial = self.point_or_track(&args)?;
+        if args.bank.is_some() || args.mask_in.is_some() || args.labels != [1.] || args.points.len() != 1 || initial.score <= 0. {
+            return Ok(initial);
+        }
+        let count = initial.mask.iter().filter(|&&v| v > 0.).count();
+        if count < 12 || count * 200 > initial.mask.len() {
+            return Ok(initial);
+        }
+        // Tiny masks can represent a helmet, face or wheel. Test wider contexts
+        // on the same embedding, preserving the exact click as a positive prompt.
+        let (x, y) = args.points[0];
+        let (w, h) = (initial.mask_w, initial.mask_h);
+        if !(0.0..1024.).contains(&x) || !(0.0..1024.).contains(&y) || w == 0 || h == 0 {
+            return Ok(initial);
+        }
+        let center = (y * h as f32 / 1024.) as usize * w + (x * w as f32 / 1024.) as usize;
+        let mut alternative: Option<TrackOut> = None;
+        for (half_width, above, below) in [(40., 30., 160.), (50., 40., 200.), (80., 80., 80.), (60., 200., 40.)] {
+            let points = [((x - half_width).max(0.), (y - above).max(0.)), ((x + half_width).min(1023.), (y + below).min(1023.)), (x, y)];
+            let Ok(candidate) =
+                self.decode(&TrackArgs { features: args.features, bank: None, mask_in: None, points: &points, labels: &[2., 3., 1.], binarize: args.binarize })
+            else {
+                continue;
+            };
+            if candidate.score <= 0.
+                || candidate.iou < 0.70
+                || !candidate.iou.is_finite()
+                || candidate.iou < initial.iou - 0.15
+                || alternative.as_ref().is_some_and(|prev| prev.iou >= candidate.iou)
+                || (candidate.mask_w, candidate.mask_h) != (w, h)
+            {
+                continue;
+            }
+            if nested_candidate(&initial.mask, &candidate.mask, center, count) {
+                alternative = Some(candidate);
+            }
+        }
+        Ok(alternative.unwrap_or(initial))
+    }
+
+    fn point_or_track(&mut self, args: &TrackArgs<'_>) -> std::result::Result<TrackOut, RotoError> {
         // A single click can confidently identify only one piece of an object. Probe
         // nearby points at the scale of that piece using the same frame embedding.
         // Never widen an explicit brush/box, an edited mask or a tracking step.
-        let mut best = self.decode(&args)?;
+        let mut best = self.decode(args)?;
         if args.bank.is_some()
             || args.mask_in.is_some()
             || args.labels != [1.]
@@ -396,3 +437,42 @@ static DUMMY_BANK: std::sync::LazyLock<Bank> = std::sync::LazyLock::new(|| Bank 
     ptrs: Array2::zeros((1, 256)),
     ptr_t: Array1::zeros(1),
 });
+
+fn nested_candidate(seed: &[f32], candidate: &[f32], center: usize, count: usize) -> bool {
+    if candidate.len() != seed.len() || !candidate.get(center).is_some_and(|&v| v > 0.) {
+        return false;
+    }
+    let area = candidate.iter().filter(|&&v| v > 0.).count();
+    // Large jumps are risky when a complete small subject is adjacent to a
+    // larger one. Allow them only for the smallest initial fragments.
+    let max_growth = if count * 500 <= seed.len() { 10 } else { 4 };
+    if area < count * 2 || area > count * max_growth || area * 40 > seed.len() {
+        return false;
+    }
+    let shared = seed.iter().zip(candidate).filter(|(a, b)| **a > 0. && **b > 0.).count();
+    shared * 5 >= count * 4
+}
+
+#[cfg(test)]
+mod selection_tests {
+    use super::nested_candidate;
+
+    #[test]
+    fn wider_context_must_retain_click_and_original_detail() {
+        let mut seed = vec![-1.; 4096];
+        seed[20..40].fill(1.);
+        let mut candidate = seed.clone();
+        candidate[40..80].fill(1.);
+        assert!(nested_candidate(&seed, &candidate, 25, 20));
+        candidate[25] = -1.;
+        assert!(!nested_candidate(&seed, &candidate, 25, 20));
+        candidate[25] = 1.;
+        candidate[30..40].fill(-1.);
+        assert!(!nested_candidate(&seed, &candidate, 25, 20));
+        candidate[20..110].fill(1.);
+        assert!(!nested_candidate(&seed, &candidate, 25, 20));
+        candidate.fill(1.);
+        assert!(!nested_candidate(&seed, &candidate, 25, 20));
+        assert!(!nested_candidate(&seed, &seed, 25, 20));
+    }
+}
