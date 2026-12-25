@@ -191,7 +191,7 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
                         })
                         .map_err(|e| e.to_string())?;
                     let (mw, mh) = (out.mask_w as f64, out.mask_h as f64);
-                    let polygon = hopecut_pro_roto::contour::trace_near(&out.mask, out.mask_w, out.mask_h, 0., 0.5, &[Vec2::new(x * mw, y * mh)])
+                    let polygon = hopecut_pro_roto::outline::object_outline(&out.mask, out.mask_w, out.mask_h, &[Vec2::new(x * mw, y * mh)], out.iou)
                         .unwrap_or_default()
                         .into_iter()
                         .map(|p| [p.x * w / mw, p.y * h / mh])

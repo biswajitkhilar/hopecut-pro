@@ -15,7 +15,7 @@ from transformers import (AutoProcessor, AutoModelForZeroShotObjectDetection,
 
 torch.set_num_threads(min(4, os.cpu_count() or 1))
 cv2.setNumThreads(1)
-PROMPT = "person. car. truck. motorcycle. bicycle. animal. bird. fish. dog. cat. ball. chair. bag. bottle. phone. vehicle. object."
+PROMPT = "person. car. truck. motorcycle. bicycle. animal. bird. fish. dog. cat. ball. chair. bag. bottle. phone. vehicle. object. drone. aircraft. scooter. cart. rider. bicycle wheel. sports equipment."
 
 
 def load(cls, root, name):
@@ -84,7 +84,11 @@ def proposals(rgb, root):
     result = sam(pixel_values=inputs.pixel_values, input_boxes=inputs.input_boxes, multimask_output=False)
     masks = proc.image_processor.post_process_masks(result.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes)[0]
     paths = []
-    for box, mask in zip(boxes, masks[:,0].numpy()):
+    for box, mask, confidence in zip(boxes, masks[:,0].numpy(), result.iou_scores[0,:,0].numpy()):
+        # A weak automatic mask would suppress the more specific SAM point
+        # prompt. Leave those regions available for the pointer instead.
+        if not np.isfinite(confidence) or confidence < 0.70:
+            continue
         bit = isolate_subject(mask, box)
         if bit is None:
             continue
@@ -109,13 +113,15 @@ def proposals(rgb, root):
         path = cv2.approxPolyDP(contours[outer], 0.35 if min(a,b) < 32 else 0.65, True).reshape(-1, 2)
         if not 3 <= len(path) <= 8192:
             continue
-        points = path.tolist()
+        # OpenCV indexes pixel centres from zero. Editor coordinates start at
+        # the top-left corner of the first pixel, including for interior rings.
+        points = (path + 0.5).tolist()
         # CCOMP gives holes opposite winding. Retrace the connector so the
         # editable path keeps the opening without adding a feathered seam.
         for i, (_, _, _, parent) in enumerate(hierarchy[0]):
             if parent != outer or cv2.contourArea(contours[i]) < 8:
                 continue
-            hole = cv2.approxPolyDP(contours[i], 0.65, True).reshape(-1, 2).tolist()
+            hole = (cv2.approxPolyDP(contours[i], 0.65, True).reshape(-1, 2) + 0.5).tolist()
             if len(hole) >= 3 and len(points) + len(hole) + 2 <= 8192:
                 points.extend([points[0], *hole, hole[0]])
         paths.append((abs(cv2.contourArea(path)), points))

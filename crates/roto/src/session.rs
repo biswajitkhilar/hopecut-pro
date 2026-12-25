@@ -356,7 +356,7 @@ impl RotoSession {
                 continue;
             }
             let area = other.mask.iter().filter(|&&v| v >= 0.).count();
-            if area <= count * 24 && area * 5 < w * h * 4 {
+            if area <= count * 24 && area * 5 < w * h * 4 && retains_subject(&best.mask, &other.mask, area) {
                 best = other;
                 if best.iou >= 0.90 {
                     break;
@@ -438,6 +438,16 @@ static DUMMY_BANK: std::sync::LazyLock<Bank> = std::sync::LazyLock::new(|| Bank 
     ptr_t: Array1::zeros(1),
 });
 
+// Nearby probes can land on the road or sky. A large expansion must still
+// contain the subject of the previous prompt, even when its predicted IoU rises.
+fn retains_subject(seed: &[f32], candidate: &[f32], area: usize) -> bool {
+    if seed.len() != candidate.len() {
+        return false;
+    }
+    let count = seed.iter().filter(|&&v| v >= 0.).count();
+    area <= 2 * count || seed.iter().zip(candidate).filter(|(a, b)| **a >= 0. && **b >= 0.).count() * 5 >= count * 4
+}
+
 fn nested_candidate(seed: &[f32], candidate: &[f32], center: usize, count: usize) -> bool {
     if candidate.len() != seed.len() || !candidate.get(center).is_some_and(|&v| v > 0.) {
         return false;
@@ -455,7 +465,18 @@ fn nested_candidate(seed: &[f32], candidate: &[f32], center: usize, count: usize
 
 #[cfg(test)]
 mod selection_tests {
-    use super::nested_candidate;
+    use super::{nested_candidate, retains_subject};
+
+    #[test]
+    fn nearby_probe_must_not_trade_the_rider_for_the_road() {
+        let mut rider = [-1.; 100];
+        rider[..10].fill(1.);
+        let mut road = [-1.; 100];
+        road[5..65].fill(1.);
+        assert!(!retains_subject(&rider, &road, 60));
+        road[2..5].fill(1.);
+        assert!(retains_subject(&rider, &road, 63));
+    }
 
     #[test]
     fn wider_context_must_retain_click_and_original_detail() {
