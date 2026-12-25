@@ -98,6 +98,40 @@ fn predicted_target(history: [Option<Footprint>; 3], current: Option<Footprint>)
         && (0.0..MASK_SIZE as f32).contains(&expected.y)).then_some(expected)
 }
 
+// When an occluder hides much of the subject, the longer memory can lag
+// behind the visible part. Check just the original seed and the latest frame.
+// Keep the long-term state unchanged so a recovery cannot compound a mistake.
+fn short_memory(bank: &Bank) -> Bank {
+    let slots = [0, bank.len() - 1];
+    let mut short = Bank {
+        mem: bank.mem.select(ndarray::Axis(0), &slots),
+        ptrs: bank.ptrs.select(ndarray::Axis(0), &slots),
+        ..Bank::empty()
+    };
+    rebuild_temporal(&mut short);
+    short
+}
+
+fn partial_loss(previous: Option<Footprint>, current: Option<Footprint>, quality: f32) -> bool {
+    let (Some(prev), Some(now)) = (previous, current) else { return false };
+    (0.0..0.75).contains(&quality)
+        && now.area < prev.area * 0.6
+        && now.distance(prev) <= prev.area.sqrt()
+}
+
+fn consistent_recovery(current: &[f32], other: &[f32], prev_area: f32) -> bool {
+    if other.len() != current.len() { return false; }
+    let mut area = 0;
+    let mut proposed = 0;
+    let mut retained = 0;
+    for (&a, &b) in current.iter().zip(other) {
+        area += usize::from(a > 0.);
+        proposed += usize::from(b > 0.);
+        retained += usize::from(a > 0. && b > 0.);
+    }
+    proposed > area && proposed <= area * 2 && proposed as f32 <= prev_area && retained * 5 >= area * 4
+}
+
 /// SAM 2's image normalisation (ImageNet mean and standard deviation, per channel).
 const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const STD: [f32; 3] = [0.229, 0.224, 0.225];
@@ -281,11 +315,31 @@ impl Tracker {
                 footprint = Some(found);
             }
         }
+        let recovery = if self.bank.len() > 2
+            && partial_loss(self.recent[2], footprint, out.iou)
+            && let Some(prev) = self.recent[2]
+        {
+            let short = short_memory(&self.bank);
+            self.session.track_step(TrackArgs {
+                features: &features,
+                bank: Some(&short),
+                points: &[(0., 0.)],
+                labels: &[-1.],
+                mask_in: None,
+                binarize: false,
+            }).ok().filter(|candidate| {
+                candidate.score > 0. && candidate.iou.is_finite() && candidate.iou >= out.iou + 0.02
+                    && (candidate.mask_w, candidate.mask_h) == (out.mask_w, out.mask_h)
+                    && consistent_recovery(&out.mask, &candidate.mask, prev.area)
+            })
+        } else {
+            None
+        };
         self.recent = [self.recent[1], self.recent[2], footprint];
         // The graph already zeroes the mask and falls back to the no-object pointer while the
         // object is occluded, so the frame's memory is still the bank's to keep.
         push_frame(&mut self.bank, &out)?;
-        Ok(to_mask_out(out))
+        Ok(to_mask_out(recovery.unwrap_or(out)))
     }
 
     /// Frames held in the bank (seed + recent).
@@ -383,6 +437,30 @@ mod tests {
     }
 
     #[test]
+    fn partial_occlusion_needs_a_visible_nearby_remnant() {
+        let prev = Footprint { x: 10., y: 10., area: 200., solid_center: true };
+        let small = Footprint { x: 12., area: 70., ..prev };
+        assert!(partial_loss(Some(prev), Some(small), 0.61));
+        assert!(!partial_loss(Some(prev), Some(small), 0.91));
+        assert!(!partial_loss(Some(prev), None, 0.61));
+        assert!(!partial_loss(Some(prev), Some(Footprint { x: 70., ..small }), 0.61));
+        assert!(!partial_loss(Some(prev), Some(prev), 0.61));
+    }
+
+    #[test]
+    fn partial_recovery_cannot_switch_targets_or_grow_past_previous_area() {
+        let mut prior = [-1.; 100];
+        prior[30..50].fill(1.);
+        let mut revised = [-1.; 100];
+        revised[30..60].fill(1.);
+        assert!(consistent_recovery(&prior, &revised, 40.));
+        assert!(!consistent_recovery(&prior, &revised, 25.));
+        revised[30..40].fill(-1.);
+        revised[60..70].fill(1.);
+        assert!(!consistent_recovery(&prior, &revised, 40.));
+    }
+
+    #[test]
     fn challenge_only_implausible_jumps_on_a_stable_track() {
         let shape = |x| Some(Footprint { x, y: 64., area: 400., solid_center: true });
         let history = [shape(20.), shape(25.), shape(30.)];
@@ -440,6 +518,14 @@ mod tests {
         // The newest recent frame is last, with slot 5; the oldest recent kept is value 4.0.
         assert_eq!(bank.mem_t[[bank.len() - 1, 5]], 1.0);
         assert_eq!(bank.ptr_t[bank.len() - 1], 5.0);
+        let short = short_memory(&bank);
+        assert_eq!(short.len(), 2);
+        assert_eq!(short.mem[[0, 0, 0, 0]], 1.);
+        assert_eq!(short.mem[[1, 0, 0, 0]], 9.);
+        // As for a new two-frame bank, the single non-seed entry is slot 0.
+        assert_eq!(short.ptr_t.to_vec(), vec![6., 0.]);
+        assert_eq!(short.mem_t[[1, 0]], 1.);
+        assert_eq!(short.ptrs[[1, 0]], 9.);
         // The seed's memory is untouched (value 1.0), the newest frame's is the last value.
         assert_eq!(bank.mem[[0, 0, 0, 0]], 1.0);
         assert_eq!(bank.mem[[bank.len() - 1, 0, 0, 0]], 9.0);
