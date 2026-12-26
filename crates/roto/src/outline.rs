@@ -96,3 +96,175 @@ mod tests {
         assert!(contains(&path, Vec2::new(66., 44.)));
     }
 }
+
+/// Reuse the last accepted compound silhouette to identify smaller components
+/// in the current prediction. No pixels are copied from the previous frame.
+/// A single-component seed leaves ordinary tracking unchanged.
+#[derive(Default)]
+pub struct PartMemory {
+    selected: Vec<u8>,
+    width: usize,
+}
+
+impl PartMemory {
+    pub fn observe(
+        &mut self,
+        mask: &[f32],
+        w: usize,
+        h: usize,
+        seed: Option<&[Vec2]>,
+    ) -> Vec<Vec2> {
+        if w < 2 || h < 2 || w.checked_mul(h) != Some(mask.len()) {
+            return vec![];
+        }
+        if let Some(clicks) = seed {
+            self.selected.clear();
+            if clicks.len() < 2 {
+                return vec![];
+            }
+            self.width = w;
+            self.selected.resize(mask.len(), 0);
+            for p in clicks {
+                if p.x >= 0. && p.x < w as f64 && p.y >= 0. && p.y < h as f64 {
+                    self.selected[p.y as usize * w + p.x as usize] = 1;
+                }
+            }
+        } else if self.width != w || self.selected.len() != mask.len() {
+            return vec![];
+        }
+
+        let mut seen = vec![false; mask.len()];
+        // Remember support for up to two missing frames, never paint stale pixels.
+        let mut next: Vec<_> = self.selected.iter().map(|v| v.saturating_sub(1)).collect();
+        let mut anchors = Vec::new();
+        let mut part = Vec::new();
+        for start in 0..mask.len() {
+            if self.selected[start] == 0 || seen[start] || mask[start] <= 0. {
+                continue;
+            }
+            part.clear();
+            part.push(start);
+            seen[start] = true;
+            let mut count = 0;
+            let mut peak = start;
+            let mut cursor = 0;
+            while cursor < part.len() {
+                let i = part[cursor];
+                cursor += 1;
+                if self.selected[i] > 0 {
+                    count += 1;
+                    if mask[i] > mask[peak] {
+                        peak = i;
+                    }
+                }
+                let x = i % w;
+                let mut visit = |j: usize| {
+                    if !seen[j] && mask[j] > 0. {
+                        seen[j] = true;
+                        part.push(j);
+                    }
+                };
+                if x > 0 {
+                    visit(i - 1);
+                }
+                if x + 1 < w {
+                    visit(i + 1);
+                }
+                if i >= w {
+                    visit(i - w);
+                }
+                if i + w < mask.len() {
+                    visit(i + w);
+                }
+            }
+            // Reject flecks and new regions touching only a sliver of the
+            // previous selection. Retain the last compound reference while
+            // regions merge or an object briefly disappears.
+            if part.len() < 4 || (seed.is_none() && count * 5 < part.len()) {
+                continue;
+            }
+            for &i in &part {
+                next[i] = 3;
+            }
+            anchors.push(Vec2::new((peak % w) as f64 + 0.5, (peak / w) as f64 + 0.5));
+            if anchors.len() == 64 {
+                break;
+            }
+        }
+        if anchors.len() < 2 {
+            if seed.is_some() {
+                self.selected.clear();
+            } else {
+                for v in &mut self.selected { *v = v.saturating_sub(1); }
+            }
+            return vec![];
+        }
+        self.selected = next;
+        anchors
+    }
+}
+
+#[cfg(test)]
+mod part_tests {
+    use super::*;
+
+    #[test]
+    fn three_parts_recover_after_a_brief_occlusion_without_leaving_a_ghost() {
+        let mut m = vec![-1.; 64 * 16];
+        for y in 4..12 {
+            for x in [5, 25, 45] {
+                m[y * 64 + x..y * 64 + x + 7].fill(3.);
+            }
+        }
+        let clicks = [8., 28., 48.].map(|x| Vec2::new(x, 7.));
+        let mut memory = PartMemory::default();
+        assert_eq!(memory.observe(&m, 64, 16, Some(&clicks)).len(), 3);
+        let mut occluded = m.clone();
+        for y in 4..12 {
+            occluded[y * 64 + 45..y * 64 + 52].fill(-1.);
+        }
+        for _ in 0..2 {
+            let hits = memory.observe(&occluded, 64, 16, None);
+            assert_eq!(hits.len(), 2);
+            let p = object_outline(&occluded, 64, 16, &hits, 0.9).unwrap();
+            assert!(!contains(&p, clicks[2]));
+        }
+        assert_eq!(memory.observe(&m, 64, 16, None).len(), 3);
+        for _ in 0..3 {
+            memory.observe(&occluded, 64, 16, None);
+        }
+        assert_eq!(memory.observe(&m, 64, 16, None).len(), 2);
+    }
+
+    #[test]
+    fn motion_preserves_small_separate_target_after_a_merge() {
+        let mut m = vec![-3.; 100 * 32];
+        for y in 3..28 {
+            m[y * 100 + 5..y * 100 + 36].fill(4.);
+        }
+        for y in 8..14 {
+            m[y * 100 + 85..y * 100 + 91].fill(4.);
+        }
+        for y in 3..24 {
+            m[y * 100 + 52..y * 100 + 76].fill(4.);
+        }
+        let prompts = [Vec2::new(19., 15.), Vec2::new(88., 11.)];
+        let mut memory = PartMemory::default();
+        assert_eq!(memory.observe(&m, 100, 32, Some(&prompts)).len(), 2);
+        let mut merged = m.clone();
+        merged[1010..1090].fill(3.);
+        assert!(memory.observe(&merged, 100, 32, None).is_empty());
+        for y in 8..14 {
+            m[y * 100 + 85..y * 100 + 88].fill(-3.);
+            m[y * 100 + 91..y * 100 + 94].fill(4.);
+        }
+        let hits = memory.observe(&m, 100, 32, None);
+        assert_eq!(hits.len(), 2);
+        let p = object_outline(&m, 100, 32, &hits, 0.85).unwrap();
+        assert!(contains(&p, Vec2::new(92., 11.)));
+        assert!(!contains(&p, Vec2::new(86., 11.)));
+        assert!(!contains(&p, Vec2::new(67., 11.)));
+        assert!(memory.observe(&m, 100, 32, Some(&prompts[..1])).is_empty());
+        assert!(memory.observe(&m, 100, 32, None).is_empty());
+    }
+}

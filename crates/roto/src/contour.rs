@@ -34,6 +34,11 @@ pub fn trace_near(mask: &[f32], w: usize, h: usize, threshold: f32, tolerance: f
         if point.x > 0. && point.x < w as f64 { point.x += 0.5; }
         if point.y > 0. && point.y < h as f64 { point.y += 0.5; }
     }
+    if prompts.len() > 1
+        && let Some(path) = prompted_parts(&loops, prompts, tolerance)
+    {
+        return Some(path);
+    }
     let hits = |ring: &[Vec2]| prompts.iter().filter(|&&p| contains(ring, p)).count();
     let (best, _) = loops.iter().enumerate().max_by(|(_, a), (_, b)| {
         hits(a).cmp(&hits(b)).then_with(|| signed_area(a).abs().total_cmp(&signed_area(b).abs()))
@@ -71,6 +76,63 @@ pub fn trace_near(mask: &[f32], w: usize, h: usize, threshold: f32, tolerance: f
         path.push(first);
     }
     Some(path)
+}
+
+// A brush can land on several disjoint foreground regions. Resolve each
+// positive sample to its innermost filled ring. Never infer a connection
+// between samples, and don't count clicks in a hole as foreground votes.
+fn prompted_parts(loops: &[Vec<Vec2>], prompts: &[Vec2], tolerance: f32) -> Option<Vec<Vec2>> {
+    let areas: Vec<_> = loops.iter().map(|r| signed_area(r).abs()).collect();
+    let mut selected = Vec::new();
+    for &p in prompts {
+        let mut depth = 0;
+        let owner = (0..loops.len())
+            .filter(|&i| contains(&loops[i], p))
+            .inspect(|_| depth += 1)
+            .min_by(|&a, &b| areas[a].total_cmp(&areas[b]));
+        if depth % 2 == 1 && let Some(i) = owner && !selected.contains(&i) {
+            selected.push(i);
+        }
+    }
+    if selected.len() < 2 {
+        return None;
+    }
+    selected.sort_by(|&a, &b| areas[b].total_cmp(&areas[a]).then(a.cmp(&b)));
+    // Save room for all the explicit selections before adding openings.
+    let mut path = Vec::new();
+    let mut append = |i: usize, hole: bool| {
+        let mut part = simplify(&loops[i], f64::from(tolerance.min(0.25)));
+        if part.len() < 3 || path.len() + part.len() + 2 > 8192 {
+            return;
+        }
+        if (signed_area(&part) > 0.) == hole {
+            part.reverse();
+        }
+        if path.is_empty() {
+            path = part;
+        } else {
+            path.push(path[0]);
+            let first = part[0];
+            path.extend(part);
+            path.push(first);
+        }
+    };
+    for &i in &selected {
+        append(i, false);
+    }
+    for (i, ring) in loops.iter().enumerate() {
+        if areas[i] < 1. || selected.contains(&i) {
+            continue;
+        }
+        // Only direct children are openings. An island inside a hole
+        // should stay out unless it has its own positive prompt.
+        if let Some(&parent) = selected.iter().rev().find(|&&j| areas[j] > areas[i] && contains(&loops[j], ring[0]))
+            && !(0..loops.len()).any(|j| areas[i] < areas[j] && areas[j] < areas[parent] && contains(&loops[j], ring[0]))
+        {
+            append(i, true);
+        }
+    }
+    (!path.is_empty()).then_some(path)
 }
 
 pub(crate) fn contains(path: &[Vec2], p: Vec2) -> bool {
@@ -258,6 +320,26 @@ mod tests {
         assert_eq!(normal, fine);
         assert!(contains(&normal,Vec2::new(119.,104.)));
         assert!(!contains(&normal,Vec2::new(119.,101.)));
+    }
+
+    #[test]
+    fn three_positive_regions_keep_openings_and_reject_unmarked_distractors() {
+        let mut m = rect_mask(120, 48, 3, 8, 21, 32);
+        for y in 3..41 { m[y*120+35..y*120+67].fill(1.); }
+        for y in 9..26 { m[y*120+42..y*120+59].fill(0.); }
+        for y in 12..16 { m[y*120+48..y*120+53].fill(1.); }
+        for y in 9..15 { m[y*120+109..y*120+115].fill(1.); }
+        for y in 10..45 { m[y*120+72..y*120+99].fill(1.); }
+        let clicks = [Vec2::new(10., 20.), Vec2::new(39., 15.), Vec2::new(112., 12.)];
+        let path = trace_near(&m, 120, 48, 0.5, 0.5, &clicks).unwrap();
+        for p in clicks { assert!(contains(&path, p)); }
+        for x in [30., 45., 50., 79., 103.] {
+            assert!(!contains(&path, Vec2::new(x, 13.)));
+        }
+        let repeated = [clicks[0], clicks[0], Vec2::new(45., 17.)];
+        let single = trace_near(&m, 120, 48, 0.5, 0.5, &repeated).unwrap();
+        assert!(contains(&single, clicks[0]));
+        assert!(!contains(&single, clicks[1]));
     }
 
     #[test]

@@ -110,12 +110,14 @@ pub(crate) fn track_frames(
 ) -> (u64, Option<String>) {
     use std::sync::atomic::Ordering;
     let (clip_w, clip_h) = cfg.clip_size;
-    let to_clip = |out: &hopecut_pro_roto::tracker::MaskOut, seed: bool| -> Option<MaskPath> {
+    let mut parts = hopecut_pro_roto::outline::PartMemory::default();
+    let mut to_clip = |out: &hopecut_pro_roto::tracker::MaskOut, seed: bool| -> Option<MaskPath> {
         if out.score <= 0. || !out.score.is_finite() {
             return None;
         }
         let pts = if !seed {
-            hopecut_pro_roto::outline::object_outline(&out.mask, out.mask_w, out.mask_h, &[], out.iou)?
+            let hits = parts.observe(&out.mask, out.mask_w, out.mask_h, None);
+            hopecut_pro_roto::outline::object_outline(&out.mask, out.mask_w, out.mask_h, &hits, out.iou)?
         } else if cfg.prior.is_none() {
             use hopecut_pro_geom::Vec2;
             let prompts = if cfg.labels == [2., 3.] {
@@ -127,6 +129,7 @@ pub(crate) fn track_frames(
             if cfg.labels == [1.] {
                 hopecut_pro_roto::outline::object_outline(&out.mask, out.mask_w, out.mask_h, &hits, out.iou)?
             } else {
+                parts.observe(&out.mask, out.mask_w, out.mask_h, Some(&hits));
                 hopecut_pro_roto::contour::trace_near(&out.mask, out.mask_w, out.mask_h, 0., 0.5, &hits)?
             }
         } else {
