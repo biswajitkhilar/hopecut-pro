@@ -378,8 +378,9 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         use std::sync::atomic::Ordering;
         let t0 = web_time::Instant::now();
         let frame = |t: Tick| -> Option<(usize, usize, Vec<u8>)> {
-            // Decode small: the tracker resizes to 1024×1024 itself.
-            let scale = (1024.0 / size.0.max(size.1) as f64).min(1.0) as f32;
+            // SAM 3.1 uses source pixels for edge fitting. Keep SAM 2.1 at its model size.
+            let limit = if use_local { 4096.0 } else { 1024.0 };
+            let scale = (limit / size.0.max(size.1) as f64).min(1.0) as f32;
             let f = src.video_frame(hopecut_pro_media::FrameRequest { time: t, scale }).ok()?;
             let rgba = f.to_rgba8();
             Some((f.width as usize, f.height as usize, rgba))

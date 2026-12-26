@@ -43,6 +43,90 @@ class Edges(unittest.TestCase):
         self.assertTrue((worker.edge(rgb, a)[20:47, 48] > 0.5).all())
 
 
+class SourceEdges(unittest.TestCase):
+    def test_native_pixels_pull_both_sides_of_a_misplaced_outline_into_place(self):
+        img = np.zeros((270, 480, 3), np.uint8)
+        img[:, 139:337] = [192, 100, 80]
+        a = np.zeros((90, 160), np.float32)
+        a[:, 44:110] = 1
+        before = cv.resize(a, (480, 270)) > .5
+        truth = img[:, :, 0] != 0
+        result = worker.native_matte(img, a)
+        self.assertEqual(result.shape, img.shape[:2])
+        self.assertLess(np.sum((result > 127) != truth), np.sum(before != truth)*.4)
+        self.assertTrue(np.any((result > 0) & (result < 255)))
+
+    def test_still_edge_reduces_motion_from_coarse_mask_jitter(self):
+        img = np.zeros((270, 480, 3), np.uint8)
+        img[:, 240:] = [80, 130, 220]
+        matte = []
+        for start in (78, 82):
+            a = np.zeros((90, 160), np.float32)
+            a[:, start:] = 1
+            matte.append(worker.native_matte(img, a))
+        self.assertLess(np.mean(cv.absdiff(*matte)), 1)
+        self.assertTrue((matte[0][:, -1] > 127).all())
+
+    def test_preserves_narrow_finger_and_openings_on_a_flat_background(self):
+        img = np.full((270, 480, 3), 70, np.uint8)
+        a = np.zeros((90, 160), np.float32)
+        a[40:86, 20:120] = 1
+        a[5:45, 41:44] = 1
+        a[5:45, 48:51] = 1
+        a[60:70, 80:90] = 0
+        a[15, 130] = 1
+        fixed = worker.native_matte(img, a)
+        self.assertGreater(fixed[55, 127], 127)
+        self.assertGreater(fixed[55, 148], 127)
+        for y, x in [(55, 137), (195, 255), (46, 391)]:
+            self.assertLess(fixed[y, x], 127)
+        self.assertFalse(worker.native_matte(img, a*0).any())
+
+    def test_tiny_opening_needs_evidence_in_source_pixels(self):
+        img = np.full((540, 960, 3), 165, np.uint8)
+        a = np.ones((180, 320), np.float32)
+        a[75:83, 100:108] = 0
+        a[75:83, 200:208] = 0
+        img[225:249, 600:624] = 15
+        matte = worker.native_matte(img, a)
+        self.assertGreater(matte[237, 312], 127)
+        self.assertLess(matte[237, 612], 127)
+
+    def test_short_highlight_does_not_split_a_continuous_surface(self):
+        img = np.full((1620, 2880, 3), 108, np.uint8)
+        img[450:462, 700:730] = 180
+        alpha = np.ones((540, 960), np.float32)
+        alpha[150:168, 232:234] = 0
+        alpha[:168, 532:534] = 0
+        result = worker.native_matte(img, alpha)
+        self.assertGreater(result[475, 699], 127)
+        self.assertLess(result[475, 1599], 127)
+
+    def test_small_sources_keep_original_size_and_adaptive_tracking(self):
+        tracker = worker.SourceTracker.__new__(worker.SourceTracker)
+        frame = np.zeros((720, 405, 3), np.uint8)
+        alpha = np.ones(frame.shape[:2], np.float32)
+        with patch.object(tracker, "step", return_value=alpha) as motion:
+            result = tracker.process(frame, {"op": "step"})
+        self.assertIs(motion.call_args[0][0], frame)
+        self.assertFalse(motion.call_args[1]["dense"])
+        self.assertIs(result, alpha)
+
+    def test_full_size_frame_reaches_the_encoder_and_native_edge_pass(self):
+        tracker = worker.SourceTracker.__new__(worker.SourceTracker)
+        frame = np.zeros((2160, 3840, 3), np.uint8)
+        matte = np.zeros((720, 1280), np.float32)
+        with patch.object(tracker, "step", return_value=matte) as motion:
+            result = tracker.process(frame, {"op": "step"})
+        self.assertIs(tracker.source, frame)
+        self.assertEqual(motion.call_args[0][0].shape[:2], matte.shape)
+        self.assertTrue(motion.call_args[1]["dense"])
+        self.assertEqual(result.shape, frame.shape[:2])
+        with patch.object(worker.LocalTracker, "encode") as encoder:
+            tracker.encode(tracker.current)
+            self.assertIs(encoder.call_args[0][0], frame)
+
+
 class Crossings(unittest.TestCase):
     def test_foreground_fragments_reconnect_only_inside_group(self):
         rgb = np.full((160, 220, 3), 50, np.uint8)

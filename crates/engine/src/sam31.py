@@ -536,7 +536,7 @@ class LocalTracker:
                 self.rotating = RotatingDetail.create(rgb, masks)
         return alpha
 
-    def step(self, rgb):
+    def step(self, rgb, dense=False):
         gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
         h, w = gray.shape
         if gray.shape != self.gray.shape:
@@ -553,7 +553,7 @@ class LocalTracker:
         self.age += 1
         # No frame is skipped. Refresh immediately on abrupt movement,
         # occlusion or poor alignment, and at least once per five frames.
-        self.anchor = (self.age >= 5 or np.mean(reliable) < 0.92 or
+        self.anchor = (dense or self.age >= 5 or np.mean(reliable) < 0.92 or
                        np.mean(np.sum(delta * delta, axis=2) > 36) > 0.035 or
                        any(s.missing in (1, 2) for s in self.subjects))
         if self.anchor:
@@ -573,6 +573,126 @@ class LocalTracker:
         return self.rotating.restore(rgb, alpha) if self.rotating is not None else alpha
 
 
+def smooth_loop(points, sigma):
+    """Smooth along a closed boundary without a seam at its first vertex."""
+    pad = int(np.ceil(sigma*3))
+    wrapped = np.pad(points, ((pad, pad), (0, 0)), mode="wrap")
+    return cv.GaussianBlur(wrapped, (1, 2*pad+1), sigma)[pad:-pad]
+
+
+def fit_ring(rgb, binary, ring):
+    # Contour pixels lie just inside the foreground. Work in native pixel
+    # centres, and sample both sides of the edge rather than resizing a matte.
+    h, w = binary.shape
+    height, width = rgb.shape[:2]
+    scale = np.float32([width/w, height/h])
+    xy = ring[:, 0].astype(np.float32)
+    shape = smooth_loop(xy, .95)
+    tangent = np.roll(shape, -2, axis=0) - np.roll(shape, 2, axis=0)
+    normal = tangent[:, ::-1] * np.float32([1, -1])
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), .001)
+    pos = (shape + .5 - normal*.43)*scale - .5
+    # Never let the opposite edge of a narrow part attract this boundary.
+    radius = min(20, max(5, round(5*float(scale.min()))))
+    steps = np.arange(-radius-3, radius+4, dtype=np.float32)
+    field = pos[:, None, :] + normal[:, None, :]*steps[None, :, None]
+    sample = cv.remap(rgb, field, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+    sample = cv.GaussianBlur(sample.astype(np.float32), (5, 3), 1.05)
+    delta = sample[:, 6:] - sample[:, :-6]
+    centre = sample[:, -4:].mean(axis=1) - sample[:, :4].mean(axis=1)
+    contrast = np.linalg.norm(centre, axis=1, keepdims=True)
+    direction = centre/np.maximum(contrast, 1)
+    strength = np.sum(delta*direction[:, None, :], axis=2)
+    # Favour the nearest consistent colour transition. Ambiguous or flat
+    # neighbourhoods keep the shape supplied by the video tracker.
+    score = strength * np.exp(-.85*(steps[3:-3]/radius)**2)
+    best = np.argmax(score, axis=1)
+    peak = score[np.arange(len(best)), best]
+    probe = (field[:, [2, -3]]+.5)/scale-.5
+    sides = cv.remap(binary, probe, None, cv.INTER_NEAREST, borderMode=cv.BORDER_REPLICATE)
+    valid = (sides[:, 0] == 0) & (sides[:, 1] != 0)
+    confidence = np.clip((peak-10)/30, 0, 1)*np.clip((contrast[:, 0]-15)/30, 0, 1)*valid
+    distance = (best-radius).astype(np.float32)
+    moments = smooth_loop(np.column_stack((confidence*distance, confidence)), 2.1)
+    offset = moments[:, 0] / np.maximum(.78, moments[:, 1])
+    aligned = smooth_loop(pos + normal*offset[:, None], .78)
+    aligned[xy == 0] = 0
+    at_limit = xy == [w-1, h-1]
+    return np.where(at_limit, np.float32([width-1, height-1]), aligned), np.mean(peak > 14)
+
+
+def native_matte(rgb, alpha):
+    """Snap a coarse silhouette to source detail with subpixel coverage."""
+    binary = (alpha >= .5).astype(np.uint8)
+    rings, tree = cv.findContours(binary, cv.RETR_CCOMP, cv.CHAIN_APPROX_NONE)
+    out = np.zeros(rgb.shape[:2], np.uint8)
+    if tree is None:
+        return out
+    paths = []
+    for j, ring in enumerate(rings):
+        # Keep narrow fingers and wires. Discard only very small fragments.
+        if len(ring) < 6 or cv.contourArea(ring) < 4:
+            continue
+        if len(ring) >= 32000:
+            ring = cv.approxPolyDP(ring, .65, True)
+        if len(ring) >= 32000:
+            raise ValueError("Too much outline detail. Select a smaller area.")
+        vertices, support = fit_ring(rgb, binary, ring)
+        # Where selected surfaces cross, isolated highlights can give a
+        # hairline crack a few sharp pixels. Require more of its perimeter
+        # to agree with the image. Never close a gap open to the exterior.
+        if tree[0][j, 3] >= 0:
+            fraction = cv.contourArea(ring)/binary.size
+            if (fraction < .0002 and support < .35) or (fraction < .0018 and support < .17):
+                continue
+        paths.append(np.rint(vertices*16).astype(np.int32))
+    if paths:
+        cv.fillPoly(out, paths, 255, lineType=cv.LINE_AA, shift=4)
+        out = cv.GaussianBlur(out, (7, 7), 1.16)
+    return out
+
+
+class SourceTracker(LocalTracker):
+    """Decode at source size. Keep motion fields and memory bounded separately."""
+
+    @staticmethod
+    def analysis_frame(rgb):
+        if rgb is None:
+            return None
+        h, w = rgb.shape[:2]
+        ratio = 1280/max(h, w)
+        if ratio >= 1:
+            return rgb
+        size = max(1, round(w*ratio)), max(1, round(h*ratio))
+        return cv.resize(rgb, size, interpolation=cv.INTER_AREA)
+
+    def encode(self, rgb):
+        # Direct source -> encoder sampling avoids a second downscale. Preserve
+        # crop inputs for the separate, higher detail attachment decoder.
+        if rgb is self.current:
+            rgb = self.source
+        elif rgb is self.last:
+            rgb = self.endpoint
+        return super().encode(rgb)
+
+    def process(self, rgb, request, endpoint=None):
+        self.source = rgb
+        self.current = self.analysis_frame(rgb)
+        if request["op"] == "step":
+            alpha = self.step(self.current, dense=max(rgb.shape[:2]) >= 3840)
+        else:
+            self.last = self.analysis_frame(endpoint)
+            self.endpoint = endpoint
+            alpha = self.begin(self.current, request["groups"], request["path"],
+                               request["op"] == "begin", self.last)
+            self.last = self.endpoint = None
+        if alpha.shape == rgb.shape[:2]:
+            return alpha
+        return native_matte(rgb, alpha).astype(np.float32)/255
+
+    current = last = None
+
+
 def trace(alpha):
     """Encode each filled island and its openings in one even-odd mask path."""
     h, w = alpha.shape
@@ -586,7 +706,8 @@ def trace(alpha):
         j = i
         while j >= 0:
             area = cv.contourArea(rings[j])
-            simple = cv.approxPolyDP(rings[j], 0.55 if area < 400 else 0.8, True)
+            tolerance = 0.55 if area < 400 else min(1.25, max(0.8, max(w, h)/3200))
+            simple = cv.approxPolyDP(rings[j], tolerance, True)
             if area >= 3 and len(simple) >= 3:
                 if len(result) + len(simple) + 2 > 8192:
                     raise ValueError("Too much outline detail. Select a smaller area.")
@@ -605,7 +726,7 @@ def trace(alpha):
 
 
 def serve(root):
-    worker = LocalTracker(root)
+    worker = SourceTracker(root)
     cached = None
     endpoint = None
     source = sys.stdin.buffer
@@ -630,10 +751,8 @@ def serve(root):
                 cached = worker.encode(rgb)
             pred = prompt_mask(worker.decoder, cached, request["groups"][0], (w, h))
             alpha = edge(rgb, pred)
-        elif op == "step":
-            alpha = worker.step(rgb)
         else:
-            alpha = worker.begin(rgb, request["groups"], request["path"], op == "begin", endpoint)
+            alpha = worker.process(rgb, request, endpoint)
             endpoint = None
         gpu = "DmlExecutionProvider" in worker.encoder.get_providers()
         print(json.dumps({"path": trace(alpha), "gpu": gpu}, allow_nan=False, separators=(",", ":")), flush=True)
