@@ -67,6 +67,68 @@ class Crossings(unittest.TestCase):
         np.testing.assert_equal(worker.Crossing(rgb, alpha).recover(rgb, alpha), alpha)
 
 
+class TurningWheel(unittest.TestCase):
+    def setUp(self):
+        self.rgb = np.zeros((256, 256, 3), np.uint8)
+        self.body = np.zeros(self.rgb.shape[:2], np.uint8)
+        cv.circle(self.body, (128, 128), 100, 1, 18)
+        cv.rectangle(self.body, (26, 116), (230, 140), 1, -1)
+        cv.circle(self.body, (128, 128), 41, 1, -1)
+        self.rgb[self.body > 0] = (85, 90, 96)
+        cv.circle(self.rgb, (158, 129), 10, (245, 42, 10), -1)
+        cv.circle(self.rgb, (105, 142), 7, (5, 180, 235), -1)
+        paddle = np.zeros_like(self.body)
+        cv.rectangle(paddle, (179, 91), (192, 126), 1, -1)
+        self.rgb[paddle > 0] = (185, 190, 190)
+        self.tracker = worker.RotatingDetail.create(self.rgb, [self.body, paddle])
+
+    def test_paddle_follows_rotation_but_opening_is_preserved(self):
+        self.assertIsNotNone(self.tracker)
+        mat = cv.getRotationMatrix2D((128, 128), -20, 1)
+        rgb = cv.warpAffine(self.rgb, mat, (256, 256))
+        mask = cv.warpAffine(self.body.astype(np.float32), mat, (256, 256))
+        fixed = self.tracker.restore(rgb, mask)
+        x, y = np.rint(mat @ [185, 100, 1]).astype(int)
+        self.assertLess(mask[y, x], 0.5)
+        self.assertGreater(fixed[y, x], 0.5)
+        self.assertLess(fixed[100, 185], 0.5)
+
+    def test_weak_orientation_or_lost_subject_preserves_the_model_mask(self):
+        alpha = self.body.astype(np.float32)
+        np.testing.assert_equal(self.tracker.restore(self.rgb*0, alpha), alpha)
+        self.assertFalse(self.tracker.restore(self.rgb, alpha*0).any())
+
+    def test_solid_disk_does_not_enable_attachment_tracking(self):
+        disk = np.zeros_like(self.body)
+        cv.circle(disk, (128, 128), 90, 1, -1)
+        self.assertIsNone(worker.RotatingDetail.create(self.rgb, [disk]))
+
+
+class StationarySurface(unittest.TestCase):
+    def setUp(self):
+        self.img = np.full((160, 220, 3), 35, np.uint8)
+        self.img[40:120, 35:185] = [120, 142, 152]
+        self.alpha = (self.img[:, :, 0] > 100).astype(np.float32)
+        self.tracker = worker.StationaryDetail(self.img, self.alpha)
+        for _ in range(30):
+            self.tracker.restore(self.img, self.alpha)
+        self.broken = self.alpha.copy()
+        self.broken[65:105, 90:145] = 0
+
+    def test_brief_hole_is_repaired_then_forgotten(self):
+        result = self.tracker.restore(self.img, self.broken)
+        self.assertGreater(result[80, 120], 0.5)
+        for _ in range(60):
+            result = self.tracker.restore(self.img, self.broken)
+        self.assertLess(result[80, 120], 0.5)
+
+    def test_departing_subject_leaves_no_old_mask(self):
+        self.img[65:105, 90:145] = 35
+        result = self.tracker.restore(self.img, self.broken)
+        self.assertLess(result[80, 120], 0.5)
+        self.assertFalse(self.tracker.restore(self.img, self.alpha*0).any())
+
+
 class LostTrack(unittest.TestCase):
     def setUp(self):
         self.obj = worker.Subject.__new__(worker.Subject)

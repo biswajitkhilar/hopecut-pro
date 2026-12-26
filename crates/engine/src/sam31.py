@@ -134,6 +134,115 @@ class Subject:
             self.first = False
 
 
+class RotatingDetail:
+    """Register selected thin parts on a wheel turning about a fixed axle."""
+    @classmethod
+    def create(cls, rgb, masks):
+        # A single subject may span multiple prompts including its attachments.
+        union = np.maximum.reduce(masks) > 0
+        for mask in [union, *masks]:
+            rings, _ = cv.findContours((mask > 0).astype(np.uint8), cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
+            for ring in sorted(rings, key=cv.contourArea, reverse=True)[:4]:
+                (x, y), r = cv.minEnclosingCircle(ring)
+                if r < 48 or cv.contourArea(ring) < 0.80*np.pi*r*r:
+                    continue
+                if min(x, y, rgb.shape[1]-x, rgb.shape[0]-y) < r:
+                    continue
+                disk = np.zeros_like(union, np.uint8)
+                cv.drawContours(disk, [ring], 0, 1, -1)
+                parts = disk & union.astype(np.uint8)
+                fraction = cv.countNonZero(parts)/cv.countNonZero(disk)
+                if not 0.25 < fraction < 0.93:
+                    continue
+                return cls(rgb, parts, (x, y), r)
+        return None
+
+    def __init__(self, rgb, parts, center, radius):
+        self.center = center
+        self.radius = radius
+        self.parts = parts
+        self.angle = 0.
+        self.missed = 0
+        a, r = np.meshgrid(np.arange(360)*np.pi/180, np.linspace(0.16, 0.62, 42)*radius)
+        self.grid = np.stack((center[0]+r*np.cos(a), center[1]+r*np.sin(a)), 2).astype(np.float32)
+        self.origin = self.polar(rgb).conj()
+        self.energy = np.linalg.norm(self.origin)
+
+    def polar(self, rgb):
+        disk = cv.remap(rgb, self.grid, None, cv.INTER_LINEAR).astype(np.float32)
+        gray = cv.cvtColor(disk, cv.COLOR_RGB2GRAY)
+        red, green, blue = cv.split(disk)
+        features = np.vstack([np.clip(red-green-24, 0, 110)*1.5, np.clip(blue-red-20, 0, 122),
+                              np.clip(green-red-20, 0, 122), np.clip(gray-cv.GaussianBlur(gray, (21, 9), 5), -32, 32)])
+        features -= features.mean(axis=1, keepdims=True)
+        return np.fft.rfft(features, axis=1)
+
+    def align(self, rgb):
+        live = self.polar(rgb)
+        corr = np.fft.irfft((live*self.origin).sum(0))
+        # Restrict abrupt jumps at ambiguous orientations or brief occlusions.
+        offsets = (np.arange(360)-self.angle+180) % 360-180
+        maximum = int(np.argmax(corr))
+        if abs(offsets[maximum]) > 27 and self.missed < 2:
+            maximum = int(np.argmax(np.where(abs(offsets) <= 27, corr, -np.inf)))
+        score = corr[maximum]*180/max(1., self.energy*np.linalg.norm(live))
+        if score < 0.16 or corr[maximum] < 2.0*corr.std():
+            self.missed += 1
+            return None
+        self.missed = 0
+        self.angle = maximum
+        return cv.getRotationMatrix2D(self.center, -self.angle, 1.)
+
+    def restore(self, rgb, alpha):
+        matrix = self.align(rgb)
+        if matrix is None:
+            return alpha
+        warped = cv.warpAffine(self.parts, matrix, alpha.shape[::-1], flags=cv.INTER_NEAREST)
+        visible = (alpha > 0.5).astype(np.uint8)
+        if cv.countNonZero(warped & visible) < 0.78*cv.countNonZero(warped):
+            return alpha
+        # Preserve openings and require attachment to a currently visible part.
+        span = max(3, round(self.radius*0.32))
+        near = cv.dilate(visible, np.ones((2*span+1,)*2, np.uint8))
+        detail = cv.erode(warped & near, np.ones((3, 3), np.uint8))
+        return np.maximum(alpha, cv.GaussianBlur(detail.astype(np.float32), (5, 5), 1))
+
+
+class StationaryDetail:
+    """Recover stable surfaces when a neighbouring selection crosses them."""
+    def __init__(self, rgb, alpha):
+        self.frames = 0
+        self.reference = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY).astype(np.float32)
+        self.support = alpha.copy()
+        self.deviation = np.zeros_like(alpha)
+        self.radius = max(1, round(min(alpha.shape)/540))
+
+    def restore(self, rgb, alpha):
+        # Learn only from raw model output. Repaired pixels must never reinforce
+        # themselves. A long history protects against momentary occlusions.
+        gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
+        self.frames += 1
+        rate = max(0.012, 1 / (self.frames + 1))
+        delta = cv.absdiff(gray, cv.convertScaleAbs(self.reference))
+        confident = cv.compare(alpha, 0.8, cv.CMP_GT)
+        cv.accumulateWeighted(delta, self.deviation, rate, mask=confident)
+        cv.accumulateWeighted(gray, self.reference, rate, mask=confident)
+        # Forget a stable surface more slowly than a new prediction is acquired.
+        cv.accumulateWeighted(alpha, self.support, rate)
+        if self.frames < 12 or not cv.countNonZero(confident):
+            return alpha
+        r = self.radius
+        stable = (self.support > 0.64) & (self.deviation < 12)
+        # Reject moving edges and background revealed by a departing object.
+        same = (delta < 19) & stable
+        local = cv.blur(same.astype(np.float32), (15*r, 15*r))
+        near = cv.dilate(confident, np.ones((112*r+1,)*2, np.uint8))
+        restore = (same & (local > 0.52) & (near > 0)).astype(np.uint8)
+        restore = cv.morphologyEx(restore, cv.MORPH_OPEN, np.ones((2*r+1,)*2, np.uint8))
+        # Retain clean boundaries without reinstating an entire old silhouette.
+        return np.maximum(alpha, cv.GaussianBlur(restore.astype(np.float32), (2*r+1,)*2, 0))
+
+
 class Crossing:
     """Reconnect contrasting fragments when multiple selected subjects overlap."""
     @staticmethod
@@ -142,6 +251,7 @@ class Crossing:
         return cr.astype(np.int32) * 256 + cb
 
     def __init__(self, rgb, alpha):
+        self.stationary = StationaryDetail(rgb, alpha)
         idx = self.bins(rgb)
         core = cv.erode((alpha > 0.8).astype(np.uint8), np.ones((5, 5), np.uint8))
         fg = np.bincount(idx[core > 0], minlength=256*256)
@@ -156,6 +266,7 @@ class Crossing:
         self.scale = max(1, round(min(alpha.shape)/540))
 
     def recover(self, rgb, alpha):
+        alpha = self.stationary.restore(rgb, alpha)
         selected = (alpha > 0.5).astype(np.uint8)
         n = cv.countNonZero(selected)
         if not n:
@@ -186,6 +297,10 @@ class Crossing:
         hull = cv.convexHull(np.concatenate(contours))
         interior = np.zeros_like(selected)
         cv.fillConvexPoly(interior, hull, 1)
+        # A crossing can temporarily shrink the current convex hull through
+        # fingertips. Permit extensions backed by previously observed surfaces.
+        backing = (self.stationary.support > 0.6).astype(np.uint8)
+        interior |= cv.dilate(backing, np.ones((6*r+1,)*2, np.uint8))
         add = allowed[labels].astype(np.uint8) & interior
         # Close very thin cracks between selected surfaces, preserving openings.
         joined = cv.morphologyEx(add | selected, cv.MORPH_CLOSE,
@@ -246,6 +361,7 @@ class LocalTracker:
             self.anchor = True
         alpha = edge(rgb, np.maximum.reduce(masks))
         if tracking:
+            self.rotating = RotatingDetail.create(rgb, masks)
             self.crossing = Crossing(rgb, alpha) if len(masks) > 1 else None
         return alpha
 
@@ -281,7 +397,9 @@ class LocalTracker:
                 s.mask = warped
         self.gray = gray
         alpha = edge(rgb, np.maximum.reduce([s.mask for s in self.subjects]))
-        return self.crossing.recover(rgb, alpha) if self.crossing is not None else alpha
+        if self.crossing is not None:
+            alpha = self.crossing.recover(rgb, alpha)
+        return self.rotating.restore(rgb, alpha) if self.rotating is not None else alpha
 
 
 def trace(alpha):
