@@ -119,7 +119,7 @@ mod tests {
 }
 
 /// Install into a private directory. No global Python, PATH or registry changes.
-pub fn install(dir: &Path, cancel: &std::sync::atomic::AtomicBool) -> Result<(), String> {
+pub fn install(dir: &Path, req: &str, cancel: &std::sync::atomic::AtomicBool) -> Result<(), String> {
     let wheel = std::fs::read(dir.join("uv.whl")).map_err(|e| e.to_string())?;
     let mut zip = webyt_zip::Archive::open(&wheel, webyt_zip::Limits { max_entries: 256, max_total_bytes: 100_000_000 }).map_err(|e| e.to_string())?;
     let name = zip.names().find(|n| n.ends_with("/scripts/uv.exe")).ok_or("Missing uv binary")?.into_owned();
@@ -128,7 +128,6 @@ pub fn install(dir: &Path, cancel: &std::sync::atomic::AtomicBool) -> Result<(),
         return Err("Unexpected runtime installer".into());
     }
     let exe = dir.join("uv.exe");
-    let req = include_str!("hq-requirements.txt");
     std::fs::write(&exe, bytes).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("requirements.txt"), req).map_err(|e| e.to_string())?;
     let execute = |args: &[&str]| -> Result<(), String> {

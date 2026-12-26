@@ -14,6 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::{sam31, sam31_catalog as local};
 use hopecut_pro_project::{Mask, MaskPath, ParamValue, TrackMethod};
 use hopecut_pro_roto::catalog;
 use hopecut_pro_roto::session::runtime_dll;
@@ -33,8 +34,18 @@ fn spec(id: &'static str, label: &'static str, params: &'static str, run: Run) -
 
 pub(crate) fn commands() -> Vec<CommandSpec> {
     vec![
-        CommandSpec {enabled:always,journal:false,..spec("ai.generate","Generate Media",r#"{"kind":"flux"|"wan","prompt":string,"sendPrompt":bool?}"#,crate::generation::start)},
-        spec("roto.seed", "Rotoscope Object", r#"{"clip":id?,"point":[x,y],"brush":[[x,y]]?,"shape":"brush"|"rectangle"|"lasso"?,"proposal":[[x,y]]?,"refine":bool?,"subtract":bool?,"selectionOnly":bool?,"frames":n?,"direction":"forward"|"backward"?,"wait":bool?}"#, seed),
+        CommandSpec {
+            enabled: always,
+            journal: false,
+            ..spec("ai.generate", "Generate Media", r#"{"kind":"flux"|"wan","prompt":string,"sendPrompt":bool?}"#, crate::generation::start)
+        },
+        CommandSpec { enabled: always, journal: false, ..spec("roto.model", "Choose Tracking Model", r#"{"model":string}"#, choose_model) },
+        spec(
+            "roto.seed",
+            "Rotoscope Object",
+            r#"{"clip":id?,"point":[x,y],"brush":[[x,y]]?,"shape":"brush"|"rectangle"|"lasso"?,"proposal":[[x,y]]?,"refine":bool?,"subtract":bool?,"selectionOnly":bool?,"frames":n?,"direction":"forward"|"backward"?,"wait":bool?}"#,
+            seed,
+        ),
         CommandSpec { enabled: always, journal: false, ..spec("roto.download", "Download Rotoscope Model", r#"{"model":string?,"wait":bool?}"#, download) },
         CommandSpec {
             id: "roto.status",
@@ -55,10 +66,34 @@ fn models_dir() -> Result<PathBuf> {
     crate::transcript::models_dir().ok_or_else(|| bad("roto", "no data directory for the Rotoscope model"))
 }
 
+fn choose_model(s: &mut Session, p: &Value) -> Result<Value> {
+    let root = models_dir()?;
+    let id = str_p(p, "model").unwrap_or_default();
+    if crate::ai_models::downloading(s, id) {
+        return Err(bad("roto.model", "Wait for the model download to finish"));
+    }
+    match id {
+        local::ID if !local::installed(&root) => return Err(bad("roto.model", "Install SAM 3.1 in Preferences > AI first")),
+        local::ID | catalog::PACKAGE_ID => (),
+        _ => return Err(bad("roto.model", "Unknown tracking model")),
+    }
+    std::fs::create_dir_all(&root).and_then(|_| std::fs::write(root.join("tracking-model"), id)).map_err(|e| bad("roto.model", e.to_string()))?;
+    s.sam31_seed = None;
+    status(s, p)
+}
+
+pub(crate) enum Backend {
+    Standard(Box<Tracker>),
+    Local(sam31::Worker),
+}
+
 /// Open the tracker from the downloaded model, with the runtime library next to the exe.
-pub(crate) fn open_tracker(models_dir: &Path) -> std::result::Result<Tracker, String> {
+pub(crate) fn open_tracker(models_dir: &Path, use_local: bool) -> std::result::Result<Backend, String> {
+    if use_local {
+        return sam31::Worker::open(models_dir).map(Backend::Local);
+    }
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default();
-    hopecut_pro_roto::session::open(models_dir, &runtime_dll(&exe_dir)).map(Tracker::new).map_err(|e| e.to_string())
+    hopecut_pro_roto::session::open(models_dir, &runtime_dll(&exe_dir)).map(|s| Backend::Standard(Box::new(Tracker::new(s)))).map_err(|e| e.to_string())
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -75,6 +110,7 @@ pub struct PendingSeed {
     selection_only: bool,
     refine: Option<(MaskSel, Mask)>,
     media: hopecut_pro_project::ItemId,
+    groups: sam31::Groups,
     /// (media time, path) in tracking order.
     pub keys: Arc<Mutex<Vec<(Tick, MaskPath)>>>,
     /// `Session::document_epoch` when the job started; a different value means the project was replaced.
@@ -84,6 +120,7 @@ pub struct PendingSeed {
 /// What `roto.seed` tracks, and where the track starts.
 pub(crate) struct RotoTrack {
     pub points: Vec<hopecut_pro_geom::Vec2>,
+    pub groups: sam31::Groups,
     pub labels: Vec<f32>,
     pub prior: Option<MaskPath>,
     pub offset: u64,
@@ -102,13 +139,17 @@ pub(crate) struct RotoTrack {
 /// path: the mask keeps its previous keyframe until the object reappears, and the tracker keeps
 /// the frame in its bank, so tracking recovers when it does.
 pub(crate) fn track_frames(
-    tracker: &mut Tracker,
+    tracker: &mut Backend,
     cfg: &RotoTrack,
     frame: &dyn Fn(Tick) -> Option<(usize, usize, Vec<u8>)>,
     push: &mut dyn FnMut(Tick, MaskPath),
     progress: &hopecut_pro_export::Progress,
 ) -> (u64, Option<String>) {
     use std::sync::atomic::Ordering;
+    let tracker = match tracker {
+        Backend::Local(worker) => return worker.track(cfg, frame, push, progress),
+        Backend::Standard(standard) => standard,
+    };
     let (clip_w, clip_h) = cfg.clip_size;
     let mut parts = hopecut_pro_roto::outline::PartMemory::default();
     let mut to_clip = |out: &hopecut_pro_roto::tracker::MaskOut, seed: bool| -> Option<MaskPath> {
@@ -224,7 +265,11 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
     let subtract = bool_p(p, "subtract").unwrap_or(false);
     let refine = if bool_p(p, "refine").unwrap_or(false) || subtract {
         let selected = s.state.selected_mask.filter(|m| m.clip == clip).ok_or_else(|| bad("roto.seed", "select an object mask first"))?;
-        let original = it.effects.get(selected.effect).filter(|e| e.effect == "roto_brush").and_then(|e| e.masks.get(selected.mask))
+        let original = it
+            .effects
+            .get(selected.effect)
+            .filter(|e| e.effect == "roto_brush")
+            .and_then(|e| e.masks.get(selected.mask))
             .ok_or_else(|| bad("roto.seed", "select a Rotoscope mask first"))?;
         if s.mask_jobs.iter().any(|job| job.target == selected) {
             return Err(bad("roto.seed", "stop tracking before correcting this object"));
@@ -242,7 +287,11 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let models = models_dir()?;
-    if !catalog::installed(&models) {
+    let use_local = local::selected(&models);
+    if use_local && !local::installed(&models) {
+        return Err(bad("roto.seed", "Repair SAM 3.1 or select SAM 2.1 in Edit > Preferences > AI"));
+    }
+    if !use_local && !catalog::installed(&models) {
         return Err(bad(
             "roto.seed",
             format!(
@@ -290,24 +339,36 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
                 use hopecut_pro_geom::Vec2;
                 let corners = selection::rectangle(&points).ok_or_else(invalid)?;
                 let (a, b) = (corners[0], corners[1]);
-                points = vec![a, Vec2::new(a.x,b.y), b, Vec2::new(b.x,a.y)];
+                points = vec![a, Vec2::new(a.x, b.y), b, Vec2::new(b.x, a.y)];
             }
             let (samples, labels) = selection::lasso(&points).ok_or_else(invalid)?;
-            if subtract {
-                samples.into_iter().zip(labels).filter_map(|(pt,l)| (l == 1.).then_some((pt,0.))).unzip()
-            } else {
-                (samples, labels)
-            }
+            if subtract { samples.into_iter().zip(labels).filter_map(|(pt, l)| (l == 1.).then_some((pt, 0.))).unzip() } else { (samples, labels) }
         }
         _ => return Err(bad("roto.seed", "shape must be brush, rectangle or lasso")),
     };
     // Commit the exact visible HQ outline. Later masks.track uses this path as its memory seed.
     let proposal = if selection_only && prior.is_none() && labels == [1.] && p["proposal"].is_array() {
-        let path: Vec<[f64;2]> = serde_json::from_value(p["proposal"].clone()).map_err(|_|invalid())?;
-        if !(3..=8192).contains(&path.len()) || !path.iter().all(|[x,y]|(0.0..=clip_size.0).contains(x) && (0.0..=clip_size.1).contains(y))
-            || crate::hq::hit(std::slice::from_ref(&path),[point.x,point.y]).is_none() {return Err(invalid());}
-        Some(MaskPath::polygon(&path.iter().map(|p|hopecut_pro_geom::Vec2::new(p[0],p[1])).collect::<Vec<_>>()))
-    } else {None};
+        let path: Vec<[f64; 2]> = serde_json::from_value(p["proposal"].clone()).map_err(|_| invalid())?;
+        if !(3..=8192).contains(&path.len())
+            || !path.iter().all(|[x, y]| (0.0..=clip_size.0).contains(x) && (0.0..=clip_size.1).contains(y))
+            || crate::hq::hit(std::slice::from_ref(&path), [point.x, point.y]).is_none()
+        {
+            return Err(invalid());
+        }
+        Some(MaskPath::polygon(&path.iter().map(|p| hopecut_pro_geom::Vec2::new(p[0], p[1])).collect::<Vec<_>>()))
+    } else {
+        None
+    };
+    let groups = match (&refine, &prior) {
+        (Some((target, _)), Some(path)) if use_local => sam31::matching(s, *target, mt0, path),
+        _ => Vec::new(),
+    };
+    let mut remember = groups.clone();
+    if use_local && (prior.is_none() || !groups.is_empty()) && groups.len() < 16 {
+        remember.push(points.iter().zip(&labels).map(|(p, l)| [p.x / clip_size.0, p.y / clip_size.1, f64::from(*l)]).collect());
+    } else {
+        remember.clear();
+    }
     let id = s.next_job_id();
     let job = Job::new(id, format!("Rotoscope {}", it.name), JobKind::Other);
     job.progress.total.store(steps as u64, std::sync::atomic::Ordering::Relaxed);
@@ -323,14 +384,19 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
             let rgba = f.to_rgba8();
             Some((f.width as usize, f.height as usize, rgba))
         };
-        let (err, done) = if let Some(path)=proposal {lock(&out).push((mt0,path));(None,0)} else {match open_tracker(&models) {
-            Err(e) => (Some(e), 0u64),
-            Ok(mut tracker) => {
-                let cfg = RotoTrack { points, prior, labels, offset: 0, clip_size, mt0, frame_duration: fd, steps, backward };
-                let (d, e) = track_frames(&mut tracker, &cfg, &frame, &mut |t, path| lock(&out).push((t, path)), &prog);
-                (e, d)
+        let (err, done) = if let Some(path) = proposal {
+            lock(&out).push((mt0, path));
+            (None, 0)
+        } else {
+            match open_tracker(&models, use_local) {
+                Err(e) => (Some(e), 0u64),
+                Ok(mut tracker) => {
+                    let cfg = RotoTrack { points, groups, prior, labels, offset: 0, clip_size, mt0, frame_duration: fd, steps, backward };
+                    let (d, e) = track_frames(&mut tracker, &cfg, &frame, &mut |t, path| lock(&out).push((t, path)), &prog);
+                    (e, d)
+                }
             }
-        }};
+        };
         let secs = t0.elapsed().as_secs_f64();
         let r = match &err {
             Some(e) if e != "stopped" => Err(e.clone()),
@@ -352,7 +418,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), run);
     s.jobs.push(job);
-    s.roto_seeds.push(PendingSeed { job: id, clip, seq: seq_id, keys, epoch: s.document_epoch, selection_only, refine, media: it.item });
+    s.roto_seeds.push(PendingSeed { job: id, clip, seq: seq_id, keys, epoch: s.document_epoch, selection_only, refine, groups: remember, media: it.item });
     let wait = bool_p(p, "wait").unwrap_or(false);
     if wait || cfg!(target_arch = "wasm32") {
         run();
@@ -369,17 +435,29 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
 /// package directory naming the licence and the source.
 fn download(s: &mut Session, p: &Value) -> Result<Value> {
     let models = models_dir()?;
-    let model = str_p(p,"model").unwrap_or(catalog::PACKAGE_ID);
-    let (package,name,files,licence) = if model == catalog::PACKAGE_ID {
-        (catalog::PACKAGE_ID,catalog::PACKAGE_NAME,catalog::FILES,format!("{}\nSource: {}\nRevision: {}\n",catalog::LICENSE,catalog::SOURCE,catalog::REVISION))
+    let model = str_p(p, "model").unwrap_or(catalog::PACKAGE_ID);
+    let (package, name, files, licence) = if model == local::ID {
+        if !cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+            return Err(bad("roto.download", "SAM 3.1 requires Windows x64"));
+        }
+        (local::ID, local::NAME, local::FILES, format!("{}\nSource: {}\nRevision: {}\nSee LICENSE in this folder.", local::LICENSE, local::SOURCE, local::REV))
+    } else if model == catalog::PACKAGE_ID {
+        (
+            catalog::PACKAGE_ID,
+            catalog::PACKAGE_NAME,
+            catalog::FILES,
+            format!("{}\nSource: {}\nRevision: {}\n", catalog::LICENSE, catalog::SOURCE, catalog::REVISION),
+        )
     } else {
-        let m=hopecut_pro_roto::advanced::PACKAGES.iter().find(|m|m.id==model).ok_or_else(||bad("roto.download","unknown model"))?;
-        let notice=if matches!(m.id,"hq-runtime"|"wan-video") {"See included runtime notices and individual component licences."}else{"Apache-2.0"};
-        (m.id,m.name,m.files,format!("{notice}\nSource: {}\n",m.source))
+        let m = hopecut_pro_roto::advanced::PACKAGES.iter().find(|m| m.id == model).ok_or_else(|| bad("roto.download", "unknown model"))?;
+        let notice = if matches!(m.id, "hq-runtime" | "wan-video") { "See included runtime notices and individual component licences." } else { "Apache-2.0" };
+        (m.id, m.name, m.files, format!("{notice}\nSource: {}\n", m.source))
     };
-    if crate::ai_models::downloading(s, package) {return Err(bad("roto.download","this model is already downloading"));}
+    if crate::ai_models::downloading(s, package) {
+        return Err(bad("roto.download", "this model is already downloading"));
+    }
     let dir = models.join(package);
-    let bytes:u64=files.iter().map(|f|f.size).sum();
+    let bytes: u64 = if package == local::ID { local::size() } else { files.iter().map(|f| f.size).sum() };
     let id = s.next_job_id();
     let mut job = Job::new(id, format!("Downloading {name}"), JobKind::Other);
     job.model_download = Some(package);
@@ -394,28 +472,40 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
             *lock(&prog.status) = format!("Downloading {file} · {} of {} MB", bytes / 1_048_576, total / 1_048_576);
             !prog.cancel.load(Ordering::Relaxed)
         });
-        let r=r.map_err(|e|e.to_string()).and_then(|()| {
-            if package=="hq-runtime"{
-                prog.total.store(0,Ordering::Relaxed);
-                *lock(&prog.status)="Installing the private CPU runtime…".into();
-                crate::hq::install(&dir,&prog.cancel)?;
+        let r = r.map_err(|e| e.to_string()).and_then(|()| {
+            if package == local::ID {
+                hopecut_pro_tts::download::download_files(&dir.join("weights"), local::WEIGHTS, &mut |got, total, file| {
+                    prog.total.store(bytes, Ordering::Relaxed);
+                    prog.done.store(bytes - total + got, Ordering::Relaxed);
+                    *lock(&prog.status) = format!("Downloading {file}");
+                    !prog.cancel.load(Ordering::Relaxed)
+                })
+                .map_err(|e| e.to_string())?;
+                if prog.cancel.load(Ordering::Relaxed) {
+                    return Err("Cancelled".into());
+                }
+                prog.total.store(0, Ordering::Relaxed);
+                *lock(&prog.status) = "Installing the private SAM 3.1 runtime…".into();
+                crate::hq::install(&dir, local::REQUIREMENTS, &prog.cancel)?;
+            } else if package == "hq-runtime" {
+                prog.total.store(0, Ordering::Relaxed);
+                *lock(&prog.status) = "Installing the private CPU runtime…".into();
+                crate::hq::install(&dir, include_str!("hq-requirements.txt"), &prog.cancel)?;
             }
             Ok(())
         });
         let r = match r {
-            Ok(()) => {
-                match std::fs::write(dir.join("LICENSE.txt"), licence) {
-                    Ok(()) => Ok(hopecut_pro_export::Report {
-                        path: dir.display().to_string(),
-                        frames: 0,
-                        seconds: t0.elapsed().as_secs_f64(),
-                        bytes,
-                        render_fps: 0.0,
-                        ..Default::default()
-                    }),
-                    Err(e) => Err(format!("downloaded, but could not write LICENSE.txt: {e}")),
-                }
-            }
+            Ok(()) => match std::fs::write(dir.join("LICENSE.txt"), licence) {
+                Ok(()) => Ok(hopecut_pro_export::Report {
+                    path: dir.display().to_string(),
+                    frames: 0,
+                    seconds: t0.elapsed().as_secs_f64(),
+                    bytes,
+                    render_fps: 0.0,
+                    ..Default::default()
+                }),
+                Err(e) => Err(format!("downloaded, but could not write LICENSE.txt: {e}")),
+            },
             Err(e) => Err(e.to_string()),
         };
         match &r {
@@ -443,7 +533,20 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
 /// `roto.status`: whether the model is installed, how much is still missing, and the licence.
 fn status(_s: &mut Session, _p: &Value) -> Result<Value> {
     let models = models_dir()?;
+    if local::selected(&models) {
+        let dir = models.join(local::ID);
+        let missing: u64 = local::FILES
+            .iter()
+            .map(|f| (dir.join(f.name), f))
+            .chain(local::WEIGHTS.iter().map(|f| (dir.join("weights").join(f.name), f)))
+            .filter(|(p, f)| !p.metadata().is_ok_and(|m| m.len() == f.size))
+            .map(|(_, f)| f.size)
+            .sum();
+        return Ok(json!({"id":local::ID,"name":local::NAME,"installed":local::installed(&models),"missingBytes":missing,
+             "size":local::size(),"license":local::LICENSE,"source":local::SOURCE,"revision":local::REV}));
+    }
     Ok(json!({
+        "id":catalog::PACKAGE_ID,
         "name": catalog::PACKAGE_NAME,
         "installed": catalog::installed(&models),
         "missingBytes": catalog::missing_bytes(&models),
@@ -480,7 +583,7 @@ pub fn poll(s: &mut Session) {
         let (selection_only, refine, media) = (pj.selection_only, pj.refine.clone(), pj.media);
         let failed = s.jobs.iter().find(|j| j.id == job_id).and_then(|j| lock(&j.result).clone()).and_then(|r| r.err());
         let keys: Vec<(Tick, MaskPath)> = lock(&pj.keys).clone();
-        s.roto_seeds.remove(i);
+        let prompts = s.roto_seeds.remove(i).groups;
         if let Some(e) = failed {
             s.error_toast("roto.seed", e);
             continue;
@@ -489,6 +592,7 @@ pub fn poll(s: &mut Session) {
             s.error_toast("roto.seed", "nothing was tracked — click inside the object and try again");
             continue;
         }
+        let seed = (!prompts.is_empty()).then(|| (keys[0].0, keys[0].1.clone()));
         let key = format!("roto-seed-{job_id}");
         let r = s.edit_merged("Rotoscope", &key, move |pr, _| {
             let q = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
@@ -497,8 +601,12 @@ pub fn poll(s: &mut Session) {
                 return Err(bad("roto.seed", "the clip was replaced"));
             }
             if let Some((sel, before)) = refine {
-                let mask = it.effects.get_mut(sel.effect).filter(|e| e.effect == "roto_brush")
-                    .and_then(|e| e.masks.get_mut(sel.mask)).filter(|m| **m == before)
+                let mask = it
+                    .effects
+                    .get_mut(sel.effect)
+                    .filter(|e| e.effect == "roto_brush")
+                    .and_then(|e| e.masks.get_mut(sel.mask))
+                    .filter(|m| **m == before)
                     .ok_or_else(|| bad("roto.seed", "the mask changed while selecting the object"))?;
                 for (t, path) in keys {
                     mask.path.put_keyframe(t, ParamValue::Path(path));
@@ -526,7 +634,9 @@ pub fn poll(s: &mut Session) {
         });
         match r {
             Ok((ei, mi)) => {
-                s.state.selected_mask = Some(MaskSel { clip: target, effect: ei, mask: mi });
+                let target = MaskSel { clip: target, effect: ei, mask: mi };
+                s.state.selected_mask = Some(target);
+                s.sam31_seed = seed.map(|(time, path)| sam31::Seed { target, time, path, groups: prompts, epoch: s.document_epoch });
             }
             Err(e) => s.error_toast("roto.seed", e.to_string()),
         }

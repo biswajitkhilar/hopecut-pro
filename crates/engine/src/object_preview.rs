@@ -19,7 +19,13 @@ pub struct Preview {
 pub fn advanced_available() -> bool {
     #[cfg(feature = "roto")]
     {
-        crate::transcript::models_dir().is_some_and(|d| crate::hq::ready(&d) && crate::ai_models::runtime_installed(&d))
+        crate::transcript::models_dir().is_some_and(|d| {
+            if crate::sam31_catalog::selected(&d) {
+                crate::sam31_catalog::installed(&d)
+            } else {
+                crate::hq::ready(&d) && crate::ai_models::runtime_installed(&d)
+            }
+        })
     }
     #[cfg(not(feature = "roto"))]
     {
@@ -116,8 +122,9 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
     use hopecut_pro_geom::Vec2;
     use hopecut_pro_roto::session::{TrackArgs, runtime_dll};
     let models = crate::transcript::models_dir()
-        .filter(|d| hopecut_pro_roto::catalog::installed(d))
+        .filter(|d| if crate::sam31_catalog::selected(d) { crate::sam31_catalog::installed(d) } else { hopecut_pro_roto::catalog::installed(d) })
         .ok_or("Download Rotoscope in Edit > Preferences > AI to enable previews.")?;
+    let use_local = crate::sam31_catalog::selected(&models);
     let (_, item) = session.active_sequence().and_then(|s| s.find_item(clip)).ok_or("Select a video clip")?;
     let time = item.source_time_at(session.playhead());
     let source = session.source(item.item).ok_or("The clip has no video source")?;
@@ -145,6 +152,27 @@ pub fn start(session: &Session, clip: ClipId) -> Result<Preview, String> {
                 let scale = (1024. / w.max(h)).min(1.) as f32;
                 let f = source.video_frame(hopecut_pro_media::FrameRequest { time, scale }).map_err(|e| e.to_string())?;
                 let rgba = f.to_rgba8();
+                if use_local {
+                    let mut model = crate::sam31::Worker::open(&models)?;
+                    let mut first = true;
+                    let stale = || Arc::strong_count(&cache) == 1;
+                    while let Ok(point) = rx.recv() {
+                        if stale() {
+                            break;
+                        }
+                        let path =
+                            model.preview([point[0] / w, point[1] / h], (f.width as usize, f.height as usize), if first { &rgba } else { &[] }, &stale)?;
+                        first = false;
+                        let polygon = path.into_iter().map(|[x, y]| [x * w, y * h]).collect();
+                        let mut answers = cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                        if answers.len() >= 8 {
+                            answers.remove(0);
+                        }
+                        answers.push((point, polygon));
+                        busy.store(false, std::sync::atomic::Ordering::Release);
+                    }
+                    return Ok(());
+                }
                 if busy.load(std::sync::atomic::Ordering::Acquire) {
                     let root = models.clone();
                     let (fw, fh) = (f.width as usize, f.height as usize);
@@ -240,7 +268,7 @@ mod tests {
         preview.proposals.lock().unwrap().push(smaller.clone());
         assert_eq!(preview.at([10.9, 5.]).unwrap(), Some(smaller));
         assert_eq!(preview.cached_object([21., 5.]), None);
-        preview.results.lock().unwrap().push(([21.,5.],outline));
-        assert_eq!(preview.at([21.,5.]).unwrap(), Some(vec![]));
+        preview.results.lock().unwrap().push(([21., 5.], outline));
+        assert_eq!(preview.at([21., 5.]).unwrap(), Some(vec![]));
     }
 }

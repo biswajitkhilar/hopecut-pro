@@ -730,12 +730,26 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
     let size = hopecut_pro_render::source_size(&s.project, it.item).ok_or_else(|| bad("masks.track", "the clip has no picture"))?;
     let scale = (TRACK_MAX_WIDTH / size.0.max(1) as f64).min(1.0) as f32;
     let id = s.next_job_id();
-    let label = format!("Track {} ({})", mask.name, if both { "both directions" } else if backward { "backward" } else { "forward" });
+    let label = format!(
+        "Track {} ({})",
+        mask.name,
+        if both {
+            "both directions"
+        } else if backward {
+            "backward"
+        } else {
+            "forward"
+        }
+    );
     let job = crate::Job::new(id, label.clone(), crate::JobKind::Other);
     job.progress.total.store((steps + other) as u64, std::sync::atomic::Ordering::Relaxed);
     let keys: Arc<Mutex<Vec<(Tick, MaskPath)>>> = Arc::default();
     let (prog, res, out) = (job.progress.clone(), job.result.clone(), keys.clone());
     let start_path = mask.path_at(mt0);
+    #[cfg(feature = "roto")]
+    let use_local = method == TrackMethod::Rotoscope && crate::ai_models::tracking_model() == crate::sam31_catalog::ID;
+    #[cfg(feature = "roto")]
+    let groups = crate::sam31::matching(s, MaskSel { clip, effect: ei, mask: mi }, mt0, &start_path);
     let run = move || {
         use std::sync::atomic::Ordering;
         let t0 = web_time::Instant::now();
@@ -771,7 +785,7 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
                     };
                     match crate::transcript::models_dir() {
                         None => err = Some("no data directory for the Rotoscope model".into()),
-                        Some(models) => match crate::roto::open_tracker(&models) {
+                        Some(models) => match crate::roto::open_tracker(&models, use_local) {
                             Err(e) => err = Some(e),
                             Ok(mut tracker) => {
                                 // Restart memory from the same corrected frame for the second direction.
@@ -780,14 +794,28 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
                                         break;
                                     }
                                     let cfg = crate::roto::RotoTrack {
-                                        points: Vec::new(), prior: Some(start_path.clone()), labels: Vec::new(), offset: done,
-                                        clip_size: (size.0 as f64, size.1 as f64), mt0, frame_duration: fd, steps: count, backward: reverse,
+                                        points: Vec::new(),
+                                        groups: groups.clone(),
+                                        prior: Some(start_path.clone()),
+                                        labels: Vec::new(),
+                                        offset: done,
+                                        clip_size: (size.0 as f64, size.1 as f64),
+                                        mt0,
+                                        frame_duration: fd,
+                                        steps: count,
+                                        backward: reverse,
                                     };
-                                    let (d, e) = crate::roto::track_frames(&mut tracker, &cfg, &frame, &mut |t, p| {
-                                        if t != mt0 {
-                                            lock(&out).push((t, p));
-                                        }
-                                    }, &prog);
+                                    let (d, e) = crate::roto::track_frames(
+                                        &mut tracker,
+                                        &cfg,
+                                        &frame,
+                                        &mut |t, p| {
+                                            if t != mt0 {
+                                                lock(&out).push((t, p));
+                                            }
+                                        },
+                                        &prog,
+                                    );
                                     done += d;
                                     err = e;
                                 }

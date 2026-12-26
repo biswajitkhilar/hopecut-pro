@@ -12,6 +12,9 @@
 
 pub mod aaf_omf;
 pub mod ai_models;
+mod sam31_catalog;
+#[cfg(feature = "roto")]
+mod sam31;
 #[cfg(feature="roto")]
 mod hq;
 #[cfg(feature="roto")]
@@ -734,6 +737,8 @@ pub struct Session {
     /// Rotoscope seed jobs whose tracked mask is still to be created on the clip.
     #[cfg(feature = "roto")]
     pub roto_seeds: Vec<roto::PendingSeed>,
+    #[cfg(feature = "roto")]
+    pub(crate) sam31_seed: Option<sam31::Seed>,
     /// Scene Edit Detection jobs whose results are applied when they finish.
     pub scene_jobs: Vec<scene_detect::PendingScene>,
     /// Warp Stabilizer analyses still running (the effect's Stabilize button).
@@ -926,6 +931,8 @@ impl Session {
             mask_jobs: Vec::new(),
             #[cfg(feature = "roto")]
             roto_seeds: Vec::new(),
+            #[cfg(feature = "roto")]
+            sam31_seed: None,
             scene_jobs: Vec::new(),
             stabilizer_jobs: Vec::new(),
             pending_reads: Default::default(),

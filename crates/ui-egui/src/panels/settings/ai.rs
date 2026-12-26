@@ -41,7 +41,7 @@ impl SettingsModel<'_> {
         text_line(
             ui,
             tl!(
-                "For advanced hover selection install Rotoscope, Object Selection runtime, Grounding DINO, SAM-HQ and ViTMatte. Turn on the eye in Object Selection and pause on a frame."
+                "Install SAM 3.1 and choose Use for tracking for local selection and tracking. For SAM 2.1 advanced hover, add the Object Selection runtime, Grounding DINO, SAM-HQ and ViTMatte."
             ),
         );
         let page = &mut self.draft.ai;
@@ -150,7 +150,17 @@ impl SettingsModel<'_> {
             let done = job.progress.done.load(Ordering::Relaxed);
             let total = job.progress.total.load(Ordering::Relaxed);
             let (progress, label) = if total == 0 {
-                (Progress::indeterminate(), if id == "hq-runtime" { tl!("Installing local CPU runtime…") } else { tl!("Checking files…") }.to_string())
+                (
+                    Progress::indeterminate(),
+                    if id == "sam31-local" {
+                        tl!("Setting up local tracking…")
+                    } else if id == "hq-runtime" {
+                        tl!("Installing local CPU runtime…")
+                    } else {
+                        tl!("Checking files…")
+                    }
+                    .to_string(),
+                )
             } else {
                 let fraction = (done as f32 / total as f32).clamp(0.0, 1.0);
                 (Progress::new(fraction), format!("{:.0}%  ·  {} / {}", fraction * 100.0, mb(done), mb(total)))
@@ -171,6 +181,18 @@ impl SettingsModel<'_> {
         } else if model.installed && !repair {
             let status = if state == Some(ModelState::Current) { tl!("Up to date") } else { tl!("Installed") };
             Text::new(status).automation_key(format!("{key}.installed")).show(ui);
+            if model.supported && matches!(id, "sam2.1-large-video" | "sam31-local") {
+                if ai_models::tracking_model() == id {
+                    Text::new(tl!("Active for selection and tracking")).automation_key(format!("{key}.active")).show(ui);
+                } else if Button::new(tl!("Use for tracking")).automation_key(format!("{key}.activate")).show(ui).clicked() {
+                    self.draft.ai.error = self.app.session.execute("roto.model", json!({"model":id})).err().map(|e| (id, e.to_string()));
+                    self.draft.ai.refresh_at = 0.0;
+                    ui.ctx().request_repaint();
+                }
+                if let Some(message) = &error {
+                    text_line(ui, message);
+                }
+            }
         } else if !model.supported {
             Text::new(tl!("Unavailable in this build")).automation_key(format!("{key}.unavailable")).show(ui);
         } else {

@@ -1,6 +1,6 @@
 //! Downloadable local AI packages for Preferences. Register new model families here.
 //! The UI uses the same identifiers, sizes and installation checks as the editing tools.
-use crate::{Job, Session, masks, narration, transcript};
+use crate::{Job, Session, masks, narration, sam31_catalog as local, transcript};
 use hopecut_pro_roto::catalog as roto;
 use hopecut_pro_tts::catalog as voices;
 use std::sync::atomic::Ordering;
@@ -67,6 +67,17 @@ impl Model {
     /// of installed packages, so call from a worker, never from the display loop.
     pub fn check_update(&self) -> ModelState {
         let Some(root) = transcript::models_dir() else { return ModelState::Unreadable };
+        if self.id == local::ID {
+            let inspect =
+                |dir: &std::path::Path, files: &[roto::ModelFile]| check_files(dir, &files.iter().map(|f| (f.name, f.size, f.sha256)).collect::<Vec<_>>());
+            let dir = root.join(local::ID);
+            return match (inspect(&dir, local::FILES), inspect(&dir.join("weights"), local::WEIGHTS)) {
+                (ModelState::Unreadable, _) | (_, ModelState::Unreadable) => ModelState::Unreadable,
+                (ModelState::Missing, ModelState::Missing) => ModelState::Missing,
+                (ModelState::Current, ModelState::Current) if local::installed(&root) => ModelState::Current,
+                _ => ModelState::UpdateOrRepair,
+            };
+        }
         let files: Vec<_> = match self.id {
             roto::PACKAGE_ID => roto::FILES.iter().map(|f| (f.name, f.size, f.sha256)).collect(),
             voices::PACKAGE_ID => voices::FILES.iter().map(|f| (f.name, f.size, f.sha256)).collect(),
@@ -96,7 +107,12 @@ impl Model {
 }
 
 pub fn roto_installed() -> bool {
-    transcript::models_dir().as_deref().is_some_and(roto::installed)
+    transcript::models_dir().as_deref().is_some_and(|root| if local::selected(root) { local::installed(root) } else { roto::installed(root) })
+}
+
+/// Active tracking model, independent of pending downloads.
+pub fn tracking_model() -> &'static str {
+    if transcript::models_dir().as_deref().is_some_and(local::selected) { local::ID } else { roto::PACKAGE_ID }
 }
 
 /// Only checks file metadata. Downloads retain their own integrity and licence checks.
@@ -113,6 +129,16 @@ pub fn catalogue() -> Vec<Model> {
         supported: masks::roto_available(),
         command: "roto.download",
     }];
+    rows.push(Model {
+        id: local::ID,
+        name: local::NAME,
+        source: local::SOURCE,
+        license: local::LICENSE,
+        bytes: local::size(),
+        installed: dir.is_some_and(local::installed),
+        supported: masks::roto_available() && cfg!(all(target_os = "windows", target_arch = "x86_64")),
+        command: "roto.download",
+    });
     for pack in hopecut_pro_roto::advanced::PACKAGES {
         rows.push(Model {
             id: pack.id,
