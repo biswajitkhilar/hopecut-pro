@@ -68,15 +68,24 @@ impl Worker {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x08000000);
         }
+        // Send the embedded worker over its private pipe so future additions
+        // cannot exceed the Windows process command-line limit.
+        let script = include_bytes!("sam31.py");
+        let bootstrap = format!("import sys;exec(compile(sys.stdin.buffer.read({}), 'sam31.py', 'exec'))", script.len());
         let mut child = cmd
-            .args(["-I", "-B", "-u", "-c", include_str!("sam31.py")])
+            .args(["-I", "-B", "-u", "-c", &bootstrap])
             .arg(&dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("SAM 3.1 runtime: {e}"))?;
-        let input = child.stdin.take().ok_or("Missing model input")?;
+        let mut input = child.stdin.take().ok_or("Missing model input")?;
+        if let Err(error) = input.write_all(script) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("SAM 3.1 startup: {error}"));
+        }
         let output = BufReader::new(child.stdout.take().ok_or("Missing model output")?);
         Ok(Self { child, input, output, gpu: false })
     }
@@ -144,6 +153,20 @@ impl Worker {
         let mut groups = cfg.groups.clone();
         if !cfg.points.is_empty() {
             groups.push(cfg.points.iter().zip(&cfg.labels).map(|(p, l)| [p.x / cw, p.y / ch, f64::from(*l)]).collect());
+        }
+        // A hand may hide the paddles on the initial frame. Offer the far
+        // endpoint as an optional clear view without altering the live playhead.
+        if cfg.steps >= 24 && !groups.is_empty() && !cancel() {
+            let offset = Tick(cfg.frame_duration.0 * cfg.steps as i64);
+            let end = if cfg.backward { cfg.mt0 - offset } else { cfg.mt0 + offset };
+            if let Some((width, height, pixels)) = frame(end) {
+                if width.checked_mul(height).and_then(|v| v.checked_mul(4)) == Some(pixels.len()) {
+                    let request = json!({"op":"endpoint","width":width,"height":height,"frame":true});
+                    if let Err(error) = self.request(request, &pixels, &cancel) {
+                        return (0, Some(error));
+                    }
+                }
+            }
         }
         let mut done = 0;
         for step in 0..=cfg.steps {

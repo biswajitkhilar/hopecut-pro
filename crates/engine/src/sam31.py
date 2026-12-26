@@ -165,6 +165,13 @@ class RotatingDetail:
         self.missed = 0
         a, r = np.meshgrid(np.arange(360)*np.pi/180, np.linspace(0.16, 0.62, 42)*radius)
         self.grid = np.stack((center[0]+r*np.cos(a), center[1]+r*np.sin(a)), 2).astype(np.float32)
+        r = np.linspace(.825, .96, 19)[:, None]*radius
+        self.band = np.stack((center[0]+r*np.cos(a[:1]), center[1]+r*np.sin(a[:1])), 2).astype(np.float32)
+        mark = self.rim(rgb)
+        self.stripe = int(np.argmax(mark))
+        self.contrast = float(mark[self.stripe])
+        self.speed = 0.
+        self.source = "reference"
         self.origin = self.polar(rgb).conj()
         self.energy = np.linalg.norm(self.origin)
 
@@ -177,18 +184,124 @@ class RotatingDetail:
         features -= features.mean(axis=1, keepdims=True)
         return np.fft.rfft(features, axis=1)
 
+    def attachments(self, rgb, model):
+        """Find a pair of isolated, matching tabs next to the spokes."""
+        x, y = self.center
+        r = self.radius
+        left, top, size = int(x-r), int(y-r), int(2*r)
+        crop = rgb[top:top+size, left:left+size]
+        region = self.parts[top:top+size, left:left+size]
+        features = model.encode(crop)
+        candidates = []
+        for a in np.deg2rad(np.arange(0, 360, 12)):
+            u, v = .5+.315*np.cos(a), .5+.315*np.sin(a)
+            px, py = int(u*size), int(v*size)
+            if region[py, px]:
+                continue
+            logits = prompt_mask(model.decoder, features, [[u, v, 1], [.5, .5, 0]], (size, size))
+            count, labels, stats, centers = cv.connectedComponentsWithStats((logits > 0).astype(np.uint8))
+            label = labels[py, px]
+            if not label:
+                continue
+            area = stats[label, cv.CC_STAT_AREA]
+            if not .004*size**2 < area < .028*size**2:
+                continue
+            part = labels == label
+            if np.mean(region[part]) > .15:
+                continue
+            vector = (centers[label] - size/2)/r
+            if not .46 < np.linalg.norm(vector) < .82:
+                continue
+            rect = cv.minAreaRect(cv.findNonZero(part.astype(np.uint8)))
+            lo, hi = sorted(rect[1])
+            if hi < 1.55*lo or hi > .62*r:
+                continue
+            for item in candidates:
+                if agreement(item[0], part) > .65:
+                    item[1] += 1
+                    break
+            else:
+                candidates.append([part, 1, vector, area])
+        # Agreement between different prompts helps reject through-holes,
+        # isolated background patches and bright reflections.
+        pairs = [(min(a[1], b[1]), i, j)
+                 for i, a in enumerate(candidates) for j, b in enumerate(candidates[:i])
+                 if a[2] @ b[2] < -.12 and .55 < a[3]/b[3] < 1.8]
+        if pairs:
+            votes, i, j = max(pairs)
+            if votes >= 2:
+                for k in (i, j):
+                    tab = cv.dilate(candidates[k][0].astype(np.uint8), np.ones((3, 3), np.uint8))
+                    region[tab != 0] = 1
+                radius = max(1, round(.012*r))
+                region[:] = cv.morphologyEx(region, cv.MORPH_CLOSE, np.ones((2*radius+1,)*2, np.uint8))
+                return True
+        return False
+
+    @classmethod
+    def reference(cls, model, first, last, groups, alpha):
+        if last is None or last.shape != first.shape or not groups:
+            return None
+        if any(all(p[2] == 0 for p in group) for group in groups):
+            return None
+        features = model.encode(last)
+        for group in groups[:4]:
+            if not group:
+                continue
+            prediction = prompt_mask(model.decoder, features, group, last.shape[:2][::-1])
+            wheel = cls.create(last, [prediction])
+            if wheel is None or np.mean(alpha[wheel.parts > 0] > .5) < .68:
+                continue
+            wheel.missed = 2
+            if wheel.align(first) is None:
+                continue
+            if wheel.attachments(last, model):
+                return wheel
+        return None
+
+    def rim(self, rgb):
+        """Prominence of narrow bright marks across the outer rim."""
+        band = cv.remap(rgb, self.band, None, cv.INTER_LINEAR)
+        light = np.min(band, axis=2).mean(axis=0)
+        contrast = light - np.maximum(np.roll(light, 8), np.roll(light, -8))
+        return sum(np.roll(contrast, d) for d in range(-2, 3))/5
+
     def align(self, rgb):
         live = self.polar(rgb)
         corr = np.fft.irfft((live*self.origin).sum(0))
-        # Restrict abrupt jumps at ambiguous orientations or brief occlusions.
         offsets = (np.arange(360)-self.angle+180) % 360-180
         maximum = int(np.argmax(corr))
-        if abs(offsets[maximum]) > 27 and self.missed < 2:
+        limit = self.missed < 2
+        if limit and abs(offsets[maximum]) > 27:
             maximum = int(np.argmax(np.where(abs(offsets) <= 27, corr, -np.inf)))
         score = corr[maximum]*180/max(1., self.energy*np.linalg.norm(live))
-        if score < 0.16 or corr[maximum] < 2.0*corr.std():
-            self.missed += 1
-            return None
+        strength = corr[maximum]/max(1., corr.std())
+        self.source = "hub"
+        residual = abs(offsets-self.speed)
+        if score < 0.16 or strength < 2.0:
+            # An occluding hand often hides the hub but leaves the narrow
+            # reference stripe visible. Require contrast AND motion continuity.
+            mark = np.roll(self.rim(rgb), -self.stripe)
+            support = np.where((residual <= 18) & (abs(offsets) <= 24), mark - 0.10*residual**2, -np.inf)
+            pick = int(np.argmax(support))
+            if limit and self.contrast >= 32 and support[pick] >= 27 and mark[pick] >= mark.max()*0.7:
+                maximum = pick
+                self.source = "rim"
+            elif limit and score >= .075 and strength >= 2.2:
+                # Two weaker observations may still agree with the predicted turn.
+                z = corr/max(1., corr.std())
+                joint = z + np.clip(mark, 0, 50)*0.038 - 0.048*residual**2
+                maximum = int(np.argmax(joint))
+                if z[maximum] < 0.85 or joint[maximum] < 1.35:
+                    self.source = "unresolved"
+                    self.missed += 1
+                    return None
+                self.source = "motion+hub"
+            else:
+                self.source = "unresolved"
+                self.missed += 1
+                return None
+        self.speed = 0.7*offsets[maximum] + 0.3*self.speed if limit else 0.
         self.missed = 0
         self.angle = maximum
         return cv.getRotationMatrix2D(self.center, -self.angle, 1.)
@@ -214,6 +327,9 @@ class StationaryDetail:
         self.frames = 0
         self.reference = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY).astype(np.float32)
         self.support = alpha.copy()
+        self.history = alpha.copy()
+        self.appearance = self.reference.copy()
+        self.chroma = cv.cvtColor(rgb, cv.COLOR_RGB2YCrCb)[:, :, 1:].astype(np.float32)
         self.deviation = np.zeros_like(alpha)
         self.radius = max(1, round(min(alpha.shape)/540))
 
@@ -229,16 +345,32 @@ class StationaryDetail:
         cv.accumulateWeighted(gray, self.reference, rate, mask=confident)
         # Forget a stable surface more slowly than a new prediction is acquired.
         cv.accumulateWeighted(alpha, self.support, rate)
+        slow = max(.002, 1/(self.frames+1))
+        cv.accumulateWeighted(alpha, self.history, slow)
+        cv.accumulateWeighted(gray, self.appearance, slow, mask=confident)
+        chroma = np.ascontiguousarray(cv.cvtColor(rgb, cv.COLOR_RGB2YCrCb)[:, :, 1:])
+        cv.accumulateWeighted(chroma, self.chroma, slow, mask=confident)
         if self.frames < 12 or not cv.countNonZero(confident):
             return alpha
         r = self.radius
         stable = (self.support > 0.64) & (self.deviation < 12)
         # Reject moving edges and background revealed by a departing object.
-        same = (delta < 19) & stable
+        same = ((delta < 19) & stable) | ((self.history > .78) & (delta < 28) & (self.deviation < 16))
         local = cv.blur(same.astype(np.float32), (15*r, 15*r))
         near = cv.dilate(confident, np.ones((112*r+1,)*2, np.uint8))
         restore = (same & (local > 0.52) & (near > 0)).astype(np.uint8)
+        if self.frames > 90:
+            # Use the longer appearance history if the immediate reference
+            # was itself occluded. Avoid reinstating unrelated moving areas.
+            intact = ((cv.absdiff(gray, cv.convertScaleAbs(self.appearance)) < 36)
+                      & (self.history > .83)).astype(np.uint8)
+            patch = cv.blur(intact.astype(np.float32), (23*r, 23*r))
+            restore |= intact & ((patch > .47) & (near > 0)).astype(np.uint8)
+            restore = cv.morphologyEx(restore, cv.MORPH_CLOSE, np.ones((6*r+1,)*2, np.uint8))
         restore = cv.morphologyEx(restore, cv.MORPH_OPEN, np.ones((2*r+1,)*2, np.uint8))
+        # A moving hand can reveal a desk of nearly identical brightness.
+        cr, cb = cv.split(cv.absdiff(chroma, cv.convertScaleAbs(self.chroma)))
+        restore[cv.max(cr, cb) > 12] = 0
         # Retain clean boundaries without reinstating an entire old silhouette.
         return np.maximum(alpha, cv.GaussianBlur(restore.astype(np.float32), (2*r+1,)*2, 0))
 
@@ -263,6 +395,12 @@ class Crossing:
         distinct = (fg > 12*(bg+2)) & (fg > alpha.size * 0.004)
         self.colours = (cv.dilate(distinct.astype(np.uint8), np.ones((15, 15), np.uint8)).astype(bool)
                         & (bg < alpha.size * 0.003)).ravel()
+        # Use a wider colour tolerance only over surfaces already observed
+        # behind moving foreground, not across the surrounding scene.
+        expanded = cv.dilate(distinct.astype(np.uint8), np.ones((25, 25), np.uint8))
+        self.extension = ((expanded > 0) & (bg < alpha.size*.025)).ravel()
+        u, v = np.indices((256, 256)) - 128
+        self.faded = ((expanded > 0) & (u*u+v*v >= 12*12)).ravel()
         self.scale = max(1, round(min(alpha.shape)/540))
 
     def recover(self, rgb, alpha):
@@ -272,7 +410,8 @@ class Crossing:
         if not n:
             return alpha
         # Grow only a distinctive seed colour that is still in this selection.
-        unique = self.colours[self.bins(rgb)].astype(np.uint8)
+        bins = self.bins(rgb)
+        unique = self.colours[bins].astype(np.uint8)
         r = self.scale
         size = (2*r+1,)*2
         unique = cv.morphologyEx(unique, cv.MORPH_OPEN, np.ones(size, np.uint8))
@@ -302,6 +441,34 @@ class Crossing:
         backing = (self.stationary.support > 0.6).astype(np.uint8)
         interior |= cv.dilate(backing, np.ones((6*r+1,)*2, np.uint8))
         add = allowed[labels].astype(np.uint8) & interior
+        if self.stationary.frames > 24:
+            anchor = ((self.stationary.history > .82) & (self.stationary.deviation < 26)).astype(np.uint8)
+            reach = max(4, round(min(alpha.shape)*.155))
+            vicinity = cv.dilate(anchor, np.ones((2*reach+1,)*2, np.uint8))
+            light = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
+            change = cv.absdiff(light, cv.convertScaleAbs(self.stationary.appearance)) > 28
+            extra = (self.extension[bins] | (self.faded[bins] & change)).astype(np.uint8) & vicinity
+            extra &= cv.dilate(unique, np.ones((25*r+1,)*2, np.uint8))
+            extra = cv.morphologyEx(extra, cv.MORPH_OPEN, np.ones((4*r+1,)*2, np.uint8))
+            extra = cv.morphologyEx(extra, cv.MORPH_CLOSE, np.ones((6*r+1,)*2, np.uint8))
+            _, parts, stats, _ = cv.connectedComponentsWithStats(extra)
+            touches = np.bincount(parts[(near & vicinity) != 0], minlength=len(stats))
+            valid = (touches >= 16*r*r) & (stats[:, cv.CC_STAT_AREA] > 60*r*r)
+            # Fingers can be visible through an opening, disconnected from
+            # the palm. Require both a strong colour vote and nearby support.
+            strong = np.bincount(parts[(unique & interior) != 0], minlength=len(stats))
+            close = cv.dilate(near, np.ones((64*r+1,)*2, np.uint8))
+            adjacent = np.bincount(parts[close > 0], minlength=len(stats))
+            valid |= ((strong > 35*r*r) & (adjacent > 35*r*r)
+                      & (stats[:, cv.CC_STAT_AREA] < n*.025))
+            valid[0] = False
+            add |= valid[parts].astype(np.uint8)
+        # Preserve the full contour on a supported crossing, including fine
+        # gaps between restored parts that the motion mask already covers.
+        if self.stationary.frames > 90:
+            inside = (self.stationary.history > .84).astype(np.uint8)
+            connected = cv.morphologyEx(add | selected, cv.MORPH_CLOSE, cv.getStructuringElement(cv.MORPH_ELLIPSE, (14*r+1,)*2))
+            add |= connected & inside
         # Close very thin cracks between selected surfaces, preserving openings.
         joined = cv.morphologyEx(add | selected, cv.MORPH_CLOSE,
                                  cv.getStructuringElement(cv.MORPH_ELLIPSE, (6*r+1,)*2))
@@ -326,7 +493,7 @@ class LocalTracker:
         square = cv.resize(rgb, (504, 504), interpolation=cv.INTER_AREA)
         return infer(self.encoder, {"rgb": np.ascontiguousarray(square.transpose(2, 0, 1)[None], np.float32)})
 
-    def begin(self, rgb, groups, path=(), tracking=True):
+    def begin(self, rgb, groups, path=(), tracking=True, endpoint=None):
         h, w = rgb.shape[:2]
         features = self.encode(rgb)
         masks = []
@@ -361,8 +528,12 @@ class LocalTracker:
             self.anchor = True
         alpha = edge(rgb, np.maximum.reduce(masks))
         if tracking:
-            self.rotating = RotatingDetail.create(rgb, masks)
             self.crossing = Crossing(rgb, alpha) if len(masks) > 1 else None
+            self.rotating = RotatingDetail.reference(self, rgb, endpoint, groups, alpha)
+            if self.rotating is not None:
+                alpha = self.rotating.restore(rgb, alpha)
+            else:
+                self.rotating = RotatingDetail.create(rgb, masks)
         return alpha
 
     def step(self, rgb):
@@ -436,6 +607,7 @@ def trace(alpha):
 def serve(root):
     worker = LocalTracker(root)
     cached = None
+    endpoint = None
     source = sys.stdin.buffer
     while line := source.readline():
         request = json.loads(line)
@@ -449,6 +621,10 @@ def serve(root):
                 raise ValueError("Truncated frame")
             rgb = cv.cvtColor(np.frombuffer(buf, np.uint8).reshape(h, w, 4), cv.COLOR_RGBA2RGB)
             cached = None
+        if op == "endpoint":
+            endpoint = rgb
+            print("{}", flush=True)
+            continue
         if op == "preview":
             if cached is None:
                 cached = worker.encode(rgb)
@@ -457,7 +633,8 @@ def serve(root):
         elif op == "step":
             alpha = worker.step(rgb)
         else:
-            alpha = worker.begin(rgb, request["groups"], request["path"], op == "begin")
+            alpha = worker.begin(rgb, request["groups"], request["path"], op == "begin", endpoint)
+            endpoint = None
         gpu = "DmlExecutionProvider" in worker.encoder.get_providers()
         print(json.dumps({"path": trace(alpha), "gpu": gpu}, allow_nan=False, separators=(",", ":")), flush=True)
 

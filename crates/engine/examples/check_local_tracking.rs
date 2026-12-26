@@ -60,14 +60,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let selected = s.state.selected_mask.ok_or("Provide at least one box")?;
-    let report = s.execute("masks.track", json!({"method":"rotoscope","clip":clip.0,"frames":8,"wait":true}))?;
+    let frames = std::env::var("HOPECUT_TEST_FRAMES").map_or(Ok(8), |v| v.parse::<usize>())?;
+    let report = s.execute("masks.track", json!({"method":"rotoscope","clip":clip.0,"frames":frames,"wait":true}))?;
     println!("Track · {}", report["status"]);
     s.execute("file.saveAs", json!({"path":output}))?;
     let mut reopened = Session::default();
     reopened.execute("file.open", json!({"path":output}))?;
     let (_, item) = reopened.active_sequence().and_then(|q| q.find_item(clip)).ok_or("Missing clip after reopen")?;
     let keys = &item.effects[selected.effect].masks[selected.mask].path.keyframes;
-    if keys.len() != 9 || !keys.windows(2).all(|w| w[1].time > w[0].time) {
+    if keys.len() != frames + 1 || !keys.windows(2).all(|w| w[1].time > w[0].time) {
         return Err("Invalid tracked keyframes after reopening".into());
     }
     println!("Reopened {} mask keys", keys.len());

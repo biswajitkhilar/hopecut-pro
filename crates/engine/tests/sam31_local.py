@@ -98,6 +98,28 @@ class TurningWheel(unittest.TestCase):
         np.testing.assert_equal(self.tracker.restore(self.rgb*0, alpha), alpha)
         self.assertFalse(self.tracker.restore(self.rgb, alpha*0).any())
 
+    def test_visible_rim_mark_recovers_a_turn_when_arm_hides_the_hub(self):
+        # A rotating stripe is visible beyond the occluded centre.
+        cv.rectangle(self.rgb, (122, 20), (134, 41), (244, 244, 244), -1)
+        tracker = worker.RotatingDetail.create(self.rgb, [self.body])
+        mat = cv.getRotationMatrix2D((128, 128), -8, 1)
+        frame = cv.warpAffine(self.rgb, mat, (256, 256))
+        cv.circle(frame, (128, 128), 75, (115, 115, 115), -1)
+        self.assertIsNotNone(tracker.align(frame))
+        self.assertEqual(tracker.source, "rim")
+        self.assertLess(abs(tracker.angle - 8), 3)
+        self.assertIsNone(tracker.align(np.zeros_like(frame)))
+
+    def test_endpoint_never_reinstates_explicit_subtractions(self):
+        positive = [[.4, .5, 1]]
+        negative = [[.7, .5, 0]]
+        candidate = worker.RotatingDetail.reference(None, self.rgb, self.rgb, [positive, negative], self.body)
+        self.assertIsNone(candidate)
+
+    def test_missing_endpoint_keeps_regular_tracking_available(self):
+        fallback = worker.RotatingDetail.reference(None, self.rgb, None, [[[.4, .5, 1]]], self.body)
+        self.assertIsNone(fallback)
+
     def test_solid_disk_does_not_enable_attachment_tracking(self):
         disk = np.zeros_like(self.body)
         cv.circle(disk, (128, 128), 90, 1, -1)
@@ -121,6 +143,12 @@ class StationarySurface(unittest.TestCase):
         for _ in range(60):
             result = self.tracker.restore(self.img, self.broken)
         self.assertLess(result[80, 120], 0.5)
+
+    def test_desk_at_same_luminance_stays_outside_the_mask(self):
+        revealed = self.img.copy()
+        revealed[65:105, 90:145] = [199, 119, 67]
+        result = self.tracker.restore(revealed, self.broken)
+        self.assertLess(result[80, 120], .5)
 
     def test_departing_subject_leaves_no_old_mask(self):
         self.img[65:105, 90:145] = 35

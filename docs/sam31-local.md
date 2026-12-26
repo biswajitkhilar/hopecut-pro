@@ -20,11 +20,11 @@ Fast occlusions, similar colours, thin shapes and small holes can still cause er
 
 ## Keeping small attachments selected
 
-Start on a frame where both the rim and attachments are visible. Include the paddles in the selection before tracking. A later clear frame can be a better starting point for backward tracking. Confirm the outline on that frame. The rotation helper can preserve selected detail only when the reference mask contains it.
+Select the rim and any other subjects as usual. For tracks of 24 steps or more with live selection prompts, the worker can use the far endpoint as a second view. It applies up to four of the original prompt groups to that frame. It checks for a nearly circular foreground with openings, overlap with the original selection and matching hub features. It then samples the gaps around the spokes using the local prompt decoder. It adds a pair of likely attachments only if their size, separation and repeated detections agree. Explicit subtraction groups disable this extra search. Reopening a saved outline does not recreate the prompt groups.
 
-For a near-circular subject with openings, the worker compares radial samples of the hub across frames to estimate rotation around a fixed centre. It restores portions of the rotated reference only where the live selection still covers most of the reference and remains close to the missing portion. Low contrast, an ambiguous turn, or a cut leaves the ordinary mask in place. A moving camera, a moving axle and strong changes of perspective can defeat registration.
+The tracker compares the rotating hub against its reference. During occlusion it can follow a distinctive mark on the rim, or use weaker image agreement supported by the previous motion. With insufficient evidence it keeps the underlying mask. Wheel detail recovery assumes a fixed axle. It can fail under camera movement, abrupt cuts, extreme blur or when neither endpoint shows the paddles.
 
-Multi-object selection also remembers stationary regions across frames. Restoration requires nearby live foreground and agreement with the local luminance history. Only the model output updates this history. Under long occlusions the support fades out.
+Multi-object tracking compares the current image to short and long foreground histories. Both brightness and colour must agree before a stationary patch is restored. A separate pass checks for small foreground fragments such as fingertips seen through an opening. Only uncorrected frame predictions update these histories. Subjects and backgrounds with similar colours can still be confused.
 
 ## Reproducing the checks
 
@@ -38,10 +38,10 @@ cargo run --locked -p hopecut-pro-engine --features roto --example check_local_t
 cargo run --locked -p hopecut-pro-engine --features roto --example check_local_tracking -- --verify new-test.fcproj 9
 ```
 
-Use a new output path and adjust the normalised box to a visible subject. Additional boxes add subjects. The example imports the file, seeds the mask, tracks eight more frames, saves and reopens it. The verification mode reads the first clip's first mask and checks the expected key count and time ordering.
+Use a new output path and adjust the normalised box to a visible subject. Additional boxes add subjects. The example imports the file, seeds the mask, tracks eight more frames by default, saves and reopens it. Set `HOPECUT_TEST_FRAMES` to 24 to exercise endpoint handling and verify 25 keys. The verification mode reads the first clip's first mask and checks the expected key count and time ordering.
 
 Automation commands include `roto.download` and `roto.model` with `{"model":"sam31-local"}`, `roto.status`, `roto.seed`, and `masks.track` with method `rotoscope`. Use `sam2.1-large-video` for the original backend.
 
 A local development run used a 47.088-second 4K variable-frame-rate clip, tracked at 960 × 540 with four prompt groups for two hands, a wheel and a shifter. The worker produced 2,814 masks with 789 model evaluations including the first frame. The remaining 2,025 frames used motion propagation. Replaying the stored predictions allowed the crossing filter to be tested independently. This is a timing and visual review case without hand-labelled ground truth.
 
-The follow-up test reused the stored frame predictions and decoded the original video again. A separate backward registration test from a clear reference including both paddle outlines obtained an orientation on 2,796 frames and fell back on 18. The reviewed project used shot-specific wheel and paddle contours, rotation corrections and hand refinements. These edits are local to that project. Neither the number of orientation estimates nor the retained area of a traced outline measures segmentation accuracy.
+An earlier rotation check could not resolve 18 orientations. A follow-up replay used the original frame predictions and the same starting prompts. The decoder selected the attachment pair automatically from the far endpoint. No manually drawn attachment outlines or frame-specific adjustments entered this replay. The orientation test, path round trip and frame timing checks do not establish pixel accuracy.
