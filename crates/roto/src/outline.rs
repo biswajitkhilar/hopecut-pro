@@ -99,7 +99,7 @@ mod tests {
 
 /// Reuse the last accepted compound silhouette to identify smaller components
 /// in the current prediction. No pixels are copied from the previous frame.
-/// A single-component seed leaves ordinary tracking unchanged.
+/// A single positive point leaves ordinary tracking unchanged.
 #[derive(Default)]
 pub struct PartMemory {
     selected: Vec<u8>,
@@ -137,6 +137,8 @@ impl PartMemory {
         // Remember support for up to two missing frames, never paint stale pixels.
         let mut next: Vec<_> = self.selected.iter().map(|v| v.saturating_sub(1)).collect();
         let mut anchors = Vec::new();
+        let mut support = 0;
+        let mut accepted = 0;
         let mut part = Vec::new();
         for start in 0..mask.len() {
             if self.selected[start] == 0 || seen[start] || mask[start] <= 0. {
@@ -183,6 +185,8 @@ impl PartMemory {
             if part.len() < 4 || (seed.is_none() && count * 5 < part.len()) {
                 continue;
             }
+            support += count;
+            accepted += part.len();
             for &i in &part {
                 next[i] = 3;
             }
@@ -191,22 +195,53 @@ impl PartMemory {
                 break;
             }
         }
-        if anchors.len() < 2 {
-            if seed.is_some() {
-                self.selected.clear();
-            } else {
-                for v in &mut self.selected { *v = v.saturating_sub(1); }
+        // The subjects can touch on the first frame or remain merged for
+        // several seconds. Keep updating the evidence even when there is
+        // only one outline to draw. Two distinct positive sites are needed
+        // to start this mode, so a repeated click cannot opt into it.
+        if seed.is_some() && support < 2 {
+            self.selected.clear();
+            return vec![];
+        }
+        // A temporary bridge to a large distractor can turn it into a
+        // separate target as soon as the bridge disappears. Don't learn
+        // abrupt growth on a merged frame.
+        if seed.is_none() && anchors.len() == 1 && accepted * 2 > support * 3 {
+            for age in &mut self.selected {
+                *age = age.saturating_sub(1);
             }
             return vec![];
         }
         self.selected = next;
-        anchors
+        if anchors.len() >= 2 { anchors } else { vec![] }
     }
 }
 
 #[cfg(test)]
 mod part_tests {
     use super::*;
+
+    #[test]
+    fn touching_seed_can_split_after_sustained_contact() {
+        let mut m = vec![-1.; 80 * 24];
+        for y in 4..20 { m[y*80+2..y*80+38].fill(3.); }
+        for y in 8..15 { m[y*80+61..y*80+68].fill(3.); }
+        let mut joined = m.clone();
+        joined[810..866].fill(3.);
+        let clicks = [Vec2::new(10., 10.), Vec2::new(65., 10.)];
+        let mut memory = PartMemory::default();
+        memory.observe(&joined, 80, 24, Some(&clicks));
+        for _ in 0..10 {
+            assert!(memory.observe(&joined, 80, 24, None).is_empty());
+        }
+        let hits = memory.observe(&m, 80, 24, None);
+        assert_eq!(hits.len(), 2);
+        let path = object_outline(&m, 80, 24, &hits, 0.9).unwrap();
+        assert!(contains(&path, clicks[1]));
+        assert!(!contains(&path, Vec2::new(50., 10.)));
+        memory.observe(&joined, 80, 24, Some(&[clicks[0]; 2]));
+        assert!(memory.observe(&m, 80, 24, None).is_empty());
+    }
 
     #[test]
     fn three_parts_recover_after_a_brief_occlusion_without_leaving_a_ghost() {
