@@ -34,7 +34,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if model.check_update() != ai_models::ModelState::Current {
         return Err("Local pack failed verification".into());
     }
-    let active = s.execute("roto.model", json!({"model":model.id}))?;
+    let sampling = std::env::var("HOPECUT_TEST_SAMPLING").unwrap_or_else(|_| "adaptive".into());
+    let active = s.execute("roto.model", json!({"model":model.id, "sampling":sampling}))?;
+    if active["sampling"] != sampling || ai_models::every_frame() != (sampling == "dense") {
+        return Err("Unexpected SAM sampling preference".into());
+    }
     if active["installed"] != true {
         return Err("Activation failed".into());
     }

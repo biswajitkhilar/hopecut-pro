@@ -184,6 +184,19 @@ impl SettingsModel<'_> {
             if model.supported && matches!(id, "sam2.1-large-video" | "sam31-local") {
                 if ai_models::tracking_model() == id {
                     Text::new(tl!("Active for selection and tracking")).automation_key(format!("{key}.active")).show(ui);
+                    if id == "sam31-local" {
+                        let dense = ai_models::every_frame();
+                        let (help, action, next) = if dense {
+                            (tl!("SAM analyzes every frame. This takes longer."), tl!("Use adaptive tracking"), "adaptive")
+                        } else {
+                            (tl!("Adaptive tracking uses motion between SAM checks. Every frame gets an editable mask."), tl!("Run SAM on every frame"), "dense")
+                        };
+                        text_line(ui, help);
+                        if Button::new(action).automation_key(format!("{key}.sampling")).show(ui).clicked() {
+                            self.draft.ai.error = self.app.session.execute("roto.model", json!({"model":id,"sampling":next})).err().map(|e| (id, e.to_string()));
+                            ui.ctx().request_repaint();
+                        }
+                    }
                 } else if Button::new(tl!("Use for tracking")).automation_key(format!("{key}.activate")).show(ui).clicked() {
                     self.draft.ai.error = self.app.session.execute("roto.model", json!({"model":id})).err().map(|e| (id, e.to_string()));
                     self.draft.ai.refresh_at = 0.0;

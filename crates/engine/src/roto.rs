@@ -39,7 +39,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             journal: false,
             ..spec("ai.generate", "Generate Media", r#"{"kind":"flux"|"wan","prompt":string,"sendPrompt":bool?}"#, crate::generation::start)
         },
-        CommandSpec { enabled: always, journal: false, ..spec("roto.model", "Choose Tracking Model", r#"{"model":string}"#, choose_model) },
+        CommandSpec { enabled: always, journal: false, ..spec("roto.model", "Choose Tracking Model", r#"{"model":string,"sampling":string?}"#, choose_model) },
         spec(
             "roto.seed",
             "Rotoscope Object",
@@ -76,6 +76,16 @@ fn choose_model(s: &mut Session, p: &Value) -> Result<Value> {
         local::ID if !local::installed(&root) => return Err(bad("roto.model", "Install SAM 3.1 in Preferences > AI first")),
         local::ID | catalog::PACKAGE_ID => (),
         _ => return Err(bad("roto.model", "Unknown tracking model")),
+    }
+    if let Some(mode) = p.get("sampling") {
+        let Some(mode @ ("adaptive" | "dense")) = mode.as_str().filter(|_| id == local::ID) else {
+            return Err(bad("roto.model", "Choose adaptive or dense sampling for SAM 3.1"));
+        };
+        std::fs::write(root.join("sam31-sampling"), mode).map_err(|e| bad("roto.model", e.to_string()))?;
+        // Changing only the refresh rate must preserve separate object prompts.
+        if local::selected(&root) {
+            return status(s, p);
+        }
     }
     std::fs::create_dir_all(&root).and_then(|_| std::fs::write(root.join("tracking-model"), id)).map_err(|e| bad("roto.model", e.to_string()))?;
     s.sam31_seed = None;
@@ -544,6 +554,7 @@ fn status(_s: &mut Session, _p: &Value) -> Result<Value> {
             .map(|(_, f)| f.size)
             .sum();
         return Ok(json!({"id":local::ID,"name":local::NAME,"installed":local::installed(&models),"missingBytes":missing,
+             "sampling":if local::every_frame(&models) { "dense" } else { "adaptive" },
              "size":local::size(),"license":local::LICENSE,"source":local::SOURCE,"revision":local::REV}));
     }
     Ok(json!({

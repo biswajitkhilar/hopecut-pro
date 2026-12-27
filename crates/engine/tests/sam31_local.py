@@ -44,6 +44,35 @@ class Edges(unittest.TestCase):
 
 
 class SourceEdges(unittest.TestCase):
+    def test_saved_path_uses_fractional_coverage_on_both_edges(self):
+        alpha = np.zeros((420, 1632), np.float32)
+        alpha[35:370, 123:981] = 1
+        alpha[35:370, 122] = .4
+        alpha[35:370, 981] = .6
+        path = np.array(worker.trace(alpha))*[1632, 420]
+        self.assertAlmostEqual(path[:, 0].min(), 122.5+1/6, places=3)
+        self.assertAlmostEqual(path[:, 0].max(), 981.5+1/6, places=3)
+
+    def test_recovers_large_foreground_and_background_errors_on_blurred_edges(self):
+        rgb = np.full((540, 960, 3), 44, np.uint8)
+        rgb[:, 220:737] = [207, 165, 120]
+        blurred = cv.GaussianBlur(rgb, (41, 41), 7)
+        alpha = np.zeros((180, 320), np.float32)
+        alpha[:, 83:255] = 1  # 29 pixels missing on the left, 28 extra on the right
+        result = worker.native_matte(blurred, alpha)
+        for row in result[80:-80:50]:
+            indices = np.flatnonzero(row >= 128)
+            self.assertLessEqual(abs(indices[0]-220), 3)
+            self.assertLessEqual(abs(indices[-1]-736), 3)
+
+    def test_wide_search_does_not_merge_two_adjacent_narrow_parts(self):
+        alpha = np.zeros((180, 320), np.float32)
+        alpha[30:145, 100:115] = alpha[32:147, 118:131] = 1
+        rgb = cv.resize((alpha*210).astype(np.uint8), (960, 540), interpolation=cv.INTER_NEAREST)
+        result = worker.native_matte(cv.cvtColor(rgb, cv.COLOR_GRAY2RGB), alpha)
+        self.assertTrue((result[130:400, [320, 375]] > 127).all())
+        self.assertTrue((result[130:400, 350] < 127).all())
+
     def test_native_pixels_pull_both_sides_of_a_misplaced_outline_into_place(self):
         img = np.zeros((270, 480, 3), np.uint8)
         img[:, 139:337] = [192, 100, 80]
@@ -107,7 +136,7 @@ class SourceEdges(unittest.TestCase):
         frame = np.zeros((720, 405, 3), np.uint8)
         alpha = np.ones(frame.shape[:2], np.float32)
         with patch.object(tracker, "step", return_value=alpha) as motion:
-            result = tracker.process(frame, {"op": "step"})
+            result = tracker.process(frame, {"op": "step", "dense": False})
         self.assertIs(motion.call_args[0][0], frame)
         self.assertFalse(motion.call_args[1]["dense"])
         self.assertIs(result, alpha)
@@ -117,7 +146,7 @@ class SourceEdges(unittest.TestCase):
         frame = np.zeros((2160, 3840, 3), np.uint8)
         matte = np.zeros((720, 1280), np.float32)
         with patch.object(tracker, "step", return_value=matte) as motion:
-            result = tracker.process(frame, {"op": "step"})
+            result = tracker.process(frame, {"op": "step", "dense": True})
         self.assertIs(tracker.source, frame)
         self.assertEqual(motion.call_args[0][0].shape[:2], matte.shape)
         self.assertTrue(motion.call_args[1]["dense"])
@@ -125,6 +154,78 @@ class SourceEdges(unittest.TestCase):
         with patch.object(worker.LocalTracker, "encode") as encoder:
             tracker.encode(tracker.current)
             self.assertIs(encoder.call_args[0][0], frame)
+
+
+class Sampling(unittest.TestCase):
+    def test_steady_frame_moves_the_matte_without_replacing_subject_memory(self):
+        tracker = worker.SourceTracker.__new__(worker.SourceTracker)
+        tracker.age = 0
+        tracker.flow = cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_FAST)
+        tracker.gray = np.zeros((96, 160), np.uint8)
+        tracker.grid = np.indices(tracker.gray.shape, dtype=np.float32)[::-1].transpose(1, 2, 0)
+        tracker.rotating = tracker.crossing = None
+        tracker.motion_alpha = np.zeros(tracker.gray.shape, np.float32)
+        tracker.motion_alpha[20:80, 40:110] = 1
+        subject = worker.Subject.__new__(worker.Subject)
+        subject.mask = 10*tracker.motion_alpha-5
+        subject.missing = 0
+        tracker.subjects = [subject]
+        expected = tracker.motion_alpha.copy()
+        with patch.object(tracker, "encode", side_effect=AssertionError("unexpected inference")):
+            result = tracker.step(np.zeros((96, 160, 3), np.uint8))
+        np.testing.assert_array_equal(result, expected)
+        np.testing.assert_array_equal(subject.mask, 10*expected-5)
+        self.assertFalse(tracker.anchor)
+
+    def test_motion_lost_track_and_refresh_limits(self):
+        tracker = worker.SourceTracker.__new__(worker.SourceTracker)
+        reliable = np.ones((64, 100), bool)
+        motion = np.zeros((32, 50, 2), np.float32)
+        tracker.subjects = []
+        tracker.age = 5
+        self.assertFalse(tracker.refresh_needed(False, reliable, motion))
+        self.assertTrue(tracker.refresh_needed(True, reliable, motion))
+        tracker.age = 12
+        self.assertTrue(tracker.refresh_needed(False, reliable, motion))
+        motion[:8, :, 0] = 2
+        tracker.age = 5
+        self.assertTrue(tracker.refresh_needed(False, reliable, motion))
+        tracker.age = 1
+        self.assertFalse(tracker.refresh_needed(False, reliable, motion))
+        motion[:8, :, 0] = 7
+        self.assertTrue(tracker.refresh_needed(False, reliable, motion))
+        motion.fill(0)
+        self.assertTrue(tracker.refresh_needed(False, ~reliable, motion))
+        subject = worker.Subject.__new__(worker.Subject)
+        subject.missing = 1
+        tracker.subjects = [subject]
+        self.assertTrue(tracker.refresh_needed(False, reliable, motion))
+
+
+class EdgeHistory(unittest.TestCase):
+    def setUp(self):
+        self.history = worker.EdgeHistory()
+        self.rgb = np.full((120, 180, 3), 80, np.uint8)
+        self.alpha = np.zeros((120, 180), np.float32)
+        self.alpha[25:95, 30:135] = 1
+        self.history.update(self.rgb, self.alpha)
+
+    def test_intermittent_jitter_is_filtered_without_changing_the_input(self):
+        noisy = self.alpha.copy()
+        noisy[40:60, 30:34] = 0
+        self.assertGreater(self.history.update(self.rgb, noisy)[50, 31], .5)
+        self.assertEqual(noisy[50, 31], 0)
+        for _ in range(6):
+            result = self.history.update(self.rgb, noisy)
+        self.assertLess(result[50, 31], .5)
+
+    def test_moving_subject_leaves_no_trail(self):
+        moved = np.roll(self.alpha, 8, axis=1)
+        self.rgb[25:95, 30:38] = [180, 25, 90]
+        self.rgb[25:95, 135:143] = [60, 140, 60]
+        fixed = self.history.update(self.rgb, moved)
+        np.testing.assert_array_equal(fixed >= .5, moved >= .5)
+        self.assertFalse(self.history.update(self.rgb, moved*0).any())
 
 
 class Crossings(unittest.TestCase):

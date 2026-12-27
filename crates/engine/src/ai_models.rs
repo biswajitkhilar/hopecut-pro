@@ -115,6 +115,11 @@ pub fn tracking_model() -> &'static str {
     if transcript::models_dir().as_deref().is_some_and(local::selected) { local::ID } else { roto::PACKAGE_ID }
 }
 
+/// Preference for new SAM 3.1 tracking jobs. A running job keeps its own mode.
+pub fn every_frame() -> bool {
+    transcript::models_dir().as_deref().is_some_and(local::every_frame)
+}
+
 /// Only checks file metadata. Downloads retain their own integrity and licence checks.
 pub fn catalogue() -> Vec<Model> {
     let root = transcript::models_dir();

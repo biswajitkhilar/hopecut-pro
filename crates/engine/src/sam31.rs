@@ -47,6 +47,7 @@ pub struct Worker {
     input: ChildStdin,
     output: BufReader<ChildStdout>,
     gpu: bool,
+    dense: bool,
 }
 
 impl Drop for Worker {
@@ -87,7 +88,7 @@ impl Worker {
             return Err(format!("SAM 3.1 startup: {error}"));
         }
         let output = BufReader::new(child.stdout.take().ok_or("Missing model output")?);
-        Ok(Self { child, input, output, gpu: false })
+        Ok(Self { child, input, output, gpu: false, dense: catalog::every_frame(root) })
     }
 
     fn request(&mut self, header: serde_json::Value, rgba: &[u8], cancel: &dyn Fn() -> bool) -> Result<Vec<[f64; 2]>, String> {
@@ -179,7 +180,7 @@ impl Worker {
             if width.checked_mul(height).and_then(|v| v.checked_mul(4)) != Some(pixels.len()) {
                 return (done, Some("Invalid frame size".into()));
             }
-            let mut header = json!({"op":"step","width":width,"height":height,"frame":true});
+            let mut header = json!({"op":"step","width":width,"height":height,"frame":true,"dense":self.dense});
             if step == 0 {
                 header["op"] = json!(if cfg.steps == 0 { "select" } else { "begin" });
                 header["groups"] = json!(groups);
@@ -199,7 +200,8 @@ impl Worker {
             done = step as u64;
             progress.done.store(cfg.offset + done, Ordering::Relaxed);
             let device = if self.gpu { "DirectML + CPU" } else { "CPU" };
-            *progress.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = format!("SAM 3.1 · Frame {step} of {} · {device}", cfg.steps);
+            let mode = if self.dense { "Every frame" } else { "Adaptive" };
+            *progress.status.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = format!("SAM 3.1 · {mode} · Frame {step} of {} · {device}", cfg.steps);
         }
         (done, None)
     }

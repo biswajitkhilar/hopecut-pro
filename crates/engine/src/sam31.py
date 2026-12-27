@@ -529,12 +529,24 @@ class LocalTracker:
         alpha = edge(rgb, np.maximum.reduce(masks))
         if tracking:
             self.crossing = Crossing(rgb, alpha) if len(masks) > 1 else None
+            self.motion_alpha = alpha
             self.rotating = RotatingDetail.reference(self, rgb, endpoint, groups, alpha)
             if self.rotating is not None:
                 alpha = self.rotating.restore(rgb, alpha)
             else:
                 self.rotating = RotatingDetail.create(rgb, masks)
         return alpha
+
+    def refresh_needed(self, dense, reliable, delta):
+        if dense or self.age >= 12 or any(s.missing in (1, 2) for s in self.subjects):
+            return True
+        speed = cv.magnitude(delta[:, :, 0], delta[:, :, 1])
+        confidence = np.mean(reliable)
+        if confidence < .92 or np.mean(speed > 6) > .035:
+            return True
+        # Limit the gap to five frames in moving shots. Use a longer
+        # interval only when the current image agrees with the flow.
+        return self.age >= 5 and (confidence < .985 or np.mean(speed > 1.5) > .015)
 
     def step(self, rgb, dense=False):
         gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
@@ -551,11 +563,7 @@ class LocalTracker:
         old = cv.remap(self.gray, field, None, cv.INTER_LINEAR)
         reliable = cv.absdiff(old, gray) < 22
         self.age += 1
-        # No frame is skipped. Refresh immediately on abrupt movement,
-        # occlusion or poor alignment, and at least once per five frames.
-        self.anchor = (dense or self.age >= 5 or np.mean(reliable) < 0.92 or
-                       np.mean(np.sum(delta * delta, axis=2) > 36) > 0.035 or
-                       any(s.missing in (1, 2) for s in self.subjects))
+        self.anchor = self.refresh_needed(dense, reliable, delta)
         if self.anchor:
             self.age = 0
             features = {k.removeprefix("video_"): v.astype(np.float16)
@@ -567,9 +575,16 @@ class LocalTracker:
             else:
                 s.mask = warped
         self.gray = gray
-        alpha = edge(rgb, np.maximum.reduce([s.mask for s in self.subjects]))
-        if self.crossing is not None:
-            alpha = self.crossing.recover(rgb, alpha)
+        if not self.anchor and np.mean(reliable) >= .985:
+            # Do not repeat the colour and overlap analysis on a steady
+            # frame. Move the corrected boundary, keeping the per-object
+            # logits above independent of this short-lived approximation.
+            alpha = cv.remap(self.motion_alpha, field, None, cv.INTER_LINEAR)
+        else:
+            alpha = edge(rgb, np.maximum.reduce([s.mask for s in self.subjects]))
+            if self.crossing is not None:
+                alpha = self.crossing.recover(rgb, alpha)
+        self.motion_alpha = alpha
         return self.rotating.restore(rgb, alpha) if self.rotating is not None else alpha
 
 
@@ -580,18 +595,9 @@ def smooth_loop(points, sigma):
     return cv.GaussianBlur(wrapped, (1, 2*pad+1), sigma)[pad:-pad]
 
 
-def fit_ring(rgb, binary, ring):
-    # Contour pixels lie just inside the foreground. Work in native pixel
-    # centres, and sample both sides of the edge rather than resizing a matte.
+def fine_boundary(rgb, binary, xy, scale, pos, normal):
     h, w = binary.shape
     height, width = rgb.shape[:2]
-    scale = np.float32([width/w, height/h])
-    xy = ring[:, 0].astype(np.float32)
-    shape = smooth_loop(xy, .95)
-    tangent = np.roll(shape, -2, axis=0) - np.roll(shape, 2, axis=0)
-    normal = tangent[:, ::-1] * np.float32([1, -1])
-    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), .001)
-    pos = (shape + .5 - normal*.43)*scale - .5
     # Never let the opposite edge of a narrow part attract this boundary.
     radius = min(20, max(5, round(5*float(scale.min()))))
     steps = np.arange(-radius-3, radius+4, dtype=np.float32)
@@ -619,6 +625,103 @@ def fit_ring(rgb, binary, ring):
     aligned[xy == 0] = 0
     at_limit = xy == [w-1, h-1]
     return np.where(at_limit, np.float32([width-1, height-1]), aligned), np.mean(peak > 14)
+
+
+def normals(points):
+    tangent = np.roll(points, -2, axis=0) - np.roll(points, 2, axis=0)
+    n = tangent[:, ::-1]*np.float32([1, -1])
+    return n/np.maximum(np.linalg.norm(n, axis=1, keepdims=True), .001)
+
+
+def refine_band(rgb, binary, pos, scale, stride, coarse):
+    # Unroll the narrow region around each contour. Rows follow the curve,
+    # columns go from background to foreground. Never step over thin parts.
+    n = normals(smooth_loop(pos, 3 if coarse else 1.4))
+    r = 15 if coarse else 12
+    steps = np.arange(-r-5, r+6, dtype=np.float32)
+    field = pos[:, None] + n[:, None]*(stride*steps)[None, :, None]
+    probe = (field[:, [2, -3]]+.5)/scale-.5
+    sides = cv.remap(binary, probe, None, cv.INTER_NEAREST, borderMode=cv.BORDER_REPLICATE)
+    valid = (sides[:, 0] == 0) & (sides[:, 1] != 0)
+    strip = cv.remap(rgb, field, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+    strip = cv.GaussianBlur(strip.astype(np.float32), (5, 7), .94, sigmaY=1.55)
+    # RGB estimate of coverage along the trimap. Both endpoint colours are
+    # local estimates, conditioned on the adjacent foreground and background.
+    bg = strip[:, :5].mean(axis=1)
+    fg = strip[:, -5:].mean(axis=1)
+    colour = fg-bg
+    contrast = np.linalg.norm(colour, axis=1, keepdims=True)
+    direction = colour/np.maximum(contrast, 1)
+    projection = np.einsum('ijk,ik->ij', strip, direction)
+    shift = np.einsum('ij,ij->i', (fg+bg)*.5, direction)
+    projection -= shift[:, None]
+    # A transition must persist over a wider interval than a single highlight.
+    above = np.maximum(projection - .5*contrast, 0).max(axis=1)
+    projection = np.minimum(projection, .57*contrast)
+    near = projection[:, 7:-3]-projection[:, 3:-7]
+    far = projection[:, 10:]-projection[:, :-10]
+    balance = np.abs(projection[:, 10:]+projection[:, :-10])
+    # Require a crossing of the midpoint. A second edge entirely within
+    # the foreground (e.g. a reflection) must not pull the cutout inwards.
+    mid = projection[:, 5:-5]
+    ratio = (2*np.abs(mid)+.45*balance)/(contrast+12)
+    quiet = np.maximum(0, np.minimum(projection[:, 10:], -projection[:, :-10]))
+    quality = np.maximum(.45*near + .22*far + .74*quiet, 0)/(1+2*ratio**2)
+    score = quality*np.exp(-1.1*(steps[5:-5]/r)**2)
+    best = np.argmax(score, axis=1)
+    peak = score[np.arange(len(best)), best]
+    # Downweight profiles with many stronger interior transitions.
+    reversal = np.maximum(-np.diff(projection, axis=1), 0).sum(axis=1)
+    reversal += np.maximum(0, above-contrast[:, 0])*.14
+    coherent = np.clip(1.4 - 2.1*reversal/(contrast[:, 0]+16), 0, 1)
+    # Neighbours on both sides of the seam vote on the displacement.
+    threshold = 18 if coarse else 8
+    confidence = np.clip((peak-threshold)/(threshold*1.8), 0, 1)
+    confidence *= valid*np.clip((contrast[:, 0]-threshold)/(threshold*2), 0, 1)
+    confidence *= coherent if coarse else .5+.5*coherent
+    dist = (best-r).astype(np.float32)*stride
+    votes = smooth_loop(np.column_stack((confidence*dist, confidence)), 4.1 if coarse else 2)
+    offset = votes[:, 0]/np.maximum(.72, votes[:, 1])
+    return pos + n*offset[:, None]
+
+
+def fit_ring(rgb, binary, ring):
+    h, w = binary.shape
+    height, width = rgb.shape[:2]
+    scale = np.float32([width/w, height/h])
+    xy = ring[:, 0].astype(np.float32)
+    shape = smooth_loop(xy, .95)
+    inward = normals(shape)
+    pos = (shape + .5 - inward*.43)*scale - .5
+    base, support = fine_boundary(rgb, binary, xy, scale, pos, inward)
+    # Low area per contour point indicates a thin island or opening.
+    if len(xy) < 80 or cv.contourArea(ring) < 10*len(xy):
+        return base, support
+
+    # Allow a wider search only on arcs with a clear interior and exterior.
+    # Blend back to the narrow fit near corners, parallel strands and gaps.
+    direction = normals(smooth_loop(shape, 3))
+    steps = np.float32([-15, -9, -5, -2, 2, 5, 9, 15])
+    points = shape[:, None] + direction[:, None]*steps[None, :, None]
+    sides = cv.remap(binary, points, None, cv.INTER_NEAREST, borderMode=cv.BORDER_REPLICATE)
+    clear = (sides[:, :4].sum(axis=1) == 0) & (sides[:, 4:].sum(axis=1) == 4)
+    probes = (points[:, [0, -1]]+.5)*scale-.5
+    colours = cv.remap(rgb, probes, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+    contrast = np.linalg.norm(colours[:, 0].astype(np.float32)-colours[:, 1], axis=1)
+    evidence = np.clip((contrast-18)/36, 0, 1)*clear
+    weight = np.clip((smooth_loop(evidence[:, None], 2.5)-.25)/.60, 0, 1)
+    if not np.any(weight):
+        return base, support
+    spacing = scale.min()
+    drift = smooth_loop(pos, 4.5)-pos
+    pos += drift*np.minimum(1, 2*spacing/np.maximum(.001, np.linalg.norm(drift, axis=1, keepdims=True)))
+    pos = refine_band(rgb, binary, pos, scale, spacing, True)
+    pos = refine_band(rgb, binary, smooth_loop(pos, 2.1), scale, spacing/3, False)
+    aligned = smooth_loop(pos, 1.35)
+    aligned[xy == 0] = 0
+    at_limit = xy == [w-1, h-1]
+    aligned = np.where(at_limit, np.float32([width-1, height-1]), aligned)
+    return base + (aligned-base)*weight, support
 
 
 def native_matte(rgb, alpha):
@@ -652,6 +755,31 @@ def native_matte(rgb, alpha):
     return out
 
 
+class EdgeHistory:
+    """Reduce edge flicker on still surfaces without altering tracker memory."""
+    def __init__(self):
+        self.previous = self.mean = None
+
+    def update(self, rgb, alpha):
+        h, w = alpha.shape
+        # Measure colour motion on a small grid. Dilating it around the edge
+        # lets changed pixels clear their history immediately on both sides.
+        frame = cv.resize(rgb, (max(1, w//2), max(1, h//2)), interpolation=cv.INTER_AREA)
+        if self.previous is None or self.mean.shape != alpha.shape or not np.any(alpha >= .5):
+            self.mean = alpha.copy()
+        else:
+            change = cv.absdiff(frame, self.previous).max(axis=2)
+            change = cv.dilate(cv.blur(change, (3, 3)), np.ones((7, 7), np.uint8))
+            still = np.clip((12-change.astype(np.float32))/8, 0, 1)
+            weight = cv.resize(still, (w, h))*.81
+            # Stay close to current evidence even on a flat surface. An
+            # object that disappears must not remain as a detached patch.
+            near = cv.dilate((alpha >= .5).astype(np.uint8), np.ones((25, 25), np.uint8))
+            self.mean = alpha + (self.mean-alpha)*weight*near
+        self.previous = frame
+        return self.mean
+
+
 class SourceTracker(LocalTracker):
     """Decode at source size. Keep motion fields and memory bounded separately."""
 
@@ -679,25 +807,49 @@ class SourceTracker(LocalTracker):
         self.source = rgb
         self.current = self.analysis_frame(rgb)
         if request["op"] == "step":
-            alpha = self.step(self.current, dense=max(rgb.shape[:2]) >= 3840)
+            alpha = self.step(self.current, dense=request["dense"])
         else:
             self.last = self.analysis_frame(endpoint)
             self.endpoint = endpoint
             alpha = self.begin(self.current, request["groups"], request["path"],
                                request["op"] == "begin", self.last)
             self.last = self.endpoint = None
+        if request["op"] != "step" or self.history is None:
+            self.history = EdgeHistory()
         if alpha.shape == rgb.shape[:2]:
             return alpha
+        alpha = self.history.update(self.current, alpha)
         return native_matte(rgb, alpha).astype(np.float32)/255
 
-    current = last = None
+    current = last = history = None
 
 
-def trace(alpha):
-    """Encode each filled island and its openings in one even-odd mask path."""
+def subpixel_outline(alpha, ring):
+    """Place editable vertices at half coverage, between pixel centres."""
+    h, w = alpha.shape
+    x, y = ring[:, 0].T
+    here = alpha[y, x]
+    dx = alpha[y, np.minimum(x+1, w-1)] - alpha[y, np.maximum(x-1, 0)]
+    dy = alpha[np.minimum(y+1, h-1), x] - alpha[np.maximum(y-1, 0), x]
+    # Interpolate toward the lower-coverage neighbour on the stronger axis.
+    # This also works on the inner edge of a hole (opposite winding).
+    sx = np.where(np.abs(dx) >= np.abs(dy), -np.sign(dx), 0).astype(np.int32)
+    sy = np.where(np.abs(dx) < np.abs(dy), -np.sign(dy), 0).astype(np.int32)
+    outside = alpha[np.clip(y+sy, 0, h-1), np.clip(x+sx, 0, w-1)]
+    fraction = np.where(outside < .5, (here-.5)/np.maximum(here-outside, 1e-6), 0)
+    points = ring[:, 0].astype(np.float32)
+    points[:, 0] += sx*fraction
+    points[:, 1] += sy*fraction
+    return points[:, None]
+
+
+def trace(alpha, *, compact=False):
+    """Encode filled islands and openings with opposite winding on one path."""
     h, w = alpha.shape
     binary = (alpha >= 0.5).astype(np.uint8)
-    rings, tree = cv.findContours(binary, cv.RETR_CCOMP, cv.CHAIN_APPROX_SIMPLE)
+    native = not compact and max(h, w) > 1280 and alpha.dtype.kind == 'f'
+    mode = cv.CHAIN_APPROX_NONE if native else cv.CHAIN_APPROX_SIMPLE
+    rings, tree = cv.findContours(binary, cv.RETR_CCOMP, mode)
     if tree is None:
         return []
     result = []
@@ -706,10 +858,16 @@ def trace(alpha):
         j = i
         while j >= 0:
             area = cv.contourArea(rings[j])
-            tolerance = 0.55 if area < 400 else min(1.25, max(0.8, max(w, h)/3200))
-            simple = cv.approxPolyDP(rings[j], tolerance, True)
+            refine = native and area >= 16
+            outline = subpixel_outline(alpha, rings[j]) if refine else rings[j]
+            tolerance = .55 if area < 400 else .8
+            if compact and area >= 400:
+                tolerance = min(1.25, max(.8, max(w, h)/3200))
+            simple = cv.approxPolyDP(outline, tolerance, True)
             if area >= 3 and len(simple) >= 3:
                 if len(result) + len(simple) + 2 > 8192:
+                    if native:
+                        return trace(alpha, compact=True)
                     raise ValueError("Too much outline detail. Select a smaller area.")
                 part = (simple[:, 0, :].astype(float) + 0.5) / [w, h]
                 part[part < [1/w, 1/h]] = 0

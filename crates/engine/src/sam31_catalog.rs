@@ -71,3 +71,7 @@ pub fn installed(root: &Path) -> bool {
 pub fn selected(root: &Path) -> bool {
     std::fs::read_to_string(root.join("tracking-model")).is_ok_and(|v| v.trim() == ID)
 }
+
+pub fn every_frame(root: &Path) -> bool {
+    std::fs::read_to_string(root.join("sam31-sampling")).is_ok_and(|v| v.trim() == "dense")
+}
