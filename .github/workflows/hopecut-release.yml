@@ -29,7 +29,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out the tagged version
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
@@ -79,7 +79,7 @@ jobs:
           Copy-Item -LiteralPath $dll.FullName -Destination 'target/x86_64-pc-windows-msvc/release/onnxruntime.dll'
 
       - name: Save binaries for the signing job
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hopecut-windows-binaries
           path: |
@@ -96,7 +96,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Check out the tagged version
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.release_tag || github.ref }}
 
@@ -108,7 +108,7 @@ jobs:
           wix extension add -g WixToolset.UI.wixext/5.0.2
 
       - name: Download unsigned binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: hopecut-windows-binaries
           path: target/x86_64-pc-windows-msvc/release
