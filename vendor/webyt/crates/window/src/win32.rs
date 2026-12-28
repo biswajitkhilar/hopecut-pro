@@ -363,10 +363,18 @@ fn answer(window: &w::HWND, message: co::WM, wparam: usize, lparam: isize) -> Op
             }
             Some(0)
         }
-        // The drag area is the window's caption to the system, which would maximize on a double click and open the
-        // system menu on a right click; the app's band decides both, so the pointer events reach it.
+        // Windows already recognized a double click on the caption. Replaying
+        // two presses in one UI pass can collapse them into a single click.
+        // Use the normal placement kept by Windows, including monitor and
+        // pre-maximize bounds. Leave ordinary presses to the native drag loop.
         co::WM::NCLBUTTONDBLCLK if wparam == HT_CAPTION => {
-            hits.caption(CaptionEvent::BandDouble(client_of(window, lparam)?));
+            let pixel = client_of(window, lparam)?;
+            if hits.zone_at(pixel) == Some(crate::native::Zone::Move) && window.style().has(co::WS::MAXIMIZEBOX) {
+                let action = if window.IsZoomed() { co::SW::RESTORE } else { co::SW::SHOWMAXIMIZED };
+                window.ShowWindow(action);
+            } else {
+                hits.caption(CaptionEvent::BandDouble(pixel));
+            }
             Some(0)
         }
         co::WM::NCRBUTTONDOWN if wparam == HT_CAPTION => Some(0),

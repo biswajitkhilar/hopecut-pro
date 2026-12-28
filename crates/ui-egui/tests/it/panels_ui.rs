@@ -219,7 +219,6 @@ fn history_rows_show_the_command_icon() {
 #[test]
 fn lumetri_scopes_layouts_menu_and_footer() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
     d.ok("ui.panel.show", json!({"panel": "LumetriScopes"}));
     // the default: RGB parade, Rec. 709, 8 Bit, Clamp Signal
     d.wait_for("scopes.view.parade");

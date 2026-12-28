@@ -99,7 +99,7 @@ impl PanelKind {
             PanelKind::Tools => "Tools",
             PanelKind::AudioMeters => "Audio Meters",
             PanelKind::AudioTrackMixer => "Audio Track Mixer",
-            PanelKind::LumetriColor => "Color Grading",
+            PanelKind::LumetriColor => "Lumetri Color",
             PanelKind::LumetriScopes => "Video Scopes",
             PanelKind::EssentialGraphics => "Essential Graphics",
             PanelKind::EssentialSound => "Essential Sound",
@@ -126,7 +126,7 @@ impl PanelKind {
             return Some(PanelKind::Bin(n));
         }
         let n = s.to_ascii_lowercase().replace([' ', '_', '-'], "");
-        if n == "colorgrade" || n == "lumetricolor" {
+        if n == "colorgrade" || n == "colorgrading" {
             return Some(PanelKind::LumetriColor);
         }
         if n == "videoscopes" || n == "lumetriscopes" {
@@ -181,8 +181,8 @@ pub fn display_name(name: &str) -> &str {
     hopecut_pro_engine::shortcuts::panel_label(name)
 }
 
-pub const WORKSPACES: [&str; 11] =
-    ["Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
+pub const WORKSPACES: [&str; 10] =
+    ["Editing", "Assembly", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
 
 /// The user's workspaces file, beside `preferences.json` in the data directory.
 pub const WORKSPACES_FILE: &str = "workspaces.json";
@@ -217,11 +217,14 @@ pub struct WorkspacePrefs {
     /// takes the new one. A missing field reads as false; new preferences start true.
     #[serde(default)]
     pub tools_width_fitted: bool,
+    /// Older layouts need the Lumetri tab once. Closing it afterwards must stick.
+    #[serde(default)]
+    pub lumetri_docked: bool,
 }
 
 impl Default for WorkspacePrefs {
     fn default() -> Self {
-        Self { saved: Vec::new(), current: String::new(), last: None, lined_script_builtin: true, tools_width_fitted: true }
+        Self { saved: Vec::new(), current: String::new(), last: None, lined_script_builtin: true, tools_width_fitted: true, lumetri_docked: true }
     }
 }
 
@@ -262,9 +265,29 @@ impl WorkspacePrefs {
     /// by name, as production's Window ▸ Workspaces and Edit Workspaces did: saved
     /// entries named like a built-in become its `overrides`, and `last` becomes the current
     /// workspace's edit. An entry that does not read back is left out.
-    pub fn into_set(self, builtin: &[NamedWorkspace<PanelKind>]) -> WorkspaceSet<PanelKind> {
+    pub fn into_set(mut self, builtin: &[NamedWorkspace<PanelKind>]) -> WorkspaceSet<PanelKind> {
+        // A saved override is user work. Keep it as a custom layout while
+        // retired factory pages reopen in the standard editing workspace.
+        if self.saved.iter().any(|entry| entry.name == "Color") {
+            let mut name = "Lumetri (custom)".to_string();
+            let mut index = 2;
+            while self.saved.iter().any(|entry| slug(&entry.name) == slug(&name)) {
+                name = format!("Lumetri (custom) {index}");
+                index += 1;
+            }
+            for entry in self.saved.iter_mut().filter(|entry| entry.name == "Color") {
+                entry.name = name.clone();
+            }
+        }
+        if self.current == "Color" {
+            self.current = "Editing".into();
+        }
         let mut set = WorkspaceSet::new(builtin.to_vec()).edits(WorkspaceEdits::UntilSaved).order(WorkspaceOrder::ByName).deletes(WorkspaceDeletes::Current);
-        let read = |entry: &SavedWorkspace| read_saved(entry).map(|workspace| if self.tools_width_fitted { workspace } else { fit_tools(workspace) });
+        let read = |entry: &SavedWorkspace| {
+            let workspace = read_saved(entry)?;
+            let workspace = if self.tools_width_fitted { workspace } else { fit_tools(workspace) };
+            Some(if self.lumetri_docked { workspace } else { dock_lumetri(workspace, &entry.name) })
+        };
         for entry in &self.saved {
             let Some(workspace) = read(entry) else { continue };
             if let Some(own) = set.builtin.iter().find(|w| w.name == entry.name) {
@@ -306,6 +329,7 @@ impl WorkspacePrefs {
             last,
             lined_script_builtin: true,
             tools_width_fitted: true,
+            lumetri_docked: true,
         }
     }
 
@@ -486,6 +510,40 @@ pub fn read_saved(saved: &SavedWorkspace) -> Option<Workspace> {
     };
     workspace.validate().ok()?;
     Some(workspace)
+}
+
+/// Add the tab to pre-upgrade editing layouts without changing the front tab,
+/// split ratios, floating windows, or user-created workspaces.
+fn dock_lumetri(workspace: Workspace, name: &str) -> Workspace {
+    use PanelKind::*;
+    let near = match name {
+        "Editing" | "Review" | "Learning" => Properties,
+        "Vertical" => EffectControls,
+        _ => return workspace,
+    };
+    if workspace.layout().contains(&LumetriColor) || workspace.hidden().iter().any(|(panel, _)| *panel == LumetriColor) {
+        return workspace;
+    }
+    fn insert(node: &mut Node<PanelKind>, near: PanelKind) -> bool {
+        match node {
+            Node::Split { first, second, .. } => insert(first, near) || insert(second, near),
+            Node::Tabs { panels, active, .. } => {
+                let Some(index) = panels.iter().position(|p| *p == near) else { return false };
+                panels.insert(index + 1, LumetriColor);
+                if *active > index {
+                    *active += 1;
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+    let mut layout = workspace.layout().clone();
+    if !layout.root.as_mut().is_some_and(|root| insert(root, near)) {
+        return workspace;
+    }
+    let updated = Workspace::from_parts(layout, workspace.hidden().to_vec(), workspace.floated().to_vec());
+    if updated.validate().is_ok() { updated } else { workspace }
 }
 
 /// `workspace` with each Tools panel still at the old built-in width at the present one. A Tools
@@ -840,15 +898,6 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             bottom_editing(),
         ),
-        "Color" => hsplit(
-            Ratio(0.79),
-            vsplit(
-                Ratio(0.58),
-                hsplit(Ratio(0.42), tabs(&[LumetriScopes, Source, EffectControls], 0), tabs(&[Program], 0)),
-                hsplit(Ratio(0.3), tabs(&[Project, Info, Markers, History], 0), bottom_editing()),
-            ),
-            tabs(&[LumetriColor, Effects], 0),
-        ),
         "Effects" => hsplit(
             Ratio(0.8),
             vsplit(
@@ -891,7 +940,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 Ratio(0.5),
                 hsplit(
                     Ratio(0.5),
-                    tabs(&[Source, EffectControls, AudioClipMixer, Metadata], 0),
+                    tabs(&[Source, EffectControls, LumetriColor, AudioClipMixer, Metadata], 0),
                     tabs(&[Project, MediaBrowser, Effects, Info, Markers, History], 0),
                 ),
                 bottom_editing(),
@@ -914,7 +963,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             hsplit(
                 Ratio(0.72),
                 hsplit(Ratio(0.5), tabs(&[Source, EffectControls, AudioClipMixer, Metadata], 0), tabs(&[Program], 0)),
-                tabs(&[Properties, EssentialGraphics, Text], 0),
+                tabs(&[Properties, LumetriColor, EssentialGraphics, Text], 0),
             ),
             hsplit(Ratio(0.29), tabs(&[Project, MediaBrowser, Libraries, Info, Effects, Markers, History], 0), bottom_editing()),
         ),
@@ -985,6 +1034,43 @@ impl LayoutExt for Layout {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retired_color_mode_opens_edit_and_keeps_custom_layouts() {
+        let prefs = WorkspacePrefs {
+            current: "Color".into(),
+            saved: vec![SavedWorkspace::new("Color", &workspace("Assembly")).unwrap()],
+            ..WorkspacePrefs::default()
+        };
+        let set = prefs.into_set(&builtin_set());
+        assert_eq!(set.current().unwrap().name, "Editing");
+        assert!(workspace_id(&set, "Color").is_none());
+        assert!(workspace_id(&set, "Lumetri (custom)").is_some());
+        assert_eq!(serde_json::from_str::<crate::state::Mode>(r#""Color""#).unwrap(), crate::state::Mode::Edit);
+    }
+
+    #[test]
+    fn migrating_old_edit_layouts_preserves_tabs_and_respects_a_later_close() {
+        use PanelKind::*;
+        for name in ["Editing", "Vertical"] {
+            let mut old = workspace(name);
+            assert!(old.contains(&LumetriColor));
+            old.apply(Action::close(LumetriColor)).unwrap();
+            let mut prefs = WorkspacePrefs {
+                current: name.to_owned(),
+                last: Some(SavedWorkspace::new(name, &old).unwrap()),
+                lumetri_docked: false,
+                ..WorkspacePrefs::default()
+            };
+            let set = prefs.clone().into_set(&builtin_set());
+            let updated = set.layout().unwrap().layout();
+            assert!(updated.contains(&LumetriColor));
+            assert_eq!(updated.visible_panels(), old.visible_panels());
+            assert_eq!(updated, &workspace(name));
+            prefs.lumetri_docked = true;
+            assert!(!prefs.into_set(&builtin_set()).layout().unwrap().layout().contains(&LumetriColor));
+        }
+    }
 
     #[test]
     fn vertical_workspace_gives_program_the_full_height() {
@@ -1068,6 +1154,7 @@ mod tests {
             last: None,
             lined_script_builtin: true,
             tools_width_fitted: true,
+            lumetri_docked: true,
         };
         let loaded = saved_docking(&prefs, "Mine");
         assert!(loaded.is_docked(PanelKind::Tools) && loaded.is_visible(PanelKind::Info) && loaded.is_visible(PanelKind::Effects), "{loaded:?}");
@@ -1124,7 +1211,7 @@ mod tests {
         assert_eq!(*size, SplitSize::FixedFirst(300.0));
         assert_eq!(saved_docking(&prefs, "Broken"), workspace("Broken"));
         let saved = SavedWorkspace { name: "Mine".into(), workspace: serde_json::to_value(Workspace::new(mine.clone())).unwrap(), ..Default::default() };
-        let prefs = WorkspacePrefs { saved: vec![saved], current: "Mine".into(), last: None, lined_script_builtin: true, tools_width_fitted: true };
+        let prefs = WorkspacePrefs { saved: vec![saved], current: "Mine".into(), last: None, lined_script_builtin: true, tools_width_fitted: true, lumetri_docked: true };
         let text = serde_json::to_string(&prefs).unwrap();
         assert!(!text.contains("\"layout\":{\"Split\""), "{text}");
         let back: WorkspacePrefs = serde_json::from_str(&text).unwrap();
@@ -1142,6 +1229,7 @@ mod tests {
             last: Some(saved("linedscript")),
             lined_script_builtin: false,
             tools_width_fitted: true,
+            lumetri_docked: true,
         };
         prefs.keep_custom_lined_script();
         let names: Vec<&str> = prefs.saved.iter().map(|entry| entry.name.as_str()).collect();
@@ -1158,6 +1246,7 @@ mod tests {
             last: None,
             lined_script_builtin: true,
             tools_width_fitted: true,
+            lumetri_docked: true,
         };
         marked.keep_custom_lined_script();
         assert_eq!(marked.saved[0].name, "Lined Script");
@@ -1374,6 +1463,7 @@ mod tests {
                 last: None,
                 lined_script_builtin: true,
                 tools_width_fitted: true,
+                lumetri_docked: true,
             };
             let text = serde_json::to_string(&prefs).unwrap();
             assert_eq!(saved_docking(&serde_json::from_str(&text).unwrap(), "Mine"), *layout, "{text}");
@@ -1424,7 +1514,7 @@ mod naming_tests {
         for name in ["Lumetri Scopes", "Video Scopes", "LumetriScopes"] {
             assert_eq!(PanelKind::from_name(name), Some(PanelKind::LumetriScopes));
         }
-        assert_eq!(PanelKind::LumetriColor.title(), "Color Grading");
+        assert_eq!(PanelKind::LumetriColor.title(), "Lumetri Color");
         assert_eq!(PanelKind::LumetriScopes.title(), "Video Scopes");
         for panel in [PanelKind::LumetriColor, PanelKind::LumetriScopes] {
             let saved = serde_json::to_value(panel).unwrap();

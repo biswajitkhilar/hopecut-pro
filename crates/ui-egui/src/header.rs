@@ -18,11 +18,10 @@ use webyt::ui::tabs::{Tab, TabKind, TabStrip, TextTabLook};
 use crate::HopeCutApp;
 use crate::state::Mode;
 
-/// The modes in tab order; a tab's key is its index here. Home is a separate command.
-const MODES: [Mode; 4] = [Mode::Import, Mode::Edit, Mode::Color, Mode::Export];
+/// The modes in tab order; a tab's key is its index here. Home stays available without a project.
+const MODES: [Mode; 4] = [Mode::Home, Mode::Import, Mode::Edit, Mode::Export];
 
-/// The mode tabs' source: every mode, in order, keyed by its place in [`MODES`]. With no project open the tabs show,
-/// disabled: each page is an open project's.
+/// Project-only pages stay visible but disabled on the start screen.
 struct ModeTabs {
     project_open: bool,
 }
@@ -36,8 +35,8 @@ impl DisplayOrder<usize> for ModeTabs {
         at
     }
 
-    fn enabled(&self, _: usize) -> bool {
-        self.project_open
+    fn enabled(&self, at: usize) -> bool {
+        self.project_open || MODES.get(at) == Some(&Mode::Home)
     }
 }
 
@@ -47,14 +46,13 @@ impl ItemSource<usize> for ModeTabs {}
 /// automation keys' tails as well (`header.workspaces.<action>`).
 const WORKSPACE_ACTIONS: [&str; 4] = ["reset", "saveChanges", "saveAs", "edit"];
 
-/// The mode a tab names, as its automation key's tail.
+/// Keep the original Home automation key when moving it to the tab strip.
 fn mode_key(mode: Mode) -> &'static str {
     match mode {
-        Mode::Home => "home",
-        Mode::Import => "import",
-        Mode::Edit => "edit",
-        Mode::Color => "color",
-        Mode::Export => "export",
+        Mode::Home => "header.home",
+        Mode::Import => "header.mode.import",
+        Mode::Edit => "header.mode.edit",
+        Mode::Export => "header.mode.export",
     }
 }
 
@@ -106,7 +104,6 @@ pub fn modes(app: &mut HopeCutApp, ui: &mut egui::Ui) {
 fn mode_tabs(ui: &mut egui::Ui, active: Mode, project_open: bool) -> Option<Mode> {
     let current = MODES.iter().position(|mode| *mode == active);
     let mut strip = TabStrip::new(tl!("Mode").to_string()).kind(TabKind::Text).sizing(Sizing::Content);
-    // On Home no tab is the shown one.
     if let Some(current) = current {
         strip = strip.shown(current);
     }
@@ -122,11 +119,10 @@ fn mode_tabs(ui: &mut egui::Ui, active: Mode, project_open: bool) -> Option<Mode
                     Mode::Home => tl!("Home"),
                     Mode::Import => tl!("Import"),
                     Mode::Edit => tl!("Edit"),
-                    Mode::Color => tl!("Color"),
                     Mode::Export => tl!("Export"),
                 };
-                let tab = Tab::new(label.to_string()).automation_key(format!("header.mode.{}", mode_key(mode)));
-                if project_open { tab } else { tab.enabled(false).tooltip(needs_project(label)) }
+                let tab = Tab::new(label.to_string()).automation_key(mode_key(mode));
+                if project_open || mode == Mode::Home { tab } else { tab.enabled(false).tooltip(needs_project(label)) }
             })
         },
     );
@@ -134,8 +130,8 @@ fn mode_tabs(ui: &mut egui::Ui, active: Mode, project_open: bool) -> Option<Mode
     let mut selected = None;
     for event in tabs.response.events {
         if let CollectionEvent::Selection { change: SelectionChange::Set(keys), .. } = event
-            && project_open
             && let Some(at) = keys.into_iter().last()
+            && (project_open || MODES.get(at) == Some(&Mode::Home))
         {
             selected = MODES.get(at).copied();
         }
@@ -150,17 +146,6 @@ fn mode_tabs(ui: &mut egui::Ui, active: Mode, project_open: bool) -> Option<Mode
 }
 
 fn tools(app: &mut HopeCutApp, ui: &mut egui::Ui, project_open: bool) {
-    let home = app.ui.mode == Mode::Home;
-    let house = IconButton::new(IconId::new("home"))
-        .label(tl!("Home").to_string())
-        .tooltip(tl!("Home").to_string())
-        .selected(home)
-        .glyphs(GlyphRole::Header)
-        .automation_key("header.home")
-        .show(ui);
-    if clicked(&house) {
-        app.ui.mode = Mode::Home;
-    }
     let ctx = ui.ctx().clone();
     let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter().map(|action| CommandRef::new(format!("window.workspace.{action}"))).collect();
     // The workspace lays out the editor's panels; picked on Home, it is the layout the editor opens in.
@@ -189,7 +174,7 @@ fn tools(app: &mut HopeCutApp, ui: &mut egui::Ui, project_open: bool) {
     if clicked(&appearance) {
         crate::panels::settings::cycle_appearance(app, &ctx);
     }
-    // Preserve the four mode tabs and Home when the window gets narrow.
+    // Preserve the four mode tabs when the window gets narrow.
     Row::new().fit_rank(1).show(ui, |ui, _| quick_actions(app, ui, project_open));
     let full = IconButton::new(IconId::new("maximize_2"))
         .label(tl!("Full screen").to_string())

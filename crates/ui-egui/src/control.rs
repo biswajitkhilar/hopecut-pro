@@ -719,7 +719,6 @@ fn handle_ui_set(app: &mut HopeCutApp, ctx: &egui::Context, p: &Value) -> Result
         let mode = match m.to_ascii_lowercase().as_str() {
             "home" => Mode::Home,
             "import" => Mode::Import,
-            "color" => Mode::Color,
             "export" => Mode::Export,
             _ => Mode::Edit,
         };

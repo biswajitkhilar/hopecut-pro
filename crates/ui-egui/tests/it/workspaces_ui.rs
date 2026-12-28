@@ -193,6 +193,7 @@ fn save_switch_reset_rename_delete_and_restart() {
 
     // Save as New Workspace: the current layout under a new name, now the current workspace
     d.ok("ui.panel.close", json!({"panel": "Metadata"}));
+    d.ok("ui.panel.close", json!({"panel": "LumetriColor"}));
     assert_eq!(d.menu("window.workspace.saveAs", json!({"name": "Cutting"}))["workspace"], "Cutting");
     assert_eq!(d.workspace(), "Cutting");
     assert_eq!(saved_file(&data)["saved"][0]["name"], "Cutting");
@@ -205,7 +206,6 @@ fn save_switch_reset_rename_delete_and_restart() {
             "Assembly",
             "Audio",
             "Captions and Graphics",
-            "Color",
             "Cutting",
             "Editing",
             "Effects",
@@ -229,8 +229,8 @@ fn save_switch_reset_rename_delete_and_restart() {
     assert!(d.menu_err("window.workspace.saveAs", json!({"name": "Reset"})).contains("can't be used"));
 
     // switch away and back (by menu and by ui.set): the saved layout comes back
-    d.menu("window.workspace.color", json!({}));
-    assert_eq!(d.workspace(), "Color");
+    d.menu("window.workspace.allpanels", json!({}));
+    assert_eq!(d.workspace(), "All Panels");
     assert!(d.shows(PanelKind::LumetriColor));
     d.ok("ui.set", json!({"workspace": "cutting"}));
     assert_eq!(d.workspace(), "Cutting");
@@ -287,14 +287,15 @@ fn the_layout_in_use_at_close_comes_back_without_saving() {
     d.menu("window.workspace.reset", json!({}));
     assert!(d.shows(PanelKind::Metadata), "Reset to Saved Layout returns to the saved layout");
 
-    // closed in Color: Color comes back as it was, Editing opens its saved layout
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    // closed in All Panels: All Panels comes back as it was, Editing opens its saved layout
+    d.ok("ui.set", json!({"workspace": "All Panels"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriScopes"}));
     assert!(d.shows(PanelKind::LumetriScopes));
     d.ok("ui.panel.close", json!({"panel": "LumetriScopes"}));
     d.app().remember_layout();
     drop(d);
     let mut d = Driver::launch(&data);
-    assert_eq!(d.workspace(), "Color");
+    assert_eq!(d.workspace(), "All Panels");
     assert!(!d.shows(PanelKind::LumetriScopes));
     d.ok("ui.set", json!({"workspace": "Editing"}));
     assert!(d.shows(PanelKind::Metadata), "another workspace's remembered layout does not apply");
@@ -394,12 +395,12 @@ fn a_timeline_setup_that_could_not_be_saved_is_saved_at_exit() {
 fn closing_before_the_first_frame_keeps_the_remembered_layout() {
     let data = data_dir("remember-early");
     let mut d = Driver::launch(&data);
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.set", json!({"workspace": "All Panels"}));
     d.ok("ui.panel.close", json!({"panel": "LumetriScopes"}));
     d.app().remember_layout();
     drop(d);
     let before = saved_file(&data);
-    assert_eq!(before["last"]["name"], "Color");
+    assert_eq!(before["last"]["name"], "All Panels");
 
     let mut session = Session::default();
     session.prefs_path = Some(data.join("preferences.json"));
@@ -414,7 +415,7 @@ fn closing_before_the_first_frame_keeps_the_remembered_layout() {
 fn a_current_workspace_that_names_none_keeps_the_remembered_layout() {
     let data = data_dir("remember-unknown");
     let mut d = Driver::launch(&data);
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.set", json!({"workspace": "All Panels"}));
     d.ok("ui.panel.close", json!({"panel": "LumetriScopes"}));
     d.app().remember_layout();
     drop(d);
@@ -523,13 +524,13 @@ fn an_until_saved_edit_survives_a_switch_only_when_saved() {
     let data = data_dir("until-saved");
     let mut d = Driver::launch(&data);
     d.ok("ui.panel.close", json!({"panel": "Metadata"}));
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.set", json!({"workspace": "All Panels"}));
     d.ok("ui.set", json!({"workspace": "Editing"}));
     assert!(d.shows(PanelKind::Metadata), "an edit that was not saved is gone after a switch");
 
     d.ok("ui.panel.close", json!({"panel": "Metadata"}));
     d.menu("window.workspace.saveChanges", json!({}));
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.set", json!({"workspace": "All Panels"}));
     d.ok("ui.set", json!({"workspace": "Editing"}));
     assert!(!d.shows(PanelKind::Metadata), "a saved edit stays");
     drop(d);
@@ -589,7 +590,7 @@ fn a_workspace_named_restore_is_selected_by_its_command() {
     let data = data_dir("restore-name");
     let mut d = Driver::launch(&data);
     d.menu("window.workspace.saveAs", json!({"name": "Restore"}));
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.set", json!({"workspace": "All Panels"}));
     d.menu("window.workspace.restore", json!({}));
     assert_eq!(d.workspace(), "Restore");
     d.menu("window.restoreWorkspace", json!({}));

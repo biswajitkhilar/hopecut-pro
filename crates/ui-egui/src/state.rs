@@ -182,7 +182,7 @@ impl PlaybackRes {
     }
 }
 
-/// Header mode: the Home page behind the house, or the Import / Edit / Color / Export tabs of an open project.
+/// Header mode: Home / Import / Edit / Export.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mode {
     /// The start page: New Project, the demo, the recent projects. The launch screen while no project is open.
@@ -190,9 +190,8 @@ pub enum Mode {
     /// The open project's media sources.
     Import,
     #[default]
+    #[serde(alias = "Color")]
     Edit,
-    /// The editor with the Color workspace: Lumetri Color and Video Scopes beside the Program monitor.
-    Color,
     Export,
 }
 

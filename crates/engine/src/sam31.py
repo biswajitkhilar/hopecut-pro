@@ -231,8 +231,11 @@ class RotatingDetail:
         if pairs:
             votes, i, j = max(pairs)
             if votes >= 2:
+                self.tabs = []
                 for k in (i, j):
-                    tab = cv.dilate(candidates[k][0].astype(np.uint8), np.ones((3, 3), np.uint8))
+                    isolated = candidates[k][0].astype(np.uint8)
+                    self.tabs.append((isolated, (left, top)))
+                    tab = cv.dilate(isolated, np.ones((3, 3), np.uint8))
                     region[tab != 0] = 1
                 radius = max(1, round(.012*r))
                 region[:] = cv.morphologyEx(region, cv.MORPH_CLOSE, np.ones((2*radius+1,)*2, np.uint8))
@@ -986,13 +989,246 @@ class FixedSurface:
         return True
 
 
+class HubSurface:
+    """Join the upper housing to the hub, without sealing the openings next to it."""
+    def __init__(self, backing, offset, size, exclusions=()):
+        self.shape = size
+        self.template = None
+        self.curve = None
+        x, y, w, h = cv.boundingRect(backing)
+        if h < 8 or w < 2*h:
+            return
+        # Measure the taper on each shoulder before the reference mask
+        # narrows at the reflection. Keep the cap's measured upper edge.
+        rows = backing[y:y+h, x:x+w]
+        a, b = round(h*.10), round(h*.42)
+        sample = rows[a:b+1]
+        if not sample.any(axis=1).all():
+            return
+        slopes = []
+        for side in (sample, sample[:, ::-1]):
+            inset = np.argmax(side, axis=1)
+            slope = np.polyfit(np.arange(len(inset)), inset, 1)[0]
+            slopes.append(np.clip(-slope, 0., 2.6))
+        reach = np.minimum(.29*w, np.float32(slopes)*.47*h + .055*w)
+        left, right = x-reach[0], x+w-1+reach[1]
+        # Limit the extension below the reflection. Stop before the axle.
+        bottom = min(y+h+round(.72*h), backing.shape[0]//2)
+        anchors = np.float32([[left, y+.91*h], [left, bottom], [right, bottom], [right, y+.91*h]])
+        contour = cv.findNonZero(backing).reshape(-1, 2).astype(np.float32)
+        hull = cv.convexHull(np.vstack((contour, anchors)))
+        area = cv.fillConvexPoly(np.zeros_like(backing), np.rint(hull).astype(np.int32), 1)
+        ring = cv.findContours(area, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)[0][0]
+        self.curve = smooth_loop(ring[:, 0].astype(np.float32), max(1.5, h*.095)) + np.float32(offset)
+        # Respect a manual exclusion even if both automatic prompts agreed.
+        for u, v in exclusions:
+            if cv.pointPolygonTest(self.curve, (u*size[1], v*size[0]), False) >= 0:
+                self.curve = None
+                break
+
+    def apply(self, matte):
+        if self.curve is None:
+            return False
+        if self.template is None or self.last != matte.shape:
+            scale = np.float32(matte.shape[::-1])/np.float32(self.shape[::-1])
+            pts = (self.curve+.5)*scale-.5
+            x, y, w, h = cv.boundingRect(pts)
+            if x < 0 or y < 0 or x+w > matte.shape[1] or y+h > matte.shape[0]:
+                return False
+            self.last = matte.shape
+            self.reg = np.s_[y:y+h, x:x+w]
+            local = np.rint((pts-[x, y])*16).astype(np.int32)
+            m = cv.fillPoly(np.zeros((h, w), np.uint8), [local], 255, lineType=cv.LINE_AA, shift=4)
+            self.template = cv.GaussianBlur(m, (5, 5), .95, borderType=cv.BORDER_CONSTANT)
+        target = matte[self.reg]
+        border = self.template > 127
+        covered = (target >= 128) & border
+        # Require support from both the cap and the face in this frame.
+        n = len(target)
+        if (np.count_nonzero(covered) < .47*np.count_nonzero(border)
+                or np.mean(covered[:n//3]) < .12 or np.mean(covered[-n//5:]) < .52):
+            return False
+        cv.max(target, self.template, target)
+        return True
+
+
+class PaddleEdges:
+    """Use the isolated reference paddle to look for its tip and the gap next to the grip."""
+
+    # Work in a small, fixed-size patch with the rim on the right. Both
+    # paddles then have the same orientation, independent of source size.
+    size = (282, 258)
+    origin = np.float32([252, -180])
+    scale = 600.
+
+    def __init__(self, mask, offset, center, radius, shape, exclusions=()):
+        self.center, self.radius, self.shape = np.float32(center), radius, shape
+        self.tip = None
+        yy, xx = np.nonzero(mask)
+        if not len(xx):
+            return
+        dx, dy = np.float32([xx.mean(), yy.mean()])+offset-self.center
+        self.phi = np.arctan2(dy, dx)
+        self.side = 1 if dx >= 0 else -1
+        trans = self.transform(0, shape)
+        trans[:, 2] -= offset
+        ref = cv.warpAffine(mask*255, trans, self.size, flags=cv.INTER_LINEAR | cv.WARP_INVERSE_MAP)
+        ref = cv.GaussianBlur(ref, (13, 13), 2.5)
+        y, x = np.nonzero(ref >= 128)
+        if not len(x) or y.min() < 24 or y.min() > 98 or y.max()-y.min() < 135:
+            return
+        for u, v in exclusions:
+            i, j = np.rint(np.float32([u, v])*shape[::-1]-offset).astype(int)
+            if 0 <= i < mask.shape[1] and 0 <= j < mask.shape[0] and mask[j, i]:
+                return
+        top = y.min()
+        span = x[(y >= top+16) & (y < top+50)]
+        if not len(span) or not 28 <= np.ptp(span) <= 92:
+            return
+        cx = int(round(x[y <= top+9].mean()))
+        if cx < 42 or cx >= self.size[0]-50:
+            return
+        self.tip = (cx, int(top))
+        self.ref = ref
+        self.yy, self.xx = np.indices(ref.shape, dtype=np.float32)
+
+    def transform(self, angle, shape):
+        a = self.phi + np.deg2rad(angle)
+        c, s = np.cos(a), np.sin(a)
+        rot = np.float32([[c, -s*self.side], [s, c*self.side]])*(self.radius/self.scale)
+        factor = np.float32(shape[::-1])/np.float32(self.shape[::-1])
+        return np.column_stack((rot*factor[:, None], (self.center+.5+rot@self.origin)*factor-.5))
+
+    def detect(self, patch):
+        cx, top = self.tip
+        sm = cv.GaussianBlur(patch, (5, 5), 1.1)
+        g = cv.cvtColor(sm, cv.COLOR_RGB2GRAY).astype(np.float32)
+        red = sm[:, :, 0].astype(np.float32)
+        warm = (red-sm[:, :, 2] > 34) | (red-sm[:, :, 1] > 24)
+        # A rounded metal tip has a short, bright highlight across the
+        # cap. Only trust it close to the expected pose and off skin.
+        ridge = np.minimum(g-190, g-cv.blur(g, (5, 25)))
+        shine = cv.blur(np.where(warm, 0., np.maximum(ridge, 0)), (23, 3))
+        dist = (self.xx-cx)**2 + (self.yy-top-3)**2
+        score = shine - .022*dist
+        _, peak, _, (tx, ty) = cv.minMaxLoc(score)
+        if peak < 7 or dist[ty, tx] > 23**2:
+            return None
+        # Shift the tip without dragging its attachment point or the hub.
+        decay = np.clip((top+168-self.yy)/145, 0, 1)
+        metal = cv.remap(self.ref, self.xx-(tx-cx)*decay, self.yy-(ty-top-3)*decay,
+                         cv.INTER_LINEAR)
+        metal = cv.dilate(metal, cv.getStructuringElement(cv.MORPH_ELLIPSE, (5, 5)), anchor=(1, 2))
+        metal[self.yy > top+148] = 0
+        # A small error in the pose moves the long edge more than the tip.
+        # Average the evidence along it, discounting the dark grip.
+        border = np.where(metal > 127, self.xx, 0).max(axis=1).astype(int)
+        line = np.arange(ty+22, ty+105)
+        cols = np.clip(border[line, None]+np.arange(-16, 17), 0, self.size[0]-1)
+        samples = sm[line[:, None], cols].astype(np.float32)
+        strength = np.linalg.norm(samples[:, 6:]-samples[:, :-6], axis=2)
+        neutral = (samples[:, 6:, 1] > 115) & (samples[:, 6:, 0]-samples[:, 6:, 1] < 28)
+        profile = (np.minimum(strength, 53)*neutral).mean(axis=0)
+        if profile.max() > 16:
+            shift = np.clip(profile.argmax()-13, -9, 9)*np.clip((profile.max()-16)/15, 0, 1)
+            weight = np.clip((self.yy-ty)/31., 0, 1)*np.clip((self.xx-cx)/23., 0, 1)
+            metal = cv.remap(metal, self.xx-float(shift)*weight, self.yy, cv.INTER_LINEAR)
+        # Find the inner rim along each scan line. An actual opening has
+        # a sustained light-to-dark transition toward the grip. Never
+        # punch through skin, the template itself, or an unlit spoke.
+        edge = np.roll(g, 3, axis=1)-np.roll(g, -3, axis=1)
+        outside = np.max(np.where(metal > 90, self.xx, 0), axis=1)[:, None]
+        search = ((self.xx > outside+2) & (self.xx < self.size[0]-6) &
+                  (self.xx > .693*self.scale-self.origin[0]) & (np.roll(g, -4, axis=1) < 148))
+        contrast = cv.blur(np.where(search, edge, 0), (1, 5))
+        rim = contrast.argmax(axis=1)[:, None]
+        # Prefer a continuous grip edge over brief reflections inside it.
+        rim = cv.morphologyEx(rim.astype(np.float32), cv.MORPH_CLOSE,
+                              np.ones((17, 1), np.uint8))
+        good = ((contrast.max(axis=1)[:, None] > 26) & (self.yy > ty+3) &
+                (self.yy < ty+143) & (outside > 0))
+        # Follow the thumb from below. A narrow stripe of reflected colour
+        # above it should not split an otherwise continuous opening.
+        support = cv.blur(warm.astype(np.float32), (7, 24), anchor=(3, 0))
+        skin = warm & (support > .78)
+        opening = good & (self.xx > outside) & (self.xx < rim) & (g > 78) & ~skin
+        # Retain the thumb at the bottom of the aperture.
+        opening = cv.morphologyEx(opening.astype(np.uint8), cv.MORPH_CLOSE, np.ones((9, 5), np.uint8))
+        opening[skin | (g < 94)] = 0
+        aperture = cv.morphologyEx(opening.astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        n, label, stats, _ = cv.connectedComponentsWithStats(aperture)
+        keep = (stats[:, cv.CC_STAT_AREA] >= 100) & (stats[:, cv.CC_STAT_HEIGHT] >= 14)
+        keep[0] = False
+        if keep.any():
+            biggest = np.argmax(stats[:, cv.CC_STAT_AREA]*keep)
+            keep &= np.arange(n) == biggest
+            if warm[label == biggest].mean() > .4:
+                keep[:] = False
+        # Recover a narrow sliver of a finger continuous with the paddle.
+        finger = skin & (self.xx > outside-5) & (self.xx < outside+38) & (g > 115)
+        finger &= (self.yy > ty+10) & (self.yy < ty+138) & (outside > 0)
+        finger = cv.morphologyEx(finger.astype(np.uint8), cv.MORPH_OPEN, np.ones((7, 7), np.uint8))
+        # Exclude isolated warm reflections with no contact to the tab.
+        count, pieces = cv.connectedComponents(finger)
+        contact = np.zeros(count, np.uint8)
+        contact[pieces[metal > 128]] = 255
+        contact[0] = 0
+        metal = cv.max(metal, cv.GaussianBlur(contact[pieces], (5, 5), 1.))
+        band = cv.dilate(metal, cv.getStructuringElement(cv.MORPH_ELLIPSE, (27, 27)))
+        cap = ((band > 120) & (metal < 80) & (self.yy < ty+22) &
+               (g > 113) & ~warm & (self.xx < cx+46))
+        aperture = cv.GaussianBlur((keep[label] | cap).astype(np.uint8)*255, (7, 7), 1.4)
+        aperture[g < 98] = 0
+        return metal, aperture
+
+    def patches(self, rgb, out, angle):
+        if self.tip is None:
+            return
+        trans = self.transform(angle, out.shape)
+        flags = cv.INTER_LINEAR | cv.WARP_INVERSE_MAP
+        matte = cv.warpAffine(out, trans, self.size, flags=flags)
+        if cv.mean(matte, (self.ref > 128).astype(np.uint8))[0] < 150:
+            return
+        patch = cv.warpAffine(rgb, trans, self.size, flags=flags)
+        edits = self.detect(patch)
+        if edits is None:
+            return
+        w, h = self.size
+        corners = np.float32([[0, 0], [w, 0], [0, h], [w, h]])
+        x, y, w, h = cv.boundingRect(cv.transform(corners[None], trans))
+        x, y = max(0, x), max(0, y)
+        dst = out[y:y+h, x:x+w]
+        if not dst.size:
+            return
+        trans[:, 2] -= (x, y)
+        add, remove = [cv.warpAffine(v, trans, dst.shape[::-1]) for v in edits]
+        return (x, y), add, remove
+
+    def apply(self, rgb, out, angle):
+        edits = self.patches(rgb, out, angle)
+        if edits is None:
+            return
+        (x, y), add, remove = edits
+        h, w = add.shape
+        dst = out[y:y+h, x:x+w]
+        cv.max(dst, add, dst)
+        cv.min(dst, cv.bitwise_not(remove), dst)
+
+
 class RimFit:
     """Measure a rotating rim in polar space, then fit its exposed arcs at source size."""
 
-    def __init__(self, rotating):
+    def __init__(self, rotating, exclusions=()):
         self.radius = r = rotating.radius
         self.center = np.float32(rotating.center)
         self.backing = getattr(rotating, 'backing', None)
+        self.paddles = [PaddleEdges(tab, origin, self.center, r, rotating.parts.shape, exclusions)
+                        for tab, origin in getattr(rotating, 'tabs', ())]
+        self.housing = None
+        if self.backing is not None:
+            self.housing = HubSurface(self.backing, (self.center-r).astype(int), rotating.parts.shape, exclusions)
+            if self.housing.curve is None:
+                self.backing = self.housing = None
         theta = np.linspace(0, 2*np.pi, 1080, endpoint=False)
         self.direction = np.float32(np.stack((np.cos(theta), np.sin(theta)), 1))
         radii = np.linspace(.76*r, 1.06*r, 200, dtype=np.float32)[None, :]
@@ -1108,6 +1344,13 @@ class RimFit:
         annulus = cv.erode(annulus, np.ones((3, 3), np.uint8))
         disk = cv.fillPoly(np.zeros_like(dst), [contour-off], 255, lineType=cv.LINE_AA, shift=4)
         cv.copyTo(cv.GaussianBlur(disk, (5, 5), .9), annulus, dst)
+        # Bright metal can pull the native edge search away from the hub.
+        # Only restore the verified stationary housing after that search.
+        if self.housing is not None:
+            self.housing.apply(out)
+        if cue == 'hub':
+            for paddle in self.paddles:
+                paddle.apply(rgb, out, angle)
         return True
 
 
@@ -1149,7 +1392,8 @@ class SourceTracker(LocalTracker):
                     self.last is not None and not request["path"] and
                     getattr(self.rotating, "has_endpoint", False) and
                     not any(group and all(p[2] == 0 for p in group) for group in request["groups"])):
-                self.rim_fit = RimFit(self.rotating)
+                exclusions = [(u, v) for group in request["groups"] for u, v, label in group if label == 0]
+                self.rim_fit = RimFit(self.rotating, exclusions)
                 for subject in self.subjects:
                     seed = (subject.mask > 0).astype(np.uint8)
                     if cv.countNonZero(seed & self.rotating.parts) > .1*cv.countNonZero(seed):

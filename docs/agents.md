@@ -370,7 +370,7 @@ Notes:
   Out point, the export runs to the end of the captions, or for one frame when the In point is
   at or past their end.
 - `engine.execute` also runs UI-only commands (`tool.razor`, `playback.toggle`,
-  `window.workspace.color`, `window.panel.<name>`).
+  `window.workspace.editing`, `window.panel.<name>`).
 - A command that works on the selection is disabled ("no clips selected", "select a clip in the
   Project panel") until something is selected, unless the call names its targets under a key the
   command documents (`clips` / `clip` for timeline clips, `items` / `item` for project items):
@@ -408,7 +408,7 @@ hopecut-pro-cli --project p.fcproj export out --preset "YouTube 1080p Full HD" -
 hopecut-pro-cli export --list-presets prores       # built-in + user presets (--data-dir for another library)
 hopecut-pro-cli --project p.fcproj exec export.queue.add preset="Apple ProRes 422 HQ" path=renders/ start=true wait=true
 echo '{"id":"file.newBin","params":{"name":"Selects"}}' | hopecut-pro-cli --project p.fcproj --save run -
-hopecut-pro-cli --bridge 127.0.0.1:9886 exec window.workspace.color   # the running app
+hopecut-pro-cli --bridge 127.0.0.1:9886 exec window.workspace.editing   # the running app
 ```
 
 `key=value` values are parsed as JSON when they can be (`3.5`, `true`, `[1,2]`), otherwise taken as

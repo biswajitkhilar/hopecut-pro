@@ -140,7 +140,6 @@ pub const PREMIERE: &[Entry] = &[
     ("window.workspace.reset", "Alt+Shift+0", ""),
     ("window.workspace.editing", "Alt+Shift+1", ""),
     ("window.workspace.assembly", "Alt+Shift+2", ""),
-    ("window.workspace.color", "Alt+Shift+3", ""),
     ("window.workspace.effects", "Alt+Shift+4", ""),
     ("window.workspace.audio", "Alt+Shift+5", ""),
     ("window.workspace.captionsandgraphics", "Alt+Shift+6", ""),

@@ -171,7 +171,7 @@ pub(crate) fn route(app: &mut HopeCutApp, ctx: &egui::Context, id: &str, params:
                 Some(c) => has_lumetri(&hopecut_pro_project::ClipId(c)),
                 None => app.session.state.selection.iter().find_map(has_lumetri),
             };
-            let Some((clip, stem)) = found else { return Some(Err("select a clip with Color Grading".into())) };
+            let Some((clip, stem)) = found else { return Some(Err("select a clip with Lumetri Color".into())) };
             let stem: String = stem.chars().map(|c| if matches!(c, '/' | '\\') || c.is_control() { '-' } else { c }).collect();
             let mut p = params.as_object().cloned().unwrap_or_default();
             p.entry("clip").or_insert(json!(clip));

@@ -339,6 +339,45 @@ class SurfaceDetails(unittest.TestCase):
             self.assertIsNone(worker.FixedSurface.create(model, rgb, mask))
 
 
+class HubSurfaceTests(unittest.TestCase):
+    def setUp(self):
+        self.cap = np.zeros((180, 180), np.uint8)
+        points = np.int32([[62, 38], [117, 38], [125, 46], [125, 58], [55, 58], [55, 46]])
+        cv.fillConvexPoly(self.cap, points, 1)
+        self.matte = self.cap * 255
+        self.matte[63:100, 39:144] = 255
+        self.matte[54:65, 93:103] = 255
+        self.matte[48:60, 58:78] = 0
+        self.surface = worker.HubSurface(self.cap, (0, 0), self.cap.shape)
+
+    def test_bright_seam_and_missing_shoulder_join_without_filling_openings(self):
+        for scale in (1, 3, 2):
+            with self.subTest(scale=scale):
+                image = cv.resize(self.matte, (180*scale,)*2, interpolation=cv.INTER_NEAREST)
+                before = image.copy()
+                self.assertTrue(self.surface.apply(image))
+                for x, y in [(65, 53), (82, 60), (113, 61)]:
+                    self.assertEqual(before[y*scale, x*scale], 0)
+                    self.assertGreater(image[y*scale, x*scale], 127)
+                self.assertTrue(np.all(image >= before))
+                for x, y in [(30, 55), (150, 48), (90, 33), (140, 47)]:
+                    self.assertEqual(image[y*scale, x*scale], 0)
+
+    def test_no_bridge_when_either_surface_is_missing(self):
+        for frame in (self.cap*255, self.matte.copy(), np.zeros_like(self.matte)):
+            if np.any(frame[80]):
+                frame[:62] = 0
+            before = frame.copy()
+            self.assertFalse(self.surface.apply(frame))
+            np.testing.assert_array_equal(frame, before)
+
+    def test_explicit_exclusion_is_preserved(self):
+        surface = worker.HubSurface(self.cap, (0, 0), self.cap.shape, [(65/180, 53/180)])
+        before = self.matte.copy()
+        self.assertFalse(surface.apply(self.matte))
+        np.testing.assert_array_equal(self.matte, before)
+
+
 class TurningWheel(unittest.TestCase):
     def setUp(self):
         self.rgb = np.zeros((256, 256, 3), np.uint8)

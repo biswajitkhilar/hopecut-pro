@@ -136,7 +136,11 @@ impl HopeCutApp {
                     .into_iter()
                     .find(|k| self.ui.dock.contains(k))
                     .unwrap_or(PanelKind::Program),
-                PanelKind::LumetriColor | PanelKind::EssentialGraphics | PanelKind::EssentialSound | PanelKind::Properties => PanelKind::Program,
+                PanelKind::LumetriColor => [PanelKind::Properties, PanelKind::EffectControls, PanelKind::Effects]
+                    .into_iter()
+                    .find(|kind| self.ui.dock.contains(kind))
+                    .unwrap_or(PanelKind::Project),
+                PanelKind::EssentialGraphics | PanelKind::EssentialSound | PanelKind::Properties => PanelKind::Program,
                 PanelKind::Source
                 | PanelKind::EffectControls
                 | PanelKind::AudioClipMixer

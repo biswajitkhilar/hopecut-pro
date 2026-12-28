@@ -1,5 +1,5 @@
-//! Color Grading panel: Basic Correction, Creative, Curves (RGB + hue curves), Color Wheels,
-//! HSL Secondary, Vignette — editing the selected clip's Color Grading effect through engine commands.
+//! Lumetri Color panel: Basic Correction, Creative, Curves (RGB + hue curves), Color Wheels,
+//! HSL Secondary, Vignette — editing the selected clip's Lumetri Color effect through engine commands.
 //!
 //! In an HDR sequence (Rec. 2100 PQ / HLG working space) Basic Correction shows HDR White and
 //! HDR Specular and Curves shows HDR Range (cd/m²): the sliders and curves then span 0 … that
@@ -23,15 +23,15 @@ fn selected(app: &HopeCutApp) -> Option<(ClipId, hopecut_pro_project::TrackItem)
     })
 }
 
-/// The shown video clip when it has an enabled Color Grading effect.
+/// The shown video clip when it has an enabled Lumetri Color effect.
 pub(crate) fn graded_clip(app: &HopeCutApp) -> Option<ClipId> {
     selected(app).filter(|(_, item)| item.effects.iter().any(|effect| effect.enabled && effect.effect == "lumetri")).map(|(clip, _)| clip)
 }
 
-/// The engine commands of the Color Grading panel's menu; the app catalog names them, as they take a file.
+/// The engine commands of the Lumetri Color panel's menu; the app catalog names them, as they take a file.
 pub(crate) const PANEL_COMMANDS: &[&str] = &["lumetri.exportCube"];
 
-/// The Color Grading panel's command rows.
+/// The Lumetri Color panel's command rows.
 pub(crate) fn panel_rows(app: &HopeCutApp) -> Vec<webyt::ui::menu::PanelRow> {
     use webyt::keymap::CommandRef;
     use webyt::ui::menu::PanelRow;
@@ -72,7 +72,7 @@ fn panel_body(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     };
     let Some(idx) = it.effects.iter().position(|e| e.effect == "lumetri") else {
         Text::new(tlf!("Master · {name}", name = it.name)).shade(Shade::Muted).elide(Elide::End).show(ui);
-        if Button::new(tl!("Add Color Grading to clip")).automation_key("lumetri.add").show(ui).clicked()
+        if Button::new(tl!("Add Lumetri Color to clip")).automation_key("lumetri.add").show(ui).clicked()
             && let Err(err) = app.session.execute("effects.apply", json!({"clips": [clip.0], "effect": "lumetri"}))
         {
             app.ui.status = err.to_string();
@@ -87,14 +87,14 @@ fn panel_body(app: &mut HopeCutApp, ui: &mut egui::Ui) {
     Row::new().fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
         Text::new(tlf!("Master · {name}", name = it.name)).shade(Shade::Muted).elide(Elide::End).show(ui);
         Row::new().show(ui, |ui, _| {
-            // The whole panel's reset, next to the fx toggle: the entire Color Grading
+            // The whole panel's reset, next to the fx toggle: the entire Lumetri Color
             // effect goes back to its defaults (all six sections, switches included).
             if clicked(&IconButton::new(IconId::new("reset")).label(tl!("Reset")).automation_key("lumetri.reset").show(ui))
                 && let Err(err) = app.session.execute("effects.reset", json!({"clip": clip.0, "index": idx}))
             {
                 app.ui.status = err.to_string();
             }
-            let fx = ToggleButton::new(tl!("Color Grading"), Bind::given(e.enabled))
+            let fx = ToggleButton::new(tl!("Lumetri Color"), Bind::given(e.enabled))
                 .icon(IconSpec::svg(IconId::new("fx_off")))
                 .on_icon(IconSpec::svg(IconId::new("fx_large")))
                 .icon_only()

@@ -16,7 +16,9 @@ open interaction reports (about 40 of the 188 open issues).
 
 The first row shows the original HopeCUT Pro icon, app name, project title and window controls.
 File through Help occupy a separate row. Hiding the menu bar gives that space back to the editor.
-Import, Edit, Color and Export sit below the menus, with Home and workspace tools on the right.
+Home, Import, Edit and Export sit below the menus. Workspace tools stay on the right.
+In Editing, Lumetri Color sits beside Properties. In Vertical it sits beside Effect Controls.
+Double-click the Windows title bar to maximize or restore the previous size.
 The active mode has a filled background, bold label and gold underline. Double-clicking a mode
 tab toggles maximize and restore.
 

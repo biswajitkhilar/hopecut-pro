@@ -48,7 +48,7 @@ fn lumetri(d: &mut Driver, clip: u64) -> Value {
 #[test]
 fn lumetri_lut_menus_and_section_switches() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     d.exec("lumetri.setInputLut", json!({"lut": "builtin:slog3-sgamut3cine-to-rec709"}));
@@ -155,7 +155,7 @@ fn effect_controls_lut_browse_imports_and_sets_in_one_undo_step() {
 fn lumetri_curves_grow_with_the_panel() {
     // #1658: the RGB curve kept 260 px in a wide panel
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     d.exec("effects.apply", json!({"clips": [clip], "effect": "lumetri"}));
@@ -172,7 +172,7 @@ fn lumetri_curves_grow_with_the_panel() {
 #[test]
 fn interpret_footage_and_sequence_color_dialogs_and_hdr_scopes() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     let seq = d.exec("sequence.inspect", json!({}));
@@ -218,7 +218,7 @@ fn interpret_footage_and_sequence_color_dialogs_and_hdr_scopes() {
 #[test]
 fn apply_match_from_the_color_wheels_section() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     d.exec("effects.apply", json!({"clips": [clip], "effect": "lumetri"}));
@@ -265,7 +265,7 @@ impl Driver {
 #[test]
 fn hdr_lumetri_controls_hsl_refine_and_comparison_view() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     d.exec("effects.apply", json!({"clips": [clip], "effect": "lumetri"}));
@@ -418,7 +418,7 @@ fn interpret_footage_from_the_item_menu_takes_the_whole_selection() {
 #[test]
 fn a_dragged_lumetri_curve_point_undoes_and_redoes() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     d.exec("effects.apply", json!({"clips": [clip], "effect": "lumetri"}));
@@ -461,7 +461,7 @@ fn a_dragged_lumetri_curve_point_undoes_and_redoes() {
 #[test]
 fn a_curve_drag_keeps_the_untouched_points_as_stored() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     d.exec("effects.apply", json!({"clips": [clip], "effect": "lumetri"}));
@@ -503,7 +503,7 @@ fn a_curve_drag_keeps_the_untouched_points_as_stored() {
 fn lumetri_panel_menu_offers_export_cube() {
     // #4127: the Color Grading panel menu has Export .cube… for the selected clip's grade
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     d.exec("effects.apply", json!({"clips": [clip], "effect": "lumetri"}));
@@ -542,7 +542,7 @@ fn export_cube_dialog_honours_an_explicit_clip_without_a_selection() {
 #[test]
 fn panel_export_cube_uses_the_shown_clip_and_names_what_is_left_out() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let seq = d.exec("sequence.inspect", json!({}));
     let items = seq["video"][0]["items"].as_array().unwrap().clone();
@@ -671,7 +671,7 @@ fn effect_controls_lut_browse_skips_a_slot_another_effect_took() {
 #[test]
 fn the_top_right_curve_point_is_not_under_the_scroll_bar() {
     let mut d = Driver::demo();
-    d.ok("ui.set", json!({"workspace": "Color"}));
+    d.ok("ui.panel.show", json!({"panel": "LumetriColor"}));
     d.frames(3);
     let clip = select_first_clip(&mut d);
     d.exec("effects.apply", json!({"clips": [clip], "effect": "lumetri"}));

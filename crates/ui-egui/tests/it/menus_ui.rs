@@ -686,8 +686,9 @@ fn header_stacks_title_menus_and_modes() {
     let file = egui_rect(d.expect_rect("menu.File"));
     let help = egui_rect(d.expect_rect("menu.Help"));
     assert!(brand.bottom() <= file.top(), "brand should be above the menus");
-    let tools = egui_rect(d.expect_rect("header.home"));
-    let tabs = ["header.mode.import", "header.mode.edit", "header.mode.color", "header.mode.export"].map(|id| egui_rect(d.expect_rect(id)));
+    let tools = egui_rect(d.expect_rect("header.workspaceName"));
+    assert!(d.element("header.mode.color").is_none());
+    let tabs = ["header.home", "header.mode.import", "header.mode.edit", "header.mode.export"].map(|id| egui_rect(d.expect_rect(id)));
     assert!(file.right() < help.left() && file.y_range().intersects(help.y_range()));
     assert!(tabs.windows(2).all(|pair| pair[0].right() <= pair[1].left() && pair[0].y_range().intersects(pair[1].y_range())));
     assert!(tabs.iter().all(|tab| tab.top() >= file.bottom().max(help.bottom()) && tab.right() <= tools.left()));

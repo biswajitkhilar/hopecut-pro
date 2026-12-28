@@ -662,7 +662,7 @@ fn build_effects() -> Vec<EffectDef> {
         ),
         video(
             "lumetri",
-            "Color Grading",
+            "Lumetri Color",
             COLOR_CORR,
             vec![
                 grp(b("basic_on", "Basic Correction", true), "Basic Correction"),
@@ -1164,7 +1164,7 @@ pub fn find_effect_by_name(name: &str) -> Option<&'static EffectDef> {
 /// only: never display labels, never written to a project or an interchange file.
 pub fn search_aliases(def: &EffectDef) -> &'static [&'static str] {
     match def.id {
-        "lumetri" => &["Lumetri", "Lumetri Color", "Color Grade"],
+        "lumetri" => &["Lumetri", "Color Grading", "Color Grade"],
         "channel_mix" => &["Color Mixer"],
         "clone" => &["Motion Tile"],
         _ => &[],
@@ -1274,8 +1274,8 @@ mod tests {
     #[test]
     fn descriptive_names_preserve_legacy_lookup_and_project_ids() {
         for (id, old, label) in [
-            ("lumetri", "Lumetri Color", "Color Grading"),
-            ("lumetri", "Color Grade", "Color Grading"),
+            ("lumetri", "Color Grading", "Lumetri Color"),
+            ("lumetri", "Color Grade", "Lumetri Color"),
             ("ultra_key", "Ultra Key", "Ultra Key"),
             ("warp_stabilizer", "Warp Stabilizer", "Warp Stabilizer"),
             ("morph_cut", "Morph Cut", "Morph Cut"),
@@ -1297,7 +1297,7 @@ mod tests {
         // FCP7 XML, FCPXML and EDL write the name other applications read back, so renaming a
         // display label must not change a byte of an export.
         let lumetri = find_effect("lumetri").unwrap();
-        assert_eq!(lumetri.name, "Color Grading");
+        assert_eq!(lumetri.name, "Lumetri Color");
         assert_eq!(interchange_name(lumetri), "Lumetri Color");
         for id in ["gaussian_blur", "cross_dissolve", "ultra_key", "warp_stabilizer"] {
             let def = find_effect(id).unwrap();

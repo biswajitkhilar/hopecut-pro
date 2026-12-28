@@ -61,6 +61,7 @@ pub const PANELS: &[&str] = &[
 pub fn panel_label(name: &str) -> &str {
     match name {
         "Script" => "Lined Script",
+        "Color Grading" => "Lumetri Color",
         other => other,
     }
 }
