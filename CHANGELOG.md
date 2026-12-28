@@ -1,6 +1,6 @@
 # Changelog
 
-## HopeCUT Pro 0.21.8 - In development
+## HopeCUT Pro 0.21.8
 
 - The top row of modes now reads **Home → Import → Edit → Export**. Open **Window → Lumetri Color** to grade a clip in Edit. The panel sits beside Properties in Editing and beside Effect Controls in Vertical. Existing grades and saved custom layouts stay available.
 - Double-click the Windows title bar to maximize the editor. Double-click again to restore the previous size and position.
