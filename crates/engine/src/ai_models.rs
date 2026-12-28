@@ -124,26 +124,30 @@ pub fn every_frame() -> bool {
 pub fn catalogue() -> Vec<Model> {
     let root = transcript::models_dir();
     let dir = root.as_deref();
-    let mut rows = vec![Model {
-        id: roto::PACKAGE_ID,
-        name: roto::PACKAGE_NAME,
-        source: roto::SOURCE,
-        license: roto::LICENSE,
-        bytes: roto::size(),
-        installed: dir.is_some_and(roto::installed),
-        supported: masks::roto_available(),
-        command: "roto.download",
-    }];
-    rows.push(Model {
-        id: local::ID,
-        name: local::NAME,
-        source: local::SOURCE,
-        license: local::LICENSE,
-        bytes: local::size(),
-        installed: dir.is_some_and(local::installed),
-        supported: masks::roto_available() && cfg!(all(target_os = "windows", target_arch = "x86_64")),
-        command: "roto.download",
-    });
+    let tracker = if local::SUPPORTED {
+        Model {
+            id: local::ID,
+            name: local::NAME,
+            source: local::SOURCE,
+            license: local::LICENSE,
+            bytes: local::size(),
+            installed: dir.is_some_and(local::installed),
+            supported: masks::roto_available(),
+            command: "roto.download",
+        }
+    } else {
+        Model {
+            id: roto::PACKAGE_ID,
+            name: roto::PACKAGE_NAME,
+            source: roto::SOURCE,
+            license: roto::LICENSE,
+            bytes: roto::size(),
+            installed: dir.is_some_and(roto::installed),
+            supported: masks::roto_available(),
+            command: "roto.download",
+        }
+    };
+    let mut rows = vec![tracker];
     for pack in hopecut_pro_roto::advanced::PACKAGES {
         rows.push(Model {
             id: pack.id,
@@ -200,6 +204,18 @@ pub(crate) fn downloading(session: &Session, id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_tracking_download_matches_the_platform_default() {
+        let trackers: Vec<_> = catalogue().into_iter().filter(|m| matches!(m.id, local::ID | roto::PACKAGE_ID)).map(|m| m.id).collect();
+        assert_eq!(trackers, [local::DEFAULT_DOWNLOAD]);
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(local::selected(root.path()), local::SUPPORTED);
+        std::fs::write(root.path().join("tracking-model"), roto::PACKAGE_ID).unwrap();
+        std::fs::create_dir(root.path().join(local::ID)).unwrap();
+        std::fs::write(root.path().join(local::ID).join("ready"), "test").unwrap();
+        assert_eq!(local::selected(root.path()), local::SUPPORTED);
+    }
 
     #[test]
     fn model_check_detects_partial_and_same_size_stale_files() {

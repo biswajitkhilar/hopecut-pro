@@ -3,6 +3,8 @@ use hopecut_pro_roto::catalog::ModelFile;
 use std::path::Path;
 
 pub const ID: &str = "sam31-local";
+pub const SUPPORTED: bool = cfg!(all(target_os = "windows", target_arch = "x86_64"));
+pub const DEFAULT_DOWNLOAD: &str = if SUPPORTED { ID } else { hopecut_pro_roto::catalog::PACKAGE_ID };
 pub const NAME: &str = "Object tracking · SAM 3.1 (experimental)";
 pub const SOURCE: &str = "https://huggingface.co/promc/sam3.1-onnx";
 pub const REV: &str = "a36cd450dce5e9f4a766f5708877aa94bf723833";
@@ -69,7 +71,11 @@ pub fn installed(root: &Path) -> bool {
 }
 
 pub fn selected(root: &Path) -> bool {
-    std::fs::read_to_string(root.join("tracking-model")).is_ok_and(|v| v.trim() == ID)
+    // Existing trackers keep working during migration. New profiles and completed downloads use SAM 3.1.
+    SUPPORTED
+        && (root.join(ID).join("ready").is_file()
+            || std::fs::read_to_string(root.join("tracking-model")).is_ok_and(|v| v.trim() == ID)
+            || !hopecut_pro_roto::catalog::installed(root))
 }
 
 pub fn every_frame(root: &Path) -> bool {

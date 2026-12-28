@@ -1,8 +1,8 @@
-//! Rotoscope commands (`roto.*`, feature `roto`): SAM 2.1 Large video object tracking.
+//! Rotoscope commands (`roto.*`, feature `roto`): local video object tracking.
 //!
 //! Click an object in the Program monitor and the mask follows it frame by frame: `roto.seed`
 //! runs the track as a background job and, when it finishes, creates a Roto Brush effect with
-//! the tracked mask on the clip and selects it. The model (about 909 MB) is downloaded on first
+//! the tracked mask on the clip and selects it. The model is downloaded on first
 //! use into the models directory (`roto.download`, SHA-256 checked, with a progress bar) and is
 //! never bundled with the app. Inference is DirectML first (an AMD RX 6700 runs it on the GPU)
 //! with a CPU fallback; a failed DirectML session build falls back to the CPU too.
@@ -74,6 +74,7 @@ fn choose_model(s: &mut Session, p: &Value) -> Result<Value> {
     }
     match id {
         local::ID if !local::installed(&root) => return Err(bad("roto.model", "Install SAM 3.1 in Preferences > AI first")),
+        catalog::PACKAGE_ID if local::SUPPORTED => return Err(bad("roto.model", "Use SAM 3.1 in Edit > Preferences > AI")),
         local::ID | catalog::PACKAGE_ID => (),
         _ => return Err(bad("roto.model", "Unknown tracking model")),
     }
@@ -299,7 +300,7 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
     let models = models_dir()?;
     let use_local = local::selected(&models);
     if use_local && !local::installed(&models) {
-        return Err(bad("roto.seed", "Repair SAM 3.1 or select SAM 2.1 in Edit > Preferences > AI"));
+        return Err(bad("roto.seed", "Download or repair SAM 3.1 in Edit > Preferences > AI"));
     }
     if !use_local && !catalog::installed(&models) {
         return Err(bad(
@@ -441,18 +442,21 @@ fn seed(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"job": id, "frames": steps, "status": st}))
 }
 
-/// `roto.download`: download the SAM 2.1 Large model (about 909 MB) into the models directory
+/// `roto.download`: download the platform tracker or an optional AI package into the models directory
 /// as a background job with byte progress, SHA-256 checked, then write `LICENSE.txt` into the
 /// package directory naming the licence and the source.
 fn download(s: &mut Session, p: &Value) -> Result<Value> {
     let models = models_dir()?;
-    let model = str_p(p, "model").unwrap_or(catalog::PACKAGE_ID);
+    let model = str_p(p, "model").unwrap_or(local::DEFAULT_DOWNLOAD);
     let (package, name, files, licence) = if model == local::ID {
-        if !cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+        if !local::SUPPORTED {
             return Err(bad("roto.download", "SAM 3.1 requires Windows x64"));
         }
         (local::ID, local::NAME, local::FILES, format!("{}\nSource: {}\nRevision: {}\nSee LICENSE in this folder.", local::LICENSE, local::SOURCE, local::REV))
     } else if model == catalog::PACKAGE_ID {
+        if local::SUPPORTED {
+            return Err(bad("roto.download", "Use SAM 3.1 in Edit > Preferences > AI"));
+        }
         (
             catalog::PACKAGE_ID,
             catalog::PACKAGE_NAME,

@@ -1,6 +1,8 @@
 # Changelog
 
-## HopeCUT Pro 0.21.8
+## HopeCUT Pro 0.21.9
+
+- On Windows x64, **Edit → Preferences → AI** offers SAM 3.1 as the only tracking model download. Once installed, it activates automatically for selection, hover previews and tracking. [Setup and tracking options](docs/sam31-local.md)
 
 - The top row of modes now reads **Home → Import → Edit → Export**. Open **Window → Lumetri Color** to grade a clip in Edit. The panel sits beside Properties in Editing and beside Effect Controls in Vertical. Existing grades and saved custom layouts stay available.
 - Double-click the Windows title bar to maximize the editor. Double-click again to restore the previous size and position.
@@ -8,7 +10,7 @@
 
 - Select normal-speed video clips on the timeline and choose **Clip → AI Auto Edit — Motion Highlights**. HopeCUT learns two motion levels per clip, skips isolated transitions, and adds short handles around active sections. It assembles source footage with its original audio in a new sequence in timeline order. Undo removes the rough cut in one step. Clips with no sustained motion may contribute nothing. This mode does not interpret dialogue or copy timeline effects.
 - **Object Selection 2.0** shortens the hover delay, keeps nearby previews visible inside their mask during pointer travel and checks the exact position again after settling. Local detection considers smaller candidates and filters disconnected bystanders. Dense scenes and very small objects can still need manual correction.
-- Both features work locally. Auto Edit needs no model download. Object Selection uses the existing free Rotoscope model and optional advanced packages under **Edit → Preferences → AI**.
+- Both features work locally. Auto Edit needs no model download. Object Selection uses the local tracker under **Edit → Preferences → AI**.
 
 ## HopeCUT Pro 0.21.7 - Test release
 

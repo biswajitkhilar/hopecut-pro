@@ -94,6 +94,12 @@ fn ai_preferences_list_local_packages_without_starting_downloads() {
         }
     }
     let models = hopecut_pro_engine::ai_models::catalogue();
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    {
+        assert!(models.iter().any(|m| m.id == "sam31-local" && m.command == "roto.download"));
+        assert!(!models.iter().any(|m| m.id == "sam2.1-large-video"));
+        assert!(!d.has("settings.ai.sam2.1-large-video.download"));
+    }
     assert!(models.iter().any(|m| m.command == "roto.download"));
     assert!(models.iter().any(|m| m.command == "tts.downloadVoices"));
     assert!(models.iter().any(|m| m.command == "transcript.downloadModel"));

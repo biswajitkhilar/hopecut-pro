@@ -38,12 +38,9 @@ impl SettingsModel<'_> {
             self.draft.ai.refresh_at = now + 1.0;
         }
         text_line(ui, tl!("Download once to use these models on this computer. Downloads continue when you close Preferences."));
-        text_line(
-            ui,
-            tl!(
-                "Install SAM 3.1 and choose Use for tracking for local selection and tracking. For SAM 2.1 advanced hover, add the Object Selection runtime, Grounding DINO, SAM-HQ and ViTMatte."
-            ),
-        );
+        if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+            text_line(ui, tl!("Download SAM 3.1 for local object selection and tracking. It activates automatically after installation."));
+        }
         let page = &mut self.draft.ai;
         let ready = page.checking.as_ref().and_then(|pending| pending.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take());
         if let Some(results) = ready {
@@ -181,21 +178,19 @@ impl SettingsModel<'_> {
         } else if model.installed && !repair {
             let status = if state == Some(ModelState::Current) { tl!("Up to date") } else { tl!("Installed") };
             Text::new(status).automation_key(format!("{key}.installed")).show(ui);
-            if model.supported && matches!(id, "sam2.1-large-video" | "sam31-local") {
+            if model.supported && id == "sam31-local" {
                 if ai_models::tracking_model() == id {
                     Text::new(tl!("Active for selection and tracking")).automation_key(format!("{key}.active")).show(ui);
-                    if id == "sam31-local" {
-                        let dense = ai_models::every_frame();
-                        let (help, action, next) = if dense {
-                            (tl!("SAM analyzes every frame. This takes longer."), tl!("Use adaptive tracking"), "adaptive")
-                        } else {
-                            (tl!("Adaptive tracking uses motion between SAM checks. Every frame gets an editable mask."), tl!("Run SAM on every frame"), "dense")
-                        };
-                        text_line(ui, help);
-                        if Button::new(action).automation_key(format!("{key}.sampling")).show(ui).clicked() {
-                            self.draft.ai.error = self.app.session.execute("roto.model", json!({"model":id,"sampling":next})).err().map(|e| (id, e.to_string()));
-                            ui.ctx().request_repaint();
-                        }
+                    let dense = ai_models::every_frame();
+                    let (help, action, next) = if dense {
+                        (tl!("SAM analyzes every frame. This takes longer."), tl!("Use adaptive tracking"), "adaptive")
+                    } else {
+                        (tl!("Adaptive tracking uses motion between SAM checks. Every frame gets an editable mask."), tl!("Run SAM on every frame"), "dense")
+                    };
+                    text_line(ui, help);
+                    if Button::new(action).automation_key(format!("{key}.sampling")).show(ui).clicked() {
+                        self.draft.ai.error = self.app.session.execute("roto.model", json!({"model":id,"sampling":next})).err().map(|e| (id, e.to_string()));
+                        ui.ctx().request_repaint();
                     }
                 } else if Button::new(tl!("Use for tracking")).automation_key(format!("{key}.activate")).show(ui).clicked() {
                     self.draft.ai.error = self.app.session.execute("roto.model", json!({"model":id})).err().map(|e| (id, e.to_string()));

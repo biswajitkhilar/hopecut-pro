@@ -1,11 +1,11 @@
-# Local SAM 3.1 in HopeCUT Pro 0.21.8
+# Local SAM 3.1 in HopeCUT Pro 0.21.9
 
 This experimental Windows x64 option uses the **roto** build feature. It runs on the editing PC. Installation uses the network to download the model and its private environment. Selection and tracking send decoded frames to a local child process.
 
 ## Using the tracker
 
 1. Open **Edit → Preferences → AI**. Find **Object tracking · SAM 3.1 (experimental)**. Review the linked model terms, choose **Download**, and wait for runtime installation to complete.
-2. Choose **Use for tracking**. The selected model persists in the current user profile. SAM 2.1 remains the default for new profiles. Choose it again in the same panel to switch back.
+2. SAM 3.1 activates automatically on Windows x64. Your previous tracker remains available until the new pack finishes installing.
 3. Select the video clip and use Object Selection in the Program monitor. Allow time for the first hover preview. Start with a clear frame. Use additive selections for separate subjects. Negative prompts remove areas from the initial selection.
 4. Choose a tracking speed in **Preferences → AI** under the active SAM 3.1 model. The default **Adaptive** mode uses motion between SAM checks. Choose **Run SAM on every frame** for the most frequent checks. The setting takes effect on the next job. Start tracking in Effect Controls on the same frame. Each positive selection can carry its own tracking memory. The result is a single editable mask. Save the project to keep its paths.
 5. Review crossings, motion blur and narrow gaps. When a subject reappears with a poor outline, correct the selection on a clear frame and track back toward the interruption. A saved or manually edited outline can seed a new track as one shape. Per-subject model memories live only during the session.
@@ -44,7 +44,7 @@ cargo run --locked -p hopecut-pro-engine --features roto --example check_local_t
 
 Use a new output path and adjust the normalised box to a visible subject. Additional boxes add subjects. The example imports the file, seeds the mask, tracks eight more frames by default, saves and reopens it. Set `HOPECUT_TEST_FRAMES` to 24 to exercise endpoint handling and verify 25 keys. Set `HOPECUT_TEST_SAMPLING` to `adaptive` (default) or `dense` to test the two modes. The verification mode reads the first clip's first mask and checks the expected key count and time ordering.
 
-Automation commands include `roto.download` and `roto.model` with `{"model":"sam31-local"}`, `roto.status`, `roto.seed`, and `masks.track` with method `rotoscope`. Use `sam2.1-large-video` for the original backend.
+Automation commands include `roto.download` and `roto.model` with `{"model":"sam31-local"}`, `roto.status`, `roto.seed`, and `masks.track` with method `rotoscope`. On Windows x64, omitting the model in `roto.download` installs SAM 3.1.
 
 A local development test decoded a 47.088-second variable-frame-rate clip at 3,840 × 2,160. Four initial prompt groups covered two hands, a wheel and a shifter. The test ran fresh inference on all 2,814 frames, with motion estimation at 1,280 × 720. A second pass fitted those new masks to the original 4K frames. The engine reopened all 2,814 editable keys in time order. On a stationary shifter crop over 98 transitions, the mean count of pixels changing selection fell from 1,264 to 813. This measures flicker in that crop. The clip has no hand-labelled ground truth for measuring selection accuracy.
 
