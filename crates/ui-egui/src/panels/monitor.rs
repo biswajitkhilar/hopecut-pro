@@ -283,16 +283,19 @@ fn object_overlay(painter: &egui::Painter, mut points: Vec<egui::Pos2>, rect: Re
         cuts.sort_by(f32::total_cmp);
         for pair in cuts.chunks_exact(2) {
             let span = Rect::from_min_max(pos2(pair[0], y - 0.5), pos2(pair[1], y + 0.5));
-            mesh.add_colored_rect(span, egui::Color32::from_rgba_unmultiplied(235, 34, 56, 88));
+            mesh.add_colored_rect(span, egui::Color32::from_rgba_unmultiplied(251, 59, 62, 71));
         }
     }
     painter.add(egui::Shape::mesh(mesh));
     // Compound masks close each ring before returning to the outer anchor.
-    // Keep the dashed outline off the connector across a hole or occluder.
+    // Dot each ring in screen space so zoom never changes the marker size.
+    // Keep the connectors across holes and separate objects invisible.
     let mut start = 0;
     while start + 3 < points.len() {
         let end = (start + 3..points.len()).find(|&i| points[i] == points[start]).unwrap_or(points.len() - 1);
-        painter.extend(egui::Shape::dashed_line(&points[start..=end], (1.0, egui::Color32::WHITE), 4.0, 4.0));
+        let ring = &points[start..=end];
+        painter.extend(egui::Shape::dotted_line(ring, egui::Color32::from_black_alpha(100), 6.5, 1.85));
+        painter.extend(egui::Shape::dotted_line(ring, egui::Color32::WHITE, 6.5, 1.25));
         start = end + 1;
         if start < points.len() && points[start] == points[0] {
             start += 1;

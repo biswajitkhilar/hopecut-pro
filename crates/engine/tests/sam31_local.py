@@ -252,6 +252,93 @@ class Crossings(unittest.TestCase):
         np.testing.assert_equal(worker.Crossing(rgb, alpha).recover(rgb, alpha), alpha)
 
 
+class DecoderProfile(unittest.TestCase):
+    def test_only_single_positive_clicks_use_specialized_decoder(self):
+        tracker = worker.LocalTracker.__new__(worker.LocalTracker)
+        tracker.decoder = object()
+        tracker.click_decoder = object()
+        click = [[.5, .6, 1]]
+        with patch.object(worker, "prompt_mask") as predict:
+            tracker.select({}, click, (64, 64))
+            self.assertIs(predict.call_args.args[0], tracker.click_decoder)
+            for group in (click + [[.4, .5, 0]], [[.1, .2, 2], [.5, .6, 3]], [[.5, .6, 0]]):
+                tracker.select({}, group, (64, 64))
+                self.assertIs(predict.call_args.args[0], tracker.decoder)
+            tracker.select({}, click, (64, 64), correction=True)
+            self.assertIs(predict.call_args.args[0], tracker.decoder)
+
+    def test_default_and_incomplete_profiles(self):
+        with patch.object(worker, "graph"), patch.dict(worker.os.environ, {"HOPECUT_SAM31_PROFILE": ""}):
+            tracker = worker.LocalTracker("default")
+            self.assertIs(tracker.click_decoder, tracker.decoder)
+            self.assertEqual(tracker.video_root, tracker.root)
+            worker.os.environ["HOPECUT_SAM31_PROFILE"] = "partial"
+            with self.assertRaisesRegex(ValueError, "complete local"):
+                worker.LocalTracker("default")
+
+
+class SurfaceDetails(unittest.TestCase):
+    def setUp(self):
+        self.rgb = np.full((100, 120, 3), 21, np.uint8)
+        self.rgb[15:75, 30:85] = 178
+        self.rgb[53:86, 30:85] = 46
+        self.all = np.zeros((100, 120), np.uint8)
+        self.all[15:86, 30:85] = 1
+        self.subject = worker.FixedSurface(np.s_[0:100, 0:120], self.rgb, self.all)
+        self.alpha = self.all.astype(np.float32)
+        self.alpha[68:] = 0
+        self.alpha[40:58, :44] = 1
+
+    def test_dark_mount_recovered_without_cutting_crossing_hand(self):
+        out = cv.resize(self.alpha, (360, 300))*255
+        out = out.astype(np.uint8)
+        self.subject.fit(cv.resize(self.rgb, (360, 300)), self.alpha.shape)
+        self.subject.fit_shadow(self.all)
+        self.assertTrue(self.subject.apply(self.rgb, self.alpha, out))
+        self.assertGreater(out[3*81, 3*54], 127)
+        self.assertTrue(np.all(out[3*49, 10:140] > 127))
+        self.assertEqual(out[3*94, 3*54], 0)
+        self.assertEqual(self.alpha[81, 54], 0)
+
+    def test_surface_needs_contrast_and_live_support(self):
+        out = np.zeros((200, 240), np.uint8)
+        self.assertFalse(self.subject.apply(self.rgb, self.alpha*0, out))
+        self.assertFalse(self.subject.apply(np.full_like(self.rgb, 32), self.alpha, out))
+        self.assertFalse(out.any())
+
+    def test_brief_foreground_crossing_can_recover_only_after_confirmation(self):
+        out = np.zeros((200, 240), np.uint8)
+        crossing = self.rgb.copy()
+        crossing[:, 40:105] = [240, 125, 52]
+        selected = self.all.astype(np.float32)
+        selected[:, 40:105] = 1
+        selected[70:, 30:40] = 0
+        self.assertFalse(self.subject.apply(crossing, selected, out))
+        self.assertTrue(self.subject.apply(self.rgb, self.alpha, out))
+        out.fill(0)
+        self.assertTrue(self.subject.apply(crossing, selected, out))
+        self.assertGreater(out[158, 69], 127)
+        self.assertFalse(self.subject.apply(crossing, selected*0, out))
+        self.assertFalse(self.subject.apply(crossing, selected, out))
+
+    def test_no_extra_prediction_for_clipped_or_sparse_subjects(self):
+        for mask in [np.roll(self.all, -30, axis=1), np.eye(100, 120, dtype=np.uint8)]:
+            self.assertIsNone(worker.FixedSurface.create(None, self.rgb, mask))
+
+    def test_disagreement_between_close_ups_does_not_extend_mask(self):
+        rgb = np.zeros((300, 360, 3), np.uint8)
+        mask = np.zeros(rgb.shape[:2], np.uint8)
+        mask[90:170, 110:190] = 1
+        a = np.zeros((120, 120), np.uint8)
+        a[20:100, 20:100] = 1
+        b = np.roll(a, 23, axis=0)
+        with patch.object(worker.LocalTracker, 'encode', return_value={}), \
+                patch.object(worker, 'prompt_mask', side_effect=[a, b]):
+            model = worker.LocalTracker.__new__(worker.LocalTracker)
+            model.decoder = None
+            self.assertIsNone(worker.FixedSurface.create(model, rgb, mask))
+
+
 class TurningWheel(unittest.TestCase):
     def setUp(self):
         self.rgb = np.zeros((256, 256, 3), np.uint8)
@@ -266,6 +353,30 @@ class TurningWheel(unittest.TestCase):
         cv.rectangle(paddle, (179, 91), (192, 126), 1, -1)
         self.rgb[paddle > 0] = (185, 190, 190)
         self.tracker = worker.RotatingDetail.create(self.rgb, [self.body, paddle])
+
+    def test_rim_recovers_button_but_keeps_spoke_opening_and_hand(self):
+        fit = worker.RimFit(self.tracker)
+        alpha = self.body.astype(np.float32)
+        alpha[118:137, :60] = 1
+        alpha[123:133, 125:130] = 0
+        result = fit.repair(alpha, 0, "hub")
+        self.assertEqual(alpha[128, 127], 0.)
+        self.assertEqual(result[128, 127], 1.)
+        self.assertEqual(result[65, 128], 0.)
+        source = cv.resize(self.rgb, (512, 512))
+        out = cv.resize((result*255).astype(np.uint8), (512, 512))
+        self.assertTrue(fit.apply(source, result, out, 0, "hub"))
+        self.assertTrue(np.all(out[256, :64] >= 127))
+        self.assertEqual(out[130, 256], 0)
+
+    def test_rim_skips_unresolved_angle_and_missing_subject(self):
+        fit = worker.RimFit(self.tracker)
+        alpha = self.body.astype(np.float32)
+        out = np.zeros((512, 512), np.uint8)
+        self.assertIs(fit.repair(alpha, 65, "unresolved"), alpha)
+        self.assertFalse(fit.apply(self.rgb, alpha*0, out, 0, "hub"))
+        self.assertFalse(fit.apply(self.rgb, alpha, out, 65, "unresolved"))
+        self.assertFalse(out.any())
 
     def test_paddle_follows_rotation_but_opening_is_preserved(self):
         self.assertIsNotNone(self.tracker)

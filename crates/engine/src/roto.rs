@@ -605,6 +605,10 @@ pub fn poll(s: &mut Session) {
             continue;
         }
         let seed = (!prompts.is_empty()).then(|| (keys[0].0, keys[0].1.clone()));
+        // SAM already fits the source boundary. Scale the small remaining
+        // anti-aliasing margin in source pixels (0.9 at HD, 1.8 at UHD).
+        let local_feather = seed.as_ref().and_then(|_| s.project.source_size(media))
+            .map(|(w, h)| (f64::from(w.max(h)) * 1.8 / 3840.0).clamp(0.5, 1.8));
         let key = format!("roto-seed-{job_id}");
         let r = s.edit_merged("Rotoscope", &key, move |pr, _| {
             let q = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
@@ -638,6 +642,9 @@ pub fn poll(s: &mut Session) {
             let e = &mut it.effects[ei];
             let mut mask = Mask::new(format!("Object Mask ({:02})", e.masks.len() + 1), keys[0].1.clone());
             mask.track_method = TrackMethod::Rotoscope;
+            if let Some(feather) = local_feather {
+                mask.feather.value = ParamValue::Float(feather);
+            }
             for (t, path) in &keys {
                 mask.path.put_keyframe(*t, ParamValue::Path(path.clone()));
             }

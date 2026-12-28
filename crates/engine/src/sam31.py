@@ -1,5 +1,6 @@
 """Local SAM 3.1 interactive video worker. One isolated process per editing job."""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -235,8 +236,34 @@ class RotatingDetail:
                     region[tab != 0] = 1
                 radius = max(1, round(.012*r))
                 region[:] = cv.morphologyEx(region, cv.MORPH_CLOSE, np.ones((2*radius+1,)*2, np.uint8))
+                self.backing = self.hub_cover(model.decoder, features, region)
                 return True
         return False
+
+    @staticmethod
+    def hub_cover(decoder, features, region):
+        """Look for a stationary cover between the rotating hub and the rim."""
+        size = region.shape[0]
+        candidates = []
+        for height in (.28, .30):
+            prompts = [[.5, height, 1], [.5, .13, 0], [.5, .50, 0], [.5, .88, 0]]
+            logits = prompt_mask(decoder, features, prompts, (size, size))
+            rings, _ = cv.findContours((logits > 0).astype(np.uint8), cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
+            if not rings:
+                return None
+            ring = max(rings, key=cv.contourArea)
+            x, y, w, h = cv.boundingRect(ring)
+            if not (.21*size < w < .55*size and .03*size < h < .16*size and w > 2*h and
+                    x < size*.5 < x+w and .19*size < y < .34*size):
+                return None
+            mask = cv.drawContours(np.zeros_like(region), [ring], 0, 1, -1)
+            candidates.append(mask)
+        if agreement(*candidates) < .73:
+            return None
+        mask = candidates[0] | candidates[1]
+        if cv.countNonZero(mask & cv.dilate(region, np.ones((11, 11), np.uint8))) < .1*cv.countNonZero(mask):
+            return None
+        return cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((9, 9), np.uint8))
 
     @classmethod
     def reference(cls, model, first, last, groups, alpha):
@@ -256,6 +283,7 @@ class RotatingDetail:
             if wheel.align(first) is None:
                 continue
             if wheel.attachments(last, model):
+                wheel.has_endpoint = True
                 return wheel
         return None
 
@@ -485,9 +513,26 @@ class LocalTracker:
         self.gpu = gpu
         self.encoder = graph(self.root / "encoder-fp16-504-tracking.onnx", gpu)
         self.decoder = graph(self.root / "interactive-504.onnx", False)
+        # Private evaluation profiles never overwrite or repackage the
+        # installed pack. Keep box, multi-point and correction prompts on
+        # the standard decoder, including internal attachment detection.
+        profile = os.environ.get("HOPECUT_SAM31_PROFILE")
+        self.video_root = self.root
+        self.click_decoder = self.decoder
+        if profile:
+            directory = Path(profile)
+            required = ("interactive-504.onnx", "tracking-step.onnx", "tracking-step-fixed.onnx")
+            if not directory.is_absolute() or not all((directory / file).is_file() for file in required):
+                raise ValueError("Choose a complete local SAM 3.1 decoder profile.")
+            self.click_decoder = graph(directory / required[0], False)
+            self.video_root = directory
         self.seed = None
         self.flow = cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_FAST)
         self.subjects = []
+
+    def select(self, features, points, size, *, correction=False):
+        single = not correction and len(points) == 1 and points[0][2] == 1
+        return prompt_mask(self.click_decoder if single else self.decoder, features, points, size)
 
     def encode(self, rgb):
         square = cv.resize(rgb, (504, 504), interpolation=cv.INTER_AREA)
@@ -508,7 +553,7 @@ class LocalTracker:
             subtract = all(p[2] == 0 for p in points)
             if subtract:
                 points = [[x, y, 1] for x, y, _ in points]
-            prediction = prompt_mask(self.decoder, features, points, (w, h))
+            prediction = self.select(features, points, (w, h), correction=subtract or bool(path))
             if subtract:
                 masks = [np.minimum(m, -prediction) for m in masks]
             else:
@@ -519,8 +564,8 @@ class LocalTracker:
         if tracking:
             if self.seed is None:
                 self.seed = graph(self.root / "tracking-seed.onnx", False)
-                self.models = [graph(self.root / "tracking-step.onnx", False),
-                               graph(self.root / "tracking-step-fixed.onnx", self.gpu)]
+                self.models = [graph(self.video_root / "tracking-step.onnx", False),
+                               graph(self.video_root / "tracking-step-fixed.onnx", self.gpu)]
             self.subjects = [Subject(self.seed, features, m) for m in masks]
             self.gray = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
             self.grid = np.indices((h, w), dtype=np.float32)[::-1].transpose(1, 2, 0)
@@ -780,6 +825,292 @@ class EdgeHistory:
         return self.mean
 
 
+class FixedSurface:
+    """Re-query an isolated rigid subject with its entire silhouette in view."""
+
+    @classmethod
+    def create(cls, model, last, seed):
+        x, y, w, h = cv.boundingRect(seed)
+        height, width = seed.shape
+        # Exclude clipped subjects, sparse structures and large backgrounds.
+        if (min(w, h) < 32 or min(x, y, width-x-w, height-y-h) < 4 or
+                w*h > seed.size*.18 or cv.countNonZero(seed) < .55*w*h):
+            return None
+        pad = round(max(w, h)*.25)
+        l, t = max(0, x-pad), max(0, y-pad)
+        reg = np.s_[t:y+h+pad, l:x+w+pad]
+        crop = last[reg]
+        ch, cw = crop.shape[:2]
+        # Lift shadows only for this second prediction. Include the mounting
+        # surface even when the first frame has a partial occlusion.
+        lut = np.uint8(255*(np.arange(256)/255)**.53)
+        features = model.encode(cv.LUT(crop, lut))
+        def predict(margin):
+            p = [[max(0, (x-l-margin*w)/cw), max(0, (y-t-margin*h)/ch), 2],
+                 [min(1, (x-l+w*(1+margin))/cw), min(1, (y-t+h*(1+margin))/ch), 3]]
+            m = (prompt_mask(model.decoder, features, p, (cw, ch)) > 0).astype(np.uint8)
+            rings, _ = cv.findContours(m, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
+            if not rings:
+                return None
+            hull = cv.drawContours(np.zeros_like(m), [max(rings, key=cv.contourArea)], 0, 1, -1)
+            if cv.countNonZero(hull & m) < .945*cv.countNonZero(hull):
+                return None
+            return hull
+        wide, check = predict(.13), predict(.07)
+        if wide is None or check is None or agreement(wide, check) < .9:
+            return None
+        original = seed[reg]
+        if (cv.countNonZero(wide & original) < .88*cv.countNonZero(original)
+                or agreement(wide, original) < .64):
+            return None
+        return cls(reg, crop, wide)
+
+    def __init__(self, reg, crop, wide):
+        self.reg = reg
+        self.crop = crop.copy()
+        self.mask = wide
+        self.area = cv.countNonZero(wide)
+        self.region = cv.dilate(wide, np.ones((19, 19), np.uint8))
+        ring = max(cv.findContours(wide, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)[0], key=cv.contourArea)
+        curve = smooth_loop(ring[:, 0].astype(np.float32), 3.)
+        self.curve = curve - normals(curve)*.85
+        self.template = None
+        self.confirmed = 0
+
+    def fit(self, endpoint, shape):
+        # Sample across the contour at the original resolution. The tight
+        # radius keeps dark edges next to shiny fittings on the casing.
+        scale = np.float32(endpoint.shape[1::-1])/shape[1::-1]
+        direction = normals(self.curve)
+        uv = self.curve + np.float32([self.reg[1].start, self.reg[0].start])
+        offset = np.linspace(-8, 8, 65, dtype=np.float32)
+        pts = (uv[:, None] + direction[:, None]*offset[None, :, None]+.5)*scale-.5
+        strip = cv.remap(endpoint, np.float32(pts), None, cv.INTER_LINEAR)
+        light = smooth_loop(strip.astype(np.float32).reshape(len(strip), -1), 1.75).reshape(strip.shape)
+        diff = np.linalg.norm(light[:, 8:]-light[:, :-8], axis=2)
+        u = offset[4:-4]
+        score = np.minimum(diff, 80)*np.exp(-.5*((u+1.3)/3.8)**2)
+        pick = u[score.argmax(axis=1)][:, None]
+        confidence = np.clip((score.max(axis=1, keepdims=True)-7)/26, 0, 1)
+        self.curve += direction * smooth_loop(confidence*pick, 2.2)
+        self.curve -= direction*.53
+
+    def fit_shadow(self, original):
+        # Find the lit surface where a dark cast shadow has merged with the
+        # silhouette. Require the initial prediction to corroborate this edge.
+        x,y,w,h=cv.boundingRect(self.mask)
+        reach=max(9, min(w,h)*.16)
+        axis=normals(smooth_loop(self.curve,5))
+        u=np.arange(0,reach,dtype=np.float32)
+        pts=self.curve[:,None]+axis[:,None]*u[None,:,None]
+        gray=cv.cvtColor(self.crop,cv.COLOR_RGB2GRAY)
+        light=smooth_loop(cv.remap(gray,pts,None,cv.INTER_LINEAR).astype(np.float32),2.)
+        support=cv.remap(original,pts,None,cv.INTER_NEAREST)
+        candidate=np.argmax(support,axis=1)[:,None]
+        score=(light[:,6:]-light[:,:-6])*np.exp(-.5*((u[3:-3]-candidate)/5)**2)
+        best=np.argmax(score,axis=1)[:,None]+3
+        ok=(candidate>=6)&(light[:,:6].mean(axis=1,keepdims=True)<62)&(score.max(axis=1,keepdims=True)>11)
+        ok &= axis[:,1:2]<-.5
+        wt=smooth_loop(ok.astype(np.float32),14)
+        mean=smooth_loop((best-2)*ok.astype(np.float32),14)/np.maximum(.24,wt)
+        influence=np.clip(wt/.48,0,1)
+        corrected=self.curve+axis*mean*influence
+        blend=np.clip(smooth_loop(influence,12)*3,0,1)
+        self.curve+=blend*(smooth_loop(corrected,10)-self.curve)
+
+    def apply(self, frame, alpha, out):
+        current = frame[self.reg]
+        visible = (alpha[self.reg] >= .5).astype(np.uint8)
+        self.confirmed = max(0, self.confirmed - 1)
+        coverage = cv.countNonZero(visible & self.mask)/self.area
+        if coverage < .36:
+            self.confirmed = 0
+            return False
+        # Check colour AND contrast on the same pixels. An empty dark desk
+        # must not qualify solely on the strength of its similarity in shade.
+        delta = cv.absdiff(current, self.crop).max(axis=2)
+        same = cv.blur(delta, (5, 5)) < 32
+        matched = same & (self.mask > 0)
+        fraction = np.count_nonzero(matched)/self.area
+        if fraction < .25:
+            # A crossing can conceal nearly the whole mount. Bridge only a
+            # short occlusion verified by a surrounding stationary scene,
+            # a selected occluder and a contrasting piece still in view.
+            if not self.confirmed or coverage < .82 or fraction < .045:
+                return False
+            outside = self.region == 0
+            exposed = outside & (visible == 0)
+            if (np.count_nonzero(exposed) < .15*np.count_nonzero(outside) or
+                    np.mean(visible[outside]) < .10):
+                return False
+            # Allow a common shift in exposure, but not a change of scene.
+            error = current[exposed].astype(np.float32)-self.crop[exposed]
+            bias = np.clip(np.median(error, axis=0), -30., 30.)
+            if np.mean(np.abs(error-bias).max(axis=1) < 30) < .42:
+                return False
+        initial = cv.cvtColor(self.crop, cv.COLOR_RGB2GRAY)[matched]
+        if initial.std() < 16:
+            return False
+        live = cv.cvtColor(current, cv.COLOR_RGB2GRAY)[matched]
+        a, b = initial-initial.mean(), live-live.mean()
+        if np.mean(a*b) < .84*max(1., initial.std()*live.std()):
+            return False
+        if fraction >= .35 and np.mean(a*b) >= .93*initial.std()*live.std():
+            self.confirmed = 60
+        scale = np.float32(out.shape[::-1])/frame.shape[1::-1]
+        ox, oy = np.rint([self.reg[1].start, self.reg[0].start]*scale).astype(int)
+        w, h = np.rint(self.mask.shape[::-1]*scale).astype(int)
+        dst = out[oy:oy+h, ox:ox+w]
+        if self.template is None or self.template.shape != dst.shape:
+            contour = (self.curve+.5)*scale-.5
+            self.template = cv.fillPoly(np.zeros_like(dst), [np.rint(contour*16).astype(np.int32)],
+                                        255, lineType=cv.LINE_AA, shift=4)
+            self.template = cv.GaussianBlur(self.template, (5, 5), .92)
+        if fraction < .25:
+            # Do not trim a crossing object using an obscured contour.
+            cv.max(dst, self.template, dst)
+            return True
+        # Keep crossing hands and moving controls. Use the clean silhouette
+        # where the same surface is visible, including the sides of its base.
+        change = (cv.blur(delta, (7, 7)) > 55).astype(np.uint8)
+        change = cv.morphologyEx(change, cv.MORPH_OPEN, np.ones((7, 7), np.uint8))
+        change = cv.dilate(change, np.ones((11, 11), np.uint8))
+        # Never punch holes in a second selected object that spans the
+        # outside edge of the patch, even if its colour matches the desk.
+        crossing = cv.dilate(visible & (1-self.region), np.ones((25, 25), np.uint8))
+        replace = self.region & (1-change) & (1-crossing)
+        cv.copyTo(self.template, cv.resize(replace, dst.shape[::-1], interpolation=cv.INTER_NEAREST), dst)
+        # When a foreground hand crosses the surface, both belong to this
+        # selection. No partial hole should be left between the two.
+        cv.max(dst, self.template, dst)
+        return True
+
+
+class RimFit:
+    """Measure a rotating rim in polar space, then fit its exposed arcs at source size."""
+
+    def __init__(self, rotating):
+        self.radius = r = rotating.radius
+        self.center = np.float32(rotating.center)
+        self.backing = getattr(rotating, 'backing', None)
+        theta = np.linspace(0, 2*np.pi, 1080, endpoint=False)
+        self.direction = np.float32(np.stack((np.cos(theta), np.sin(theta)), 1))
+        radii = np.linspace(.76*r, 1.06*r, 200, dtype=np.float32)[None, :]
+        mask = cv.remap(rotating.parts, self.grid(radii), None, cv.INTER_NEAREST)
+        outer = np.max(np.where(mask > 0, radii, 0), axis=1)[:, None]
+        robust = smooth_loop(outer, 9)
+        self.profile = smooth_loop(np.clip(outer, robust-2, robust+2), 9)
+        regular = self.profile > .963*r
+        self.profile[regular] = np.maximum(self.profile[regular], np.median(outer)-1.5)
+        self.profile = smooth_loop(self.profile, 4.)
+        self.valid = np.percentile(outer, 2) > .85*r
+        # Estimate a conservative minimum thickness using exposed arcs.
+        inner = np.max(np.where((mask == 0) & (radii < outer-.025*r), radii, 0), axis=1)
+        self.thickness = min(.165*r, np.percentile(outer.ravel()-inner, 22))
+        # A button or highlight can have a small false hole even in the
+        # reference mask. Retain every large aperture and all outside gaps.
+        limit = .032*r*r
+        self.solid = rotating.parts.copy()
+        rings, tree = cv.findContours(self.solid, cv.RETR_CCOMP, cv.CHAIN_APPROX_SIMPLE)
+        if tree is not None:
+            for ring, link in zip(rings, tree[0]):
+                if link[3] >= 0 and cv.contourArea(ring) < limit:
+                    cv.drawContours(self.solid, [ring], 0, 1, -1)
+        self.solid = cv.erode(self.solid, np.ones((7, 7), np.uint8))
+
+    def repair(self, alpha, angle, cue):
+        if not self.valid or cue != 'hub':
+            return alpha
+        rot = cv.getRotationMatrix2D(tuple(map(float, self.center)), -float(angle), 1.)
+        solid = cv.warpAffine(self.solid, rot, alpha.shape[::-1], flags=cv.INTER_NEAREST)
+        selected = (alpha >= .5).astype(np.uint8)
+        if not cv.countNonZero(solid) or cv.countNonZero(selected & solid) < .8*cv.countNonZero(solid):
+            return alpha
+        rings, tree = cv.findContours(selected, cv.RETR_CCOMP, cv.CHAIN_APPROX_SIMPLE)
+        repaired = alpha.copy()
+        if self.backing is not None:
+            x, y = (self.center-self.radius).astype(int)
+            h, w = self.backing.shape
+            patch = repaired[y:y+h, x:x+w]
+            # The cover stays on the axle, even when all spokes rotate
+            # away from it. Require close proximity, not exact overlap.
+            if np.mean(cv.dilate(patch, np.ones((19, 19), np.uint8))[self.backing > 0] >= .5) > .12:
+                patch[self.backing > 0] = 1.
+                close = cv.morphologyEx(patch, cv.MORPH_CLOSE,
+                                        cv.getStructuringElement(cv.MORPH_ELLIPSE, (7, 7)))
+                cv.copyTo(close, cv.dilate(self.backing, np.ones((9, 9), np.uint8)), patch)
+        if self.thickness > .085*self.radius:
+            expected = np.roll(self.profile, round(angle*3), axis=0)
+            def at(distance):
+                return np.rint(self.center+self.direction*(expected-distance)).astype(np.int32)
+            cv.fillPoly(repaired, [at(.05*self.radius), at(self.thickness)], 1.)
+        for ring, link in zip(rings, tree[0]):
+            if link[3] < 0 or cv.contourArea(ring) > .032*self.radius**2:
+                continue
+            x, y, w, h = cv.boundingRect(ring)
+            if max(w, h) > .26*self.radius or np.mean(solid[y:y+h, x:x+w]) < .8:
+                continue
+            cv.drawContours(repaired, [ring], 0, 1., -1)
+        return repaired
+
+    def grid(self, radii):
+        return self.center + self.direction[:, None]*radii[:, :, None]
+
+    def apply(self, rgb, alpha, out, angle, cue):
+        if not self.valid or cue == 'unresolved':
+            return False
+        r = self.radius
+        scale = np.float32(out.shape[::-1])/np.float32(alpha.shape[::-1])
+        expected = np.roll(self.profile, round(angle*3), axis=0)
+        # Never substitute the circle for a hand extending beyond the rim.
+        sample = self.grid(expected + np.float32([-.09, -.05, .067, .092, .115])*r)
+        selected = cv.remap(alpha, sample, None, cv.INTER_LINEAR) >= .5
+        if selected[:, :2].mean() < .78:
+            return False
+        crossing = selected[:, 2:].any(axis=1)
+        clear = cv.dilate(np.pad(crossing.astype(np.uint8), 6, mode='wrap')[:, None],
+                          np.ones((13, 1), np.uint8))[6:-6, 0] == 0
+        # Measure a coherent colour transition across each normal. Suppress
+        # surface grain, stitches and sharp background edges far from the rim.
+        offset = np.linspace(-.058*r, .058*r, 89, dtype=np.float32)[None]
+        points = (self.grid(expected+offset)+.5)*scale-.5
+        band = cv.remap(rgb, points, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+        band = cv.GaussianBlur(band, (5, 5), 1.).astype(np.float32)
+        diff = np.linalg.norm(band[:, 7:-1]-band[:, 1:-7], axis=2)
+        diff += .45*np.linalg.norm(band[:, 8:]-band[:, :-8], axis=2)
+        u = offset[:, 4:-4]
+        score = smooth_loop(np.minimum(diff, 145), 1.5)*np.exp(-.5*(u/(r*.028))**2)
+        idx = score.argmax(axis=1)
+        confidence = np.clip((score.max(axis=1, keepdims=True)-10)/28, 0, 1)*clear[:, None]
+        shift = u[0, idx, None]
+        # Estimate the low-frequency displacement first, then limit the
+        # influence of specular highlights and stitching at finer scales.
+        trend = smooth_loop(shift*confidence, 8)/np.maximum(.15, smooth_loop(confidence, 8))
+        bounded = np.clip(shift, trend-1.25, trend+1.25)
+        motion = smooth_loop(trend+(bounded-trend)*confidence, 4.)
+        # Where the flattened section passes a textured background there
+        # can be many competing peaks. Suppress short ripples on that arc.
+        flat = np.clip((.985*r-expected)/(.045*r), 0., 1.)
+        edge = expected + motion + (smooth_loop(motion, 13.)-motion)*flat
+        def path(radii):
+            xy = (self.center+self.direction*radii+.5)*scale-.5
+            return np.rint(xy*16).astype(np.int32)
+        # Replace a narrow annulus. Both the interior holes and the gaps
+        # between fingers remain the responsibility of the live matte.
+        width = .066*r*clear[:, None]
+        outer, inner, contour = path(expected+width), path(expected-width), path(edge)
+        x, y, w, h = cv.boundingRect(outer//16)
+        x, y = max(0, x-2), max(0, y-2)
+        dst = out[y:y+h+5, x:x+w+5]
+        off = np.int32([x, y])*16
+        annulus = cv.fillPoly(np.zeros_like(dst), [outer-off, inner-off], 1, shift=4)
+        # Coincident edges of non-editable arcs leave a one-pixel stroke.
+        annulus = cv.erode(annulus, np.ones((3, 3), np.uint8))
+        disk = cv.fillPoly(np.zeros_like(dst), [contour-off], 255, lineType=cv.LINE_AA, shift=4)
+        cv.copyTo(cv.GaussianBlur(disk, (5, 5), .9), annulus, dst)
+        return True
+
+
 class SourceTracker(LocalTracker):
     """Decode at source size. Keep motion fields and memory bounded separately."""
 
@@ -813,15 +1144,43 @@ class SourceTracker(LocalTracker):
             self.endpoint = endpoint
             alpha = self.begin(self.current, request["groups"], request["path"],
                                request["op"] == "begin", self.last)
+            self.rim_fit = self.surface = None
+            if (request["op"] == "begin" and alpha.shape != rgb.shape[:2] and
+                    self.last is not None and not request["path"] and
+                    getattr(self.rotating, "has_endpoint", False) and
+                    not any(group and all(p[2] == 0 for p in group) for group in request["groups"])):
+                self.rim_fit = RimFit(self.rotating)
+                for subject in self.subjects:
+                    seed = (subject.mask > 0).astype(np.uint8)
+                    if cv.countNonZero(seed & self.rotating.parts) > .1*cv.countNonZero(seed):
+                        continue
+                    candidate = FixedSurface.create(self, self.last, seed)
+                    if candidate is not None:
+                        candidate.fit(endpoint, alpha.shape)
+                        candidate.fit_shadow(seed[candidate.reg])
+                        self.surface = candidate
+                        break
             self.last = self.endpoint = None
         if request["op"] != "step" or self.history is None:
             self.history = EdgeHistory()
         if alpha.shape == rgb.shape[:2]:
             return alpha
         alpha = self.history.update(self.current, alpha)
-        return native_matte(rgb, alpha).astype(np.float32)/255
+        return self.finish(rgb, alpha).astype(np.float32)/255
+
+    def finish(self, rgb, alpha):
+        if self.rim_fit is None:
+            return native_matte(rgb, alpha)
+        angle, cue = self.rotating.angle, self.rotating.source
+        repaired = self.rim_fit.repair(alpha, angle, cue)
+        out = native_matte(rgb, repaired)
+        self.rim_fit.apply(rgb, alpha, out, angle, cue)
+        if self.surface is not None:
+            self.surface.apply(self.current, alpha, out)
+        return out
 
     current = last = history = None
+    surface = rim_fit = None
 
 
 def subpixel_outline(alpha, ring):
@@ -907,7 +1266,7 @@ def serve(root):
         if op == "preview":
             if cached is None:
                 cached = worker.encode(rgb)
-            pred = prompt_mask(worker.decoder, cached, request["groups"][0], (w, h))
+            pred = worker.select(cached, request["groups"][0], (w, h))
             alpha = edge(rgb, pred)
         else:
             alpha = worker.process(rgb, request, endpoint)
